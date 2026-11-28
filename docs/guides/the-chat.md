@@ -71,7 +71,7 @@ The first answer pressed is the answer, and amy says in the thread which one it
 took. A pressed answer is always a decision. When a question has more answers
 than the chat can show as controls, amy posts them as a numbered list and you
 reply in words. Why:
-[a question carries its answers](../design/a-question-carries-its-answers.md).
+[a question carries its answers](../design/a-question-carries-its-answers.md). Telegram can deliver the press without the original message. Amy uses the saved question and its operator to [route the press](../design/a-telegram-press-reaches-its-question.md).
 
 ## amy takes the answer
 

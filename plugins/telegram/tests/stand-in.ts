@@ -198,13 +198,13 @@ export function botApiStandIn(options: StandInOptions = {}) {
   }
 
   /** The operator (or somebody else) presses an inline button on a sent topic message. */
-  function press(data: string, where: { topic: number; messageId?: number; from?: number } = { topic: 0 }): void {
+  function press(data: string, where: { topic: number; messageId?: number; from?: number; omitMessage?: boolean } = { topic: 0 }): void {
     const message = where.messageId === undefined
       ? [...messages.values()].filter((sent) => sent.message_thread_id === where.topic).at(-1)
       : messages.get(where.messageId);
     if (!message) throw new Error(`the stand-in has no sent message in topic ${where.topic}`);
     const from = where.from ?? OPERATOR;
-    updates.push({ update_id: nextUpdate++, callback_query: { id: `c${nextUpdate}`, from: user(from), message, chat_instance: `chat-${(message.chat as { id: number }).id}`, data } });
+    updates.push({ update_id: nextUpdate++, callback_query: { id: `c${nextUpdate}`, from: user(from), ...(where.omitMessage ? {} : { message }), chat_instance: `chat-${(message.chat as { id: number }).id}`, data } });
   }
 
   /** Telegram restarts its update ids, as it does after a week with none. */

@@ -16,8 +16,8 @@ touches:
   - .software-factory/evidence/nothing-is-lost.json
   - .software-factory/evidence/nothing-is-lost-run.json
 criteria:
-  - { id: A1, statement: "a callback with no message reaches its existing ask through a shared poller, stores the choice once, removes the original keyboard, and remains readable after restart", proof: "test:plugins/telegram/tests/TelegramConversation.asks.test.ts", sources: [S1, S2, S3] }
-  - { id: A2, statement: "callbacks without a unique live ask for their sender are refused, including valid button data supplied by a different user", proof: "test:plugins/telegram/tests/TelegramConversation.asks.test.ts", sources: [S3] }
+  - { id: A1, done: true, statement: "a callback with no message reaches its existing ask through a shared poller, stores the choice once, removes the original keyboard, and remains readable after restart", proof: "test:plugins/telegram/tests/TelegramConversation.asks.test.ts", sources: [S1, S2, S3] }
+  - { id: A2, done: true, statement: "callbacks without a unique live ask for their sender are refused, including valid button data supplied by a different user", proof: "test:plugins/telegram/tests/TelegramConversation.asks.test.ts", sources: [S3] }
 crosses:
   - { mechanism: agent-replies, answer: works, proof: "A1, A2" }
   - { mechanism: profiles-and-state, answer: works, proof: "A1, A2" }

@@ -31,6 +31,59 @@ describe("Telegram structured asks", () => {
     expect(telegram.calls.filter((call) => call.method === "answerCallbackQuery")).toHaveLength(1);
   });
 
+  it("recovers a message-less press through a sibling poller and persists the decision once", async () => {
+    const telegram = botApiStandIn();
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "amy-telegram-asks-"));
+    const api = new BotApi(TOKEN, { transport: telegram.transport });
+    const shared = path.join(root, "bot");
+    const profile = (name: string, operator = OPERATOR) =>
+      new TelegramConversation(api, { operator: String(operator), directory: path.join(root, name), shared });
+    const owner = profile("owner");
+    const poller = profile("poller", SOMEBODY_ELSE);
+    const thread = await owner.open("BILL-7", "Total");
+    const topic = Number(thread.id);
+    const since = new Date(Date.now() - 1000).toISOString();
+    const posted = await owner.post(thread, {
+      text: "", ask: { id: "send", prompt: "Send?", form: "choice", answers: ["Send as is", "Revise"] },
+    });
+    const button = callback(telegram, 0);
+
+    telegram.press(button, { topic, omitMessage: true, from: SOMEBODY_ELSE });
+    await poller.chat();
+    expect(await owner.replies(thread, since)).toEqual([]);
+    expect(telegram.calls.filter((call) => call.method === "answerCallbackQuery").at(-1)?.args.text)
+      .toBe("this question is no longer open");
+
+    telegram.press(button, { topic, omitMessage: true });
+    await poller.chat();
+    expect(telegram.calls.filter((call) => call.method === "editMessageReplyMarkup").at(-1)?.args)
+      .toMatchObject({ chat_id: OPERATOR, message_id: Number(posted), reply_markup: { inline_keyboard: [] } });
+
+    telegram.press(button, { topic, omitMessage: true });
+    await poller.chat();
+    expect(await profile("owner").replies(thread, since)).toMatchObject([
+      { kind: "decision", answer: { ask: "send", chosen: ["Send as is"] } },
+    ]);
+    expect(telegram.pending()).toBe(0);
+  });
+
+  it("refuses a message-less press when two live topics share the ask key", async () => {
+    const telegram = botApiStandIn();
+    const { amy } = conversation(telegram);
+    const first = await amy.open("BILL-7", "First");
+    const second = await amy.open("BILL-8", "Second");
+    const since = new Date(Date.now() - 1000).toISOString();
+    const ask = { id: "repeat", prompt: "Send?", form: "choice" as const, answers: ["Send as is", "Revise"] };
+    await amy.post(first, { text: "", ask });
+    await amy.post(second, { text: "", ask });
+    telegram.press(callback(telegram, 0), { topic: Number(second.id), omitMessage: true });
+
+    expect(await amy.replies(first, since)).toEqual([]);
+    expect(await amy.replies(second, since)).toEqual([]);
+    expect(telegram.calls.filter((call) => call.method === "editMessageReplyMarkup")).toHaveLength(0);
+    expect(telegram.pending()).toBe(0);
+  });
+
   it("answers one choice and only answers choices after Send, updating the checked markup", async () => {
     const telegram = botApiStandIn();
     const { amy } = conversation(telegram);

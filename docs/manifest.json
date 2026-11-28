@@ -430,6 +430,11 @@
           "description": ""
         },
         {
+          "title": "A Telegram press reaches its question",
+          "path": "/design/a-telegram-press-reaches-its-question",
+          "description": ""
+        },
+        {
           "title": "A testkit proves the machine",
           "path": "/design/a-testkit-proves-the-machine",
           "description": ""
@@ -1066,6 +1071,11 @@
           "depth": 3,
           "title": "The property that keeps every code change in IMPLEMENTING now plants the defect it rejects.",
           "slug": "the-property-that-keeps-every-code-change-in-implementing-now-plants-the-defect-it-rejects"
+        },
+        {
+          "depth": 3,
+          "title": "Accept inline keyboard decisions when Telegram omits the callback message and a unique saved ask belongs to the operator.",
+          "slug": "accept-inline-keyboard-decisions-when-telegram-omits-the-callback-message-and-a-unique-saved-ask-belongs-to-the-operator"
         },
         {
           "depth": 2,
@@ -2525,6 +2535,17 @@
       "file": "docs/design/a-step-escalates-by-where-its-work-came-back-from.md",
       "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-step-escalates-by-where-its-work-came-back-from.md",
       "title": "A step escalates by where its work came back from",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
+    },
+    {
+      "path": "/design/a-telegram-press-reaches-its-question",
+      "file": "docs/design/a-telegram-press-reaches-its-question.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-telegram-press-reaches-its-question.md",
+      "title": "A Telegram press reaches its question",
       "description": "",
       "group": "",
       "order": 999,
@@ -12000,6 +12021,18 @@
         "bumps": [
           {
             "package": "@amykit/workflow-ticket-to-qa",
+            "level": "patch"
+          }
+        ],
+        "level": "patch"
+      },
+      {
+        "id": "telegram-press-recovers-its-question",
+        "title": "Accept inline keyboard decisions when Telegram omits the callback message and a unique saved ask belongs to the operator.",
+        "body": "",
+        "bumps": [
+          {
+            "package": "@amykit/plugin-telegram",
             "level": "patch"
           }
         ],

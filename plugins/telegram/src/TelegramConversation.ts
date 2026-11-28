@@ -107,6 +107,9 @@ interface TelegramCallbackQuery {
   data?: string;
 }
 
+type CallbackMessage = Pick<TelegramMessage, "chat" | "message_id">;
+type CallbackContext = { message: CallbackMessage; topic: string; directory: string };
+
 interface TelegramUpdate {
   update_id: number;
   message?: TelegramMessage;
@@ -495,7 +498,7 @@ export class TelegramConversation implements Conversation {
     }
   }
 
-  /** Handles a button only after resolving its real topic owner from the callback message. */
+  /** Handles a button only after resolving its real topic owner from its message or saved ask. */
   private async fileCallback(callback: TelegramCallbackQuery): Promise<void> {
     const context = this.callbackContext(callback);
     // The callback's private chat owns the profile; a shared bot must not let
@@ -512,9 +515,9 @@ export class TelegramConversation implements Conversation {
     }
   }
 
-  private callbackContext(callback: TelegramCallbackQuery): { message: TelegramMessage; topic: string; directory: string } | undefined {
+  private callbackContext(callback: TelegramCallbackQuery): CallbackContext | undefined {
     const message = callback.message;
-    if (!message) return undefined;
+    if (!message) return this.callbackWithoutMessage(callback);
     const topic = this.topics()
       ? message.message_thread_id === undefined ? undefined : String(message.message_thread_id)
       : readJson<{ thread: string }>(path.join(this.shared(), "filed", `${message.chat.id}-${message.message_id}.json`))?.thread;
@@ -524,7 +527,32 @@ export class TelegramConversation implements Conversation {
     return place ? { message, topic, directory: place.directory } : undefined;
   }
 
-  private async applyCallback(context: { message: TelegramMessage; topic: string; directory: string }, data: string | undefined, callbackId: string): Promise<string | undefined> {
+  private callbackWithoutMessage(callback: TelegramCallbackQuery): CallbackContext | undefined {
+    const parsed = callback.data ? parseCallback(callback.data) : undefined;
+    if (!parsed) return undefined;
+
+    // The private chat ID equals the operator ID. Only consider asks in that
+    // operator's live topics, including topics owned by other polling profiles.
+    const chatId = callback.from.id;
+    const prefix = `${chatId}-`;
+    const owners = path.join(this.shared(), "owners");
+    let match: CallbackContext | undefined;
+    for (const file of jsonFilesIn(owners)) {
+      if (!file.startsWith(prefix)) continue;
+      const topic = file.slice(prefix.length, -".json".length);
+      const owner = readJson<Owner>(path.join(owners, file));
+      if (!owner) continue;
+      const directory = path.resolve(this.shared(), owner.directory);
+      if (readIdentity(directory) !== owner.identity) continue;
+      const ask = this.askByKey(directory, topic, parsed.key);
+      if (!ask) continue;
+      if (match) return undefined;
+      match = { message: { chat: { id: chatId, type: "private" }, message_id: ask.messageId }, topic, directory };
+    }
+    return match;
+  }
+
+  private async applyCallback(context: CallbackContext, data: string | undefined, callbackId: string): Promise<string | undefined> {
     const parsed = data ? parseCallback(data) : undefined;
     const state = parsed ? this.askByKey(context.directory, context.topic, parsed.key) : undefined;
     if (!parsed || !state || state.messageId !== context.message.message_id) return "this question is no longer open";
@@ -538,7 +566,7 @@ export class TelegramConversation implements Conversation {
     return this.choose(context, state, parsed.index, parsed.key, callbackId);
   }
 
-  private async sendChoices(context: { message: TelegramMessage; topic: string; directory: string }, state: FiledAsk, callbackId: string): Promise<string | undefined> {
+  private async sendChoices(context: CallbackContext, state: FiledAsk, callbackId: string): Promise<string | undefined> {
     if (state.ask.form !== "choices") return "this question is no longer open";
     state.accepted = { at: new Date().toISOString(), chosen: state.selected.map((index) => state.ask.answers[index]!).filter(Boolean) };
     state.callbacks = [...(state.callbacks ?? []), callbackId];
@@ -547,7 +575,7 @@ export class TelegramConversation implements Conversation {
     return undefined;
   }
 
-  private async choose(context: { message: TelegramMessage; topic: string; directory: string }, state: FiledAsk, index: number, key: string, callbackId: string): Promise<string | undefined> {
+  private async choose(context: CallbackContext, state: FiledAsk, index: number, key: string, callbackId: string): Promise<string | undefined> {
     if (state.ask.form !== "choices") {
       state.accepted = { at: new Date().toISOString(), chosen: [state.ask.answers[index]!] };
       state.callbacks = [...(state.callbacks ?? []), callbackId];
@@ -562,7 +590,7 @@ export class TelegramConversation implements Conversation {
     return undefined;
   }
 
-  private async acknowledgeAccepted(context: { message: TelegramMessage; topic: string; directory: string }, state: FiledAsk, callbackId: string): Promise<string | undefined> {
+  private async acknowledgeAccepted(context: CallbackContext, state: FiledAsk, callbackId: string): Promise<string | undefined> {
     state.callbacks = [...(state.callbacks ?? []), callbackId];
     if (!state.acknowledged) {
       await this.api.call("sendMessage", { chat_id: context.message.chat.id, ...this.inThread(context.topic), text: `Amy already took ${state.ask.id}: ${state.accepted!.chosen.join(", ")}.` });
@@ -572,7 +600,7 @@ export class TelegramConversation implements Conversation {
     return "this question is no longer open";
   }
 
-  private async redrawKeyboard(message: TelegramMessage, state: FiledAsk, key: string): Promise<undefined> {
+  private async redrawKeyboard(message: CallbackMessage, state: FiledAsk, key: string): Promise<undefined> {
     const markup = state.accepted ? { inline_keyboard: [] } : keyboardFor(state.ask, key, state.selected);
     try {
       await this.api.call("editMessageReplyMarkup", { chat_id: message.chat.id, message_id: message.message_id, reply_markup: markup });
@@ -585,7 +613,7 @@ export class TelegramConversation implements Conversation {
     return undefined;
   }
 
-  private async closeKeyboard(message: TelegramMessage): Promise<void> {
+  private async closeKeyboard(message: CallbackMessage): Promise<void> {
     await this.api.call("editMessageReplyMarkup", { chat_id: message.chat.id, message_id: message.message_id, reply_markup: { inline_keyboard: [] } });
   }
 

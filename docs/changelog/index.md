@@ -44,6 +44,12 @@ Around it: a reply is said where `repliesOn` names the ports (and the code host 
 
 `patch` · `@amykit/workflow-ticket-to-qa`
 
+
+
+### Accept inline keyboard decisions when Telegram omits the callback message and a unique saved ask belongs to the operator.
+
+`patch` · `@amykit/plugin-telegram`
+
 <!-- amy:end changelog-unreleased -->
 
 ## Released
