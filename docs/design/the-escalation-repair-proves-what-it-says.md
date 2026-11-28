@@ -66,6 +66,7 @@ guarantee:
   - { holds: "each returned origin escalates independently and no completed harness reply climbs unless its step refuses it", not_against: "a workflow that deliberately declares a different verify" }
   - { holds: "a reply is read and said only on ports the workflow config names", not_against: "a port implementation failing its own write" }
 exit: "the delivered escalation contract is green under its regression tests, the published packages have current registries, and every stale gate is re-proven"
+
 ---
 
 # The escalation repair proves what it says
@@ -75,4 +76,4 @@ origin keeps its own rounds and runs out on the top rung at `ESCALATED`, while a
 from before the counting reads every origin at zero; a reply is read and said only on
 the ports `repliesOn` names; a stacked ticket is cut where its stack base puts it, a
 thread answered once is not said again, and a codex turn that completed with no final
-message stays completed.
+message is still a completed turn.
