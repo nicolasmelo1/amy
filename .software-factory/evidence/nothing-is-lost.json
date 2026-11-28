@@ -6,7 +6,7 @@
     {
       "scenario": "nothing-is-lost",
       "status": "passed",
-      "actor": "Claude (agent), driving the installed executable and the built packages in separate processes on macOS, for Nicolas Melo",
+      "actor": "Codex, driving the installed Amy executable and stand-in services on macOS for the Telegram callback repair",
       "report": ".software-factory/evidence/nothing-is-lost-run.json",
       "report_sha256": "a16e6721744ac709b9ba78c2c25284b6cf8a81915d7a04528b252ff90f7d233f",
       "required_assertions": []
