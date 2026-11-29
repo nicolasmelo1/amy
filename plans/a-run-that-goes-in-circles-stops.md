@@ -1,5 +1,5 @@
 ---
-base: 4cc09701a5833da9c7b6c0ac55bd04bdb31f6200
+base: ac15b387ae14cde9671eeba4dc52aa5dfc80e234
 sources:
   - { id: S1, kind: friction, said: "2026-11-12: a Claude run that repeats the same failing call spends its whole turn and timeout before amy sees anything; no-retry-is-free judges only between runs" }
   - { id: S2, kind: reference, ref: "docs/design/no-retry-is-free.md", said: "a run that adds no evidence counts toward budget.progress.maxUnchanged; nothing looks inside one run" }
@@ -28,8 +28,13 @@ touches:
   - plugins/claude/README.md
   - docs/reference/plugins.md
   - registry/plugin-claude.json
+  - registry/agent-kit.json
   - docs/concepts/harnesses.md
+  - docs/development/the-gate.md
+  - CONTRIBUTING.md
+  - scripts/duplication-baseline.json
   - .software-factory/policy.yaml
+  - .software-factory/evidence/circles.json
   - .software-factory/evidence/circles-scenario.sh
 criteria:
   - { id: A1, statement: "three steps in a row with the same calls, inputs and results are same_call; the same calls whose result moved, a number included, are not", proof: "deferred:test:packages/agent-kit/tests/circles.test.ts", sources: [S3, S4, S7, S10] }
