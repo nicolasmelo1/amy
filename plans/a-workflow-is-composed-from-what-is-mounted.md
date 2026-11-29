@@ -12,6 +12,8 @@ touches:
   - packages/core/tests/composition.test.ts
   - packages/cli/src/workflow.ts
   - packages/cli/src/index.ts
+  - packages/services/src/domains/index.ts
+  - packages/services/src/domains/workflow-composition/index.ts
   - packages/cli/tests/workflow-composition.test.ts
   - packages/cli/skills/amy-workflow/SKILL.md
   - packages/workflow-testkit/tests/composition.test.ts
@@ -42,4 +44,4 @@ exit: "An agent discovers existing capabilities, patches a mixed MAD workflow, c
 ---
 # A workflow is composed from what is mounted
 
-Land the Mermaid writer first. Use a dry-run/diff by default and an explicit apply with compare-and-swap revision; a two-file publish needs a lock and recoverable journal or equivalent atomic directory swap. If a project has arbitrary code, expose its graph and contracts but refuse edits that cannot safely preserve it. Reuse the existing contract and operations invocation, and expose the commands as services operations when the command-line plan has landed. The authoring experiment belongs in a synthetic public fixture and may be repeated privately on real workflows; do not put personal inputs in this repository. The guided setup plan should consume this surface rather than teaching the model to regenerate the framework. The canvas later reads exactly the same surface.
+Land the Mermaid writer first. Use a dry-run/diff by default and an explicit apply with compare-and-swap revision; a two-file publish needs a lock and recoverable journal or equivalent atomic directory swap. If a project has arbitrary code, expose its graph and contracts but refuse edits that cannot safely preserve it. Reuse the existing contract and operations invocation, and expose the commands as services operations from the start. Reuse the existing operation-to-CLI generator rather than introducing a second handwritten CLI path; the later command-line migration can leave these new operations untouched. The authoring experiment belongs in a synthetic public fixture and may be repeated privately on real workflows; do not put personal inputs in this repository. The guided setup plan should consume this surface rather than teaching the model to regenerate the framework. The canvas later reads exactly the same surface.
