@@ -1,12 +1,12 @@
 ---
-base: af5864fcf44077836a3c81ce473f86318dd4cc88
+base: 4cc09701a5833da9c7b6c0ac55bd04bdb31f6200
 sources:
   - { id: S1, kind: friction, said: "2026-11-12: a Claude run that repeats the same failing call spends its whole turn and timeout before amy sees anything; no-retry-is-free judges only between runs" }
   - { id: S2, kind: reference, ref: "docs/design/no-retry-is-free.md", said: "a run that adds no evidence counts toward budget.progress.maxUnchanged; nothing looks inside one run" }
   - { id: S3, kind: reference, ref: "https://github.com/agentes-chat/agentes-chat/blob/34e66b6a5ca57548c590bbe85a13c30560e199e4/packages/engine/src/stuck.ts", symbol: "STUCK", said: "per step: the same call three times, the same error three times, four steps whose calls all failed, five steps only repeating earlier calls and answers; eight steps remembered" }
   - { id: S4, kind: reference, ref: "https://github.com/agentes-chat/agentes-chat/blob/34e66b6a5ca57548c590bbe85a13c30560e199e4/packages/engine/src/stuck.ts", symbol: "noteStep", said: "results compare with digits and spacing normalised; a judge then tells polls from loops, and the repetition decides when no judge answers" }
-  - { id: S5, kind: reference, ref: "plans/claude-says-its-limit-while-it-runs.md", said: "the Claude harness reads stream-json, whose assistant and user lines carry each tool_use and its tool_result" }
-  - { id: S6, kind: code, ref: "plugins/codex/src/CodexHarness.ts", symbol: "ask", said: "a harness that reads its CLI while it runs uses the runner's managed spawn and refuses at mount a runner without one" }
+  - { id: S5, kind: reference, ref: "docs/design/claude-says-its-limit-while-it-runs.md", said: "the Claude harness reads stream-json, whose assistant and user lines carry each tool_use and its tool_result" }
+  - { id: S6, kind: code, ref: "plugins/codex/src/CodexHarness.ts", symbol: "sessionFor", said: "a harness that reads its CLI while it runs opens it with the runner's managed spawn and refuses a runner without one, naming the reason" }
   - { id: S7, kind: decision, said: "amy has no judge yet, so a repeated call counts only when its result repeats too: a poll whose answer moves is not stuck. Proposed 2026-11-12" }
   - { id: S8, kind: decision, said: "a run found in circles is ended and reads as failed, its output naming the sign and the repeated call, so no-retry-is-free and the escalation carry it. Proposed 2026-11-12" }
   - { id: S9, kind: decision, said: "the detector is harness-neutral in agent-kit; Claude uses it first, behind stopInCircles, on unless set false. Proposed 2026-11-12" }
