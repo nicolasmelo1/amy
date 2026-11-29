@@ -504,9 +504,12 @@ export class TelegramConversation implements Conversation {
     }
   }
 
-  /** Handles a button once its question is found: from the callback message, or the ask it names. */
+  /** Handles a button once its question is found: from the callback message, or, when Telegram sends none, the ask it names. */
   private async fileCallback(callback: TelegramCallbackQuery): Promise<void> {
-    const pressed = this.callbackContext(callback) ?? this.askedBy(callback);
+    // A press that carries a message is read from it and nowhere else: the
+    // ask key is a fallback for a press Telegram sent without one, never an
+    // escape hatch around a topic, owner or message the checks refuse.
+    const pressed = callback.message ? this.callbackContext(callback) : this.askedBy(callback);
     // The callback's private chat owns the profile; a shared bot must not let
     // the first polling profile discard another operator's press.
     const ownsChat = pressed?.chat === callback.from.id;

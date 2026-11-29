@@ -200,13 +200,19 @@ export function botApiStandIn(options: StandInOptions = {}) {
   /**
    * The operator (or somebody else) presses an inline button on a sent topic
    * message. `bare` is the shape Telegram may send instead: a callback
-   * carrying its data and no message at all.
+   * carrying its data and no message at all. `message` sends a message of the
+   * caller's own shape, for the shapes Telegram sends that amy cannot place.
    */
-  function press(data: string, where: { topic?: number; messageId?: number; from?: number; bare?: boolean; id?: string } = { topic: 0 }): void {
+  function press(data: string, where: { topic?: number; messageId?: number; from?: number; bare?: boolean; id?: string; message?: Record<string, unknown> } = { topic: 0 }): void {
     const from = where.from ?? OPERATOR;
     const id = where.id ?? `c${nextUpdate}`;
     if (where.bare) {
       updates.push({ update_id: nextUpdate++, callback_query: { id, from: user(from), chat_instance: `chat-${from}`, data } });
+      return;
+    }
+    if (where.message) {
+      const shaped = { message_id: nextMessage++, date: clock, from: user(from), chat: chat(Number(from)), ...where.message };
+      updates.push({ update_id: nextUpdate++, callback_query: { id, from: user(from), message: shaped, chat_instance: `chat-${(shaped.chat as { id: number }).id}`, data } });
       return;
     }
     const message = where.messageId === undefined
