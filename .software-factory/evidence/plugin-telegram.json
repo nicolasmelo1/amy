@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "gate": "plugin-telegram",
-  "implementation_sha256": "c4fe6f1ed05e7981f834d2af5d08e7b6b59322304f465579c5f32480f56a7931",
+  "implementation_sha256": "e989fcf9729bb9c728add56504f879914b45f367d8719bf15b9a5bdf44d4ac46",
   "runs": [
     {
       "scenario": "plugin-telegram",

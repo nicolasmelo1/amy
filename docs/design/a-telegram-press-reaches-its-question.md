@@ -16,8 +16,8 @@ touches:
   - .software-factory/evidence/nothing-is-lost.json
   - .software-factory/evidence/nothing-is-lost-run.json
 criteria:
-  - { id: A1, statement: "a callback with no message reaches its existing ask through a shared poller, stores the choice once, removes the original keyboard, and remains readable after restart", proof: "test:plugins/telegram/tests/TelegramConversation.asks.test.ts", sources: [S1, S2, S3] }
-  - { id: A2, statement: "callbacks without a unique live ask for their sender are refused, including valid button data supplied by a different user", proof: "test:plugins/telegram/tests/TelegramConversation.asks.test.ts", sources: [S3] }
+  - { id: A1, statement: "a callback with no message reaches its existing ask through a shared poller, stores the choice once, removes the original keyboard, and remains readable after restart", proof: "test:plugins/telegram/tests/TelegramConversation.asks.test.ts", sources: [S1, S2, S3] , done: true }
+  - { id: A2, statement: "callbacks without a unique live ask for their sender are refused, including valid button data supplied by a different user", proof: "test:plugins/telegram/tests/TelegramConversation.asks.test.ts", sources: [S3] , done: true }
 crosses:
   - { mechanism: agent-replies, answer: works, proof: "A1, A2" }
   - { mechanism: profiles-and-state, answer: works, proof: "A1, A2" }
@@ -29,4 +29,9 @@ exit: "the captured callback shape is reproduced in regression tests, the normal
 
 # A Telegram press reaches its question
 
-Telegram's [CallbackQuery](https://core.telegram.org/bots/api#callbackquery) allows the message object to be absent. A live button press arrived without that object, so Amy rejected a valid choice. Resolve this shape from the sender's registered topics and the durable ask key. Preserve the normal routing for callbacks that carry a message and the existing save-before-acknowledgment order.
+Telegram may send a CallbackQuery whose message is absent. The press is read
+from the single live ask its callback data names among the sender's topics,
+across the profiles sharing the bot, and refused when none or several name it.
+
+Why the sender and the count decide it:
+[an answer arrives where the question was asked](an-answer-arrives-where-the-question-was-asked.md).

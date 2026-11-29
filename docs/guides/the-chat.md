@@ -73,6 +73,12 @@ than the chat can show as controls, amy posts them as a numbered list and you
 reply in words. Why:
 [a question carries its answers](../design/a-question-carries-its-answers.md).
 
+Telegram may deliver a press without the message it was drawn on. Amy reaches
+the question from the one open question the button names among your topics, and
+a press that names none of them, or more than one, is refused as no longer
+open. Why:
+[a Telegram press reaches its question](../design/a-telegram-press-reaches-its-question.md).
+
 ## amy takes the answer
 
 A reply in a work's thread is one of:

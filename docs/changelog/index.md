@@ -44,6 +44,17 @@ Around it: a reply is said where `repliesOn` names the ports (and the code host 
 
 `patch` · `@amykit/workflow-ticket-to-qa`
 
+
+
+### **A Telegram press reaches its question**
+
+`patch` · `@amykit/plugin-telegram`
+
+Telegram may deliver a button press with no message object. Amy resolves such a
+press from the one live question its button names among the sender's topics,
+saves the same answer, closes the keyboard drawn on that question, and refuses a
+press that names none of them or more than one.
+
 <!-- amy:end changelog-unreleased -->
 
 ## Released
