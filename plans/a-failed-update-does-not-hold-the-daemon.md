@@ -12,6 +12,9 @@ sources:
   - { id: S9, kind: ticket, said: "2026-11-17: personal failed the boot check without its Telegram token; the daemon stayed down until the marker was deleted by hand. Reproduced at 923afadb: three starts, settled=false, marker kept" }
   - { id: S10, kind: decision, said: "the boot check mounts each profile in a child of the new binary, `amy --workflow <name> mount-check`, given environmentFor(home, name): keys isolated and the version that mounts is the one just installed. Decided 2026-11-17" }
   - { id: S11, kind: decision, said: "a scheduled update that fails at a daemon's start is reported, its marker dropped, and the daemon starts on the version the rollback left; the next due update tries again. Decided 2026-11-17" }
+  - { id: S12, kind: ticket, said: "2026-11-29: a healthy profile was stopped after editing its application list; configured sibling profiles failed the shared update boot check because of missing plugins, credentials and incompatible settings. The update rolled back, but the supervisor kept retrying the pending marker and the healthy profile stayed down." }
+  - { id: S13, kind: code, ref: "packages/cli/src/index.ts", symbol: "startedUnderSupervisor", said: "start waits for the supervisor to publish a new daemon PID and fails when the startup wait expires" }
+  - { id: S14, kind: decision, said: "An ordinary restart must load the edited profile and return success with the current working installation after a recoverable update failure. Keep the next scheduled attempt and the guard against starting during a live update or after an incomplete rollback." }
 touches:
   - packages/cli/src/index.ts
   - packages/cli/src/auto-update.ts
@@ -20,29 +23,31 @@ touches:
 criteria:
   - { id: A1, statement: "the update's boot check mounts each configured profile in its own child, `--workflow <name> mount-check`, whose environment is environmentFor(home, name); a key only in profiles/<name>/.env reaches that profile's mount and no other's", proof: "deferred:test:packages/cli/tests/update.test.ts", sources: [S1, S2, S3, S6, S7, S9, S10] }
   - { id: A2, statement: "a profile's child that exits non-zero fails the boot check with that profile's own lines, prefixed by its name, and the update rolls back as it does today", proof: "deferred:test:packages/cli/tests/update.test.ts", sources: [S6, S8, S10] }
-  - { id: A3, statement: "when the scheduled update fails at start or daemon, the failure is printed, the due marker and its claim are removed, and the daemon starts; settleDaemonUpdate no longer leaves the update due for the next start", proof: "deferred:test:packages/cli/tests/auto-update.test.ts", sources: [S4, S5, S9, S11] }
+  - { id: A3, statement: "when the scheduled update fails at start or daemon, the failure is printed, the due marker and its claim are removed, and the daemon starts with the edited configuration; settleDaemonUpdate no longer leaves the update due for the next start", proof: "deferred:test:packages/cli/tests/auto-update.test.ts", sources: [S4, S5, S9, S11, S12, S14] }
   - { id: A4, statement: "an update whose rollback failed exits with a distinct, named status, and a start that sees it keeps refusing, naming the rollback, because the machine is half-moved rather than on the version that booted", proof: "deferred:test:packages/cli/tests/auto-update.test.ts", sources: [S8, S11] }
+  - { id: A5, statement: "with a pending recoverable failure caused by a different profile, the supervised stop/start returns success with a new daemon PID, loads an edited setting in the healthy profile, and does not repeat the failed update on the next ordinary restart; the next scheduled attempt still runs", proof: "deferred:test:packages/cli/tests/auto-update.test.ts", sources: [S5, S12, S13, S14] }
+  - { id: A6, statement: "startup respects the installation mutation lock while an updater is still live; after the lock is released, a healthy profile can start following a clean rollback", proof: "deferred:test:packages/cli/tests/auto-update.test.ts", sources: [S4, S8, S14] }
 crosses:
   - { mechanism: install-and-update, answer: works, proof: "deferred:A1" }
   - { mechanism: profiles-and-state, answer: works, proof: "deferred:A1" }
   - { mechanism: config, answer: works, proof: "deferred:A1" }
   - { mechanism: mount-and-capabilities, answer: works, proof: "deferred:A2" }
-  - { mechanism: process-locks, answer: works, proof: "deferred:A3" }
+  - { mechanism: process-locks, answer: works, proof: "deferred:A6" }
   - { mechanism: events-and-notifications, answer: n/a, why: "how a failure is printed does not change; nothing new is sent to a channel" }
 guarantee:
   - { holds: "a profile's boot check sees that profile's own .env and no sibling's", not_against: "a key exported in the shell, which still beats every file for every profile" }
-  - { holds: "a failed scheduled update never holds a daemon's start more than once", not_against: "a failed rollback, which leaves the machine half-moved and still refuses" }
+  - { holds: "a recoverable scheduled update failure leaves the healthy profile restartable under its supervisor without manual state edits", not_against: "an updater still holding the mutation lock or a failed rollback that leaves the installation inconsistent" }
 failures:
   - { step: boot-check, when: "a profile's mount-check child cannot be spawned", goes_to: "that profile fails the check by name, and the update rolls back" }
   - { step: settle, when: "the scheduled update exits non-zero after a clean rollback", goes_to: "the failure is printed, the marker dropped, and the daemon starts on the rolled-back version" }
   - { step: settle, when: "the scheduled update reports a failed rollback", goes_to: "the start refuses, naming the rollback to restore by hand" }
-exit: "update.test proves a profile-only key reaches only its own mount-check child, and auto-update.test proves a failed settle drops the marker and lets the start through while a failed rollback still refuses"
+exit: "update.test proves a profile-only key reaches only its own mount-check child, and auto-update.test proves a supervised restart loads edited config after a sibling causes a clean rollback, retries on the next schedule, and preserves the live update lock and failed rollback refusal"
 ---
 
 # A failed update does not hold the daemon
 
-The update's boot check mounted every profile with the default profile's keys,
-so a profile-only key failed it, and the due marker then refused every start.
-Each profile is now checked in its own child with its own `.env`, and a failed
-update after a clean rollback is reported and dropped; only a failed rollback
-still refuses.
+The update checks every configured profile, so a broken sibling can trigger a
+rollback even when the profile being restarted is healthy. The supervisor then
+keeps retrying the same pending update. After a clean rollback, the healthy
+profile should start with the edited configuration and retry the update on
+the next schedule. Each boot check still needs its own profile environment.
