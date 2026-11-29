@@ -145,6 +145,79 @@ describe("Telegram structured asks", () => {
     expect(telegram.pending()).toBe(0);
   });
 
+  it("answers a press Telegram sends without its message, saves the choice once, closes the keyboard, and keeps it after a restart", async () => {
+    const telegram = botApiStandIn();
+    const { amy, directory } = conversation(telegram);
+    const thread = await amy.open("BILL-7", "Total");
+    const since = new Date().toISOString();
+    await amy.post(thread, { text: "", ask: { id: "ship", prompt: "Ship it?", form: "approval", answers: ["approve", "reject"] } });
+    const approve = callback(telegram, 0);
+    const asked = telegram.lastSentIn(Number(thread.id));
+
+    // The captured shape: callback data, no message.
+    telegram.press(approve, { bare: true, id: "press-1" });
+    expect((await amy.replies(thread, since)).map((reply) => reply.answer)).toEqual([{ ask: "ship", chosen: ["approve"] }]);
+    expect(telegram.calls.filter((call) => call.method === "editMessageReplyMarkup").at(-1)!.args).toEqual({ chat_id: OPERATOR, message_id: asked, reply_markup: { inline_keyboard: [] } });
+    expect(telegram.pending()).toBe(0);
+
+    // Redelivered until confirmed: read again, the choice is the one already taken.
+    telegram.press(approve, { bare: true, id: "press-1" });
+    expect(await amy.replies(thread, since)).toHaveLength(1);
+    telegram.press(approve, { bare: true, id: "press-2" });
+    await amy.replies(thread, since);
+    expect(telegram.calls.filter((call) => call.method === "answerCallbackQuery").at(-1)!.args.text).toBe("this question is no longer open");
+
+    expect((await conversation(telegram, directory).amy.replies(thread, since)).map((reply) => reply.answer)).toEqual([{ ask: "ship", chosen: ["approve"] }]);
+  });
+
+  it("answers a press without its message that another profile sharing the bot polls for", async () => {
+    const telegram = botApiStandIn();
+    const shared = fs.mkdtempSync(path.join(os.tmpdir(), "amy-telegram-bot-"));
+    const profile = () => new TelegramConversation(new BotApi(TOKEN, { transport: telegram.transport, sleep: async () => {} }), { operator: String(OPERATOR), directory: fs.mkdtempSync(path.join(os.tmpdir(), "amy-telegram-asks-")), shared });
+    const owner = profile();
+    const other = profile();
+    const thread = await owner.open("BILL-7", "Total");
+    const since = new Date().toISOString();
+    await owner.post(thread, { text: "", ask: { id: "ship", prompt: "Ship it?", form: "approval", answers: ["approve", "reject"] } });
+    const asked = telegram.lastSentIn(Number(thread.id));
+    telegram.press(callback(telegram, 0), { bare: true, id: "press-1" });
+
+    // The profile that is not the question's owner reads the bot's updates and takes the answer for it.
+    expect(await other.replies(thread, since)).toEqual([]);
+    expect(telegram.calls.filter((call) => call.method === "editMessageReplyMarkup").at(-1)!.args).toEqual({ chat_id: OPERATOR, message_id: asked, reply_markup: { inline_keyboard: [] } });
+    expect((await owner.replies(thread, since)).map((reply) => reply.answer)).toEqual([{ ask: "ship", chosen: ["approve"] }]);
+  });
+
+  it("refuses a press with no message that names no single live ask of its sender", async () => {
+    const telegram = botApiStandIn();
+    const { amy } = conversation(telegram);
+    const answers = { id: "ship", prompt: "Ship it?", form: "approval" as const, answers: ["approve", "reject"] as ["approve", "reject"] };
+    const first = await amy.open("BILL-7", "Total");
+    const second = await amy.open("BILL-8", "Other");
+    const since = new Date().toISOString();
+    await amy.post(first, { text: "", ask: answers });
+    const approve = callback(telegram, 0);
+    const lastSay = () => telegram.calls.filter((call) => call.method === "answerCallbackQuery").at(-1)!.args.text as string | undefined;
+
+    // A press from somebody else holding valid button data takes no answer.
+    telegram.press(approve, { bare: true, from: SOMEBODY_ELSE });
+    expect(await amy.replies(first, since)).toEqual([]);
+    expect(lastSay()).toBe("this question is no longer open");
+
+    // Two topics holding the same ask id name no single question.
+    await amy.post(second, { text: "", ask: answers });
+    telegram.press(approve, { bare: true });
+    expect(await amy.replies(first, since)).toEqual([]);
+    expect(await amy.replies(second, since)).toEqual([]);
+    expect(lastSay()).toBe("this question is no longer open");
+
+    // And neither does a key no live ask holds, even one shaped like a real press.
+    telegram.press("amy:000000000000000000000000:0", { bare: true });
+    await amy.replies(first, since);
+    expect(lastSay()).toBe("this question is no longer open");
+    expect(telegram.pending()).toBe(0);
+  });
+
   it("ignores a non-operator press, acknowledges stale asks, and replays an accepted durable answer after restart", async () => {
     const telegram = botApiStandIn();
     const { amy, directory } = conversation(telegram);

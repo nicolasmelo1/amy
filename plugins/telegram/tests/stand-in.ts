@@ -197,14 +197,23 @@ export function botApiStandIn(options: StandInOptions = {}) {
     return message;
   }
 
-  /** The operator (or somebody else) presses an inline button on a sent topic message. */
-  function press(data: string, where: { topic: number; messageId?: number; from?: number } = { topic: 0 }): void {
+  /**
+   * The operator (or somebody else) presses an inline button on a sent topic
+   * message. `bare` is the shape Telegram may send instead: a callback
+   * carrying its data and no message at all.
+   */
+  function press(data: string, where: { topic?: number; messageId?: number; from?: number; bare?: boolean; id?: string } = { topic: 0 }): void {
+    const from = where.from ?? OPERATOR;
+    const id = where.id ?? `c${nextUpdate}`;
+    if (where.bare) {
+      updates.push({ update_id: nextUpdate++, callback_query: { id, from: user(from), chat_instance: `chat-${from}`, data } });
+      return;
+    }
     const message = where.messageId === undefined
       ? [...messages.values()].filter((sent) => sent.message_thread_id === where.topic).at(-1)
       : messages.get(where.messageId);
     if (!message) throw new Error(`the stand-in has no sent message in topic ${where.topic}`);
-    const from = where.from ?? OPERATOR;
-    updates.push({ update_id: nextUpdate++, callback_query: { id: `c${nextUpdate}`, from: user(from), message, chat_instance: `chat-${(message.chat as { id: number }).id}`, data } });
+    updates.push({ update_id: nextUpdate++, callback_query: { id, from: user(from), message, chat_instance: `chat-${(message.chat as { id: number }).id}`, data } });
   }
 
   /** Telegram restarts its update ids, as it does after a week with none. */
@@ -222,6 +231,8 @@ export function botApiStandIn(options: StandInOptions = {}) {
     sent,
     inTheChat,
     calls,
+    /** The id of the message the bot sent last in a topic, which its keyboard is drawn on. */
+    lastSentIn: (topic: number) => [...messages.values()].filter((message) => message.message_thread_id === topic).at(-1)?.message_id,
     /** Updates Telegram still holds, unconfirmed. */
     pending: () => updates.filter((update) => update.update_id >= confirmed).length,
     /** The clock Telegram stamps messages with, in seconds. */
