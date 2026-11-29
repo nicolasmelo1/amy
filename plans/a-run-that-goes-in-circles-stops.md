@@ -1,5 +1,5 @@
 ---
-base: bb101ba1b11df315b4c7fc656d61be2426f83639
+base: c71f0385ce8c34dd5cc910d15d106f7beab320c7
 sources:
   - { id: S1, kind: friction, said: "2026-11-12: a Claude run that repeats the same failing call spends its whole turn and timeout before amy sees anything; no-retry-is-free judges only between runs" }
   - { id: S2, kind: reference, ref: "docs/design/no-retry-is-free.md", said: "a run that adds no evidence counts toward budget.progress.maxUnchanged; nothing looks inside one run" }
@@ -35,8 +35,7 @@ touches:
   - packages/test-fixtures/src/child.ts
   - packages/test-fixtures/src/index.ts
   - docs/reference/plugins.md
-  - registry/plugin-claude.json
-  - registry/agent-kit.json
+  - registry/*.json
   - docs/concepts/harnesses.md
   - docs/development/the-gate.md
   - CONTRIBUTING.md
