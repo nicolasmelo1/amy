@@ -132,6 +132,12 @@ interface Pressed {
   messageId: number;
   topic: string;
   directory: string;
+  /**
+   * Where the owner's thread is said to, read from that thread's own name: a
+   * profile polling the bot may hold topics on or off, and its mode says
+   * nothing about the profile that asked the question.
+   */
+  to: { message_thread_id?: number };
 }
 
 /** A reply as filed under its topic: what it said, and the files it carried, not yet fetched. */
@@ -532,7 +538,7 @@ export class TelegramConversation implements Conversation {
       : readJson<{ thread: string }>(path.join(this.shared(), "filed", `${message.chat.id}-${message.message_id}.json`))?.thread;
     if (topic === undefined) return undefined;
     const directory = this.ownedBy(message.chat.id, topic);
-    return directory ? { chat: message.chat.id, messageId: message.message_id, topic, directory } : undefined;
+    return directory ? { chat: message.chat.id, messageId: message.message_id, topic, directory, to: threadTo(topic) } : undefined;
   }
 
   /**
@@ -544,7 +550,7 @@ export class TelegramConversation implements Conversation {
     const parsed = callback.data ? parseCallback(callback.data) : undefined;
     const asked = parsed ? this.asksOf(callback.from.id, parsed.key) : [];
     const [one, ...rest] = asked;
-    return one && rest.length === 0 ? { chat: one.chat, messageId: one.state.messageId, topic: one.topic, directory: one.directory } : undefined;
+    return one && rest.length === 0 ? { chat: one.chat, messageId: one.state.messageId, topic: one.topic, directory: one.directory, to: threadTo(one.topic) } : undefined;
   }
 
   /** The asks a chat's live topics hold under one callback key, across every profile sharing the bot. */
@@ -607,7 +613,7 @@ export class TelegramConversation implements Conversation {
   private async acknowledgeAccepted(pressed: Pressed, state: FiledAsk, callbackId: string): Promise<string | undefined> {
     state.callbacks = [...(state.callbacks ?? []), callbackId];
     if (!state.acknowledged) {
-      await this.api.call("sendMessage", { chat_id: pressed.chat, ...this.inThread(pressed.topic), text: `Amy already took ${state.ask.id}: ${state.accepted!.chosen.join(", ")}.` });
+      await this.api.call("sendMessage", { chat_id: pressed.chat, ...pressed.to, text: `Amy already took ${state.ask.id}: ${state.accepted!.chosen.join(", ")}.` });
       state.acknowledged = true;
     }
     this.writeAsk(pressed.directory, pressed.topic, state);
@@ -937,6 +943,15 @@ function parseCallback(data: string): { key: string; index?: number; send: boole
   const match = /^amy:([0-9a-f]{24}):(send|\d+)$/.exec(data);
   if (!match) return undefined;
   return match[2] === "send" ? { key: match[1]!, send: true } : { key: match[1]!, index: Number(match[2]), send: false };
+}
+
+/**
+ * Where a thread is said to: a topic of the owner's chat when it is one, the
+ * chat itself when it is a work thread. The id says which, so a profile reads
+ * a thread its neighbour owns without borrowing its own mode.
+ */
+function threadTo(thread: string): { message_thread_id?: number } {
+  return /^\d+$/.test(thread) ? { message_thread_id: Number(thread) } : {};
 }
 
 /** The chat and topic an owner file's name names: `<chat>-<topic>.json`. */
