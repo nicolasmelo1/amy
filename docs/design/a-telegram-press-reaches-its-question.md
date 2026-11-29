@@ -29,7 +29,7 @@ exit: "the captured callback shape is reproduced in regression tests, the normal
 
 # A Telegram press reaches its question
 
-Telegram may deliver a CallbackQuery with its message absent. The press is read
+Telegram may send a CallbackQuery whose message is absent. The press is read
 from the single live ask its callback data names among the sender's topics,
 across the profiles sharing the bot, and refused when none or several name it.
 
