@@ -1,5 +1,5 @@
 ---
-base: 08630284ce43e13d2e4d9ff49bae3e146e623b8b
+base: 90759cc61c00025725fd47d6666ee174558e0bfa
 sources:
   - { id: S1, kind: code, ref: "plugins/telegram/src/TelegramConversation.ts", symbol: "callbackContext", said: "callback routing currently requires the Telegram message before it resolves topic ownership and the durable ask" }
   - { id: S2, kind: ticket, said: "a live Telegram button press carried callback data but omitted message; the bot acknowledged it as no longer open and recorded no choice" }
