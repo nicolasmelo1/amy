@@ -1,5 +1,6 @@
 export * from "./builders.js";
 export * from "./fakes.js";
+export { printingChild } from "./child.js";
 export * from "./scripted.js";
 export * from "./worker.js";
 export { newTicketRecord, ticketToQa } from "./ticket-to-qa.js";

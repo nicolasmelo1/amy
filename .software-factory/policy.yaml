@@ -206,6 +206,27 @@ gates:
     required_assertions:
       - "claude.a_rejected_limit_waits_for_its_reset"
 
+  # A run that goes in circles is ended at the step that shows it, which no
+  # unit test can claim: the child being read is what has to die, so the
+  # scenario starts one and watches what it printed.
+  circles:
+    activation:
+      - "plugins/claude/src/**"
+      - "plugins/claude/tests/fixtures/**"
+      - "packages/agent-kit/src/**"
+      # The scenario is the proof, and its recordings and report are what it
+      # proved: a change to either is a change to what this gate claims.
+      - ".software-factory/evidence/circles-scenario.sh"
+      - ".software-factory/evidence/circles/**"
+      - ".software-factory/evidence/circles-run.json"
+    evidence: ".software-factory/evidence/circles.json"
+    plan: "docs/design/a-run-that-goes-in-circles-stops.md"
+    required_assertions:
+      # The scenario runs five behaviours and fails on any of them; the note's
+      # declaration is frozen after execution, so only the assertion it names
+      # is required here, and the rest are recorded in the same report.
+      - "claude.a_run_in_circles_is_ended"
+
   # The GitHub adapter owns the forge facts a stacked workflow reads. Its
   # scenario imports built dist and drives a server-shaped command runner.
   plugin-github:

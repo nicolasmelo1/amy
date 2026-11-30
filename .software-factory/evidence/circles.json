@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "gate": "circles",
+  "implementation_sha256": "90e7e095879b9bc2e65d9aca699d2559c8a302f7996be640da8fc93568c9feac",
+  "runs": [
+    {
+      "scenario": "circles",
+      "status": "passed",
+      "actor": "Amy's circles scenario against the built plugin and a stand-in claude",
+      "report": ".software-factory/evidence/circles-run.json",
+      "report_sha256": "9d88d13a851511504b6092582a07a48762b0edae20a46b076163b9cc79fae999",
+      "required_assertions": [
+        "claude.a_run_in_circles_is_ended"
+      ]
+    }
+  ]
+}

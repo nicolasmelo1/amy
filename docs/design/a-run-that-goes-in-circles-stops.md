@@ -44,17 +44,17 @@ touches:
   - .software-factory/evidence/circles.json
   - .software-factory/evidence/circles-scenario.sh
 criteria:
-  - { id: A1, statement: "three steps in a row with the same calls, inputs and results are same_call; the same calls whose result moved, a number included, are not", proof: "deferred:test:packages/agent-kit/tests/circles.test.ts", sources: [S3, S4, S7, S10] }
-  - { id: A2, statement: "the same normalised error three times, four steps whose calls all failed, and five steps that only repeat earlier calls and answers each give their sign", proof: "deferred:test:packages/agent-kit/tests/circles.test.ts", sources: [S3, S4] }
-  - { id: A3, statement: "for any steps where every call or its result is new, neither same_call nor nothing_new is given; same_error and failing stay A2's", proof: "deferred:property:packages/agent-kit/tests/circles.property.test.ts#results_ignored_for_same_call", sources: [S4, S7] }
-  - { id: A4, statement: "for any steps, spacing never makes two results differ, a changed digit always does, and only the last eight steps count", proof: "deferred:property:packages/agent-kit/tests/circles.property.test.ts#digits_normalised_away", sources: [S3, S10] }
-  - { id: A5, statement: "the recorded stream in circles ends the Claude child at the step that gives the sign, and the run is failed naming the sign and the call", proof: "deferred:test:plugins/claude/tests/ClaudeHarness.test.ts", sources: [S1, S2, S5, S8] }
-  - { id: A6, statement: "a stream that gives no sign, no repeat and no run of failures, runs to its result with the same account as with stopInCircles false", proof: "deferred:test:plugins/claude/tests/ClaudeHarness.test.ts", sources: [S9] }
-  - { id: A7, statement: "with stopInCircles on, a runner without managed spawn is refused at mount, naming the setting", proof: "deferred:test:plugins/claude/tests/ClaudeHarness.test.ts", sources: [S6, S9] }
-  - { id: A8, statement: "a rejected rate_limit_event still reads as rate-limited when the run is watched live", proof: "deferred:test:plugins/claude/tests/ClaudeHarness.test.ts", sources: [S5] }
-  - { id: A10, statement: "a step completes when every tool_use of an assistant message has its tool_result by tool_use_id; a subagent's lines never join the main run's steps", proof: "deferred:test:plugins/claude/tests/ClaudeHarness.test.ts", sources: [S5, S11] }
-  - { id: A11, statement: "a run ended before its result is charged once with the usage of every assistant message so far, one per message id, and no cost", proof: "deferred:test:plugins/claude/tests/ClaudeHarness.test.ts", sources: [S12, S13] }
-  - { id: A9, statement: "the built plugin, in another process, ends a stand-in claude replaying the recording at the sign's step, and kills nothing for a clean recording", proof: "assertion:claude.a_run_in_circles_is_ended", sources: [S1, S8] }
+  - { id: A1, statement: "three steps in a row with the same calls, inputs and results are same_call; the same calls whose result moved, a number included, are not", proof: "test:packages/agent-kit/tests/circles.test.ts", sources: [S3, S4, S7, S10], done: true }
+  - { id: A2, statement: "the same normalised error three times, four steps whose calls all failed, and five steps that only repeat earlier calls and answers each give their sign", proof: "test:packages/agent-kit/tests/circles.test.ts", sources: [S3, S4], done: true }
+  - { id: A3, statement: "for any steps where every call or its result is new, neither same_call nor nothing_new is given; same_error and failing stay A2's", proof: "property:packages/agent-kit/tests/circles.property.test.ts#results_ignored_for_same_call", sources: [S4, S7], done: true }
+  - { id: A4, statement: "for any steps, spacing never makes two results differ, a changed digit always does, and only the last eight steps count", proof: "property:packages/agent-kit/tests/circles.property.test.ts#digits_normalised_away", sources: [S3, S10], done: true }
+  - { id: A5, statement: "the recorded stream in circles ends the Claude child at the step that gives the sign, and the run is failed naming the sign and the call", proof: "test:plugins/claude/tests/ClaudeHarness.test.ts", sources: [S1, S2, S5, S8], done: true }
+  - { id: A6, statement: "a stream that gives no sign, no repeat and no run of failures, runs to its result with the same account as with stopInCircles false", proof: "test:plugins/claude/tests/ClaudeHarness.test.ts", sources: [S9], done: true }
+  - { id: A7, statement: "with stopInCircles on, a runner without managed spawn is refused at mount, naming the setting", proof: "test:plugins/claude/tests/ClaudeHarness.test.ts", sources: [S6, S9], done: true }
+  - { id: A8, statement: "a rejected rate_limit_event still reads as rate-limited when the run is watched live", proof: "test:plugins/claude/tests/ClaudeHarness.test.ts", sources: [S5], done: true }
+  - { id: A10, statement: "a step completes when every tool_use of an assistant message has its tool_result by tool_use_id; a subagent's lines never join the main run's steps", proof: "test:plugins/claude/tests/ClaudeHarness.test.ts", sources: [S5, S11], done: true }
+  - { id: A11, statement: "a run ended before its result is charged once with the usage of every assistant message so far, one per message id, and no cost", proof: "test:plugins/claude/tests/ClaudeHarness.test.ts", sources: [S12, S13], done: true }
+  - { id: A9, statement: "the built plugin, in another process, ends a stand-in claude replaying the recording at the sign's step, and kills nothing for a clean recording", proof: "assertion:claude.a_run_in_circles_is_ended", sources: [S1, S8], done: true }
 crosses:
   - { mechanism: agent-replies, answer: works, proof: "deferred:A5, A6, A8" }
   - { mechanism: attempts-and-waits, answer: works, proof: "deferred:A5; an ended run charges its attempt like any failed one" }
@@ -72,9 +72,10 @@ cut:
   - "Codex and Hermes: each can use the detector in its own plan"
 exit: "a Claude run that makes the same failing call with the same answer three times is ended at the third, and its record says failed, naming the call"
 ---
+
 # A run that goes in circles stops
 
-A Claude run can repeat the same failing call until its turn or timeout runs
-out, and amy only notices between runs. Once stream-json is in, the harness
-can watch each step. It ends a run at the step where the repetition shows,
-using thresholds agentes.chat already tuned.
+A Claude run repeating the same failing call used to spend its whole turn, and
+amy only noticed between runs. Reading the stream as it prints, the harness now
+ends the run at the step where the repetition shows, with the thresholds
+agentes.chat tuned. The detector is agent-kit's, so other harnesses can use it.

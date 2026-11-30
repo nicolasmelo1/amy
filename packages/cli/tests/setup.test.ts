@@ -7,6 +7,7 @@ import { labelOf } from "@amykit/workflow-setup";
 import { runSetupWalk, parseSetupFlags, resolveSetupPlugin, CHANNEL_CATALOG } from "../src/setup.js";
 import { loadConfig } from "../src/config.js";
 import { CommandRunner } from "@amykit/core";
+import { printingChild } from "@amykit/test-fixtures";
 
 /** The core a package on disk imports, by file: a temporary root has no workspace to resolve it from. */
 const CORE = new URL("../../core/dist/index.js", import.meta.url).href;
@@ -113,7 +114,10 @@ export const plugin = defineWorkflow({
  * refusal paths are exercised for real.
  */
 function handInstallingRunner(root: string, sources: ReadonlyMap<string, StandIn>): CommandRunner {
-  return {
+  const runner: CommandRunner = {
+    // A host's runner starts children, which is what a watched Claude run is
+    // ended through: this one prints the answer `run` would have given.
+    spawn: (command, args) => printingChild((prompt) => runner.run(command, args, { stdin: prompt })),
     run: async (command: string, args: readonly string[]) => {
       if (!/npm$/.test(command) || args[0] !== "install") {
         return { ok: false, exitCode: 127, stdout: "", stderr: `no stand-in for ${command}` };
@@ -137,7 +141,8 @@ function handInstallingRunner(root: string, sources: ReadonlyMap<string, StandIn
       fs.appendFileSync(path.join(root, "installed.log"), `${installed.join("\n")}\n`);
       return { ok: true, exitCode: 0, stdout: "", stderr: "" };
     },
-  } as unknown as CommandRunner;
+  };
+  return runner;
 }
 
 /** The stand-in channels the property and the tests choose from, by short name. */

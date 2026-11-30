@@ -157,6 +157,7 @@ plugins:
     model: ""
     models: []
     permissionMode: acceptEdits
+    stopInCircles: true
     timeoutMs: 1800000
 ```
 
@@ -165,6 +166,7 @@ plugins:
 | `model` | `string` | no | `""` | passed to the CLI as --model, which is the flag it accepts |
 | `models` | `string[]` | no | `[]` | the model tiers to offer the relay, cheapest first. One agent is contributed per tier, named `claude:<model>`. Empty means a single agent using `model` |
 | `permissionMode` | `string` | no | `acceptEdits` | passed to the CLI as --permission-mode on a run that may write: `acceptEdits`, `auto` or `bypassPermissions`. A read-only run is always `plan` |
+| `stopInCircles` | `boolean` | no | `true` | ends a run at the step where the same call answers the same thing three times, rather than waiting out its turn. A run ended this way reads as failed, naming the call. Set false for a run that waits on something whose answer does not move |
 | `timeoutMs` | `number` | no | `1800000` | how long one agent call may run before it is given up on |
 
 ### `@amykit/plugin-codex`

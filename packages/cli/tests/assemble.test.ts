@@ -7,6 +7,7 @@ import { load } from "../src/loader.js";
 import { DEFAULT_CONFIG } from "../src/config.js";
 import { Profile, recommendedFor } from "../src/profiles.js";
 import { pluginSlices } from "../src/slices.js";
+import { printingChild } from "@amykit/test-fixtures";
 
 /** The workflow these plugins are chosen for, named the way a config names it. */
 const TICKETS: Profile = {
@@ -56,6 +57,9 @@ describe("assembling the built-in set", () => {
           stdout: command === "codex" && args[0] === "--version" ? "codex-cli 0.166.4" : "",
           stderr: "",
         }),
+        // A host's runner starts children, which is what a watched Claude run
+        // is ended through: this one prints the answer `run` would have given.
+        spawn: (command, args) => printingChild((prompt) => host.runner.run(command, args, { stdin: prompt })),
       },
       now: () => new Date("2026-09-03T12:00:00.000Z"),
       paths: { state:  path.join(root, ".amy") },

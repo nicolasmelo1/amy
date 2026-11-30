@@ -179,6 +179,10 @@ More follow from it, each a local rule that fails the build, all from
 - **The core names no product and words nothing a person reads.** Linear,
   GitHub, Slack and Claude are plugins; titles and messages are the workflow's.
 
+A run that repeats a call whose answer does not move is ended where the
+repetition shows, by the harness reading its own stream: [a run that goes in
+circles stops](docs/design/a-run-that-goes-in-circles-stops.md).
+
 When one of these rules fires, its message says why the rule exists. Read it
 before changing the code, and never loosen the rule to get past it: the rule
 files are hash-locked, so loosening one shows up in the diff.

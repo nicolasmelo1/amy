@@ -385,6 +385,11 @@
           "description": ""
         },
         {
+          "title": "A run that goes in circles stops",
+          "path": "/design/a-run-that-goes-in-circles-stops",
+          "description": ""
+        },
+        {
           "title": "A shipped workflow runs as a phase",
           "path": "/design/a-shipped-workflow-runs-as-a-phase",
           "description": ""
@@ -1061,6 +1066,11 @@
           "depth": 3,
           "title": "A step escalates by where its work came back from, with nothing left of the two ceilings it replaced. Rounds are counted per origin, and the round that spends a level's last allowance is the one that climbs: a gate, a review thread, the self-review, the owner and a failing run each spend their own ladder, and the work escalates only when one of them has nothing left below a person. escalation.rungs and every *.findingsAt are required with no default, the annotated config teaches the whole block, and a record saved before rounds were counted per origin reads every origin at zero rather than at an attempts ceiling that no longer exists.",
           "slug": "a-step-escalates-by-where-its-work-came-back-from-with-nothing-left-of-the-two-ceilings-it-replaced-rounds-are-counted-per-origin-and-the-round-that-spends-a-levels-last-allowance-is-the-one-that-climbs-a-gate-a-review-thread-the-self-review-the-owner-and-a-failing-run-each-spend-their-own-ladder-and-the-work-escalates-only-when-one-of-them-has-nothing-left-below-a-person-escalationrungs-and-every-findingsat-are-required-with-no-default-the-annotated-config-teaches-the-whole-block-and-a-record-saved-before-rounds-were-counted-per-origin-reads-every-origin-at-zero-rather-than-at-an-attempts-ceiling-that-no-longer-exists"
+        },
+        {
+          "depth": 3,
+          "title": "**A run that goes in circles stops**",
+          "slug": "a-run-that-goes-in-circles-stops"
         },
         {
           "depth": 3,
@@ -2362,6 +2372,17 @@
       "file": "docs/design/a-run-carries-only-what-amy-hands-it.md",
       "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-run-carries-only-what-amy-hands-it.md",
       "title": "A run carries only what amy hands it",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
+    },
+    {
+      "path": "/design/a-run-that-goes-in-circles-stops",
+      "file": "docs/design/a-run-that-goes-in-circles-stops.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-run-that-goes-in-circles-stops.md",
+      "title": "A run that goes in circles stops",
       "description": "",
       "group": "",
       "order": 999,
@@ -8578,6 +8599,13 @@
             "description": "passed to the CLI as --permission-mode on a run that may write: `acceptEdits`, `auto` or `bypassPermissions`. A read-only run is always `plan`"
           },
           {
+            "name": "stopInCircles",
+            "type": "boolean",
+            "required": false,
+            "default": true,
+            "description": "ends a run at the step where the same call answers the same thing three times, rather than waiting out its turn. A run ended this way reads as failed, naming the call. Set false for a run that waits on something whose answer does not move"
+          },
+          {
             "name": "timeoutMs",
             "type": "number",
             "required": false,
@@ -10808,6 +10836,23 @@
         "scenario": ".software-factory/evidence/bare-install-scenario.sh"
       },
       {
+        "name": "circles",
+        "activation": [
+          "plugins/claude/src/**",
+          "plugins/claude/tests/fixtures/**",
+          "packages/agent-kit/src/**",
+          ".software-factory/evidence/circles-scenario.sh",
+          ".software-factory/evidence/circles/**",
+          ".software-factory/evidence/circles-run.json"
+        ],
+        "evidence": ".software-factory/evidence/circles.json",
+        "plan": "docs/design/a-run-that-goes-in-circles-stops.md",
+        "assertions": [
+          "claude.a_run_in_circles_is_ended"
+        ],
+        "scenario": ".software-factory/evidence/circles-scenario.sh"
+      },
+      {
         "name": "claude-limits",
         "activation": [
           "plugins/claude/src/**",
@@ -11989,6 +12034,22 @@
           }
         ],
         "level": "patch"
+      },
+      {
+        "id": "a-run-that-goes-in-circles-stops",
+        "title": "**A run that goes in circles stops**",
+        "body": "Claude Code's stream is read while it prints, so a run that repeats the same\ncall with the same answer three times is ended at that step instead of spending\nits whole turn. The run reads as failed, naming the sign and the call, and is\ncharged the tokens of the messages it got through. The detector is agent-kit's,\nso another harness can use it. `stopInCircles` turns it off for a run waiting on\nan answer that does not move.",
+        "bumps": [
+          {
+            "package": "@amykit/agent-kit",
+            "level": "minor"
+          },
+          {
+            "package": "@amykit/plugin-claude",
+            "level": "minor"
+          }
+        ],
+        "level": "minor"
       },
       {
         "id": "doctor-checks-claude-when-mounted",
