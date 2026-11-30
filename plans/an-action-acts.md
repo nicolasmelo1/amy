@@ -1,5 +1,5 @@
 ---
-base: 1c47998713a7220b28d0f99ac300fb8e6f1e1e55
+base: 10541d61b8a069820215f728e9c5c14cd72f87f7
 sources:
   - { id: S1, kind: decision, said: "/action means perform something: any change the harness can make, editing code or dropping a database, not only amy commands; today's read-only /action is a bug. Decided 2026-11-12" }
   - { id: S2, kind: code, ref: "packages/core/src/chat/desk.ts", symbol: "readOnlyAnswer", said: "every chat turn, /action included, asks its harness with readOnly true, and promptFor tells it the turn is read-only" }
@@ -28,6 +28,7 @@ touches:
   - packages/cli/tests/supervisor.test.ts
   - examples/workflow-ticket-to-qa/tests/agent-steps.test.ts
   - docs/reference/events.md
+  - docs/concepts/events.md
   - registry/*.json
 criteria:
   - { id: A1, statement: "a turn starting with /action asks its harness with readOnly false, and its prompt says it may change things and must say what it changed", proof: "deferred:test:packages/core/tests/chat/desk.test.ts", sources: [S1, S2, S8] }
