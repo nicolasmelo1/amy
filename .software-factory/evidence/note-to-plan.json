@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "gate": "note-to-plan",
-  "implementation_sha256": "45bd3864e013f1fac0fcb1c7acb5601912ebfeb1ccf5155a3bee9ed8d89501e9",
+  "implementation_sha256": "0273677258d2ed9a5a2d65454dd11527fea1d1df4d70b7ce24bbe1156f259b40",
   "runs": [
     {
       "scenario": "note-to-plan",
       "status": "passed",
       "actor": "Claude (agent), driving the installed executable from a written-down piece of friction to a pull request against stand-in services on macOS, for Nicolas Melo",
       "report": ".software-factory/evidence/note-to-plan-run.json",
-      "report_sha256": "a789aaef00ee9480c64c60f6a3209a7277259e81c97343b65663ae694621ad79",
+      "report_sha256": "a38f20bcbe1c2d8f96ee065019f2c2cc7c2c72db0222ad3401de697aeefafee8",
       "required_assertions": []
     }
   ]

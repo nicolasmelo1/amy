@@ -17,3 +17,5 @@ export { contributeUsage, USAGE_COLLECTION } from "./usage.js";
 export type { UsageAvailable, UsageReader, UsageResult, UsageUnavailable, UsageWindow } from "./usage.js";
 export { harnessConformance } from "./harness-conformance.js";
 export type { Granted, HarnessUnderTest } from "./harness-conformance.js";
+export { CIRCLES, circlesMessage, noteStep } from "./circles.js";
+export type { CircleCall, CirclesSign, CirclesState, CircleStep } from "./circles.js";

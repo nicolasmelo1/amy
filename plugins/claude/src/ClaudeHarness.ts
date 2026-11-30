@@ -4,6 +4,7 @@ import path from "node:path";
 import { AgentRun, AskContext, CommandRunner, Harness, HarnessReply } from "@amykit/core";
 import { costOf, specFor } from "@amykit/model-specs";
 import { ParsedRun, parseRun } from "./envelope.js";
+import { StepFinding, WatchedSteps } from "./steps.js";
 
 export interface ClaudeHarnessConfig {
   /** Passed to the CLI as --model. Omit to use whatever the CLI defaults to. */
@@ -11,6 +12,15 @@ export interface ClaudeHarnessConfig {
   /** What a run that may write passes as --permission-mode; `acceptEdits` unless set. */
   permissionMode?: WritingMode;
   timeoutMs?: number;
+  /**
+   * Whether a run is ended at the step where it stops learning anything.
+   *
+   * On unless set false: a run repeating a call whose answer does not move is
+   * ended, and reads as failed with the sign and the call in its output. It
+   * needs a command runner that can start the CLI as a child, because ending
+   * a run is killing the child being read.
+   */
+  stopInCircles?: boolean;
 }
 
 /**
@@ -49,6 +59,12 @@ export const ISOLATED = [
   "--no-session-persistence",
 ] as const;
 
+/** How long a run may take when the config names nothing, as the runner's own default. */
+const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
+
+/** Starting the CLI as a child, which is what a watched run is ended through. */
+type Spawner = NonNullable<CommandRunner["spawn"]>;
+
 /**
  * Lends one skill to a run: a fresh directory whose `.claude/skills/<name>`
  * links to where the skill is installed, for `--add-dir`.
@@ -78,7 +94,8 @@ export function lend(tmpDir: string, skill: { name: string; path: string }): str
  * guessed: the result line returns the answer, the token counts, the cost the
  * harness itself worked out and an error status to classify on, and the
  * `rate_limit_event` before it says when the plan refused the turn and when
- * the quota resets.
+ * the quota resets. Read while it prints, the same lines also say what each
+ * step did, which is how a run going in circles is ended early.
  */
 export class ClaudeHarness implements Harness {
   readonly name = "claude";
@@ -94,7 +111,42 @@ export class ClaudeHarness implements Harness {
   ) {}
 
   async ask(prompt: string, cwd: string, context: AskContext = {}): Promise<HarnessReply> {
-    const asked = this.config.model ?? "";
+    const lent = context.skill ? lend(this.tmpDir, context.skill) : undefined;
+    const args = this.argsFor(context, lent);
+    const started = Date.now();
+    // Watching is what needs a child: a runner that cannot start one reads the
+    // run after it exits, and the mount is where that combination is refused.
+    const spawn = this.config.stopInCircles === false ? undefined : this.runner.spawn?.bind(this.runner);
+
+    try {
+      if (!spawn) return await this.unwatched(args, prompt, cwd, started);
+
+      const watched = await this.watch(spawn, args, prompt, cwd);
+      const parsed = parseRun(watched.stdout, watched.ok, this.config.model ?? "");
+      const elapsed = Date.now() - started;
+      // A refused turn settles it before anything else is read: another child
+      // started over the same quota is the failure the envelope warns about.
+      if (!watched.finding || parsed.outcome === "rate-limited") {
+        return this.reply(parsed, elapsed, watched.stderr);
+      }
+      return this.circled(parsed, watched.finding, watched.tokens, elapsed, watched.stderr);
+    } finally {
+      if (lent) fs.rmSync(lent, { recursive: true, force: true });
+    }
+  }
+
+  /** Reads the run after it exits, which is all a runner with no child can do. */
+  private async unwatched(args: string[], prompt: string, cwd: string, started: number): Promise<HarnessReply> {
+    const result = await this.runner.run("claude", args, {
+      cwd,
+      stdin: prompt,
+      timeoutMs: this.config.timeoutMs,
+    });
+    return this.reply(parseRun(result.stdout, result.ok, this.config.model ?? ""), Date.now() - started, result.stderr);
+  }
+
+  /** The command line, which is the contract that survives either side changing. */
+  private argsFor(context: AskContext, lent: string | undefined): string[] {
     const args: string[] = [];
     if (this.config.model) {
       args.push("--model", this.config.model);
@@ -103,26 +155,99 @@ export class ClaudeHarness implements Harness {
     // A mode is always passed: with no mode a print-mode run may not write.
     args.push("--permission-mode", context.readOnly ? "plan" : (this.config.permissionMode ?? "acceptEdits"));
     args.push(...ISOLATED);
-
-    const lent = context.skill ? lend(this.tmpDir, context.skill) : undefined;
     if (lent) args.push("--add-dir", lent);
     args.push("--output-format", "stream-json", "--verbose", "-p");
+    return args;
+  }
 
-    const started = Date.now();
-    let result: Awaited<ReturnType<CommandRunner["run"]>>;
-    try {
-      result = await this.runner.run("claude", args, {
-        cwd,
-        stdin: prompt,
-        timeoutMs: this.config.timeoutMs,
+  /**
+   * Runs the CLI as a child, reading each line as it arrives.
+   *
+   * The whole stream is kept, so a run that gives no sign is accounted for
+   * exactly as it would be unread. A step that gives one ends the child where
+   * it stands: what the run has to say is already in the stream.
+   */
+  private watch(spawn: Spawner, args: string[], prompt: string, cwd: string): Promise<Watched> {
+    const child = spawn("claude", args, { cwd });
+    const steps = new WatchedSteps();
+    let stdout = "";
+    let stderr = "";
+    let buffer = "";
+    let finding: StepFinding | undefined;
+
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve({ stdout, ok, stderr, finding, tokens: steps.tokens });
+      };
+      const timer = setTimeout(() => {
+        child.kill();
+        finish(false);
+      }, this.config.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+
+      child.stdout.setEncoding("utf8");
+      child.stdout.on("data", (chunk: string) => {
+        stdout += chunk;
+        buffer += chunk;
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          const found = steps.feed(line);
+          if (!found || finding) continue;
+          finding = found;
+          child.kill();
+        }
       });
-    } finally {
-      if (lent) fs.rmSync(lent, { recursive: true, force: true });
-    }
-    const elapsed = Date.now() - started;
+      child.stderr.setEncoding("utf8");
+      child.stderr.on("data", (chunk: string) => {
+        stderr += chunk;
+      });
+      child.on("error", (error) => {
+        stderr += `\ncould not start claude: ${error.message}`;
+        finish(false);
+      });
+      child.on("close", (code) => {
+        if (buffer.trim()) {
+          const found = steps.feed(buffer);
+          finding ??= found;
+        }
+        finish(code === 0);
+      });
+      child.stdin.on("error", () => {});
+      child.stdin.end(prompt);
+    });
+  }
 
-    const parsed = parseRun(result.stdout, result.ok, asked);
-    return { text: parsed.text, run: this.account(parsed, elapsed, result.stderr) };
+  /** A run ended in circles: failed, naming the sign and the call it repeated. */
+  private circled(
+    parsed: ParsedRun,
+    found: StepFinding,
+    tokens: AgentRun["tokens"],
+    elapsedMs: number,
+    stderr: string,
+  ): HarnessReply {
+    return {
+      text: found.message,
+      run: {
+        outcome: "failed",
+        harness: this.name,
+        model: parsed.model,
+        ...(tokens === undefined ? {} : { tokens }),
+        // Nothing reported a cost for a run that never reached its result, and
+        // working one out from a table while the plan is still unknown would
+        // be inventing a number the budget then spends.
+        costSource: "unknown",
+        durationMs: elapsedMs,
+        output: [found.message, stderr].filter(Boolean).join("\n").trim(),
+      },
+    };
+  }
+
+  private reply(parsed: ParsedRun, elapsedMs: number, stderr: string): HarnessReply {
+    return { text: parsed.text, run: this.account(parsed, elapsedMs, stderr) };
   }
 
   /**
@@ -157,4 +282,13 @@ export class ClaudeHarness implements Harness {
       output: [parsed.text, stderr].filter(Boolean).join("\n").trim(),
     };
   }
+}
+
+/** What a watched run left behind: the stream, how it ended, and what it found. */
+interface Watched {
+  readonly stdout: string;
+  readonly ok: boolean;
+  readonly stderr: string;
+  readonly finding?: StepFinding;
+  readonly tokens?: AgentRun["tokens"];
 }

@@ -24,4 +24,10 @@ export const configSchema = {
     description: "how long one agent call may run before it is given up on",
     default: 30 * 60 * 1000,
   },
+  stopInCircles: {
+    type: "boolean",
+    description:
+      "ends a run at the step where the same call answers the same thing three times, rather than waiting out its turn. A run ended this way reads as failed, naming the call. Set false for a run that waits on something whose answer does not move",
+    default: true,
+  },
 } satisfies ConfigSchema;

@@ -20,6 +20,13 @@ export const plugin = definePlugin<typeof configSchema>({
     const tiers = ctx.config.models;
     // Refused here, at mount, rather than as a run that answers and edits nothing.
     const permissionMode = writingMode(ctx.config.permissionMode);
+    // A watched run is ended by killing the child it is reading, so a runner
+    // that cannot start one would leave a run in circles nothing can stop.
+    if (ctx.config.stopInCircles && !ctx.runner.spawn) {
+      throw new Error(
+        "stopInCircles is on, and this command runner cannot start claude as a child to end a run: set stopInCircles false",
+      );
+    }
 
     // Contributed rather than mounted as the `agent` port: only one plugin
     // can own a port, and three harnesses that each wanted to be *the* agent
@@ -36,6 +43,7 @@ export const plugin = definePlugin<typeof configSchema>({
           model: model || undefined,
           permissionMode,
           timeoutMs: ctx.config.timeoutMs,
+          stopInCircles: ctx.config.stopInCircles,
         }),
     });
     // A usage read is an inspection, not a run: it gets the probe's own short

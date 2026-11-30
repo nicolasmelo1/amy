@@ -28,6 +28,17 @@ npm run docs:changelog     # refresh the cache from GitHub
 
 Around it: a reply is said where `repliesOn` names the ports (and the code host can answer on a review thread, `replyToReviewThread`); a failed run is a round its origin sent back, and one that changed nothing gives its round back; checks failing on a head the agent answered with "nothing to change" are not new work; the owner's word is new work whether the pull request is waiting on the bot, on a reviewer or on them; the second contradicting comment is a new question even after the first was settled; a `Stack base` line wins over `stackBases` and a parent in another repository cuts from base; a review verdict counts only where the review ends; and a record escalated with no resume point comes back to `HUMAN_REVIEW`, since `HUMAN_FIX` is a state this walk no longer draws.
 
+### **A run that goes in circles stops**
+
+`minor` · `@amykit/agent-kit`, `@amykit/plugin-claude`
+
+Claude Code's stream is read while it prints, so a run that repeats the same
+call with the same answer three times is ended at that step instead of spending
+its whole turn. The run reads as failed, naming the sign and the call, and is
+charged the tokens of the messages it got through. The detector is agent-kit's,
+so another harness can use it. `stopInCircles` turns it off for a run waiting on
+an answer that does not move.
+
 ### Check the Claude executable only when the selected profile mounts the Claude plugin.
 
 `patch` · `@amykit/cli`, `@amykit/plugin-claude`

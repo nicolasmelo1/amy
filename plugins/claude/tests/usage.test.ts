@@ -70,7 +70,21 @@ function recordedAnswer(request: Record<string, unknown>): readonly string[] {
   return RECORDED_LINES.filter((line) => line.includes(`"request_id":"${String(request.request_id)}"`));
 }
 
-const host: HostServices = { runner: new ScriptedRunner(), now: () => new Date(), paths: { state: "/state" } };
+const scripted = new ScriptedRunner();
+
+const host: HostServices = {
+  // A host's runner can start a child, which is what a watched Claude run is
+  // ended through; this one has no Claude behind it, which is the whole point
+  // of the reader saying usage is unavailable while another one answers.
+  runner: {
+    run: (command, args, options) => scripted.run(command, args, options),
+    spawn: () => {
+      throw new Error("no Claude on this machine");
+    },
+  },
+  now: () => new Date(),
+  paths: { state: "/state" },
+};
 
 describe("Claude account usage", () => {
   afterEach(() => {
@@ -193,7 +207,7 @@ describe("Claude account usage", () => {
     const readers = [...mounted.mounted.contributions.get(USAGE_COLLECTION)!.values()] as UsageReader[];
 
     expect(await Promise.all(readers.map((reader) => reader.read()))).toEqual([
-      { unavailable: "Claude usage is unavailable: this runner cannot start claude" },
+      { unavailable: "Claude usage is unavailable: could not start claude: no Claude on this machine" },
       { windows: [{ label: "Session", usedPercent: 12 }] },
     ]);
   });

@@ -1,19 +1,39 @@
 import fs from "node:fs";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
+import { EventEmitter } from "node:events";
 import os from "node:os";
 import path from "node:path";
+import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { describe, it, expect } from "vitest";
-import { CommandResult, HostServices, mount } from "@amykit/core";
+import { CommandResult, CommandRunner, HarnessReply, HostServices, mount } from "@amykit/core";
 import { Granted, harnessConformance, nextRung } from "@amykit/agent-kit";
 import { ScriptedRunner } from "@amykit/test-fixtures";
 import { ClaudeHarness, ISOLATED, WRITING_MODES, lend } from "../src/ClaudeHarness.js";
 import { parseRun, parseStream, retryAfterOf } from "../src/envelope.js";
+import { WatchedSteps } from "../src/steps.js";
 import { plugin } from "../src/plugin.js";
 
 const HOST: HostServices = {
-  runner: { run: async () => ({ ok: true, exitCode: 0, stdout: "", stderr: "" }) },
+  runner: {
+    run: async () => ({ ok: true, exitCode: 0, stdout: "", stderr: "" }),
+    // A real host's runner starts children, which is what a watched run is
+    // ended through; nothing here ever starts one.
+    spawn: () => {
+      throw new Error("this host starts no child");
+    },
+  },
   now: () => new Date("2026-11-11T12:00:00.000Z"),
   paths: { state: "/state" },
+};
+
+/**
+ * The same host without a managed spawn, which is a runner that can only read
+ * a run after it exits: what a watched run is refused on at mount.
+ */
+const HOST_NO_CHILD: HostServices = {
+  ...HOST,
+  runner: { run: async () => ({ ok: true, exitCode: 0, stdout: "", stderr: "" }) } satisfies CommandRunner,
 };
 
 /**
@@ -433,5 +453,235 @@ describe("a skill is lent by place", () => {
     const harness = new ClaudeHarness({ run: async () => ({ ok: true, exitCode: 0, stdout: "", stderr: "" }) });
 
     expect(harness.lendsSkill).toBe(true);
+  });
+});
+
+/**
+ * The `claude` CLI as a child, replaying a recording.
+ *
+ * A watched run is ended through the child it is reading, so the stand-in has
+ * to be a real child: it prints the recording one line at a time, and one that
+ * was killed prints nothing more, as the CLI would.
+ */
+class Recording extends EventEmitter {
+  readonly stdout = new PassThrough();
+  readonly stderr = new PassThrough();
+  readonly stdin = new PassThrough();
+  readonly signals: string[] = [];
+  /** How many lines of the recording it printed before it stopped. */
+  played = 0;
+
+  constructor(
+    private readonly lines: readonly string[],
+    private readonly code: number,
+  ) {
+    super();
+    this.stdin.resume();
+  }
+
+  kill(signal: NodeJS.Signals = "SIGTERM"): boolean {
+    this.signals.push(signal);
+    return true;
+  }
+
+  /** Prints the next line, once the harness has had its turn to listen. */
+  play(): void {
+    let index = 0;
+    const next = () => {
+      if (this.signals.length === 0 && index < this.lines.length) {
+        index += 1;
+        this.played = index;
+        this.stdout.write(`${this.lines[index - 1]}\n`);
+        setImmediate(next);
+        return;
+      }
+      this.stdout.end();
+      this.emit("close", this.signals.length === 0 ? this.code : null);
+    };
+    setImmediate(next);
+  }
+}
+
+/** A runner that starts the CLI as a child, which is what watching needs. */
+class SpawningRunner {
+  readonly started: { args: readonly string[]; child: Recording }[] = [];
+
+  constructor(
+    private readonly lines: readonly string[],
+    private readonly code = 0,
+  ) {}
+
+  spawn(_command: string, args: readonly string[]): ChildProcessWithoutNullStreams {
+    const child = new Recording(this.lines, this.code);
+    this.started.push({ args, child });
+    child.play();
+    return child as unknown as ChildProcessWithoutNullStreams;
+  }
+
+  async run(): Promise<CommandResult> {
+    throw new Error("a watched run is read from its child, not waited on");
+  }
+}
+
+/** The lines of a recorded stream, as the CLI printed them. */
+function recorded(name: string): string[] {
+  return fs
+    .readFileSync(path.join(HERE, "fixtures", `stream-${name}.jsonl`), "utf8")
+    .trim()
+    .split("\n");
+}
+
+/** One watch of a recording, through a harness that has a child to end. */
+async function watched(name: string): Promise<{ answer: HarnessReply; runner: SpawningRunner }> {
+  const runner = new SpawningRunner(recorded(name));
+  const answer = await new ClaudeHarness(runner, { model: "sonnet" }).ask(
+    "Ticket PROJ-1239: total is wrong",
+    "/w/northwind/northwind-backend",
+  );
+  return { answer, runner };
+}
+
+describe("a run that goes in circles (A5, A11)", () => {
+  it("is ended at the step that gave the sign, and reads as failed naming it", async () => {
+    const { answer, runner } = await watched("in-circles");
+    const child = runner.started[0]?.child;
+
+    expect(answer.run.outcome).toBe("failed");
+    expect(answer.run.output).toContain("same_call");
+    expect(answer.run.output).toContain("npm test");
+    expect(answer.text).toContain("stopped in circles");
+
+    // The third step gave the sign, so the fourth call and the result line
+    // were never printed: the child being read is the one that was killed.
+    expect(child?.signals).toEqual(["SIGTERM"]);
+    expect(child?.played).toBe(8);
+
+    // Every message read so far is charged once, and a run that never reached
+    // its result reports no cost rather than one worked out from a table.
+    expect(answer.run.tokens).toEqual({ input: 36, output: 163, cacheRead: 24540, cacheWrite: 0 });
+    expect(answer.run.costSource).toBe("unknown");
+    expect(answer.run.costUsd).toBeUndefined();
+  });
+});
+
+describe("a run that gives no sign (A6, A8)", () => {
+  it("accounts a clean stream exactly as an unread one", async () => {
+    const { answer } = await watched("completed");
+    const unread = await new ClaudeHarness(new ScriptedRunner([claudeReturns(stream("completed"))]), {
+      model: "sonnet",
+    }).ask("Ticket PROJ-1239: total is wrong", "/w/northwind/northwind-backend");
+
+    expect(answer).toEqual(unread);
+  });
+
+  it("still reads a refused turn as rate-limited while it is watched", async () => {
+    const { answer, runner } = await watched("rate-limited");
+
+    expect(answer.run.outcome).toBe("rate-limited");
+    expect(answer.run.retryAfterMs).toBeGreaterThan(0);
+    expect(runner.started[0]?.child.signals).toEqual([]);
+  });
+});
+
+describe("a mount that could not end a run (A7)", () => {
+  it("is refused with a runner that cannot start a child, naming the setting", async () => {
+    const outcome = await mount([plugin], { "@amykit/plugin-claude": { stopInCircles: true } }, HOST_NO_CHILD);
+
+    expect(outcome.ok).toBe(false);
+    expect(outcome.ok ? "" : outcome.problems.join("\n")).toContain("stopInCircles");
+  });
+
+  it("mounts with such a runner once the setting is off", async () => {
+    expect((await mount([plugin], { "@amykit/plugin-claude": { stopInCircles: false } }, HOST_NO_CHILD)).ok).toBe(true);
+  });
+});
+
+/** One line of a stream, as the CLI prints it. */
+function line(event: object): string {
+  return JSON.stringify(event);
+}
+
+/** An assistant message that made the same call, with the usage the CLI repeats. */
+function called(id: string, parent: string | null = null): string {
+  return line({
+    type: "assistant",
+    parent_tool_use_id: parent,
+    message: {
+      id: `msg_${id}`,
+      content: [{ type: "tool_use", id: `toolu_${id}`, name: "Bash", input: { command: "npm test" } }],
+      usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+    },
+  });
+}
+
+/** The result of that call, matched to it by id. */
+function answered(id: string, parent: string | null = null): string {
+  return line({
+    type: "user",
+    parent_tool_use_id: parent,
+    message: { role: "user", content: [{ type: "tool_result", tool_use_id: `toolu_${id}`, content: "FAIL" }] },
+  });
+}
+
+/** Everything a run of lines found, in the order the steps completed. */
+function findings(lines: readonly string[]): string[] {
+  const steps = new WatchedSteps();
+  return lines.flatMap((one) => {
+    const found = steps.feed(one);
+    return found === undefined ? [] : [found.message];
+  });
+}
+
+describe("what counts as a step (A10, A11)", () => {
+  it("completes only when every call of the message has its result", () => {
+    const two = (id: string) =>
+      line({
+        type: "assistant",
+        parent_tool_use_id: null,
+        message: {
+          id: `msg_${id}`,
+          content: [
+            { type: "tool_use", id: `toolu_${id}a`, name: "Bash", input: { command: "npm test" } },
+            { type: "tool_use", id: `toolu_${id}b`, name: "Read", input: { file_path: "src/total.ts" } },
+          ],
+          usage: { input_tokens: 10, output_tokens: 5 },
+        },
+      });
+    const half = (id: string) =>
+      line({
+        type: "user",
+        parent_tool_use_id: null,
+        message: { role: "user", content: [{ type: "tool_result", tool_use_id: `toolu_${id}a`, content: "FAIL" }] },
+      });
+    const rest = (id: string) =>
+      line({
+        type: "user",
+        parent_tool_use_id: null,
+        message: { role: "user", content: [{ type: "tool_result", tool_use_id: `toolu_${id}b`, content: "export {}" }] },
+      });
+
+    // Two steps are answered, and a third is asked for but never completed:
+    // a message with one call still waiting is not a step the run took.
+    const incomplete = findings([two("1"), half("1"), rest("1"), two("2"), half("2"), rest("2"), two("3"), half("3")]);
+    expect(incomplete).toEqual([]);
+
+    // Its second result completes it, and the repetition it shows is the sign.
+    expect(findings([two("1"), half("1"), rest("1"), two("2"), half("2"), rest("2"), two("3"), half("3"), rest("3")]).at(-1)).toContain(
+      "same_call",
+    );
+  });
+
+  it("never joins a subagent's calls to the main run's steps", () => {
+    // The same call three times, every line of it a subagent's: nothing the
+    // main run did, so there is nothing to be in circles about.
+    const subagent = ["1", "2", "3"].flatMap((id) => [called(id, "toolu_main"), answered(id, "toolu_main")]);
+    expect(findings(subagent)).toEqual([]);
+  });
+
+  it("charges a message's usage once, however many of its lines carry it", () => {
+    const steps = new WatchedSteps();
+    for (const one of [called("1"), called("1"), answered("1")]) steps.feed(one);
+
+    expect(steps.tokens).toEqual({ input: 10, output: 5, cacheRead: 0, cacheWrite: 0 });
   });
 });

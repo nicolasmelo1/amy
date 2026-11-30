@@ -1,0 +1,26 @@
+{
+  "scenario": "circles",
+  "status": "passed",
+  "goal": "A Claude run that repeats the same failing call is ended at the step that shows it, through the built plugin, while a run that gives no sign is read to its result.",
+  "artifact": {
+    "entry": "the built @amykit/plugin-claude from its dist/index.js, over a stand-in claude replaying plugins/claude/tests/fixtures"
+  },
+  "observed": {
+    "assertions_run": 1,
+    "assertions_failed": 0,
+    "circled": {
+      "outcome": "failed",
+      "lines_printed": 9
+    },
+    "clean": {
+      "outcome": "completed",
+      "killed": false
+    }
+  },
+  "assertions": [
+    {
+      "type": "claude.a_run_in_circles_is_ended",
+      "status": "passed"
+    }
+  ]
+}

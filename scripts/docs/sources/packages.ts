@@ -59,6 +59,8 @@ interface StandInContext {
       command: string,
       args: readonly string[],
     ): Promise<{ ok: boolean; exitCode: number; stdout: string; stderr: string }>;
+    /** Starting a child, which a host's runner can do and this one never does. */
+    spawn: () => never;
   };
   now(): Date;
   log: { append(): void; read(): never[] };
@@ -442,6 +444,11 @@ function contextFor(plugin: IntrospectedPlugin): StandInContext {
             : "",
         stderr: "",
       }),
+      // A host's runner starts children, which is what a watched Claude run
+      // is ended through. Registering one never starts anything.
+      spawn: () => {
+        throw new Error("the docs generator starts no child");
+      },
     },
     now: () => new Date(0),
     log: { append() {}, read: () => [] },

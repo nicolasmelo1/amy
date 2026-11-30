@@ -7,6 +7,7 @@ import { DEFAULT_CONFIG } from "../src/config.js";
 import { load } from "../src/loader.js";
 import { Profile } from "../src/profiles.js";
 import { pluginList, pluginSlices } from "../src/slices.js";
+import { printingChild } from "@amykit/test-fixtures";
 
 /**
  * `amy brief show`, proven the way the command works: through a real mount,
@@ -35,7 +36,12 @@ describe("amy brief show", () => {
     previousKey = process.env.LINEAR_API_KEY;
     process.env.LINEAR_API_KEY = "lin_api_test";
     host = {
-      runner: { run: async () => ({ ok: true, exitCode: 0, stdout: "", stderr: "" }) },
+      runner: {
+        run: async () => ({ ok: true, exitCode: 0, stdout: "", stderr: "" }),
+        // A host's runner starts children, which is what a watched Claude run
+        // is ended through: this one prints the answer `run` would have given.
+        spawn: (command, args) => printingChild((prompt) => host.runner.run(command, args, { stdin: prompt })),
+      },
       now: () => new Date("2026-09-03T12:00:00.000Z"),
       paths: { state:  path.join(root, ".amy") },
     };

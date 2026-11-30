@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   CommandResult,
+  CommandRunner,
   HostServices,
   Mounted,
   RunOptions,
@@ -22,6 +23,7 @@ import { DEFAULT_CONFIG } from "../src/config.js";
 import { load } from "../src/loader.js";
 import { Profile, directoriesFor } from "../src/profiles.js";
 import { pluginList, pluginSlices } from "../src/slices.js";
+import { printingChild } from "@amykit/test-fixtures";
 
 const ROSTER = {
   confirmedOn: "2026-09-04",
@@ -208,7 +210,9 @@ describe("two workflows, one machine", () => {
     previousKey = process.env.LINEAR_API_KEY;
     process.env.LINEAR_API_KEY = "lin_api_test";
     host = {
-      runner: { run: world.run },
+      // A host's runner starts children, which is what a watched Claude run
+      // is ended through: this one prints the answer `world.run` would give.
+      runner: { run: world.run, spawn: (command, args, options) => printingChild((prompt) => world.run(command, args, { ...options, stdin: prompt })) },
       now: () => new Date("2026-09-04T20:00:00.000Z"),
       // One log for both profiles, which is what makes "the same budget" a
       // fact rather than a claim: the ceiling is measured off the log.
@@ -308,7 +312,9 @@ describe("a note reaching a pull request", () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), "amy-note-"));
     world = new World();
     host = {
-      runner: { run: world.run },
+      // A host's runner starts children, which is what a watched Claude run
+      // is ended through: this one prints the answer `world.run` would give.
+      runner: { run: world.run, spawn: (command, args, options) => printingChild((prompt) => world.run(command, args, { ...options, stdin: prompt })) },
       now: () => new Date("2026-09-04T20:00:00.000Z"),
       log: new FileEventLog(path.join(root, ".amy", "log")),
       paths: { state:  path.join(root, ".amy") },
@@ -527,15 +533,19 @@ describe("a tick that gives up", () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), "amy-friction-"));
     previousKey = process.env.LINEAR_API_KEY;
     process.env.LINEAR_API_KEY = "lin_api_test";
+    const runner: CommandRunner = {
+      // A code host that is not answering, which is what a bad day looks
+      // like from inside a tick.
+      run: async (command) =>
+        command === "gh"
+          ? { ok: false, exitCode: 1, stdout: "", stderr: "gh: could not connect" }
+          : OK,
+      // A host's runner starts children, which is what a watched Claude run is
+      // ended through: this one prints the answer `run` would have given.
+      spawn: (command, args) => printingChild((prompt) => runner.run(command, args, { stdin: prompt })),
+    };
     host = {
-      runner: {
-        // A code host that is not answering, which is what a bad day looks
-        // like from inside a tick.
-        run: async (command: string): Promise<CommandResult> =>
-          command === "gh"
-            ? { ok: false, exitCode: 1, stdout: "", stderr: "gh: could not connect" }
-            : OK,
-      },
+      runner,
       now: () => new Date("2026-09-04T20:00:00.000Z"),
       log: new FileEventLog(path.join(root, ".amy", "log")),
       paths: { state:  path.join(root, ".amy") },
@@ -635,7 +645,9 @@ describe("a task said in passing", () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), "amy-btw-"));
     world = new World();
     host = {
-      runner: { run: world.run },
+      // A host's runner starts children, which is what a watched Claude run
+      // is ended through: this one prints the answer `world.run` would give.
+      runner: { run: world.run, spawn: (command, args, options) => printingChild((prompt) => world.run(command, args, { ...options, stdin: prompt })) },
       now: () => new Date("2026-09-05T10:00:00.000Z"),
       log: new FileEventLog(path.join(root, ".amy", "log")),
       paths: { state:  path.join(root, ".amy") },
