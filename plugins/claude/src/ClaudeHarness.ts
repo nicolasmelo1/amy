@@ -135,7 +135,7 @@ export class ClaudeHarness implements Harness {
       // A refused turn settles it before anything else is read: another child
       // started over the same quota is the failure the envelope warns about.
       if (!watched.finding || parsed.outcome === "rate-limited") {
-        return this.reply(parsed, elapsed, watched.stderr);
+        return this.reply(parsed, elapsed, watched.stderr, watched.tokens);
       }
       return this.circled(parsed, watched.finding, watched.tokens, elapsed, watched.stderr);
     } finally {
@@ -189,6 +189,7 @@ export class ClaudeHarness implements Harness {
       let closed = false;
       let asked = false;
       let forced: NodeJS.Timeout | undefined;
+      let last: NodeJS.Timeout | undefined;
       const finish = (ok: boolean) => {
         if (settled) return;
         settled = true;
@@ -204,18 +205,25 @@ export class ClaudeHarness implements Harness {
         forced = setTimeout(() => {
           if (!closed) child.kill("SIGKILL");
         }, KILL_GRACE_MS);
+        // A child that survives even that is not waited on for the run's whole
+        // timeout: the run is accounted for and the process is left to exit.
+        last = setTimeout(() => finish(false), KILL_GRACE_MS * 3);
         forced.unref?.();
+        last.unref?.();
       };
+      // Given up on, the run is not accounted for yet: it is accounted for
+      // when the child is gone, so nothing starts from an answer while the
+      // process it left behind is still running.
       const timer = setTimeout(() => {
         // The runner's own words for a command it had to stop, so a watched
         // run that never answered is accounted for like an unread one.
         stderr += `\nclaude timed out after ${timeoutMs}ms`;
         stop();
-        finish(false);
       }, timeoutMs);
 
       child.stdout.setEncoding("utf8");
       child.stdout.on("data", (chunk: string) => {
+        if (settled) return;
         stdout += chunk;
         buffer += chunk;
         const lines = buffer.split("\n");
@@ -229,6 +237,7 @@ export class ClaudeHarness implements Harness {
       });
       child.stderr.setEncoding("utf8");
       child.stderr.on("data", (chunk: string) => {
+        if (settled) return;
         stderr += chunk;
       });
       child.on("error", (error) => {
@@ -238,6 +247,7 @@ export class ClaudeHarness implements Harness {
       child.on("close", (code) => {
         closed = true;
         if (forced) clearTimeout(forced);
+        if (last) clearTimeout(last);
         if (buffer.trim()) {
           const found = steps.feed(buffer);
           finding ??= found;
@@ -276,8 +286,8 @@ export class ClaudeHarness implements Harness {
     };
   }
 
-  private reply(parsed: ParsedRun, elapsedMs: number, stderr: string): HarnessReply {
-    return { text: parsed.text, run: this.account(parsed, elapsedMs, stderr) };
+  private reply(parsed: ParsedRun, elapsedMs: number, stderr: string, watched?: AgentRun["tokens"]): HarnessReply {
+    return { text: parsed.text, run: this.account(parsed, elapsedMs, stderr, watched) };
   }
 
   /**
@@ -288,10 +298,16 @@ export class ClaudeHarness implements Harness {
    * model the table has never heard of leaves the cost absent rather than
    * inventing a rate to spend against a ceiling.
    */
-  private account(parsed: ParsedRun, elapsedMs: number, stderr: string): AgentRun {
+  private account(parsed: ParsedRun, elapsedMs: number, stderr: string, watched?: AgentRun["tokens"]): AgentRun {
     let costUsd = parsed.costUsd;
     let costSource = parsed.costSource;
+    // A run that never printed its result was still charged what its messages
+    // reported; a result envelope is the account of the whole run, so when it
+    // is there the messages' own usage is not added on top of it.
+    const tokens = parsed.tokens ?? watched;
 
+    // Only a reported cost or a completed run's tokens are worked out against
+    // a table: a run ended before its result has no cost anybody charged.
     if (costUsd === undefined && parsed.tokens) {
       const spec = specFor(parsed.model);
       if (spec) {
@@ -304,7 +320,7 @@ export class ClaudeHarness implements Harness {
       outcome: parsed.outcome,
       harness: this.name,
       model: parsed.model,
-      tokens: parsed.tokens,
+      tokens,
       costUsd,
       costSource,
       durationMs: parsed.durationMs ?? elapsedMs,

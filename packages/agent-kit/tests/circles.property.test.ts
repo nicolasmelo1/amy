@@ -106,6 +106,28 @@ describe("a run whose steps are all new", () => {
   });
 });
 
+describe("a run working through a list", () => {
+  it("is never stuck when every call is new, however alike its answers are", () => {
+    // Nine or more steps, each editing a file no other step touched, every one
+    // of them answering "Success": the answers repeat and the calls do not, so
+    // the run is making progress and no sign may be given.
+    const files = fc.uniqueArray(fc.integer({ min: 0, max: 100_000 }), { minLength: 9, maxLength: 12 });
+
+    fc.assert(
+      fc.property(files, (edited) => {
+        const steps = edited.map((file) => [
+          { tool: "Edit", input: { file_path: `src/${file}.ts`, old: "x", new: "y" }, result: "Success" },
+        ]);
+        const signs = walk(steps);
+
+        expect(signs).not.toContain("same_call");
+        expect(signs).not.toContain("nothing_new");
+      }),
+      { numRuns: 100 },
+    );
+  });
+});
+
 describe("a result as compared", () => {
   it("ignores spacing, hears a changed digit, and forgets what is older than eight steps", () => {
     const text = fc.string({ minLength: 1, maxLength: 20 }).filter((value) => /\d/.test(value) === false);

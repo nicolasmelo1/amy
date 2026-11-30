@@ -22,10 +22,20 @@ interface WaitingStep {
  * Reads a `stream-json` run while it is still printing.
  *
  * A step is one assistant message and the calls it made: it completes when
- * every `tool_use` in it has its `tool_result` by id. A subagent's lines carry
- * a `parent_tool_use_id` and never join the main run's steps, and usage is
- * kept once per message id, because the CLI repeats it on every line of that
- * message.
+ * every `tool_use` of that message has its `tool_result` by id.
+ *
+ * The boundary is the protocol's, not a guess: the CLI prints a message once,
+ * carrying every call it made, and the `tool_result` lines come after it —
+ * one message is one API response, so it cannot be answered and then grow
+ * another call (`docs/design/a-run-that-goes-in-circles-stops.md`, S11; the
+ * recorded boundary is `stream-two-calls.jsonl`, one assistant event with two
+ * calls and one user event with both results). Merging events that share a
+ * message id is kept anyway, because a stream relayed through a proxy can
+ * split and reorder lines, and a split costs nothing to read.
+ *
+ * A subagent's lines carry a `parent_tool_use_id` and never join the main
+ * run's steps, and usage is kept once per message id, because the CLI repeats
+ * it on every line of that message.
  */
 export class WatchedSteps {
   private state: CirclesState | undefined;
@@ -37,6 +47,8 @@ export class WatchedSteps {
   private readonly settled = new Set<string>();
   /** Results read before their call, kept by tool_use_id until it arrives. */
   private readonly early = new Map<string, { text: string; comparable: boolean; failed: boolean }>();
+  /** Every call already answered, so a result printed again is never kept. */
+  private readonly answered = new Set<string>();
 
   /** Feeds one line; a step that completes says what it found, if anything. */
   feed(line: string): StepFinding | undefined {
@@ -111,8 +123,9 @@ export class WatchedSteps {
       return;
     }
 
-    step.calls.set(useId, { ...call, ...answered(early) });
+    step.calls.set(useId, { ...call, ...answerOf(early) });
     step.done.add(useId);
+    this.answered.add(useId);
     this.early.delete(useId);
   }
 
@@ -151,8 +164,9 @@ export class WatchedSteps {
       return undefined;
     }
 
-    step.calls.set(useId, { ...call, ...answered({ ...textOf(block.content), failed: block.is_error === true }) });
+    step.calls.set(useId, { ...call, ...answerOf({ ...textOf(block.content), failed: block.is_error === true }) });
     step.done.add(useId);
+    this.answered.add(useId);
     this.holders.delete(useId);
     return holder;
   }
@@ -177,9 +191,15 @@ export class WatchedSteps {
     return { sign: noted.sign, message: circlesMessage(noted.sign, last) };
   }
 
-  /** Keeps a result until the call it answers is read, bounded so a stray cannot grow. */
+  /**
+   * Keeps a result until the call it answers is read.
+   *
+   * Only a call nobody has answered yet is kept: a result printed again for a
+   * call already settled is the same answer to the same call, and keeping it
+   * would let a long run's repeats crowd out one that genuinely came first.
+   */
   private rememberEarly(useId: string, block: Record<string, unknown>): void {
-    if (this.early.size >= EARLY_LIMIT) return;
+    if (this.answered.has(useId) || this.early.has(useId) || this.early.size >= EARLY_LIMIT) return;
     this.early.set(useId, { ...textOf(block.content), failed: block.is_error === true });
   }
 
@@ -217,7 +237,7 @@ function blocksOf(content: unknown): Record<string, unknown>[] {
 }
 
 /** The fields a result adds to its call: what came back, and whether it can be compared. */
-function answered(result: { text: string; comparable: boolean; failed?: boolean }): Partial<CircleCall> {
+function answerOf(result: { text: string; comparable: boolean; failed?: boolean }): Partial<CircleCall> {
   return {
     result: result.text,
     ...(result.failed === undefined ? {} : { failed: result.failed }),

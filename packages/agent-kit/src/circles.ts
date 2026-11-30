@@ -59,7 +59,9 @@ export function noteStep(
   const kept = before.slice(-(CIRCLES.window - 1));
   const seen = new Set(kept.flatMap((step) => step.outcomes));
   const outcomes = calls.map((call, index) => remembered(call, turn, index));
-  const failed = calls.filter((call) => call.failed === true).map((call, index) => remembered(call, turn, index));
+  // An error is remembered by its message alone: the same error from another
+  // call is still the run failing the same way, which is `same_error`'s point.
+  const failed = calls.filter((call) => call.failed === true).map((call) => print(call.result));
   const step: CircleStep = {
     turn,
     call: identityOf(calls),
@@ -103,9 +105,13 @@ function signOf(steps: readonly CircleStep[]): CirclesSign | null {
   if (tail(CIRCLES.sameCall)?.every((step) => step.call === last.call && same(step.outcomes, last.outcomes))) {
     return "same_call";
   }
-  // The same error three times running: an error the run had, then left, then
-  // met again is not the run going in circles.
-  if (last.error !== undefined && tail(CIRCLES.sameError)?.every((step) => step.error === last.error)) {
+  // The same error three times inside the window, whether or not anything
+  // succeeded between them: a run that meets the same failure again and again
+  // is going nowhere, however it got there.
+  if (
+    last.error !== undefined &&
+    steps.filter((step) => step.error === last.error).length >= CIRCLES.sameError
+  ) {
     return "same_error";
   }
   if (tail(CIRCLES.failing)?.every((step) => step.allFailed)) return "failing";
@@ -140,14 +146,21 @@ function print(text: string): string {
 }
 
 /**
- * What one result is remembered by.
+ * What an outcome is remembered by: the call that asked, and what came back.
+ *
+ * A result alone is not an outcome. Editing one file and then another, both
+ * answering "Success", is a run working through a list; only the same call
+ * answering the same thing is the run going back over what it had. The three
+ * parts are written as one JSON array, so no value can be spelled to look like
+ * a separator.
  *
  * A result nobody can read is remembered by its place instead: it never
  * equals another, so it neither repeats a call nor counts as something the
  * run already had.
  */
 function remembered(call: CircleCall, turn: number, index: number): string {
-  return call.comparable === false ? `\u0002opaque:${turn}:${index}` : print(call.result);
+  if (call.comparable === false) return `\u0002opaque:${turn}:${index}`;
+  return JSON.stringify([call.tool, canonical(call.input ?? null), print(call.result)]);
 }
 
 /** A value written the same way every time, whatever order its keys came in. */

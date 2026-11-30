@@ -41,6 +41,8 @@ const RECORDINGS = {
   completed: `${repo}/plugins/claude/tests/fixtures/stream-completed.jsonl`,
   polling: `${repo}/.software-factory/evidence/circles/stream-polling.jsonl`,
   fragmented: `${repo}/.software-factory/evidence/circles/stream-fragmented.jsonl`,
+  list: `${repo}/.software-factory/evidence/circles/stream-list.jsonl`,
+  "same-error": `${repo}/.software-factory/evidence/circles/stream-same-error.jsonl`,
 };
 
 /**
@@ -176,6 +178,37 @@ check(
         : undefined,
 );
 
+// 5. Six files edited in turn, every one of them answering the same thing:
+// new calls with a repeated answer are progress, and the run is read to its
+// own result.
+const listing = await run("list");
+check(
+  "claude.new_calls_with_repeated_answers_are_progress",
+  listing.run.outcome !== "completed"
+    ? `the run read as ${listing.run.outcome}`
+    : listing.played.includes("killed")
+      ? "a run working through a list was killed"
+      : listing.printed !== 15
+        ? `the stand-in printed ${listing.printed} of its 15 lines`
+        : undefined,
+);
+
+// 6. The same error met three times with a success in between: the run is
+// failing the same way, which is `same_error`, and it is ended there.
+const repeated = await run("same-error");
+check(
+  "claude.the_same_error_between_successes_is_a_loop",
+  repeated.run.outcome !== "failed"
+    ? `the run read as ${repeated.run.outcome}`
+    : !repeated.text.includes("same_error")
+      ? `the failure does not name same_error: ${repeated.text.slice(0, 80)}`
+      : !repeated.played.includes("killed")
+        ? "the run ended itself instead of being ended"
+        : repeated.printed !== 12
+          ? `the stand-in printed ${repeated.printed} lines, past the third error`
+          : undefined,
+);
+
 // 5. A child that ignores SIGTERM is forced, and the run still ends: the
 // grace period, not the twenty-second timeout, is what ends it.
 const stubborn = await run("in-circles", { stubborn: true });
@@ -209,6 +242,8 @@ writeFileSync(
         fragmented: { outcome: fragmented.run.outcome, tokens: fragmented.run.tokens },
         unwatched: { outcome: unwatched.run.outcome, lines_printed: unwatched.printed },
         stubborn: { outcome: stubborn.run.outcome, signals: stubborn.played.filter((line) => !line.startsWith("{")) },
+        list: { outcome: listing.run.outcome, lines_printed: listing.printed },
+        "same-error": { outcome: repeated.run.outcome, lines_printed: repeated.printed },
       },
       assertions,
     },

@@ -583,6 +583,98 @@ describe("a run that gives no sign (A6, A8)", () => {
   });
 });
 
+describe("a refused turn that never reached its result", () => {
+  const refusal = JSON.stringify({
+    type: "rate_limit_event",
+    rate_limit_info: { status: "rejected", resetsAt: 1_893_456_000, rateLimitType: "five_hour" },
+  });
+
+  it("rate_limited_interrupted_run_preserves_reported_tokens", async () => {
+    // The plan refused the turn, the run was ended in circles before any
+    // result envelope: the tokens its messages reported are what it spent, and
+    // that is what it is charged.
+    vi.useFakeTimers();
+    let answer;
+    try {
+      const child = new Stubborn();
+      const pending = watching(child, 600_000);
+      const lines = [...recorded("in-circles").slice(0, 1), refusal, ...recorded("in-circles").slice(2)];
+      await play(child, lines, () => vi.advanceTimersByTimeAsync(0));
+      await vi.advanceTimersByTimeAsync(2_000);
+      answer = await pending;
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(answer.run.outcome).toBe("rate-limited");
+    expect(answer.run.retryAfterMs).toBeGreaterThan(0);
+    expect(answer.run.tokens).toEqual({ input: 36, output: 163, cacheRead: 24540, cacheWrite: 0 });
+    expect(answer.run.costUsd).toBeUndefined();
+    expect(answer.run.costSource).toBe("unknown");
+  });
+
+  it("rate_limited_run_without_result_preserves_retry_after", async () => {
+    // A refusal and one message, and the child exits without a result: the
+    // wait for the reset is still what the run says.
+    vi.useFakeTimers();
+    try {
+      const child = new Stubborn();
+      const pending = watching(child, 600_000);
+      const usage = { input_tokens: 7, output_tokens: 3, cache_read_input_tokens: 100, cache_creation_input_tokens: 0 };
+      await play(
+        child,
+        [refusal, line({ type: "assistant", parent_tool_use_id: null, message: { id: "msg_1", content: [{ type: "text", text: "hi" }], usage } })],
+        () => vi.advanceTimersByTimeAsync(0),
+      );
+      child.end(1);
+      const answer = await pending;
+
+      expect(answer.run.outcome).toBe("rate-limited");
+      expect(answer.run.retryAfterMs).toBeGreaterThan(0);
+      expect(answer.run.tokens).toEqual({ input: 7, output: 3, cacheRead: 100, cacheWrite: 0 });
+      expect(answer.run.costUsd).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reported_result_usage_is_not_double_counted_with_message_usage", async () => {
+    // The result envelope is the account of the whole run. When it is there,
+    // the messages' own usage is not added on top of it.
+    vi.useFakeTimers();
+    try {
+      const child = new Stubborn();
+      const pending = watching(child, 600_000);
+      const usage = { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+      await play(
+        child,
+        [
+          line({ type: "assistant", parent_tool_use_id: null, message: { id: "msg_1", content: [{ type: "text", text: "hi" }], usage } }),
+          line({
+            type: "result",
+            subtype: "success",
+            is_error: false,
+            result: "done",
+            duration_ms: 10,
+            total_cost_usd: 0.5,
+            usage: { input_tokens: 2, output_tokens: 4, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+            modelUsage: {},
+          }),
+        ],
+        () => vi.advanceTimersByTimeAsync(0),
+      );
+      child.end(0);
+      const answer = await pending;
+
+      expect(answer.run.outcome).toBe("completed");
+      expect(answer.run.tokens).toEqual({ input: 2, output: 4, cacheRead: 0, cacheWrite: 0 });
+      expect(answer.run.costUsd).toBe(0.5);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("a mount that could not end a run (A7)", () => {
   it("is refused with a runner that cannot start a child, naming the setting", async () => {
     const outcome = await mount([plugin], { "@amykit/plugin-claude": { stopInCircles: true } }, HOST_NO_CHILD);
@@ -906,6 +998,57 @@ describe("what counts as a step (A10, A11)", () => {
     expect(findings(lines)).toEqual([]);
   });
 
+  it("fragmented_multi_tool_messages_with_changing_results_do_not_trigger_same_call", () => {
+    // Three messages of two calls, each printed as two events, whose first
+    // call answers the same thing every time and whose second moves: one
+    // answer that keeps coming back is not a loop when the other one moves.
+    const lines = ["1", "2", "3"].flatMap((id, index) => [
+      use(`msg_${id}`, `toolu_${id}a`, "Bash", { command: "npm test" }),
+      use(`msg_${id}`, `toolu_${id}b`, "Bash", { command: "curl /progress" }),
+      result(`toolu_${id}b`, `progress: ${(index + 1) * 10}%`),
+      result(`toolu_${id}a`, "FAIL"),
+    ]);
+
+    expect(findings(lines)).toEqual([]);
+  });
+
+  it("duplicate_tool_results_do_not_consume_early_result_capacity", () => {
+    // A long run: sixty-eight calls answered, then every one of their results
+    // printed again. A repeated result for a call already answered is nothing
+    // to keep, and must not crowd out a result that genuinely arrived first.
+    const steps = new WatchedSteps();
+    for (let n = 0; n < 68; n += 1) {
+      steps.feed(use(`msg_long${n}`, `toolu_long${n}`, "Bash", { command: `run ${n}` }));
+      steps.feed(result(`toolu_long${n}`, "fine"));
+    }
+    for (let n = 0; n < 68; n += 1) steps.feed(result(`toolu_long${n}`, "fine"));
+
+    // Now a message whose result arrives before its call, three times over:
+    // the third step is the repetition, and it only completes if the first
+    // two were read at all.
+    const said: string[] = [];
+    for (const id of ["1", "2", "3"]) {
+      steps.feed(result(`toolu_early${id}`, "FAIL"));
+      const found = steps.feed(use(`msg_early${id}`, `toolu_early${id}`, "Bash", { command: "npm test" }));
+      if (found) said.push(found.message);
+    }
+
+    expect(said.at(-1)).toContain("same_call");
+  });
+
+  it("reads a message that made two calls at the boundary the CLI prints", () => {
+    // The recorded boundary: one assistant event carrying both calls, one
+    // user event carrying both results, in the order the plan's source says
+    // the CLI emits them (S11).
+    const boundary = path.join(HERE, "../../../.software-factory/evidence/circles/stream-two-calls.jsonl");
+    const lines = fs.readFileSync(boundary, "utf8").trim().split("\n");
+    const steps = new WatchedSteps();
+    for (const one of lines) steps.feed(one);
+
+    expect(findings(lines)).toEqual([]);
+    expect(steps.tokens).toEqual({ input: 12, output: 44, cacheRead: 8100, cacheWrite: 0 });
+  });
+
   it("never joins a subagent's calls to the main run's steps", () => {
     // The same call three times, every line of it a subagent's: nothing the
     // main run did, so there is nothing to be in circles about.
@@ -974,9 +1117,15 @@ function watching(child: Stubborn, timeoutMs: number) {
   return new ClaudeHarness(starting(child), { model: "sonnet", timeoutMs }).ask("Ticket PROJ-1239", "/w/northwind");
 }
 
-/** Prints a whole recording, letting the harness read each line as it lands. */
+/**
+ * Prints a recording line by line, as a child the harness reads would print it.
+ *
+ * A child that was asked to stop prints nothing more, so neither does this:
+ * what the run is charged is what it printed before it was ended.
+ */
 async function play(child: Stubborn, lines: readonly string[], settle: () => Promise<unknown>): Promise<void> {
   for (const line of lines) {
+    if (child.signals.length > 0) return;
     child.print(line);
     await settle();
   }
@@ -995,10 +1144,10 @@ describe("a watched run given up on (A5)", () => {
       const child = new Stubborn();
       const pending = watching(child, 40);
       await vi.advanceTimersByTimeAsync(40);
+      await vi.advanceTimersByTimeAsync(2_000);
       watched = await pending;
 
       expect(watched.run.output).toContain("claude timed out after 40ms");
-      await vi.advanceTimersByTimeAsync(2_000);
       expect(child.signals).toEqual(["SIGTERM", "SIGKILL"]);
     } finally {
       vi.useRealTimers();
@@ -1020,6 +1169,7 @@ describe("a watched run given up on (A5)", () => {
       const child = new Stubborn();
       const pending = watching(child, 30);
       await vi.advanceTimersByTimeAsync(30);
+      await vi.advanceTimersByTimeAsync(2_000);
       const answer = await pending;
       child.end(0);
       await vi.advanceTimersByTimeAsync(2_000);
@@ -1028,6 +1178,93 @@ describe("a watched run given up on (A5)", () => {
       // on does not settle the run a second time.
       expect(answer.run.output.split("timed out").length - 1).toBe(1);
       expect(answer.run.outcome).toBe("abandoned");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("interrupted_run_does_not_complete_before_child_termination", async () => {
+    // A run given up on is not reported finished while its child is still
+    // alive: the answer is what the next attempt is allowed to start from.
+    vi.useFakeTimers();
+    try {
+      const child = new Stubborn();
+      let settled = false;
+      const pending = watching(child, 40).then((answer) => {
+        settled = true;
+        return answer;
+      });
+
+      await vi.advanceTimersByTimeAsync(40);
+      expect(child.signals).toEqual(["SIGTERM"]);
+      expect(settled).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      const answer = await pending;
+      expect(settled).toBe(true);
+      expect(answer.run.outcome).toBe("abandoned");
+      expect(child.signals).toEqual(["SIGTERM", "SIGKILL"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("timeout_cleanup_does_not_race_with_the_next_attempt", async () => {
+    // The engine starts its next attempt when this one answers, so the answer
+    // waits for the child: two children over one session is what the refusal
+    // in the envelope warns about.
+    vi.useFakeTimers();
+    try {
+      const child = new Stubborn();
+      const pending = watching(child, 40);
+      await vi.advanceTimersByTimeAsync(40);
+      await vi.advanceTimersByTimeAsync(100);
+
+      // Still waiting on the child that was asked to stop.
+      expect(child.signals).toEqual(["SIGTERM"]);
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      await pending;
+      expect(child.signals).toContain("SIGKILL");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("forced_termination_clears_all_timers", async () => {
+    vi.useFakeTimers();
+    try {
+      const child = new Stubborn();
+      const answer = await (async () => {
+        const pending = watching(child, 40);
+        await vi.advanceTimersByTimeAsync(1_100);
+        return pending;
+      })();
+      const signals = [...child.signals];
+
+      await vi.advanceTimersByTimeAsync(600_000);
+
+      expect(child.signals).toEqual(signals);
+      expect(answer.run.output.split("timed out").length - 1).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("late_stream_events_do_not_mutate_a_settled_run", async () => {
+    vi.useFakeTimers();
+    try {
+      const child = new Stubborn();
+      const pending = watching(child, 40);
+      await vi.advanceTimersByTimeAsync(1_100);
+      const answer = await pending;
+      const tokens = answer.run.tokens;
+
+      // Lines that land after the run was accounted for change nothing.
+      child.print(JSON.stringify({ type: "assistant", message: { id: "msg_late", content: [], usage: { input_tokens: 900, output_tokens: 900 } } }));
+      await vi.advanceTimersByTimeAsync(10);
+
+      expect(answer.run.tokens).toEqual(tokens);
     } finally {
       vi.useRealTimers();
     }

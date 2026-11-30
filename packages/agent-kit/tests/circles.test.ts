@@ -148,19 +148,95 @@ describe("a step that repeats itself", () => {
     expect(changed).toEqual([null, null, null]);
   });
 
-  it("expired_errors_do_not_contribute_to_same_error", () => {
-    // The same error twice, then four steps that failed differently, then it
-    // again: four of that error lie in the window, but the run has not been
-    // repeating it — it went elsewhere and came back once.
+  it("same_error_detects_three_occurrences_within_the_window", () => {
+    // Three of the same error with successes between them: the run keeps
+    // failing the same way, which is what the sign is for.
     const signs = walk([
       [bash("npm run a", "Error: cannot find module 'x'", true)],
-      [bash("npm run b", "Error: cannot find module 'x'", true)],
-      [bash("npm run c", "Error: bad option --c", true)],
-      [bash("npm run d", "Error: bad option --d", true)],
-      [bash("npm run e", "Error: bad option --e", true)],
-      [bash("npm run f", "Error: bad option --f", true)],
-      [bash("npm run g", "Error: cannot find module 'x'", true)],
-      [bash("npm run h", "Error: cannot find module 'x'", true)],
+      [bash("npm test", "all good")],
+      [bash("npm run c", "Error: cannot find module 'x'", true)],
+      [bash("npm test", "all good")],
+      [bash("npm run e", "Error: cannot find module 'x'", true)],
+    ]);
+
+    expect(signs.at(-1)).toBe("same_error");
+  });
+
+  it("same_error_does_not_require_consecutive_failures", () => {
+    // The same run read step by step: the third occurrence is the one that
+    // gives the sign, and the successes in between never reset the count.
+    const signs = walk([
+      [bash("npm run a", "Error: cannot find module 'x'", true)],
+      [bash("npm test", "all good")],
+      [bash("npm run c", "Error: cannot find module 'x'", true)],
+      [bash("npm test", "all good")],
+      [bash("npm run e", "Error: cannot find module 'x'", true)],
+    ]);
+
+    expect(signs).toEqual([null, null, null, null, "same_error"]);
+  });
+
+  it("same_error_counts_normalized_errors_across_different_calls", () => {
+    // Three different calls failing with the same message wrapped differently:
+    // one error, three times.
+    const signs = walk([
+      [{ tool: "Bash", input: { command: "npm run build" }, result: "Error:  cannot find module 'x'", failed: true }],
+      [{ tool: "Bash", input: { command: "npx tsc" }, result: "Error: cannot find module 'x'\n", failed: true }],
+      [{ tool: "Bash", input: { command: "npm run lint" }, result: "  Error: cannot find module 'x'", failed: true }],
+    ]);
+
+    expect(signs.at(-1)).toBe("same_error");
+  });
+
+  it("same_error_does_not_count_evicted_occurrences", () => {
+    // The error at the first step has left the window by the ninth, so the
+    // two that remain are not three.
+    const failure = (name: string): CircleCall[] => [bash(`npm run ${name}`, "Error: cannot find module 'x'", true)];
+    const fine = (name: string): CircleCall[] => [bash(`npm run ${name}`, "all good")];
+    const signs = walk([
+      failure("a"),
+      fine("b"),
+      fine("c"),
+      fine("d"),
+      failure("e"),
+      fine("f"),
+      fine("g"),
+      fine("h"),
+      failure("i"),
+      fine("j"),
+    ]);
+
+    expect(signs).not.toContain("same_error");
+  });
+
+  it("same_error_preserves_digits_in_error_messages", () => {
+    // Errors that differ only in a number are different errors: the run is
+    // not failing the same way three times.
+    const signs = walk([
+      [bash("npm run a", "Error: attempt 1 failed", true)],
+      [bash("npm run b", "Error: attempt 2 failed", true)],
+      [bash("npm run c", "Error: attempt 3 failed", true)],
+    ]);
+
+    expect(signs).not.toContain("same_error");
+  });
+
+  it("expired_errors_do_not_contribute_to_same_error", () => {
+    // The same error twice at the start, then eight steps it never appeared
+    // in, then it once more: only one occurrence is left in the window.
+    const failure = (name: string): CircleCall[] => [bash(`npm run ${name}`, "Error: cannot find module 'x'", true)];
+    const fine = (name: string): CircleCall[] => [bash(`npm run ${name}`, "all good")];
+    const signs = walk([
+      failure("a"),
+      failure("b"),
+      fine("c"),
+      fine("d"),
+      fine("e"),
+      fine("f"),
+      fine("g"),
+      fine("h"),
+      fine("i"),
+      failure("j"),
     ]);
 
     expect(signs).not.toContain("same_error");
@@ -201,6 +277,62 @@ describe("a step that repeats itself", () => {
     // repeats any more even though the first steps are gone from the window.
     const after = walk([...Array.from({ length: 8 }, () => same()), [bash("npm run other", "PASS")]]);
     expect(after.at(-1)).toBeNull();
+  });
+
+  it("new_inputs_with_identical_results_never_trigger_nothing_new", () => {
+    // Ten files edited, every one of them answering "Success": the call is
+    // new each time, so the run is working through a list, not going back
+    // over what it already had.
+    const edits = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"].map((file) => [
+      { tool: "Edit", input: { file_path: `src/${file}.ts`, old_string: "x", new_string: "y" }, result: "Success" },
+    ]);
+    const signs = walk(edits);
+
+    expect(signs).toEqual(Array.from({ length: edits.length }, () => null));
+  });
+
+  it("new_tools_with_identical_results_never_trigger_nothing_new", () => {
+    const tools = ["Read", "Grep", "Glob", "Bash", "Edit", "Write"].map((tool) => [
+      { tool, input: { target: "src" }, result: "Success" },
+    ]);
+
+    expect(walk(tools)).toEqual(Array.from({ length: tools.length }, () => null));
+  });
+
+  it("new_call_in_a_multi_tool_step_prevents_staleness", () => {
+    // Every step repeats the first call and adds one that is new: the step is
+    // not the run going back over what it had.
+    const steps = ["a", "b", "c", "d", "e", "f"].map((file) => [
+      { tool: "Read", input: { file_path: "src/total.ts" }, result: "export const total = 1;" },
+      { tool: "Edit", input: { file_path: `src/${file}.ts` }, result: "Success" },
+    ]);
+
+    expect(walk(steps)).toEqual(Array.from({ length: steps.length }, () => null));
+  });
+
+  it("known_calls_with_known_results_still_trigger_nothing_new", () => {
+    // Two known calls taking turns, each answering what it answered before:
+    // the run is going back over what it already had.
+    const first: CircleCall[] = [{ tool: "Read", input: { file_path: "src/total.ts" }, result: "export {}" }];
+    const second: CircleCall[] = [{ tool: "Bash", input: { command: "npm test" }, result: "FAIL" }];
+    const signs = walk([first, second, first, second, first, second, first]);
+
+    expect(signs.at(-1)).toBe("nothing_new");
+  });
+
+  it("semantic_whitespace_differences_in_inputs_prevent_staleness", () => {
+    // Inputs apart by their spacing are different calls, whatever their
+    // answers say.
+    const signs = walk([
+      [bash("echo 'a b'", "Success")],
+      [bash("echo 'a  b'", "Success")],
+      [bash("echo 'a b'", "Success")],
+      [bash("echo 'a   b'", "Success")],
+      [bash("echo 'a b'", "Success")],
+      [bash("echo 'a  b'", "Success")],
+    ]);
+
+    expect(signs).not.toContain("nothing_new");
   });
 
   it("names the sign and the call it repeated", () => {
