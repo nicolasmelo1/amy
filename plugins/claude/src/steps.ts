@@ -28,10 +28,12 @@ interface WaitingStep {
  * carrying every call it made, and the `tool_result` lines come after it —
  * one message is one API response, so it cannot be answered and then grow
  * another call (`docs/design/a-run-that-goes-in-circles-stops.md`, S11; the
- * recorded boundary is `stream-two-calls.jsonl`, one assistant event with two
- * calls and one user event with both results). Merging events that share a
- * message id is kept anyway, because a stream relayed through a proxy can
- * split and reorder lines, and a split costs nothing to read.
+ * recorded boundary is `.software-factory/evidence/circles/stream-two-calls.jsonl`,
+ * one assistant event with two calls and one user event with both results —
+ * synthetic, shaped after the captured stream, and the only ordering the
+ * supported protocol emits: see that directory's `README.md`). Merging events
+ * that share a message id is kept anyway, because a stream relayed through a
+ * proxy can split and reorder lines, and a split costs nothing to read.
  *
  * A subagent's lines carry a `parent_tool_use_id` and never join the main
  * run's steps, and usage is kept once per message id, because the CLI repeats

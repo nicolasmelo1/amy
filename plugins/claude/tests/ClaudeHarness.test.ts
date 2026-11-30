@@ -675,6 +675,71 @@ describe("a refused turn that never reached its result", () => {
   });
 });
 
+describe("a run ended in circles that still reported its result", () => {
+  it("circled_run_without_result_has_unknown_cost", async () => {
+    // The run was killed before it said what it spent: the messages' usage is
+    // what it is charged, and no cost is invented for it.
+    const child = new Stubborn();
+    const pending = watching(child, 600_000);
+    await play(child, recorded("in-circles"), async () => {});
+    const answer = await pending;
+
+    expect(answer.run.outcome).toBe("failed");
+    expect(answer.run.tokens).toEqual({ input: 36, output: 163, cacheRead: 24540, cacheWrite: 0 });
+    expect(answer.run.costUsd).toBeUndefined();
+    expect(answer.run.costSource).toBe("unknown");
+  });
+
+  it("circled_run_with_result_during_shutdown_preserves_reported_cost", async () => {
+    // The child printed its result while it was being stopped: what it
+    // reported is the account, and the loop is still what ended the run.
+    const child = new Stubborn();
+    const pending = watching(child, 600_000);
+    await play(child, recorded("in-circles"), async () => {});
+    child.print(
+      JSON.stringify({
+        type: "result",
+        subtype: "success",
+        is_error: false,
+        result: "done",
+        duration_ms: 900,
+        total_cost_usd: 0.42,
+        usage: { input_tokens: 5, output_tokens: 7, cache_read_input_tokens: 11, cache_creation_input_tokens: 0 },
+        modelUsage: {},
+      }),
+    );
+    child.end(1);
+    const answer = await pending;
+
+    expect(answer.run.outcome).toBe("failed");
+    expect(answer.text).toContain("same_call");
+    expect(answer.run.costUsd).toBe(0.42);
+    expect(answer.run.costSource).not.toBe("unknown");
+  });
+
+  it("circled_run_with_result_does_not_double_count_message_usage", async () => {
+    const child = new Stubborn();
+    const pending = watching(child, 600_000);
+    await play(child, recorded("in-circles"), async () => {});
+    child.print(
+      JSON.stringify({
+        type: "result",
+        subtype: "success",
+        is_error: false,
+        result: "done",
+        duration_ms: 900,
+        total_cost_usd: 0.42,
+        usage: { input_tokens: 5, output_tokens: 7, cache_read_input_tokens: 11, cache_creation_input_tokens: 0 },
+        modelUsage: {},
+      }),
+    );
+    child.end(1);
+    const answer = await pending;
+
+    expect(answer.run.tokens).toEqual({ input: 5, output: 7, cacheRead: 11, cacheWrite: 0 });
+  });
+});
+
 describe("a mount that could not end a run (A7)", () => {
   it("is refused with a runner that cannot start a child, naming the setting", async () => {
     const outcome = await mount([plugin], { "@amykit/plugin-claude": { stopInCircles: true } }, HOST_NO_CHILD);
@@ -1075,6 +1140,28 @@ const recording = (name: "completed" | "in-circles"): string[] => recorded(name)
  */
 
 /** A child that ignores being asked to stop, which is what a wedged CLI looks like. */
+/** A child that ignores every signal and never says it stopped. */
+class Deaf extends EventEmitter {
+  readonly stdout = new PassThrough();
+  readonly stderr = new PassThrough();
+  readonly stdin = new PassThrough();
+  readonly signals: string[] = [];
+
+  constructor() {
+    super();
+    this.stdin.resume();
+  }
+
+  kill(signal: NodeJS.Signals = "SIGTERM"): boolean {
+    this.signals.push(signal);
+    return true;
+  }
+
+  print(line: string): void {
+    this.stdout.write(`${line}\n`);
+  }
+}
+
 class Stubborn extends EventEmitter {
   readonly stdout = new PassThrough();
   readonly stderr = new PassThrough();
@@ -1105,15 +1192,18 @@ class Stubborn extends EventEmitter {
   }
 }
 
+/** What the harness is handed: a child it can read, stop and wait on. */
+type Child = Stubborn | Deaf;
+
 /** A runner that starts this child, and never answers a run any other way. */
-function starting(child: Stubborn): CommandRunner {
+function starting(child: Child): CommandRunner {
   return {
     spawn: () => child as unknown as ChildProcessWithoutNullStreams,
     run: async (): Promise<CommandResult> => ({ ok: true, exitCode: 0, stdout: "", stderr: "" }),
   };
 }
 
-function watching(child: Stubborn, timeoutMs: number) {
+function watching(child: Child, timeoutMs: number) {
   return new ClaudeHarness(starting(child), { model: "sonnet", timeoutMs }).ask("Ticket PROJ-1239", "/w/northwind");
 }
 
@@ -1123,7 +1213,7 @@ function watching(child: Stubborn, timeoutMs: number) {
  * A child that was asked to stop prints nothing more, so neither does this:
  * what the run is charged is what it printed before it was ended.
  */
-async function play(child: Stubborn, lines: readonly string[], settle: () => Promise<unknown>): Promise<void> {
+async function play(child: Child, lines: readonly string[], settle: () => Promise<unknown>): Promise<void> {
   for (const line of lines) {
     if (child.signals.length > 0) return;
     child.print(line);
@@ -1265,6 +1355,64 @@ describe("a watched run given up on (A5)", () => {
       await vi.advanceTimersByTimeAsync(10);
 
       expect(answer.run.tokens).toEqual(tokens);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shutdown_fallback_is_bounded_when_child_never_closes", async () => {
+    // A child that ignores SIGTERM and SIGKILL cannot be waited on forever:
+    // the run is accounted for after a bounded wait, and it says the stop was
+    // never confirmed.
+    vi.useFakeTimers();
+    try {
+      const child = new Deaf();
+      const pending = watching(child, 40);
+      await vi.advanceTimersByTimeAsync(40);
+      expect(child.signals).toEqual(["SIGTERM"]);
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(child.signals).toEqual(["SIGTERM", "SIGKILL"]);
+
+      await vi.advanceTimersByTimeAsync(5_000);
+      const answer = await pending;
+
+      expect(child.signals).toEqual(["SIGTERM", "SIGKILL"]);
+      expect(answer.run.outcome).toBe("abandoned");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shutdown_fallback_reports_unconfirmed_termination", async () => {
+    vi.useFakeTimers();
+    try {
+      const child = new Deaf();
+      const pending = watching(child, 40);
+      await vi.advanceTimersByTimeAsync(6_000);
+      const answer = await pending;
+
+      expect(answer.run.output).toContain("claude timed out after 40ms");
+      expect(answer.run.output).toContain("did not confirm it stopped");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("late_close_after_shutdown_fallback_does_not_change_the_reply", async () => {
+    vi.useFakeTimers();
+    try {
+      const child = new Deaf();
+      const pending = watching(child, 40);
+      await vi.advanceTimersByTimeAsync(6_000);
+      const answer = await pending;
+      const before = JSON.stringify(answer.run);
+
+      child.emit("close", null, "SIGKILL");
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(JSON.stringify(answer.run)).toBe(before);
+      expect(answer.run.tokens).toBeUndefined();
     } finally {
       vi.useRealTimers();
     }

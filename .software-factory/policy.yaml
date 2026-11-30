@@ -214,6 +214,11 @@ gates:
       - "plugins/claude/src/**"
       - "plugins/claude/tests/fixtures/**"
       - "packages/agent-kit/src/**"
+      # The scenario is the proof, and its recordings and report are what it
+      # proved: a change to either is a change to what this gate claims.
+      - ".software-factory/evidence/circles-scenario.sh"
+      - ".software-factory/evidence/circles/**"
+      - ".software-factory/evidence/circles-run.json"
     evidence: ".software-factory/evidence/circles.json"
     plan: "docs/design/a-run-that-goes-in-circles-stops.md"
     required_assertions:

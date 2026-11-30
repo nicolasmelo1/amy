@@ -207,7 +207,13 @@ export class ClaudeHarness implements Harness {
         }, KILL_GRACE_MS);
         // A child that survives even that is not waited on for the run's whole
         // timeout: the run is accounted for and the process is left to exit.
-        last = setTimeout(() => finish(false), KILL_GRACE_MS * 3);
+        last = setTimeout(() => {
+          // Nothing confirmed the child is gone. The run is still accounted
+          // for — waiting forever would hang the workflow — and it says so,
+          // because an unconfirmed stop is a fact about the run.
+          if (!closed) stderr += "\nclaude did not confirm it stopped after SIGKILL";
+          finish(false);
+        }, KILL_GRACE_MS * 3);
         forced.unref?.();
         last.unref?.();
       };
@@ -261,7 +267,15 @@ export class ClaudeHarness implements Harness {
     });
   }
 
-  /** A run ended in circles: failed, naming the sign and the call it repeated. */
+  /**
+   * A run ended in circles: failed, naming the sign and the call it repeated.
+   *
+   * A child stopped for going in circles may still print its result on the way
+   * down, and that envelope is the account of the whole run — what was spent
+   * and what it cost. Without one, the messages' own usage is what the run is
+   * charged and no cost is invented: a table applied to a plan nobody finished
+   * spends a number against the budget that no provider ever asked for.
+   */
   private circled(
     parsed: ParsedRun,
     found: StepFinding,
@@ -269,17 +283,18 @@ export class ClaudeHarness implements Harness {
     elapsedMs: number,
     stderr: string,
   ): HarnessReply {
+    const reported = parsed.tokens ?? tokens;
+
     return {
       text: found.message,
       run: {
         outcome: "failed",
         harness: this.name,
         model: parsed.model,
-        ...(tokens === undefined ? {} : { tokens }),
-        // Nothing reported a cost for a run that never reached its result, and
-        // working one out from a table while the plan is still unknown would
-        // be inventing a number the budget then spends.
-        costSource: "unknown",
+        ...(reported === undefined ? {} : { tokens: reported }),
+        ...(parsed.costUsd === undefined
+          ? { costSource: "unknown" as const }
+          : { costUsd: parsed.costUsd, costSource: parsed.costSource }),
         durationMs: elapsedMs,
         output: [found.message, stderr].filter(Boolean).join("\n").trim(),
       },
