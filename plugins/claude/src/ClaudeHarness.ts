@@ -62,6 +62,14 @@ export const ISOLATED = [
 /** How long a run may take when the config names nothing, as the runner's own default. */
 const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
 
+/**
+ * How long a child that was asked to stop is given before it is forced.
+ *
+ * A CLI that ignores SIGTERM must not keep the run alive: the same grace
+ * period the codex app-server is closed with, for the same reason.
+ */
+const KILL_GRACE_MS = 1_000;
+
 /** Starting the CLI as a child, which is what a watched run is ended through. */
 type Spawner = NonNullable<CommandRunner["spawn"]>;
 
@@ -170,6 +178,7 @@ export class ClaudeHarness implements Harness {
   private watch(spawn: Spawner, args: string[], prompt: string, cwd: string): Promise<Watched> {
     const child = spawn("claude", args, { cwd });
     const steps = new WatchedSteps();
+    const timeoutMs = this.config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     let stdout = "";
     let stderr = "";
     let buffer = "";
@@ -177,16 +186,33 @@ export class ClaudeHarness implements Harness {
 
     return new Promise((resolve) => {
       let settled = false;
+      let closed = false;
+      let asked = false;
+      let forced: NodeJS.Timeout | undefined;
       const finish = (ok: boolean) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
         resolve({ stdout, ok, stderr, finding, tokens: steps.tokens });
       };
-      const timer = setTimeout(() => {
+      // Asking once and forcing once: a child that ignores the ask is killed
+      // after the grace period rather than left to the run's whole timeout.
+      const stop = () => {
+        if (asked) return;
+        asked = true;
         child.kill();
+        forced = setTimeout(() => {
+          if (!closed) child.kill("SIGKILL");
+        }, KILL_GRACE_MS);
+        forced.unref?.();
+      };
+      const timer = setTimeout(() => {
+        // The runner's own words for a command it had to stop, so a watched
+        // run that never answered is accounted for like an unread one.
+        stderr += `\nclaude timed out after ${timeoutMs}ms`;
+        stop();
         finish(false);
-      }, this.config.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+      }, timeoutMs);
 
       child.stdout.setEncoding("utf8");
       child.stdout.on("data", (chunk: string) => {
@@ -198,7 +224,7 @@ export class ClaudeHarness implements Harness {
           const found = steps.feed(line);
           if (!found || finding) continue;
           finding = found;
-          child.kill();
+          stop();
         }
       });
       child.stderr.setEncoding("utf8");
@@ -210,11 +236,15 @@ export class ClaudeHarness implements Harness {
         finish(false);
       });
       child.on("close", (code) => {
+        closed = true;
+        if (forced) clearTimeout(forced);
         if (buffer.trim()) {
           const found = steps.feed(buffer);
           finding ??= found;
         }
-        finish(code === 0);
+        // A run that was asked to stop did not finish whatever it exited
+        // with, and its account says so.
+        finish(asked ? false : code === 0);
       });
       child.stdin.on("error", () => {});
       child.stdin.end(prompt);

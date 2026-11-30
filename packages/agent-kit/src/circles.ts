@@ -15,6 +15,14 @@ export interface CircleCall {
   readonly input?: unknown;
   readonly result: string;
   readonly failed?: boolean;
+  /**
+   * Whether the result can be compared with another at all.
+   *
+   * A harness that reads a payload it has no rule for — a block type it does
+   * not know — says so with false, and two of those are never the same
+   * answer: a run is not ended over something nobody could read.
+   */
+  readonly comparable?: boolean;
 }
 
 /** One step as remembered: what repeats, and how a failure names it. */
@@ -45,12 +53,16 @@ export function noteStep(
   calls: readonly CircleCall[],
 ): Noted {
   const before = state?.steps ?? [];
-  const seen = new Set(before.flatMap((step) => step.outcomes));
-  const outcomes = calls.map((call) => print([call.tool, call.input ?? null, spacing(call.result)]));
-  const failed = calls.filter((call) => call.failed === true).map((call) => spacing(call.result));
+  // Only what will still be remembered once this step is added counts as
+  // something the run already had: an answer that is about to fall out of the
+  // window is one the run is seeing fresh.
+  const kept = before.slice(-(CIRCLES.window - 1));
+  const seen = new Set(kept.flatMap((step) => step.outcomes));
+  const outcomes = calls.map((call, index) => remembered(call, turn, index));
+  const failed = calls.filter((call) => call.failed === true).map((call, index) => remembered(call, turn, index));
   const step: CircleStep = {
     turn,
-    call: print(calls.map((call) => [call.tool, call.input ?? null])),
+    call: identityOf(calls),
     outcomes,
     ...(failed.length === 0 ? {} : { error: print([...failed].sort().join("\n")) }),
     allFailed: calls.length > 0 && failed.length === calls.length,
@@ -91,7 +103,9 @@ function signOf(steps: readonly CircleStep[]): CirclesSign | null {
   if (tail(CIRCLES.sameCall)?.every((step) => step.call === last.call && same(step.outcomes, last.outcomes))) {
     return "same_call";
   }
-  if (last.error !== undefined && steps.filter((step) => step.error === last.error).length >= CIRCLES.sameError) {
+  // The same error three times running: an error the run had, then left, then
+  // met again is not the run going in circles.
+  if (last.error !== undefined && tail(CIRCLES.sameError)?.every((step) => step.error === last.error)) {
     return "same_error";
   }
   if (tail(CIRCLES.failing)?.every((step) => step.allFailed)) return "failing";
@@ -109,13 +123,35 @@ function spacing(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
-/** What a call is remembered by: its tool, its input and what it returned. */
-function print(value: unknown): string {
-  return spacing(canonical(value));
+/**
+ * What a call is remembered by besides its answer: its tool and its input.
+ *
+ * An input is the request, so nothing about it is normalised: two commands
+ * apart by one space are two commands to the shell. Only the order an object
+ * wrote its keys in is levelled, because that is spelling rather than meaning.
+ */
+function identityOf(calls: readonly CircleCall[]): string {
+  return calls.map((call) => `${call.tool}\u0000${canonical(call.input ?? null)}`).join("\u0001");
+}
+
+/** A result as compared: what came back, with spacing levelled. */
+function print(text: string): string {
+  return spacing(text);
+}
+
+/**
+ * What one result is remembered by.
+ *
+ * A result nobody can read is remembered by its place instead: it never
+ * equals another, so it neither repeats a call nor counts as something the
+ * run already had.
+ */
+function remembered(call: CircleCall, turn: number, index: number): string {
+  return call.comparable === false ? `\u0002opaque:${turn}:${index}` : print(call.result);
 }
 
 /** A value written the same way every time, whatever order its keys came in. */
-function canonical(value: unknown): string {
+export function canonical(value: unknown): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
 
@@ -128,6 +164,6 @@ function canonical(value: unknown): string {
 
 /** How the failure names the calls it was repeating. */
 function named(call: CircleCall): string {
-  const input = print(call.input ?? null);
+  const input = canonical(call.input ?? null);
   return `${call.tool}(${input.length > 80 ? `${input.slice(0, 80)}...` : input})`;
 }

@@ -1,25 +1,66 @@
 {
   "scenario": "circles",
   "status": "passed",
-  "goal": "A Claude run that repeats the same failing call is ended at the step that shows it, through the built plugin, while a run that gives no sign is read to its result.",
+  "goal": "A Claude run that repeats the same failing call is ended at the step that shows it, through the built plugin, while a run that gives no sign — or whose answers move — is read to its result.",
   "artifact": {
     "entry": "the built @amykit/plugin-claude from its dist/index.js, over a stand-in claude replaying plugins/claude/tests/fixtures"
   },
   "observed": {
-    "assertions_run": 1,
+    "assertions_run": 5,
     "assertions_failed": 0,
     "circled": {
       "outcome": "failed",
-      "lines_printed": 9
+      "lines_printed": 8,
+      "tokens": {
+        "input": 36,
+        "output": 163,
+        "cacheRead": 24540,
+        "cacheWrite": 0
+      }
     },
-    "clean": {
+    "polling": {
       "outcome": "completed",
-      "killed": false
+      "lines_printed": 11
+    },
+    "fragmented": {
+      "outcome": "failed",
+      "tokens": {
+        "input": 30,
+        "output": 15,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      }
+    },
+    "unwatched": {
+      "outcome": "completed",
+      "lines_printed": 11
+    },
+    "stubborn": {
+      "outcome": "failed",
+      "signals": [
+        "ignored SIGTERM"
+      ]
     }
   },
   "assertions": [
     {
       "type": "claude.a_run_in_circles_is_ended",
+      "status": "passed"
+    },
+    {
+      "type": "claude.a_poll_that_moves_is_read_to_its_result",
+      "status": "passed"
+    },
+    {
+      "type": "claude.a_message_printed_twice_is_one_step",
+      "status": "passed"
+    },
+    {
+      "type": "claude.an_unwatched_run_is_read_to_its_end",
+      "status": "passed"
+    },
+    {
+      "type": "claude.a_child_that_ignores_sigterm_is_forced",
       "status": "passed"
     }
   ]

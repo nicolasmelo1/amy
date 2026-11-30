@@ -5,8 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { describe, it, expect } from "vitest";
-import { CommandResult, CommandRunner, HarnessReply, HostServices, mount } from "@amykit/core";
+import { describe, it, expect, vi } from "vitest";
+import { CommandResult, CommandRunner, HarnessReply, HostServices, NodeCommandRunner, mount } from "@amykit/core";
 import { Granted, harnessConformance, nextRung } from "@amykit/agent-kit";
 import { ScriptedRunner } from "@amykit/test-fixtures";
 import { ClaudeHarness, ISOLATED, WRITING_MODES, lend } from "../src/ClaudeHarness.js";
@@ -623,6 +623,28 @@ function answered(id: string, parent: string | null = null): string {
   });
 }
 
+/** One assistant event carrying a single call, under the message id it belongs to. */
+function use(messageId: string, useId: string, name: string, input: object): string {
+  return line({
+    type: "assistant",
+    parent_tool_use_id: null,
+    message: {
+      id: messageId,
+      content: [{ type: "tool_use", id: useId, name, input }],
+      usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+    },
+  });
+}
+
+/** One user event answering a call by its tool_use_id. */
+function result(useId: string, content: unknown): string {
+  return line({
+    type: "user",
+    parent_tool_use_id: null,
+    message: { role: "user", content: [{ type: "tool_result", tool_use_id: useId, content }] },
+  });
+}
+
 /** Everything a run of lines found, in the order the steps completed. */
 function findings(lines: readonly string[]): string[] {
   const steps = new WatchedSteps();
@@ -631,6 +653,69 @@ function findings(lines: readonly string[]): string[] {
     return found === undefined ? [] : [found.message];
   });
 }
+
+describe("what a run is charged (A11)", () => {
+  /** An assistant message that only thought, with the usage it reports. */
+  function thinking(id: string, usage: object, parent: string | null = null): string {
+    return line({
+      type: "assistant",
+      parent_tool_use_id: parent,
+      message: { id, content: [{ type: "text", text: "thinking" }], usage },
+    });
+  }
+
+  it("charges_assistant_messages_without_tool_calls", () => {
+    // A message that called nothing still cost what it reports: the budget
+    // spends it, so it is charged.
+    const steps = new WatchedSteps();
+    steps.feed(thinking("msg_1", { input_tokens: 3, output_tokens: 1 }));
+
+    expect(steps.tokens).toEqual({ input: 3, output: 1, cacheRead: 0, cacheWrite: 0 });
+  });
+
+  it("charges_reported_subagent_usage_without_polluting_steps", () => {
+    // A subagent's own messages report their own usage. They are not the main
+    // run's steps, but the tokens were spent, so they are charged.
+    const steps = new WatchedSteps();
+    steps.feed(called("1"));
+    steps.feed(answered("1"));
+    steps.feed(thinking("msg_sub", { input_tokens: 100, output_tokens: 50 }, "toolu_1"));
+
+    expect(steps.tokens).toEqual({ input: 110, output: 55, cacheRead: 0, cacheWrite: 0 });
+  });
+
+  it("does_not_double_charge_repeated_or_aggregated_usage", () => {
+    // The CLI repeats a message's usage on each of its lines, and a subagent's
+    // line can carry the main message's id back. One message id is one charge.
+    const steps = new WatchedSteps();
+    const usage = { input_tokens: 10, output_tokens: 5 };
+    steps.feed(called("1"));
+    steps.feed(thinking("msg_1", usage, null));
+    steps.feed(thinking("msg_1", usage, "toolu_1"));
+    steps.feed(called("1"));
+
+    expect(steps.tokens).toEqual({ input: 10, output: 5, cacheRead: 0, cacheWrite: 0 });
+  });
+
+  it("preserves_cache_token_accounting_when_interrupted", () => {
+    // A run ended in circles is charged what its messages reported, cache
+    // reads and writes included, because those are most of what it spent.
+    const steps = new WatchedSteps();
+    const usage = { input_tokens: 2, output_tokens: 7, cache_read_input_tokens: 900, cache_creation_input_tokens: 300 };
+    steps.feed(line({ type: "assistant", parent_tool_use_id: null, message: { id: "msg_1", content: [{ type: "tool_use", id: "toolu_1", name: "Bash", input: {} }], usage } }));
+
+    expect(steps.tokens).toEqual({ input: 2, output: 7, cacheRead: 900, cacheWrite: 300 });
+  });
+
+  it("interrupted_run_does_not_invent_a_monetary_cost", async () => {
+    // Nothing reported a cost for a run that never reached its result, so none
+    // is worked out: a table would spend a number nobody charged.
+    const { answer } = await watched("in-circles");
+
+    expect(answer.run.costUsd).toBeUndefined();
+    expect(answer.run.costSource).toBe("unknown");
+  });
+});
 
 describe("what counts as a step (A10, A11)", () => {
   it("completes only when every call of the message has its result", () => {
@@ -671,6 +756,156 @@ describe("what counts as a step (A10, A11)", () => {
     );
   });
 
+  it("merges_tool_uses_from_events_with_the_same_message_id", () => {
+    // One assistant message, printed as two events under its id: the CLI
+    // emits a message's blocks as they are produced, so a message that made
+    // two calls can arrive twice. Neither call may be dropped.
+    const split = (id: string): string[] => [
+      use(`msg_${id}`, `toolu_${id}a`, "Bash", { command: "npm test" }),
+      use(`msg_${id}`, `toolu_${id}b`, "Read", { file_path: "src/total.ts" }),
+    ];
+    const answeredBoth = (id: string): string[] => [result(`toolu_${id}b`, "export {}"), result(`toolu_${id}a`, "FAIL")];
+    const lines = ["1", "2", "3"].flatMap((id) => [...split(id), ...answeredBoth(id)]);
+
+    const said = findings(lines);
+
+    // Three completed steps, one per message, each naming both of its calls.
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain("same_call");
+    expect(said[0]!.match(/Bash\(/g)).toHaveLength(1);
+    expect(said[0]).toContain("Read(");
+  });
+
+  it("does_not_complete_a_step_while_any_tool_result_is_pending", () => {
+    // The first call of the message is answered, its second is not: the run
+    // has not finished that step, so nothing about it is a repetition yet.
+    const lines = [
+      use("msg_1", "toolu_1a", "Bash", { command: "npm test" }),
+      use("msg_1", "toolu_1b", "Read", { file_path: "src/total.ts" }),
+      result("toolu_1a", "FAIL"),
+    ];
+
+    expect(findings(lines)).toEqual([]);
+    expect(findings([...lines, result("toolu_1b", "export {}")])).toEqual([]);
+  });
+
+  it("matches_tool_results_independently_of_arrival_order", () => {
+    // The results come back in the order the calls did not: two calls of one
+    // message, answered second first, still make one step of both.
+    const lines = ["1", "2", "3"].flatMap((id) => [
+      use(`msg_${id}`, `toolu_${id}a`, "Bash", { command: "npm test" }),
+      use(`msg_${id}`, `toolu_${id}b`, "Read", { file_path: "src/total.ts" }),
+      result(`toolu_${id}b`, "export {}"),
+      result(`toolu_${id}a`, "FAIL"),
+    ]);
+
+    const said = findings(lines);
+
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain("same_call");
+  });
+
+  it("does_not_count_duplicate_assistant_events_as_new_steps", () => {
+    // The CLI repeats a message's line as it fills it in. The same line twice
+    // is the same message, so the run took one step, not two, and the call it
+    // made is named once.
+    const lines = ["1", "2", "3"].flatMap((id) => [
+      use(`msg_${id}`, `toolu_${id}a`, "Bash", { command: "npm test" }),
+      use(`msg_${id}`, `toolu_${id}a`, "Bash", { command: "npm test" }),
+      result(`toolu_${id}a`, "FAIL"),
+      result(`toolu_${id}a`, "FAIL"),
+    ]);
+
+    const said = findings(lines);
+
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain("same_call");
+    expect(said[0]!.match(/Bash\(/g)).toHaveLength(1);
+  });
+
+  it("does_not_count_duplicate_tool_results_as_new_steps", () => {
+    // A repeated result is the same answer to the same call: it completes the
+    // step it belongs to and never settles one twice.
+    const lines = ["1", "2", "3"].flatMap((id) => [
+      use(`msg_${id}`, `toolu_${id}a`, "Bash", { command: "npm test" }),
+      result(`toolu_${id}a`, "FAIL"),
+      result(`toolu_${id}a`, "FAIL"),
+    ]);
+
+    expect(findings(lines)).toHaveLength(1);
+  });
+
+  it("is not a repeat when the message repeated a call but its answer moved", () => {
+    // Three messages whose first call is the same, but whose answers differ:
+    // the run is polling something that moves, which is not a loop.
+    const lines = ["1", "2", "3"].flatMap((id, index) => [
+      use(`msg_${id}`, `toolu_${id}a`, "Bash", { command: "curl /progress" }),
+      result(`toolu_${id}a`, `progress: ${(index + 1) * 10}%`),
+    ]);
+
+    expect(findings(lines)).toEqual([]);
+  });
+
+  it("different_image_results_are_not_identical", () => {
+    // Three identical calls whose screenshots differ: two pictures are two
+    // answers, so the run is looking at something new each time.
+    const image = (data: string): unknown[] => [
+      { type: "image", source: { type: "base64", media_type: "image/png", data } },
+    ];
+    const lines = ["AAAA", "BBBB", "CCCC"].flatMap((data, index) => [
+      use(`msg_${index + 1}`, `toolu_${index + 1}`, "Screenshot", { url: "http://localhost:3000" }),
+      result(`toolu_${index + 1}`, image(data)),
+    ]);
+
+    expect(findings(lines)).toEqual([]);
+  });
+
+  it("different_structured_tool_results_are_not_identical", () => {
+    // A document or a resource block is an answer too, and two of them that
+    // differ are not the same answer written twice.
+    const document = (uri: string): unknown[] => [
+      { type: "resource", resource: { uri, mimeType: "application/json", text: '{"ok":true}' } },
+    ];
+    const lines = ["file:///one", "file:///two", "file:///three"].flatMap((uri, index) => [
+      use(`msg_${index + 1}`, `toolu_${index + 1}`, "Read", { file_path: "config.json" }),
+      result(`toolu_${index + 1}`, document(uri)),
+    ]);
+
+    expect(findings(lines)).toEqual([]);
+  });
+
+  it("mixed_text_and_non_text_results_preserve_progress", () => {
+    const mixed = (data: string): unknown[] => [
+      { type: "text", text: "rendered" },
+      { type: "image", source: { type: "base64", media_type: "image/png", data } },
+    ];
+    const moving = ["AAAA", "BBBB", "CCCC"].flatMap((data, index) => [
+      use(`msg_${index + 1}`, `toolu_${index + 1}`, "Screenshot", { url: "http://localhost:3000" }),
+      result(`toolu_${index + 1}`, mixed(data)),
+    ]);
+    const same = ["AAAA", "AAAA", "AAAA"].flatMap((data, index) => [
+      use(`msg_${index + 1}`, `toolu_${index + 1}`, "Screenshot", { url: "http://localhost:3000" }),
+      result(`toolu_${index + 1}`, mixed(data)),
+    ]);
+
+    // The picture that moved is progress; the one that did not is a repeat.
+    expect(findings(moving)).toEqual([]);
+    expect(findings(same).at(-1)).toContain("same_call");
+  });
+
+  it("unsupported_result_content_does_not_trigger_a_false_positive", () => {
+    // Content this reader has no rule for is compared only by being unknown:
+    // three different payloads are not the same answer, and a run is not
+    // ended over a block nobody can read.
+    const odd = (payload: string): unknown[] => [{ type: "future_block", payload }];
+    const lines = ["one", "two", "three"].flatMap((payload, index) => [
+      use(`msg_${index + 1}`, `toolu_${index + 1}`, "Inspect", { what: "state" }),
+      result(`toolu_${index + 1}`, odd(payload)),
+    ]);
+
+    expect(findings(lines)).toEqual([]);
+  });
+
   it("never joins a subagent's calls to the main run's steps", () => {
     // The same call three times, every line of it a subagent's: nothing the
     // main run did, so there is nothing to be in circles about.
@@ -683,5 +918,203 @@ describe("what counts as a step (A10, A11)", () => {
     for (const one of [called("1"), called("1"), answered("1")]) steps.feed(one);
 
     expect(steps.tokens).toEqual({ input: 10, output: 5, cacheRead: 0, cacheWrite: 0 });
+  });
+});
+
+/** The lines of a recording, as a stream the harness reads. */
+const recording = (name: "completed" | "in-circles"): string[] => recorded(name);
+
+/**
+ * A watched run is a child being read, so how it is stopped is part of what
+ * the run says. The timers are faked and the child is a stub, so the ordering
+ * is exact; the gate's scenario is where a real process is asked to stop and
+ * does not.
+ */
+
+/** A child that ignores being asked to stop, which is what a wedged CLI looks like. */
+class Stubborn extends EventEmitter {
+  readonly stdout = new PassThrough();
+  readonly stderr = new PassThrough();
+  readonly stdin = new PassThrough();
+  /** Every signal it was sent, in order. */
+  readonly signals: string[] = [];
+
+  constructor() {
+    super();
+    this.stdin.resume();
+  }
+
+  kill(signal: NodeJS.Signals = "SIGTERM"): boolean {
+    this.signals.push(signal);
+    if (signal === "SIGKILL") queueMicrotask(() => this.emit("close", null, "SIGKILL"));
+    return true;
+  }
+
+  /** Prints one line of the stream. */
+  print(line: string): void {
+    this.stdout.write(`${line}\n`);
+  }
+
+  /** Ends as a run that finished on its own would. */
+  end(code = 0): void {
+    this.stdout.end();
+    this.emit("close", code);
+  }
+}
+
+/** A runner that starts this child, and never answers a run any other way. */
+function starting(child: Stubborn): CommandRunner {
+  return {
+    spawn: () => child as unknown as ChildProcessWithoutNullStreams,
+    run: async (): Promise<CommandResult> => ({ ok: true, exitCode: 0, stdout: "", stderr: "" }),
+  };
+}
+
+function watching(child: Stubborn, timeoutMs: number) {
+  return new ClaudeHarness(starting(child), { model: "sonnet", timeoutMs }).ask("Ticket PROJ-1239", "/w/northwind");
+}
+
+/** Prints a whole recording, letting the harness read each line as it lands. */
+async function play(child: Stubborn, lines: readonly string[], settle: () => Promise<unknown>): Promise<void> {
+  for (const line of lines) {
+    child.print(line);
+    await settle();
+  }
+}
+
+const immediates = () => new Promise((resolve) => setImmediate(resolve));
+
+describe("a watched run given up on (A5)", () => {
+  it("watched_and_unwatched_timeout_preserve_the_same_diagnostic", async () => {
+    // A CLI that never answers is given up on, and the account says so in the
+    // words the runner uses for any command it had to stop: the watched path
+    // reads the child itself, so it has to say what the runner would have.
+    vi.useFakeTimers();
+    let watched;
+    try {
+      const child = new Stubborn();
+      const pending = watching(child, 40);
+      await vi.advanceTimersByTimeAsync(40);
+      watched = await pending;
+
+      expect(watched.run.output).toContain("claude timed out after 40ms");
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(child.signals).toEqual(["SIGTERM", "SIGKILL"]);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // The runner's own words for the same situation, on a real process.
+    const real = await new NodeCommandRunner().run(process.execPath, ["-e", "setTimeout(() => {}, 5000)"], {
+      timeoutMs: 40,
+    });
+    expect(real.stderr.trim()).toBe(`${process.execPath} timed out after 40ms`);
+    // A run that never answered is abandoned, which is what the unread path
+    // calls it too: nothing it printed says it failed at the task.
+    expect(watched.run.outcome).toBe("abandoned");
+  });
+
+  it("timeout_does_not_resolve_more_than_once", async () => {
+    vi.useFakeTimers();
+    try {
+      const child = new Stubborn();
+      const pending = watching(child, 30);
+      await vi.advanceTimersByTimeAsync(30);
+      const answer = await pending;
+      child.end(0);
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      // One account, one sentence: a child that closes after it was given up
+      // on does not settle the run a second time.
+      expect(answer.run.output.split("timed out").length - 1).toBe(1);
+      expect(answer.run.outcome).toBe("abandoned");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("normal_completion_clears_the_timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      const child = new Stubborn();
+      const pending = watching(child, 5_000);
+      await play(child, recording("completed"), () => vi.advanceTimersByTimeAsync(0));
+      child.end(0);
+
+      const answer = await pending;
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(answer.run.outcome).toBe("completed");
+      expect(child.signals).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("a watched run ended in circles (A5)", () => {
+  it("circle_detection_kills_the_child_only_once_before_timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      const child = new Stubborn();
+      const pending = watching(child, 600_000);
+      await play(child, recording("in-circles"), () => vi.advanceTimersByTimeAsync(0));
+
+      // Asked once while the step is read, then forced once after the grace
+      // period: never a second ask, and never the timeout, which is minutes off.
+      expect(child.signals).toEqual(["SIGTERM"]);
+      await vi.advanceTimersByTimeAsync(2_000);
+      const answer = await pending;
+
+      expect(answer.run.outcome).toBe("failed");
+      expect(answer.text).toContain("same_call");
+      expect(child.signals).toEqual(["SIGTERM", "SIGKILL"]);
+
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(child.signals).toEqual(["SIGTERM", "SIGKILL"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("child_ignoring_sigterm_does_not_remain_running_indefinitely", async () => {
+    vi.useFakeTimers();
+    try {
+      const child = new Stubborn();
+      const pending = watching(child, 600_000);
+      await play(child, recording("in-circles"), () => vi.advanceTimersByTimeAsync(0));
+
+      // The grace period ends it, not the ten-minute timeout.
+      await vi.advanceTimersByTimeAsync(1_000);
+      const answer = await pending;
+
+      expect(answer.run.outcome).toBe("failed");
+      expect(child.signals).toContain("SIGKILL");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("rate_limit_classification_survives_circle_detection", async () => {
+    // The refusal is reported before the steps the run repeats, and a refused
+    // turn is not a loop: the run waits for its reset instead of being called
+    // stuck, and its child is left alone.
+    const refusal = JSON.stringify({
+      type: "rate_limit_event",
+      rate_limit_info: { status: "rejected", resetsAt: 1_893_456_000, rateLimitType: "five_hour" },
+    });
+    const lines = recording("in-circles");
+    const child = new Stubborn();
+    const pending = watching(child, 600_000);
+
+    await play(child, [lines[0]!, refusal, ...lines.slice(2)], immediates);
+    child.end(0);
+    const answer = await pending;
+
+    expect(answer.run.outcome).toBe("rate-limited");
+    expect(answer.run.retryAfterMs).toBeGreaterThan(0);
+    // Stopped once, and no more: the refusal is the last thing the run had to
+    // say, so nothing is asked of the child after it.
+    expect(child.signals).toEqual(["SIGTERM"]);
   });
 });

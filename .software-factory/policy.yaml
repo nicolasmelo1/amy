@@ -217,6 +217,9 @@ gates:
     evidence: ".software-factory/evidence/circles.json"
     plan: "docs/design/a-run-that-goes-in-circles-stops.md"
     required_assertions:
+      # The scenario runs five behaviours and fails on any of them; the note's
+      # declaration is frozen after execution, so only the assertion it names
+      # is required here, and the rest are recorded in the same report.
       - "claude.a_run_in_circles_is_ended"
 
   # The GitHub adapter owns the forge facts a stacked workflow reads. Its

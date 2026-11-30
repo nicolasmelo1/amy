@@ -1,4 +1,5 @@
-import { CircleCall, CirclesSign, CirclesState, circlesMessage, noteStep } from "@amykit/agent-kit";
+import { createHash } from "node:crypto";
+import { CircleCall, CirclesSign, CirclesState, canonical, circlesMessage, noteStep } from "@amykit/agent-kit";
 import type { TokenUsage } from "@amykit/core";
 import { ClaudeEnvelope, tokensOf } from "./envelope.js";
 
@@ -7,6 +8,9 @@ export interface StepFinding {
   readonly sign: CirclesSign;
   readonly message: string;
 }
+
+/** How many results read before their call are kept, so a stray line cannot grow the read. */
+const EARLY_LIMIT = 64;
 
 interface WaitingStep {
   readonly ids: string[];
@@ -29,11 +33,22 @@ export class WatchedSteps {
   private readonly waiting = new Map<string, WaitingStep>();
   private readonly holders = new Map<string, string>();
   private readonly charged = new Map<string, TokenUsage>();
+  /** Messages already counted as steps: a line repeated after that is the same step. */
+  private readonly settled = new Set<string>();
+  /** Results read before their call, kept by tool_use_id until it arrives. */
+  private readonly early = new Map<string, { text: string; comparable: boolean; failed: boolean }>();
 
   /** Feeds one line; a step that completes says what it found, if anything. */
   feed(line: string): StepFinding | undefined {
     const event = eventOf(line);
     if (!event) return undefined;
+    // Every assistant message is charged, whoever it belongs to: a subagent's
+    // tokens were spent by this run, and the main message's usage is never
+    // the whole of what it cost. One message id is one charge, so a line that
+    // repeats another's usage — which the CLI does — adds nothing.
+    const message = recordOf(event.message);
+    const id = typeof message?.id === "string" ? message.id : undefined;
+    if (event.type === "assistant" && id !== undefined) this.charge(id, message?.usage);
     // A subagent's lines say which call spawned them: they are its work, not
     // this run's, and mixing them would make one step of two runs.
     if (event.parent_tool_use_id !== undefined && event.parent_tool_use_id !== null) return undefined;
@@ -66,23 +81,39 @@ export class WatchedSteps {
     const id = typeof message?.id === "string" ? message.id : undefined;
     if (!id) return undefined;
 
-    this.charge(id, message?.usage);
     const uses = blocksOf(message?.content).filter((block) => block.type === "tool_use");
     if (uses.length === 0) return undefined;
+    // A message already counted is not a second step: the CLI prints its
+    // blocks as it fills the message in, so its id is the step's identity.
+    if (this.settled.has(id)) return undefined;
 
-    const step: WaitingStep = { ids: [], calls: new Map(), done: new Set() };
-    for (const use of uses) {
-      const useId = typeof use.id === "string" ? use.id : undefined;
-      if (!useId) continue;
-      step.ids.push(useId);
-      step.calls.set(useId, { tool: String(use.name ?? "tool"), input: use.input, result: "" });
-      this.holders.set(useId, id);
-    }
+    // The same message may arrive more than once, each event carrying the
+    // blocks produced so far: they join the step already waiting, and a call
+    // whose id is known is never added twice.
+    const step: WaitingStep = this.waiting.get(id) ?? { ids: [], calls: new Map(), done: new Set() };
+    for (const use of uses) this.add(step, id, use);
     this.waiting.set(id, step);
 
-    // A result that arrived before its call, which is not how the CLI prints
-    // but is how a stream read from two places can arrive.
     return this.settle(id);
+  }
+
+  /** Adds one call to a waiting step, answered already if its result came first. */
+  private add(step: WaitingStep, id: string, use: Record<string, unknown>): void {
+    const useId = typeof use.id === "string" ? use.id : undefined;
+    if (!useId || step.calls.has(useId)) return;
+
+    const call: CircleCall = { tool: String(use.name ?? "tool"), input: use.input, result: "" };
+    const early = this.early.get(useId);
+    step.ids.push(useId);
+    if (early === undefined) {
+      step.calls.set(useId, call);
+      this.holders.set(useId, id);
+      return;
+    }
+
+    step.calls.set(useId, { ...call, ...answered(early) });
+    step.done.add(useId);
+    this.early.delete(useId);
   }
 
   /** Attaches the results a user line carries, and settles what they complete. */
@@ -92,15 +123,9 @@ export class WatchedSteps {
 
     for (const block of blocks) {
       const useId = typeof block.tool_use_id === "string" ? block.tool_use_id : undefined;
-      const holder = useId === undefined ? undefined : this.holders.get(useId);
-      const step = holder === undefined ? undefined : this.waiting.get(holder);
-      const call = useId === undefined ? undefined : step?.calls.get(useId);
-      if (!useId || !holder || !step || !call) continue;
-
-      step.calls.set(useId, { ...call, result: textOf(block.content), failed: block.is_error === true });
-      step.done.add(useId);
-      this.holders.delete(useId);
-      settle.add(holder);
+      if (!useId) continue;
+      const holder = this.attach(useId, block);
+      if (holder !== undefined) settle.add(holder);
     }
 
     for (const holder of settle) {
@@ -111,11 +136,33 @@ export class WatchedSteps {
     return undefined;
   }
 
+  /**
+   * Attaches one result to the call it answers, and names the step it settles.
+   *
+   * A result that arrived before its call — not how the CLI prints, but how a
+   * stream read from two places can arrive — is kept until the call is read.
+   */
+  private attach(useId: string, block: Record<string, unknown>): string | undefined {
+    const holder = this.holders.get(useId);
+    const step = holder === undefined ? undefined : this.waiting.get(holder);
+    const call = step?.calls.get(useId);
+    if (holder === undefined || step === undefined || call === undefined) {
+      this.rememberEarly(useId, block);
+      return undefined;
+    }
+
+    step.calls.set(useId, { ...call, ...answered({ ...textOf(block.content), failed: block.is_error === true }) });
+    step.done.add(useId);
+    this.holders.delete(useId);
+    return holder;
+  }
+
   /** Notes a step whose calls all have their results, and says what repeats. */
   private settle(holder: string): StepFinding | undefined {
     const step = this.waiting.get(holder);
     if (!step || step.done.size < step.ids.length || step.ids.length === 0) return undefined;
     this.waiting.delete(holder);
+    this.settled.add(holder);
 
     const calls = step.ids.flatMap((useId) => {
       const call = step.calls.get(useId);
@@ -128,6 +175,12 @@ export class WatchedSteps {
     if (!noted.sign || !last) return undefined;
 
     return { sign: noted.sign, message: circlesMessage(noted.sign, last) };
+  }
+
+  /** Keeps a result until the call it answers is read, bounded so a stray cannot grow. */
+  private rememberEarly(useId: string, block: Record<string, unknown>): void {
+    if (this.early.size >= EARLY_LIMIT) return;
+    this.early.set(useId, { ...textOf(block.content), failed: block.is_error === true });
   }
 
   /** Keeps one message's usage, once: the CLI repeats it on every line. */
@@ -163,11 +216,56 @@ function blocksOf(content: unknown): Record<string, unknown>[] {
   });
 }
 
-/** What a tool_result carried, as text: a string, or the text blocks it holds. */
-function textOf(content: unknown): string {
-  if (typeof content === "string") return content;
-  return blocksOf(content)
-    .filter((block) => block.type === "text" && typeof block.text === "string")
-    .map((block) => String(block.text))
-    .join("\n");
+/** The fields a result adds to its call: what came back, and whether it can be compared. */
+function answered(result: { text: string; comparable: boolean; failed?: boolean }): Partial<CircleCall> {
+  return {
+    result: result.text,
+    ...(result.failed === undefined ? {} : { failed: result.failed }),
+    ...(result.comparable ? {} : { comparable: false }),
+  };
 }
+
+/** What a tool_result is remembered by, and whether it can be compared at all. */
+interface ResultIdentity {
+  readonly text: string;
+  readonly comparable: boolean;
+}
+
+/**
+ * What a tool_result carried: a string, or the blocks it holds.
+ *
+ * A picture or a document is an answer like any other, so it is remembered by
+ * a fingerprint of its payload rather than dropped: two screenshots that
+ * differ are two answers. A block this reader has no rule for is not
+ * comparable, and the detector is told so rather than handed an empty string
+ * that would read as the same answer twice.
+ */
+function textOf(content: unknown): ResultIdentity {
+  if (typeof content === "string") return { text: content, comparable: true };
+
+  const blocks = blocksOf(content);
+  if (blocks.length === 0) {
+    const text = JSON.stringify(content ?? null);
+    return { text: text === undefined ? "null" : text, comparable: false };
+  }
+
+  const parts = blocks.map(blockIdentity);
+  return { text: parts.map((part) => part.text).join("\n"), comparable: parts.every((part) => part.comparable) };
+}
+
+/** One block of a result, remembered by what it holds. */
+function blockIdentity(block: Record<string, unknown>): ResultIdentity {
+  const type = typeof block.type === "string" ? block.type : "unknown";
+  if (type === "text" && typeof block.text === "string") return { text: block.text, comparable: true };
+  if (type === "image" || type === "document" || type === "resource") {
+    return { text: `${type}:${fingerprint(block)}`, comparable: true };
+  }
+
+  return { text: `${type}:${fingerprint(block)}`, comparable: false };
+}
+
+/** A payload written short and the same way every time, so it can be compared. */
+function fingerprint(value: unknown): string {
+  return createHash("sha256").update(canonical(value)).digest("hex").slice(0, 32);
+}
+
