@@ -77,5 +77,5 @@ exit: "a Claude run that makes the same failing call with the same answer three 
 
 A Claude run repeating the same failing call used to spend its whole turn, and
 amy only noticed between runs. Reading the stream as it prints, the harness now
-ends the run at the step where the repetition shows, using the thresholds
+ends the run at the step where the repetition shows, with the thresholds
 agentes.chat tuned. The detector is agent-kit's, so other harnesses can use it.
