@@ -1,5 +1,5 @@
 ---
-base: e22788fce28d60e0f7238481071a6f52584515b5
+base: 1c47998713a7220b28d0f99ac300fb8e6f1e1e55
 sources:
   - { id: S1, kind: decision, said: "/action means perform something: any change the harness can make, editing code or dropping a database, not only amy commands; today's read-only /action is a bug. Decided 2026-11-12" }
   - { id: S2, kind: code, ref: "packages/core/src/chat/desk.ts", symbol: "readOnlyAnswer", said: "every chat turn, /action included, asks its harness with readOnly true, and promptFor tells it the turn is read-only" }
@@ -24,6 +24,11 @@ touches:
   - .software-factory/policy.yaml
   - .software-factory/evidence/amy-answers-in-the-chat-scenario.sh
   - .software-factory/evidence/amy-answers-in-the-chat/drive.ts
+  - packages/core/src/ports/EventLog.ts
+  - packages/cli/tests/supervisor.test.ts
+  - examples/workflow-ticket-to-qa/tests/agent-steps.test.ts
+  - docs/reference/events.md
+  - registry/*.json
 criteria:
   - { id: A1, statement: "a turn starting with /action asks its harness with readOnly false, and its prompt says it may change things and must say what it changed", proof: "deferred:test:packages/core/tests/chat/desk.test.ts", sources: [S1, S2, S8] }
   - { id: A2, statement: "for any message that does not start with /action, quoted ones included, the harness is asked read-only", proof: "deferred:property:packages/core/tests/chat/action.property.test.ts#a_plan_turn_writes", sources: [S2, S12] }
@@ -31,10 +36,11 @@ criteria:
   - { id: A4, statement: "every action turn writes one chat.action event with its harness, place and outcome, and the files changed when the place is a repository", proof: "deferred:test:packages/core/tests/chat/desk.test.ts", sources: [S10] }
   - { id: A5, statement: "for any action turn, exactly one chat.action event is written, whether the harness completed, failed or was refused", proof: "deferred:property:packages/core/tests/chat/action.property.test.ts#an_action_left_unrecorded", sources: [S10] }
   - { id: A6, statement: "an action whose answer names amy commands runs them from the list after the harness's changes; a command off the list is refused and nothing more runs", proof: "deferred:test:packages/cli/tests/chat-action.test.ts", sources: [S3, S11] }
-  - { id: A7, statement: "a Claude action turn runs under the configured permissionMode, never plan, and an ask under plan", proof: "deferred:test:packages/core/tests/chat/desk.test.ts", sources: [S6, S7, S8] }
-  - { id: A8, statement: "on the fakes, a plan turn asking to edit a file leaves it unchanged; the same text under /action changes it, logs chat.action, and the next plan turn reads the change", proof: "assertion:chat.an_action_acts", sources: [S1, S4, S8, S10] }
+  - { id: A7, statement: "a Claude action turn runs under the configured permissionMode, never plan, and an ask under plan", proof: "deferred:test:plugins/claude/tests/ClaudeHarness.test.ts", sources: [S6, S7, S8] }
+  - { id: A8, statement: "on the fakes, a plan turn asking to edit a file leaves it unchanged; the same text under /action changes it, logs chat.action, and the next plan turn reads the change", proof: "assertion:chat.only_an_action_acts", sources: [S1, S4, S8, S10] }
 crosses:
   - { mechanism: events-and-notifications, answer: works, proof: "deferred:A4, A5" }
+  - { mechanism: tracker-and-host-writes, answer: n/a, why: "the event port gains the name of a kind and the desk appends it; no tracker or code-host write changes" }
   - { mechanism: agent-replies, answer: n/a, why: "the reply is read as today; only readOnly and the prompt change, and a failed run is refused as before" }
 guarantee:
   - { holds: "only a message starting with /action ever asks a harness to write", not_against: "a harness whose read-only sandbox is broken" }
