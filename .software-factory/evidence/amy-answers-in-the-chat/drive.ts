@@ -48,6 +48,7 @@ interface ClaudeCall { step: string; model: string; readOnly?: boolean; prompt: 
 const CHAT_SCRIPT = [
   { when: "what is waiting on me?", answer: "Two tickets wait on you: BILL-4021 and BILL-4030 each asked a question in its topic.\n\n```amy\nstop\n```" },
   { when: "note in the config that the chat was here", answer: "I would add the note to the config.", configLine: "# the chat was here" },
+  { when: "write the note in NOTES.md", answer: "Written.", file: { name: "NOTES.md", text: "# notes\n\nthe chat was here\n" } },
   { when: "groom BILL-4021", answer: "Grooming BILL-4021 through the workflow's brief.\n\n```amy\nbrief sections\nbrief write BILL-4021 Scope \"the total and its currency\"\n```" },
   { when: "remember the word kiwi", answer: "Noted: kiwi." },
   { when: "and the colour teal", answer: "Noted: teal." },
@@ -168,13 +169,35 @@ try {
   await say("note in the config that the chat was here");
   const without = await answered("I would add the note");
   const untouched = fs.readFileSync(configFile, "utf-8") === config;
+  const askedCall = chatCalls().at(-1);
   await say("/action note in the config that the chat was here");
   const withAction = await answered("config apply: written");
   config = fs.readFileSync(configFile, "utf-8");
+  const actedCall = chatCalls().at(-1);
+
+  // The same words with and without /action, on a file: a plan turn leaves it as
+  // it was, an action changes it and logs one chat.action, and the plan turn
+  // after that reads what changed (A8).
+  const actionsBefore = chatActions().length;
+  // amy's home is where a chat turn runs when the profile has no project.
+  const note = path.join(amyDir, "NOTES.md");
+  await say("write the note in NOTES.md");
+  const plannedEdit = await answered("NOTES.md holds");
+  const leftAlone = !fs.existsSync(note);
+  await say("/action write the note in NOTES.md");
+  const edited = await answered("NOTES.md holds");
+  const wrote = fs.existsSync(note) ? fs.readFileSync(note, "utf-8") : "";
+  await say("write the note in NOTES.md, read it back");
+  const reread = await answered("NOTES.md holds");
+  const logged = chatActions().slice(actionsBefore);
   record("chat.only_an_action_acts",
     untouched && without.includes("Nothing ran") && withAction.includes("+ # the chat was here") && config.includes("# the chat was here") &&
-      chatCalls().slice(-2).every((call) => call.readOnly === true),
-    { without, withAction });
+      askedCall?.readOnly === true && actedCall?.readOnly === false &&
+      leftAlone && plannedEdit.includes('NOTES.md holds: ""') && wrote.includes("the chat was here") &&
+      reread.includes("the chat was here") && logged.length === 1 &&
+      logged[0]?.detail?.place === amyDir && logged[0]?.detail?.outcome === "completed" &&
+      String(logged[0]?.detail?.harness).startsWith("claude"),
+    { without, withAction, plannedEdit, edited, reread, logged, readOnly: [askedCall?.readOnly, actedCall?.readOnly] });
 
   // Grooming from the chat runs the mounted workflow's grooming: ticket-to-qa
   // declares none, so the workflow refuses the write and nothing is written.
@@ -358,6 +381,15 @@ function chatCalls(): ClaudeCall[] {
   return lines<ClaudeCall>(path.join(root, "world", "claude.log")).filter((call) => call.step === "chat");
 }
 
+/** Every `chat.action` the loop logged: one line for each turn that asked its harness to write. */
+function chatActions(): { kind?: string; detail?: { harness?: string; place?: string; outcome?: string; repository?: boolean; files?: string[] } }[] {
+  const directory = path.join(amyDir, "log");
+  if (!fs.existsSync(directory)) return [];
+  return fs.readdirSync(directory)
+    .flatMap((file) => lines<{ kind?: string; detail?: { harness?: string; place?: string; outcome?: string; repository?: boolean; files?: string[] } }>(path.join(directory, file)))
+    .filter((line) => line.kind === "chat.action");
+}
+
 function alive(pid: number): boolean {
   try {
     process.kill(pid, 0);
@@ -391,7 +423,7 @@ async function withoutTopics(): Promise<[boolean, unknown]> {
     telegram.say("remember the word kiwi");
     const prompts: string[] = [];
     const harness = { name: "claude", ask: async (prompt: string) => (prompts.push(prompt), { text: `answer ${prompts.length}`, run: { outcome: "completed" } as never }) };
-    const desk = { conversation: chat, harnesses: new Map([["claude", harness]]), cwd: directory, directory: path.join(directory, "chat"), commands: [], act: async () => ({ text: "" }) };
+    const desk = { conversation: chat, harnesses: new Map([["claude", harness]]), cwd: directory, log: { append: () => {}, read: () => [] }, runner: { run: async () => ({ ok: false, exitCode: 128, stdout: "", stderr: "not a git repository" }) }, directory: path.join(directory, "chat"), commands: [], act: async () => ({ text: "" }) };
     await answerTheChat(desk);
     telegram.say("/new");
     await answerTheChat(desk);
