@@ -258,6 +258,11 @@ async function answerOne(desk: ChatDesk, transcripts: Transcripts, message: Chat
   // Only `/action` lets the harness write (S1, S8): a skill turn acts on amy
   // through the commands its answer names, and still changes no file.
   const writes = command.name === "action";
+  // An action the audit already holds is said again, not run again: what decided it is not asked twice (A5).
+  if (writes) {
+    const recorded = loggedAction(desk, where.id);
+    if (recorded !== undefined) return void await recordSaid(desk, where, recorded);
+  }
   // A turn refused before its harness is asked is still one action turn, and one line (A5).
   if (lent !== undefined && "refused" in lent) {
     const read = writes ? await snapshotOf(desk.runner, desk.cwd) : undefined;
@@ -304,9 +309,11 @@ async function turningPoint(
   const record = () => {
     where.kept.turns.push({ at: where.at, who: "person", text: where.message.text }, { at: stamp(desk), who: "amy", text: answer });
     where.transcripts.save(where.kept);
+    // On disk once it landed: a later pass says this answer rather than adding this action to the thread twice.
+    if (writes) endedAction(desk, where.id, answer, got.outcome, true);
   };
   // On disk before it is said: a later pass says this answer rather than asking the harness again.
-  if (writes) endedAction(desk, where.id, answer, got.outcome);
+  if (writes) endedAction(desk, where.id, answer, got.outcome, false);
   // What ran is the conversation's even if saying so fails; a turn nothing ran in is kept only once said, so a retry is not doubled.
   if (turn.acted) record();
   await where.say(`${mountWarning(desk)}${answer}`);
@@ -523,16 +530,40 @@ function recordAction(desk: ChatDesk, id: string, writes: boolean, answer: TurnA
  */
 function logAction(desk: ChatDesk, id: string, harness: string, outcome: string, changed: Changed | undefined): void {
   const action = actionKey(id);
-  // A log nobody can read is no reason to lose the audit: the line is written, and a reader sees both.
-  const logged = (() => {
-    try {
-      return desk.log.read().some((event) => event.kind === "chat.action" && event.detail?.action === action);
-    } catch {
-      return false;
-    }
-  })();
+  let logged: boolean;
+  try {
+    logged = desk.log.read().some((event) => event.kind === "chat.action" && event.detail?.action === action);
+  } catch {
+    // A log that cannot be asked whether the line is already there gets no second one: an audit may fall short, never double.
+    return;
+  }
   if (logged) return;
   desk.log.append({ at: stamp(desk), kind: "chat.action", workId: "chat", detail: { action, ...detailOf(harness, desk.cwd, outcome, changed) } });
+}
+
+/** The outcome the log already holds for one action, or nothing when it holds none: an unreadable log answers nothing. */
+function loggedAction(desk: ChatDesk, id: string): string | undefined {
+  const action = actionKey(id);
+  try {
+    return desk.log.read().find((event) => event.kind === "chat.action" && event.detail?.action === action)?.detail?.outcome as string | undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** An action decided before this pass: said as what the log holds, kept in the thread once, and never run. */
+async function recordSaid(desk: ChatDesk, where: Answered, outcome: string): Promise<void> {
+  const answer = outcome === "refused"
+    ? "This action was refused when it was first asked, so nothing ran for it."
+    : `This action was already recorded as ${outcome}, and it is not run again.`;
+  // The journal it was kept in is gone or unreadable, so the answer's own words are all this pass can match on.
+  if (!where.kept.turns.some((one) => one.who === "amy" && one.text === answer)) {
+    where.kept.turns.push({ at: where.at, who: "person", text: where.message.text }, { at: stamp(desk), who: "amy", text: answer });
+    where.transcripts.save(where.kept);
+  }
+  await where.say(answer);
+  done(desk.directory, where.id);
+  await desk.conversation.settle!(where.message.id);
 }
 
 /** What the log says about one action: the audit a reader has once the answer is gone. */
@@ -828,7 +859,7 @@ function claimFile(directory: string, id: string): string {
  */
 type ActionState =
   | { state: "started"; harness: string; place: string; at: string; before: Place }
-  | { state: "recorded"; answer: string; outcome: string; place: string; at: string };
+  | { state: "recorded"; answer: string; outcome: string; place: string; at: string; inThread?: boolean };
 
 /** One action's own name: the journal it is kept in and the line the log keeps for it are the same identity. */
 function actionKey(id: string): string {
@@ -852,8 +883,19 @@ function startAction(desk: ChatDesk, id: string, harness: string, before: Place)
 }
 
 /** On disk before the answer is said: a pass that cannot say it says this instead of asking again. */
-function endedAction(desk: ChatDesk, id: string, answer: string, outcome: string): void {
-  writeAction(desk, id, { state: "recorded", answer, outcome, place: desk.cwd, at: stamp(desk) });
+function endedAction(desk: ChatDesk, id: string, answer: string, outcome: string, inThread = false): void {
+  writeAction(desk, id, { state: "recorded", answer, outcome, place: desk.cwd, at: stamp(desk), ...(inThread ? { inThread } : {}) });
+}
+
+/** On disk once the thread holds it: the next pass says this answer rather than adding this action to the thread twice. */
+function markedInThread(desk: ChatDesk, id: string): void {
+  const state = rememberedAction(desk.directory, id);
+  if (state?.state === "recorded") writeAction(desk, id, { ...state, inThread: true });
+}
+
+/** Whether this action's answer is already in its thread: an action is kept by its own name, never by its words. */
+function inThread(state: Journal): boolean {
+  return state.state === "recorded" && state.inThread === true;
 }
 
 /** What became of one action, or that what was kept of it cannot be read: never a clean slate that was not one. */
@@ -886,10 +928,11 @@ async function resumeAction(desk: ChatDesk, transcripts: Transcripts, message: C
     : state.state === "recorded" ? { answer: state.answer, at: state.at }
     : await startedAnswered(desk, id, state);
   const kept = transcripts.current(message.place);
-  // Kept once, whatever a failed send did: the thread holds this action's answer the way the log holds its line.
-  if (!kept.turns.some((one) => one.who === "amy" && one.text === answer.answer)) {
+  // Kept once, whatever a failed send did: the journal says whether this action's answer is already in the thread.
+  if (!inThread(state) && !kept.turns.some((one) => one.who === "amy" && one.text === answer.answer && state.state === "unreadable")) {
     kept.turns.push({ at: answer.at, who: "person", text: message.text }, { at: answer.at, who: "amy", text: answer.answer });
     transcripts.save(kept);
+    if (state.state !== "unreadable") markedInThread(desk, id);
   }
   await desk.conversation.say!(message.place, answer.answer);
   done(desk.directory, id);

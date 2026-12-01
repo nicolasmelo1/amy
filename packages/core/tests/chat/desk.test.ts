@@ -1296,6 +1296,111 @@ describe("an action's journal is written once and read safely (A4, A5)", () => {
     expect(turns.filter((one) => /started and its effect is unknown/.test(one.text))).toHaveLength(1);
   });
 
+  it("answers a recovered action whose audit cannot be read without logging it twice", async () => {
+    const chat = chatOf();
+    const repo = await realRepo("amy-action-log-shut-");
+    const claude = harness("claude", ["Never asks."]);
+    const { desk, events } = deskOf(chat.conversation, { claude: claude.cli }, { cwd: repo.dir, runner: repo.runner });
+    chat.write("/action write notes.md");
+    const id = `|${chat.pending[0]!.id}`;
+    abandoned(desk, id);
+    started(desk, id, repo.dir);
+    // The pass that died had already written the action's line, and the log cannot be read from here to see it.
+    events.push({
+      at: new Date().toISOString(),
+      kind: "chat.action",
+      workId: "chat",
+      detail: { action: createHash("sha256").update(id).digest("hex").slice(0, 32), harness: "claude", place: repo.dir, outcome: "completed", repository: "yes", files: [] },
+    } as Event);
+    const blind: ChatDesk = {
+      ...desk,
+      log: {
+        append: (event) => void events.push(event),
+        read: () => {
+          throw new Error("the log is closed to this pass");
+        },
+      },
+    };
+
+    await answerTheChat(later(blind));
+
+    // A log that cannot be asked whether the line is there gets no second line, and nothing is asked again.
+    expect(claude.asked).toHaveLength(0);
+    expect(events.filter((one) => one.kind === "chat.action")).toHaveLength(1);
+    expect(chat.pending).toEqual([]);
+    expect(last(chat.said)).toMatch(/started and its effect is unknown/);
+  });
+
+  it("does not run an action its own recorded refusal already answered", async () => {
+    const chat = chatOf();
+    const repo = await realRepo("amy-action-refused-lost-");
+    const claude = harness("claude", ["Groomed it."]);
+    const skill = fs.mkdtempSync(path.join(os.tmpdir(), "amy-skill-"));
+    dirs.push(skill);
+    fs.writeFileSync(path.join(skill, "SKILL.md"), "# amy-groom\n");
+    const { desk, events } = deskOf(chat.conversation, { claude: claude.cli }, { cwd: repo.dir, runner: repo.runner, skills: new Map<string, string | undefined>([["amy-groom", skill]]) });
+    chat.write("/amy-groom PROJ-1");
+    await answerTheChat(desk);
+
+    // The refusal is on the log, and the pass that recorded it could not finish: nothing else about it was written.
+    fs.rmSync(path.join(skill, "SKILL.md"));
+    chat.write("/action groom PROJ-1");
+    const log = desk.log;
+    const crashing: ChatDesk = {
+      ...desk,
+      log: {
+        append: (event) => {
+          log.append(event);
+          if (event.kind === "chat.action") throw new Error("the record could not be finished");
+        },
+        read: (since) => log.read(since),
+      },
+    };
+    await expect(answerTheChat(crashing)).rejects.toThrow(/could not be finished/);
+    expect(events.filter((one) => one.kind === "chat.action")).toHaveLength(1);
+
+    // The skill comes back, so the condition that refused the turn is gone: the action is still the one it was.
+    fs.writeFileSync(path.join(skill, "SKILL.md"), "# amy-groom\n");
+    await answerTheChat(desk);
+
+    expect(claude.asked).toHaveLength(1);
+    expect(events.filter((one) => one.kind === "chat.action")).toHaveLength(1);
+    expect(events[0]!.detail).toMatchObject({ outcome: "refused" });
+    expect(chat.pending).toEqual([]);
+  });
+
+  it("keeps two actions whose answers read the same as two answers, once each", async () => {
+    const chat = chatOf();
+    const repo = await realRepo("amy-action-same-words-");
+    const claude = harness("claude", ["Wrote notes.md."]);
+    const { desk, events } = deskOf(chat.conversation, { claude: claude.cli }, { cwd: repo.dir, runner: repo.runner });
+    chat.write("/action write notes.md");
+    await answerTheChat(desk);
+    const answered = historyOf(desk.directory).filter((one) => one.who === "amy").at(-1)!.text;
+
+    // A second action whose answer is those same words, recorded before its own pass could say it.
+    chat.write("/action write notes.md");
+    const id = `|${chat.pending[0]!.id}`;
+    abandoned(desk, id);
+    fs.mkdirSync(path.join(desk.directory, "actions"), { recursive: true });
+    fs.writeFileSync(actionState(desk.directory, id), JSON.stringify({ state: "recorded", answer: answered, outcome: "completed", place: repo.dir, at: new Date().toISOString() }));
+    // Its line reached the log before the pass died, as every action's does: what is missing is only the thread.
+    events.push({
+      at: new Date().toISOString(),
+      kind: "chat.action",
+      workId: "chat",
+      detail: { action: createHash("sha256").update(id).digest("hex").slice(0, 32), harness: "claude", place: repo.dir, outcome: "completed", repository: "yes", files: [] },
+    } as Event);
+    await answerTheChat(later(desk));
+
+    // A thread holds both actions, and each of them once: what tells them apart is the action, not its words.
+    const turns = historyOf(desk.directory);
+    // Two answers, not one: an action is told apart by its own name, never by the words it answered with.
+    expect(turns.filter((one) => one.who === "amy" && one.text === answered)).toHaveLength(2);
+    expect(turns.filter((one) => one.text === "/action write notes.md")).toHaveLength(2);
+    expect(events.filter((one) => one.kind === "chat.action")).toHaveLength(2);
+  });
+
   it("credits the action with a change to a file that was already dirty", async () => {
     const chat = chatOf();
     const repo = await realRepo("amy-action-already-dirty-");
