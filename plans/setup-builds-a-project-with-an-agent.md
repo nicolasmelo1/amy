@@ -15,6 +15,7 @@ sources:
   - { id: S12, kind: decision, said: "the branch is a new state after PINGED, so a harness has answered before the agent is asked; each guided turn asks it read-only with amy-init lent and posts one question. Proposed 2026-11-12" }
   - { id: S13, kind: decision, said: "the project folder is written from the a-whole-project shape where the person says, and its workflow, brief and proof are adjusted from the answers. Proposed 2026-11-12" }
   - { id: S14, kind: decision, said: "the person can leave the guide for the steps at any question; what was applied stays. Proposed 2026-11-12" }
+  - { id: S15, kind: reference, ref: "plans/a-workflow-is-composed-from-what-is-mounted.md", said: "Managed composition is delivered before guided setup; reuse its capability discovery, revision-bound edit and fixture checks rather than asking the agent to regenerate the framework." }
 touches:
   - packages/workflow-setup/workflow.mmd
   - packages/workflow-setup/src/machine.ts
@@ -45,6 +46,7 @@ criteria:
   - { id: A8, statement: "leaving the guide at any question keeps what was applied and starts the steps at the first thing still unanswered", proof: "deferred:test:packages/workflow-setup/tests/walkthrough.test.ts", sources: [S14] }
   - { id: A9, statement: "a guided turn the harness fails or is limited on offers the steps, saying why, and spends no attempt on the limit", proof: "deferred:test:packages/workflow-setup/tests/walkthrough.test.ts", sources: [S1, S12] }
   - { id: A10, statement: "the built CLI, in another process with HOME empty and a harness scripted from a recorded guided session, ends with a three-folder project, a mounted config and doctor reporting nothing", proof: "assertion:setup.a_guided_setup_ends_ready", sources: [S2, S3, S5] }
+  - { id: A11, statement: "The guided agent uses the managed composition surface for eligible workflows, drawing workflow.mmd first, binding mounted operations and checking before publishing; it preserves custom states, refuses missing capabilities and asks before installing anything. No alternative workflow graph or configuration DSL is introduced.", proof: "deferred:test:packages/cli/tests/setup.test.ts", sources: [S15] }
 crosses:
   - { mechanism: diagram, answer: works, proof: "deferred:test:packages/workflow-setup/tests/walkthrough.test.ts" }
   - { mechanism: agent-replies, answer: works, proof: "deferred:A2, A9; an empty or malformed turn asks again, a failed one offers the steps" }
