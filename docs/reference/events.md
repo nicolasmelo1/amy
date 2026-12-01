@@ -112,8 +112,9 @@ wrote it; a line about one piece of work names its `workId` and `state`. See
 | `harness` | `string` |
 | `place` | `string` |
 | `outcome` | `string` |
-| `repository` | `boolean` |
+| `repository` | `string` |
 | `files` | `array?` |
+| `unread` | `string?` |
 
 **`notify.failed`**
 

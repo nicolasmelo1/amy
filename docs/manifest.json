@@ -7156,11 +7156,15 @@
           },
           {
             "field": "repository",
-            "type": "boolean"
+            "type": "string"
           },
           {
             "field": "files",
             "type": "array?"
+          },
+          {
+            "field": "unread",
+            "type": "string?"
           }
         ],
         "summary": "an action turn asked its harness to write, and what it changed"

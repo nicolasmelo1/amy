@@ -141,8 +141,9 @@
         "harness": "string",
         "place": "string",
         "outcome": "string",
-        "repository": "boolean",
-        "files": "array?"
+        "repository": "string",
+        "files": "array?",
+        "unread": "string?"
       }
     },
     "agent.handoff": {

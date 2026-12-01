@@ -195,7 +195,7 @@ try {
       askedCall?.readOnly === true && actedCall?.readOnly === false &&
       leftAlone && plannedEdit.includes('NOTES.md holds: ""') && wrote.includes("the chat was here") &&
       reread.includes("the chat was here") && logged.length === 1 &&
-      logged[0]?.detail?.place === amyDir && logged[0]?.detail?.outcome === "completed" &&
+      logged[0]?.detail?.place === amyDir && logged[0]?.detail?.outcome === "completed" && logged[0]?.detail?.repository === "no" &&
       String(logged[0]?.detail?.harness).startsWith("claude"),
     { without, withAction, plannedEdit, edited, reread, logged, readOnly: [askedCall?.readOnly, actedCall?.readOnly] });
 
@@ -382,11 +382,11 @@ function chatCalls(): ClaudeCall[] {
 }
 
 /** Every `chat.action` the loop logged: one line for each turn that asked its harness to write. */
-function chatActions(): { kind?: string; detail?: { harness?: string; place?: string; outcome?: string; repository?: boolean; files?: string[] } }[] {
+function chatActions(): { kind?: string; detail?: { harness?: string; place?: string; outcome?: string; repository?: string; unread?: string; files?: string[] } }[] {
   const directory = path.join(amyDir, "log");
   if (!fs.existsSync(directory)) return [];
   return fs.readdirSync(directory)
-    .flatMap((file) => lines<{ kind?: string; detail?: { harness?: string; place?: string; outcome?: string; repository?: boolean; files?: string[] } }>(path.join(directory, file)))
+    .flatMap((file) => lines<{ kind?: string; detail?: { harness?: string; place?: string; outcome?: string; repository?: string; unread?: string; files?: string[] } }>(path.join(directory, file)))
     .filter((line) => line.kind === "chat.action");
 }
 

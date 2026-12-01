@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -73,16 +74,59 @@ function deskOf(conversation: Conversation, harnesses: Record<string, Harness>, 
   return { desk, acted, events };
 }
 
-/** A place that is a repository, and what git says changed in it. */
-function repoOf(porcelain: string) {
+/**
+ * A place whose git answers each question from a list, in order, repeating the
+ * last: the first answer is what the tree held before the turn, the second what
+ * it held after. A question the test never listed is not a repository.
+ */
+function repoOf(answers: Record<string, string[]>) {
   const asked: { command: string; args: readonly string[]; cwd?: string }[] = [];
+  const left = new Map(Object.entries(answers).map(([key, list]) => [key, [...list]]));
   const runner = {
     run: async (command: string, args: readonly string[], options?: { cwd?: string }): Promise<CommandResult> => {
       asked.push({ command, args, ...(options?.cwd === undefined ? {} : { cwd: options.cwd }) });
-      return { ok: true, exitCode: 0, stdout: porcelain, stderr: "" };
+      const key = args.join(" ");
+      const list = left.get(key) ?? [];
+      if (list.length === 0) return { ok: false, exitCode: 128, stdout: "", stderr: "fatal: not a git repository" };
+      return { ok: true, exitCode: 0, stdout: list.length > 1 ? list.shift()! : list[0]!, stderr: "" };
     },
   };
   return { asked, runner };
+}
+
+/**
+ * A directory that is a real repository, one commit in it, and a runner that
+ * runs git there for real: a fake porcelain cannot show a commit.
+ */
+async function realRepo(prefix: string, seed: Record<string, string> = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  dirs.push(dir);
+  const env = {
+    ...process.env,
+    GIT_AUTHOR_NAME: "amy", GIT_AUTHOR_EMAIL: "amy@example.test",
+    GIT_COMMITTER_NAME: "amy", GIT_COMMITTER_EMAIL: "amy@example.test",
+  };
+  const git = (...args: string[]): string => execFileSync("git", args, { cwd: dir, encoding: "utf8", env });
+  git("init", "-q", "-b", "main");
+  fs.writeFileSync(path.join(dir, "README.md"), "one\n");
+  for (const [name, body] of Object.entries(seed)) fs.writeFileSync(path.join(dir, name), body);
+  git("add", ".");
+  git("commit", "-qm", "first");
+  const run = async (command: string, args: readonly string[], options?: { cwd?: string }): Promise<CommandResult> => {
+    try {
+      const stdout = execFileSync(command, [...args], { cwd: options?.cwd ?? dir, encoding: "utf8", env });
+      return { ok: true, exitCode: 0, stdout, stderr: "" };
+    } catch (error) {
+      const failed = error as { status?: number; stdout?: string; stderr?: string };
+      return { ok: false, exitCode: failed.status ?? 1, stdout: String(failed.stdout ?? ""), stderr: String(failed.stderr ?? String(error)) };
+    }
+  };
+  return { dir, git, runner: { run } };
+}
+
+/** Where the desk keeps what became of one message's action, for a loop that died mid-turn. */
+function actionState(directory: string, id: string): string {
+  return path.join(directory, "actions", `${createHash("sha256").update(id).digest("hex").slice(0, 32)}.json`);
 }
 
 const last = (said: { text: string }[]) => said.at(-1)!.text;
@@ -376,7 +420,7 @@ describe("what a pass does not lose and does not act on", () => {
   });
 
   it.each([
-    ["a run that did not complete", { outcome: "failed" }, "```amy\nrestart\n```", /claude did not finish this turn \(failed\), so nothing ran\./],
+    ["a run that did not complete", { outcome: "failed" }, "```amy\nrestart\n```", /claude did not finish this turn \(failed\)/],
     ["an empty answer", { outcome: "completed" }, "   ", /claude answered nothing, so nothing ran\./],
   ])("acts on nothing from %s", async (_case, run, text, said) => {
     const chat = chatOf();
@@ -557,16 +601,14 @@ describe("a turn that fails", () => {
   });
 });
 
-describe("a turn whose host failed before anything ran", () => {
-  it("is asked again, though the commands were reached", async () => {
+describe("a turn whose host failed after its harness ran", () => {
+  it("is not asked again, and runs nothing it named on the retry", async () => {
     const chat = chatOf();
     let tries = 0;
-    const { desk } = deskOf(chat.conversation, { claude: harness("claude", ["```amy\nstatus\n```", "```amy\nstatus\n```"]).cli }, {
-      act: async ({ running }) => {
+    const { desk } = deskOf(chat.conversation, { claude: harness("claude", ["```amy\nstatus\n```"]).cli }, {
+      act: async () => {
         tries += 1;
-        if (tries === 1) throw new Error("the progress edit failed");
-        running();
-        return { text: "ran status" };
+        throw new Error("the progress edit failed");
       },
     });
     chat.write("/action status");
@@ -574,8 +616,10 @@ describe("a turn whose host failed before anything ran", () => {
     await expect(answerTheChat(desk)).rejects.toThrow(/the progress edit failed/);
     await answerTheChat(desk);
 
-    expect(tries).toBe(2);
-    expect(last(chat.said)).toMatch(/ran status/);
+    // The harness had already acted, so it is never asked twice and its block is never run.
+    expect(tries).toBe(1);
+    expect(last(chat.said)).toMatch(/started and its effect is unknown/);
+    expect(chat.pending).toEqual([]);
   });
 });
 
@@ -868,14 +912,16 @@ describe("an action turn asks its harness to write (A1, A3, A4)", () => {
   it("names the place it ran in and the files it changed, and records them once", async () => {
     const chat = chatOf();
     const claude = harness("claude", ["Added the line."]);
-    const git = repoOf(" M README.md\n?? notes/new.txt\n");
+    // The tree was clean when the turn started, and holds these two after it.
+    const git = repoOf({ "status --porcelain": ["", " M README.md\n?? notes/new.txt\n"], "rev-parse HEAD": ["abc1234", "abc1234"] });
     const { desk, events } = deskOf(chat.conversation, { claude: claude.cli }, { runner: git.runner });
     chat.write("/action add a line to README.md");
 
     await answerTheChat(desk);
 
-    // The place is asked, where the turn ran, and what it says is what the answer names.
-    expect(git.asked).toEqual([{ command: "git", args: ["status", "--porcelain"], cwd: desk.cwd }]);
+    // The place is read before the turn and after it, always where the turn ran.
+    expect(git.asked.filter((one) => one.args.join(" ") === "status --porcelain")).toHaveLength(2);
+    expect(git.asked.every((one) => one.cwd === desk.cwd)).toBe(true);
     expect(last(chat.said)).toContain(`Ran in \`${desk.cwd}\``);
     expect(last(chat.said)).toContain("changing README.md, notes/new.txt");
     expect(events).toEqual([
@@ -883,7 +929,7 @@ describe("an action turn asks its harness to write (A1, A3, A4)", () => {
         at: expect.any(String),
         kind: "chat.action",
         workId: "chat",
-        detail: { harness: "claude", place: desk.cwd, outcome: "completed", repository: true, files: ["README.md", "notes/new.txt"] },
+        detail: { harness: "claude", place: desk.cwd, outcome: "completed", repository: "yes", files: ["README.md", "notes/new.txt"] },
       },
     ]);
   });
@@ -898,7 +944,7 @@ describe("an action turn asks its harness to write (A1, A3, A4)", () => {
 
     expect(last(chat.said)).toContain(`which is no repository, so nothing there is tracked`);
     expect(events).toHaveLength(1);
-    expect(events[0]!.detail).toEqual({ harness: "claude", place: desk.cwd, outcome: "completed", repository: false });
+    expect(events[0]!.detail).toEqual({ harness: "claude", place: desk.cwd, outcome: "completed", repository: "no" });
   });
 
   it("records the turn once when the harness cannot answer, and nothing more runs", async () => {
@@ -909,8 +955,8 @@ describe("an action turn asks its harness to write (A1, A3, A4)", () => {
     await answerTheChat(desk);
 
     expect(events).toHaveLength(1);
-    expect(events[0]!.detail).toMatchObject({ harness: "claude", outcome: "failed", repository: false });
-    expect(last(chat.said)).toMatch(/claude could not answer this turn, so nothing ran: claude cannot write/);
+    expect(events[0]!.detail).toMatchObject({ harness: "claude", outcome: "failed", repository: "no" });
+    expect(last(chat.said)).toMatch(/claude could not finish this turn: claude cannot write/);
     expect(acted).toEqual([]);
   });
 
@@ -930,5 +976,175 @@ describe("an action turn asks its harness to write (A1, A3, A4)", () => {
     // A skill turn acts on amy through the commands it names, and still writes nothing.
     expect(claude.asked.map((one) => one.context?.readOnly)).toEqual([true, true]);
     expect(events).toEqual([]);
+  });
+});
+
+describe("an action is run once, whatever could not be said afterwards (A4)", () => {
+  it("does not ask its harness again when the answer cannot be sent", async () => {
+    const chat = chatOf();
+    const repo = await realRepo("amy-action-once-");
+    const claude = harness("claude", ["Wrote notes.md."]);
+    const ask = claude.cli.ask;
+    claude.cli.ask = async (prompt, cwd) => {
+      fs.writeFileSync(path.join(cwd, "notes.md"), "a note\n");
+      return ask(prompt, cwd);
+    };
+    const { desk, events } = deskOf(chat.conversation, { claude: claude.cli }, { cwd: repo.dir, runner: repo.runner });
+    const say = chat.conversation.say!;
+    let down = true;
+    // The progress line still goes through: it is the answer itself that cannot be sent.
+    chat.conversation.say = async (place, text) => {
+      if (down && text.includes("notes.md")) {
+        down = false;
+        throw new Error("telegram is down");
+      }
+      return say(place, text);
+    };
+    chat.write("/action write notes.md");
+
+    await expect(answerTheChat(desk)).rejects.toThrow(/telegram is down/);
+    await answerTheChat(desk);
+
+    // The harness wrote once, so it is asked once: the turn is answered, not run again.
+    expect(claude.asked).toHaveLength(1);
+    expect(events.filter((one) => one.kind === "chat.action")).toHaveLength(1);
+    expect(fs.readFileSync(path.join(repo.dir, "notes.md"), "utf8")).toBe("a note\n");
+    expect(chat.pending).toEqual([]);
+    expect(last(chat.said)).toContain("notes.md");
+  });
+
+  it("does not ask again when the harness failed and the answer cannot be sent", async () => {
+    const chat = chatOf();
+    const repo = await realRepo("amy-action-failed-once-");
+    const claude = harness("claude", [], "the harness died mid-turn");
+    const { desk, events } = deskOf(chat.conversation, { claude: claude.cli }, { cwd: repo.dir, runner: repo.runner });
+    const say = chat.conversation.say!;
+    let down = true;
+    chat.conversation.say = async (place, text) => {
+      if (down && text.includes("harness died")) {
+        down = false;
+        throw new Error("telegram is down");
+      }
+      return say(place, text);
+    };
+    chat.write("/action write notes.md");
+
+    await expect(answerTheChat(desk)).rejects.toThrow(/telegram is down/);
+    await answerTheChat(desk);
+
+    expect(claude.asked).toHaveLength(1);
+    expect(events.filter((one) => one.kind === "chat.action")).toHaveLength(1);
+    expect(events[0]!.detail).toMatchObject({ outcome: "failed" });
+    expect(chat.pending).toEqual([]);
+  });
+
+  it("answers an action a dead loop started as uncertain, and asks again nothing", async () => {
+    const chat = chatOf();
+    const repo = await realRepo("amy-action-dead-");
+    const claude = harness("claude", ["Wrote notes.md."]);
+    const { desk, events } = deskOf(chat.conversation, { claude: claude.cli }, { cwd: repo.dir, runner: repo.runner });
+    chat.write("/action write notes.md");
+    const id = `|${chat.pending[0]!.id}`;
+    // The loop died after it asked, before it could record: its claim and its start are on disk.
+    fs.mkdirSync(path.join(desk.directory, "claims"), { recursive: true });
+    fs.writeFileSync(path.join(desk.directory, "claims", createHash("sha256").update(id).digest("hex").slice(0, 32)), "a loop that died");
+    fs.mkdirSync(path.join(desk.directory, "actions"), { recursive: true });
+    fs.writeFileSync(actionState(desk.directory, id), JSON.stringify({ state: "started", harness: "claude", place: repo.dir, at: new Date().toISOString(), before: { repository: "yes", shown: [] } }));
+
+    await answerTheChat({ ...desk, now: () => new Date(Date.now() + 11 * 60 * 1000) });
+
+    // Nothing is run again: what the harness did is unknown, and the log says exactly that.
+    expect(claude.asked).toHaveLength(0);
+    expect(events.filter((one) => one.kind === "chat.action")).toHaveLength(1);
+    expect(events[0]!.detail).toMatchObject({ harness: "claude", outcome: "uncertain", place: repo.dir });
+    expect(last(chat.said)).toMatch(/started and its effect is unknown/);
+    expect(chat.pending).toEqual([]);
+  });
+});
+
+describe("an action refused before it runs is still recorded (A5)", () => {
+  it("records one refused turn when the skill its thread started with is gone", async () => {
+    const chat = chatOf();
+    const claude = harness("claude", ["Groomed it."]);
+    const skill = fs.mkdtempSync(path.join(os.tmpdir(), "amy-skill-"));
+    dirs.push(skill);
+    fs.writeFileSync(path.join(skill, "SKILL.md"), "# amy-groom\n");
+    const { desk, events, acted } = deskOf(chat.conversation, { claude: claude.cli }, { skills: new Map<string, string | undefined>([["amy-groom", skill]]) });
+    chat.write("/amy-groom PROJ-1");
+    await answerTheChat(desk);
+
+    // The skill is removed while the thread goes on, and the turn that follows is an action.
+    fs.rmSync(path.join(skill, "SKILL.md"));
+    chat.write("/action groom PROJ-1");
+    await answerTheChat(desk);
+
+    expect(claude.asked).toHaveLength(1);
+    expect(events).toHaveLength(1);
+    expect(events[0]!).toMatchObject({ kind: "chat.action", detail: { harness: "none", outcome: "refused" } });
+    expect(acted).toEqual([]);
+    expect(last(chat.said)).toMatch(/is on this chat's ladder, but it is not installed here/);
+  });
+});
+
+describe("an action's files are the ones it changed (A4)", () => {
+  it("does not claim a change the person already had, nor miss one it committed", async () => {
+    const chat = chatOf();
+    const repo = await realRepo("amy-action-files-");
+    // A change already in the tree when the turn starts is the person's, not the action's.
+    fs.appendFileSync(path.join(repo.dir, "README.md"), "the person's line\n");
+    const claude = harness("claude", ["Wrote notes.md, and committed it."]);
+    const ask = claude.cli.ask;
+    claude.cli.ask = async (prompt, cwd) => {
+      fs.writeFileSync(path.join(cwd, "notes.md"), "a note\n");
+      repo.git("add", "notes.md");
+      repo.git("commit", "-qm", "notes: what the action did");
+      return ask(prompt, cwd);
+    };
+    const { desk, events } = deskOf(chat.conversation, { claude: claude.cli }, { cwd: repo.dir, runner: repo.runner });
+    chat.write("/action write notes.md and commit it");
+
+    await answerTheChat(desk);
+
+    expect(events[0]!.detail).toMatchObject({ repository: "yes", files: ["notes.md"] });
+    expect(last(chat.said)).toContain("notes.md");
+    expect(last(chat.said)).not.toContain("README.md");
+    // A tree that is clean because the work was committed is not a turn that did nothing.
+    expect(last(chat.said)).not.toContain("changing no file");
+  });
+
+  it("says what it could not read when git itself fails", async () => {
+    const chat = chatOf();
+    const claude = harness("claude", ["Wrote notes.md."]);
+    const { desk, events } = deskOf(chat.conversation, { claude: claude.cli }, {
+      runner: { run: async (): Promise<CommandResult> => { throw new Error("git: command not found"); } },
+    });
+    chat.write("/action write notes.md");
+
+    await answerTheChat(desk);
+
+    expect(events[0]!.detail).toMatchObject({ repository: "unknown", unread: expect.stringContaining("git") });
+    expect(last(chat.said)).toMatch(/could not be read/);
+  });
+
+  it("keeps the audit of a turn that changed a file and then failed", async () => {
+    const chat = chatOf();
+    const repo = await realRepo("amy-action-half-");
+    fs.appendFileSync(path.join(repo.dir, "README.md"), "the person's line\n");
+    const claude = harness("claude");
+    claude.cli.ask = async (_prompt, cwd) => {
+      fs.writeFileSync(path.join(cwd, "half.md"), "a half change\n");
+      throw new Error("the harness died mid-turn");
+    };
+    const { desk, events, acted } = deskOf(chat.conversation, { claude: claude.cli }, { cwd: repo.dir, runner: repo.runner });
+    chat.write("/action write half.md");
+
+    await answerTheChat(desk);
+
+    expect(events).toHaveLength(1);
+    expect(events[0]!.detail).toMatchObject({ outcome: "failed", repository: "yes", files: ["half.md"] });
+    expect(acted).toEqual([]);
+    // The file is there, so the answer does not say nothing happened.
+    expect(last(chat.said)).toContain("half.md");
+    expect(last(chat.said)).not.toMatch(/nothing ran/);
   });
 });

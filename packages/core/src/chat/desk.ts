@@ -145,10 +145,19 @@ async function answerClaimed(desk: ChatDesk, transcripts: Transcripts, message: 
   }
   const claimed = hold(desk, id);
   if (!claimed) return undefined;
+  // An action this place already ran, or began and never recorded, is answered from disk: it is never asked again.
+  const remembered = rememberedAction(desk.directory, id);
+  if (remembered) {
+    try {
+      return await resumeAction(desk, message, remembered, id);
+    } finally {
+      claimed.stop();
+    }
+  }
   const turn: Turn = { acted: false, persist: () => done(desk.directory, id) };
   let outcome: ChatActOutcome | undefined;
   try {
-    outcome = await answerOne(desk, transcripts, message, turn);
+    outcome = await answerOne(desk, transcripts, message, turn, id);
   } catch (error) {
     if (!turn.acted) {
       claimed.release();
@@ -232,7 +241,7 @@ function hold(desk: ChatDesk, id: string): { stop(): void; release(): void } | u
   };
 }
 
-async function answerOne(desk: ChatDesk, transcripts: Transcripts, message: ChatMessage, turn: Turn): Promise<ChatActOutcome | undefined> {
+async function answerOne(desk: ChatDesk, transcripts: Transcripts, message: ChatMessage, turn: Turn, id: string): Promise<ChatActOutcome | undefined> {
   const say = (text: string) => desk.conversation.say!(message.place, text);
   // A quote that reached no work is an ask, whatever it starts with: it starts nothing and switches nothing.
   const command = message.unaddressed ? { rest: message.text } : leadingCommand(message.text);
@@ -243,32 +252,87 @@ async function answerOne(desk: ChatDesk, transcripts: Transcripts, message: Chat
   const at = stamp(desk);
   // The skill this turn is answered with, when the message starts with one on
   // the chat's ladder or the thread was started with one (S11, S12).
-  const lent = await lentTurn(desk, transcripts, message, command, kept, at, say);
-  if (lent === "refused") return undefined;
-
-  const action = command.name === "action" || lent !== undefined;
+  const lent = lentTurn(desk, transcripts, message, command, kept);
+  const where: Answered = { transcripts, kept, message, at, id, say };
   // Only `/action` lets the harness write (S1, S8): a skill turn acts on amy
   // through the commands its answer names, and still changes no file.
   const writes = command.name === "action";
-  const warning = mountWarning(desk);
-  const progress = new ChatProgress(desk.conversation, message.place);
-  const got = await answerTurn(desk, kept, lent ? lent.text : action ? command.rest.trim() : message.text, { action, writes }, progress, lent);
-  // One event whatever became of it, and the place its answer names (S10).
-  const changed = await recordAction(desk, writes, got);
-  if (got.refused !== undefined) return void await refusalSaid(transcripts, kept, message, at, say, `${warning}${got.refused}`);
+  // A turn refused before its harness is asked is still one action turn, and one line (A5).
+  if (lent !== undefined && "refused" in lent) {
+    const read = writes ? await snapshotOf(desk.runner, desk.cwd) : undefined;
+    const changed = unchanged(read);
+    await recordAction(desk, writes, { harness: "none", outcome: "refused" }, changed);
+    return await refusedAction(desk, where, { writes, outcome: "refused", refused: lent.refused, changed });
+  }
+  return await turningPoint(desk, where, command, lent, writes, turn);
+}
 
-  const reply = writes ? `${got.text!.trim()}\n\n${placeSaid(desk.cwd, changed)}` : got.text!;
-  const { said, outcome } = await carriedOut(desk, reply, action, message.place, progress, turn);
-  const answer = quotedAnswer(message, said);
+/** Where a turn is answered: the conversation it belongs to, the message, and how to say what came of it. */
+interface Answered {
+  transcripts: Transcripts;
+  kept: Kept;
+  message: ChatMessage;
+  at: string;
+  id: string;
+  say: (text: string) => Promise<string>;
+}
+
+/** The turn itself: the harness asked, the one event it owes, and the answer it is given. */
+async function turningPoint(
+  desk: ChatDesk,
+  where: Answered,
+  command: { name?: "new" | "harness" | "action"; rest: string },
+  lent: { name: string; path: string; text: string } | undefined,
+  writes: boolean,
+  turn: Turn,
+): Promise<ChatActOutcome | undefined> {
+  const action = command.name === "action" || lent !== undefined;
+  const before = writes ? await snapshotOf(desk.runner, desk.cwd) : undefined;
+  const progress = new ChatProgress(desk.conversation, where.message.place);
+  const text = askedAbout(command, lent, where.message);
+  const got = await answerTurn(desk, where.kept, text, { action, writes }, progress, lent,
+    before === undefined ? undefined : (name) => startAction(desk, where.id, name, before));
+  // One event whatever became of it, and the place its answer names (S10).
+  const changed = writes ? await differences(desk.runner, desk.cwd, before) : undefined;
+  await recordAction(desk, writes, got, changed);
+  if (got.refused !== undefined) return await refusedAction(desk, where, { writes, outcome: got.outcome, refused: got.refused, changed });
+
+  const reply = writes && changed !== undefined ? `${got.text!.trim()}\n\n${placeSaid(desk.cwd, changed)}` : got.text!;
+  const { said, outcome } = await carriedOut(desk, reply, action, where.message.place, progress, turn);
+  const answer = quotedAnswer(where.message, said);
   const record = () => {
-    kept.turns.push({ at, who: "person", text: message.text }, { at: stamp(desk), who: "amy", text: answer });
-    transcripts.save(kept);
+    where.kept.turns.push({ at: where.at, who: "person", text: where.message.text }, { at: stamp(desk), who: "amy", text: answer });
+    where.transcripts.save(where.kept);
   };
+  // On disk before it is said: a later pass says this answer rather than asking the harness again.
+  if (writes) endedAction(desk, where.id, answer, got.outcome);
   // What ran is the conversation's even if saying so fails; a turn nothing ran in is kept only once said, so a retry is not doubled.
   if (turn.acted) record();
-  await say(`${warning}${answer}`);
+  await where.say(`${mountWarning(desk)}${answer}`);
   if (!turn.acted) record();
   return outcome;
+}
+
+/** What this turn asks about: the skill's own text, the action's words, or the message itself. */
+function askedAbout(
+  command: { name?: "new" | "harness" | "action"; rest: string },
+  lent: { text: string } | undefined,
+  message: ChatMessage,
+): string {
+  if (lent !== undefined) return lent.text;
+  return command.name === "action" ? command.rest.trim() : message.text;
+}
+
+/** A turn with no answer: its line on disk, and the refusal said in full with what it left. */
+async function refusedAction(
+  desk: ChatDesk,
+  where: Answered,
+  says: { writes: boolean; outcome: TurnAnswer["outcome"]; refused: string; changed?: Changed },
+): Promise<undefined> {
+  const left = says.writes && says.changed !== undefined ? stoppedSaid(says.changed) : "";
+  const said = `${mountWarning(desk)}${says.refused}${left}`;
+  if (says.writes) endedAction(desk, where.id, said, says.outcome);
+  return await refusalSaid(where.transcripts, where.kept, where.message, where.at, where.say, said);
 }
 
 function stamp(desk: ChatDesk): string {
@@ -297,23 +361,18 @@ async function refusalSaid(transcripts: Transcripts, kept: Kept, message: ChatMe
 }
 
 /**
- * The skill this turn is answered with, kept for the thread, or `refused` when
- * the ladder cannot answer with it and the refusal was said.
+ * The skill this turn is answered with, kept for the thread, or why it cannot
+ * be: the caller says the refusal, so an action it refused is still recorded.
  */
-async function lentTurn(
+function lentTurn(
   desk: ChatDesk,
   transcripts: Transcripts,
   message: ChatMessage,
   command: { name?: "new" | "harness" | "action"; rest: string },
   kept: Kept,
-  at: string,
-  say: (text: string) => Promise<string>,
-): Promise<{ name: string; path: string; text: string } | undefined | "refused"> {
+): { name: string; path: string; text: string } | { refused: string } | undefined {
   const lent = skillFor(desk, message, command, kept);
-  if (lent && "refused" in lent) {
-    await refusalSaid(transcripts, kept, message, at, say, lent.refused);
-    return "refused";
-  }
+  if (lent && "refused" in lent) return lent;
   // A thread started with a skill keeps it: the next message is answered with it lent too.
   if (lent && kept.skill !== lent.name) {
     kept.skill = lent.name;
@@ -409,6 +468,7 @@ async function answerTurn(
   turn: { action: boolean; writes: boolean },
   progress: ChatProgress,
   skill?: { name: string; path: string },
+  beforeAsk?: (harness: string) => void,
 ): Promise<TurnAnswer> {
   const chosen = harnessFor(desk, kept);
   if ("refused" in chosen) return { outcome: "refused", refused: chosen.refused };
@@ -417,13 +477,15 @@ async function answerTurn(
   if (refused !== undefined) return { harness: name, outcome: "refused", refused };
   await progress.line(`${turn.writes ? "Acting" : "Thinking"} with ${name}…`);
   try {
+    // What the place held, and that this turn began, are on disk before the harness can touch either.
+    beforeAsk?.(name);
     const reply = await harness.ask(promptFor(desk, kept, text, turn, skill), desk.cwd, {
       readOnly: !turn.writes,
       step: "chat",
       ...(skill ? { skill: { name: skill.name, path: skill.path } } : {}),
     });
     if (desk.spend && reply.run) charge(desk.spend.log, reply.run, desk.now?.() ?? new Date());
-    return answerIn(reply, name, [...desk.harnesses.keys()]);
+    return answerIn(reply, name, [...desk.harnesses.keys()], turn.writes);
   } catch (error) {
     return unanswered(desk, name, turn, error);
   }
@@ -442,57 +504,127 @@ function skillRefusal(desk: ChatDesk, name: string, harness: Harness, skill: { n
 /** A harness that could not answer at all: a failed turn, saying what it said and who else could. */
 function unanswered(desk: ChatDesk, name: string, turn: { writes: boolean }, error: unknown): TurnAnswer {
   const another = [...desk.harnesses.keys()].find((one) => one !== name);
-  const how = turn.writes ? "this turn" : "read-only";
-  return { harness: name, outcome: "failed", refused: `${name} could not answer ${how}, so nothing ran: ${messageOf(error)}${another ? `\nAnother can: /harness ${another}` : ""}` };
+  // A turn that was meant to write may have written before it stopped: only a read-only one ran nothing.
+  const how = turn.writes ? "finish this turn" : "answer read-only, so nothing ran";
+  return { harness: name, outcome: "failed", refused: `${name} could not ${how}: ${messageOf(error)}${another ? `\nAnother can: /harness ${another}` : ""}` };
 }
 
-/**
- * The one `chat.action` event an action turn writes, whatever became of it
- * (S10), and the files its place reports changed: undefined when that place is
- * no repository, and for a turn that was not an action.
- */
-async function recordAction(desk: ChatDesk, writes: boolean, answer: TurnAnswer): Promise<readonly string[] | undefined> {
-  if (!writes) return undefined;
-  const changed = await changedIn(desk.runner, desk.cwd);
-  desk.log.append({
-    at: stamp(desk),
-    kind: "chat.action",
-    workId: "chat",
-    detail: {
-      harness: answer.harness ?? "none",
-      place: desk.cwd,
-      outcome: answer.outcome,
-      repository: changed !== undefined,
-      ...(changed === undefined ? {} : { files: [...changed] }),
-    },
-  });
-  return changed;
+/** The one `chat.action` event an action turn writes, whatever became of it (S10). */
+async function recordAction(desk: ChatDesk, writes: boolean, answer: TurnAnswer, changed: Changed | undefined): Promise<void> {
+  if (!writes) return;
+  desk.log.append({ at: stamp(desk), kind: "chat.action", workId: "chat", detail: detailOf(answer.harness ?? "none", desk.cwd, answer.outcome, changed) });
 }
 
-/** What `git status --porcelain` names in a place, or undefined when it is no repository (or git is gone). */
-async function changedIn(runner: CommandRunner, place: string): Promise<readonly string[] | undefined> {
+/** What the log says about one action: the audit a reader has once the answer is gone. */
+function detailOf(harness: string, place: string, outcome: string, changed: Changed | undefined): Record<string, unknown> {
+  const known = changed ?? { repository: "unknown" as const, unread: "the place was not read" };
+  return {
+    harness, place, outcome,
+    repository: known.repository,
+    ...(known.files === undefined ? {} : { files: [...known.files] }),
+    ...(known.unread === undefined ? {} : { unread: known.unread }),
+  };
+}
+
+/** What a place held when it was read: whether git answers there, at what commit, and what its tree shows. */
+interface Place {
+  readonly repository: "yes" | "no" | "unknown";
+  readonly unread?: string;
+  readonly head?: string;
+  readonly shown: readonly (readonly [string, string])[];
+}
+
+/** What one action left in its place: the files it changed, and the ones its own commits touched. */
+interface Changed {
+  readonly repository: "yes" | "no" | "unknown";
+  readonly files?: readonly string[];
+  readonly committed?: readonly string[];
+  readonly unread?: string;
+}
+
+/** What git said, or why it could not be asked: a place that is no repository is not a failed reading. */
+async function askGit(runner: CommandRunner, place: string, args: readonly string[]): Promise<{ ok: boolean; stdout: string; unread?: string }> {
   try {
-    const result = await runner.run("git", ["status", "--porcelain"], { cwd: place });
-    return result.ok ? result.stdout.split("\n").flatMap(changedLine) : undefined;
-  } catch {
-    return undefined;
+    const result = await runner.run("git", [...args], { cwd: place });
+    if (result.ok) return { ok: true, stdout: result.stdout };
+    // The place answered, and what it answered is that it holds no repository.
+    if (/not a git repository/i.test(result.stderr)) return { ok: false, stdout: "" };
+    const said = result.stderr.trim().split("\n").at(-1) ?? `git answered ${result.exitCode}`;
+    return { ok: false, stdout: "", unread: said };
+  } catch (error) {
+    return { ok: false, stdout: "", unread: messageOf(error) };
   }
 }
 
-/** One `git status --porcelain` line as the path it changed, and nothing for a blank one. */
-function changedLine(line: string): string[] {
+/** What a place holds now, read before a turn so the turn is credited with its own changes only. */
+async function snapshotOf(runner: CommandRunner, place: string): Promise<Place> {
+  const status = await askGit(runner, place, ["status", "--porcelain"]);
+  if (!status.ok) return status.unread === undefined ? { repository: "no", shown: [] } : { repository: "unknown", unread: status.unread, shown: [] };
+  const head = await askGit(runner, place, ["rev-parse", "HEAD"]);
+  return { repository: "yes", ...(head.ok ? { head: head.stdout.trim() } : {}), shown: status.stdout.split("\n").flatMap(shownLine) };
+}
+
+/** What an action left in its place, read against what the place held when the turn started. */
+async function differences(runner: CommandRunner, place: string, before: Place | undefined): Promise<Changed> {
+  if (before === undefined) return { repository: "unknown", unread: "the place was not read before the turn" };
+  if (before.repository !== "yes") return { repository: before.repository, ...(before.unread === undefined ? {} : { unread: before.unread }) };
+  const after = await snapshotOf(runner, place);
+  if (after.repository !== "yes") return { repository: "unknown", ...(after.unread === undefined ? {} : { unread: after.unread }) };
+  const working = touched(after.shown, before.shown);
+  const committed = await committedBetween(runner, place, before.head, after.head);
+  const files = [...new Set([...working, ...(committed.paths ?? [])])];
+  return { repository: "yes", files, committed: committed.paths ?? [], ...(committed.unread === undefined ? {} : { unread: committed.unread }) };
+}
+
+/** A turn nothing was attempted in: what its place held is the whole of what changed, and none of it is the turn's. */
+function unchanged(before: Place | undefined): Changed {
+  const place: Place = before ?? { repository: "unknown", unread: "the place was not read", shown: [] };
+  return { repository: place.repository, files: [], ...(place.unread === undefined ? {} : { unread: place.unread }) };
+}
+
+/** The paths whose line in the tree is not the one it held before, and none of those that are. */
+function touched(after: readonly (readonly [string, string])[], before: readonly (readonly [string, string])[]): string[] {
+  const held = new Map(before);
+  return after.filter(([path, line]) => held.get(path) !== line).map(([path]) => path);
+}
+
+/** The files an action's own commits touched, when the head moved under the turn. */
+async function committedBetween(runner: CommandRunner, place: string, before: string | undefined, after: string | undefined): Promise<{ paths?: string[]; unread?: string }> {
+  if (before === undefined || after === undefined || before === after) return { paths: [] };
+  const diff = await askGit(runner, place, ["diff", "--name-only", `${before}..${after}`]);
+  if (!diff.ok) return { paths: [], ...(diff.unread === undefined ? {} : { unread: diff.unread }) };
+  return { paths: diff.stdout.split("\n").map((one) => one.trim()).filter(Boolean) };
+}
+
+/** One `git status --porcelain` line as the path it names and the line itself, and nothing for a blank one. */
+function shownLine(line: string): (readonly [string, string])[] {
   if (line.trim() === "") return [];
   const rest = line.slice(3);
   const moved = rest.includes(" -> ") ? rest.slice(rest.indexOf(" -> ") + 4) : rest;
   const trimmed = moved.trim();
-  return [trimmed.startsWith('"') && trimmed.endsWith('"') ? trimmed.slice(1, -1) : trimmed];
+  return [[trimmed.startsWith('"') && trimmed.endsWith('"') ? trimmed.slice(1, -1) : trimmed, line] as const];
 }
 
 /** Where an action ran, and what it left changed there: what its answer says (S9). */
-function placeSaid(place: string, changed: readonly string[] | undefined): string {
-  if (changed === undefined) return `Ran in \`${place}\`, which is no repository, so nothing there is tracked.`;
-  if (changed.length === 0) return `Ran in \`${place}\`, changing no file.`;
-  return `Ran in \`${place}\`, changing ${changed.join(", ")}.`;
+function placeSaid(place: string, changed: Changed): string {
+  if (changed.repository === "no") return `Ran in \`${place}\`, which is no repository, so nothing there is tracked.`;
+  if (changed.repository === "unknown") return `Ran in \`${place}\`, and git could not be read there, so what it changed could not be read either: ${changed.unread ?? "git did not say why"}.`;
+  const files = changed.files ?? [];
+  if (files.length === 0) return `Ran in \`${place}\`, changing no file.`;
+  const committed = changed.committed ?? [];
+  const written = files.filter((one) => !committed.includes(one));
+  if (written.length === 0) return `Ran in \`${place}\`, committing ${committed.join(", ")}.`;
+  return committed.length === 0
+    ? `Ran in \`${place}\`, changing ${written.join(", ")}.`
+    : `Ran in \`${place}\`, changing ${written.join(", ")}, and committing ${committed.join(", ")}.`;
+}
+
+/** What a turn that stopped said about what it left: the audit it can still keep. */
+function stoppedSaid(changed: Changed): string {
+  if (changed.repository === "unknown") return "\n\nWhether it changed anything there could not be read.";
+  const files = changed.files ?? [];
+  if (changed.repository === "no" || files.length === 0) return "";
+  return `\n\nBefore it stopped, it changed ${files.join(", ")}.`;
 }
 
 /** The harness this conversation runs on, if one is mounted and the budget, when counted, lets it start. */
@@ -506,11 +638,12 @@ function harnessFor(desk: ChatDesk, kept: Kept): { name: string; harness: Harnes
 }
 
 /** A run that did not complete, or said nothing, is no answer: its text is not acted on. */
-function answerIn(reply: HarnessReply, name: string, names: readonly string[]): TurnAnswer {
+function answerIn(reply: HarnessReply, name: string, names: readonly string[], writes: boolean): TurnAnswer {
   if (reply.run && reply.run.outcome !== "completed") {
     const detail = (typeof reply.run.output === "string" ? reply.run.output.trim() : "") || reply.text.trim();
     const other = names.find((one) => one !== name);
-    return { harness: name, outcome: "failed", refused: `${name} did not finish this turn (${reply.run.outcome}), so nothing ran.${detail ? ` ${detail}` : ""}${other ? `\nAnother can: /harness ${other}` : ""}` };
+    const ran = writes ? "" : " so nothing ran.";
+    return { harness: name, outcome: "failed", refused: `${name} did not finish this turn (${reply.run.outcome})${ran}${detail ? ` ${detail}${writes ? "" : "."}` : ""}${other ? `\nAnother can: /harness ${other}` : ""}` };
   }
   if (!reply.text.trim()) return { harness: name, outcome: "failed", refused: `${name} answered nothing, so nothing ran.` };
   return { harness: name, outcome: "completed", text: reply.text };
@@ -641,6 +774,64 @@ function promptFor(desk: ChatDesk, kept: Kept, text: string, turn: { action: boo
 
 function claimFile(directory: string, id: string): string {
   return path.join(directory, "claims", createHash("sha256").update(id).digest("hex").slice(0, 32));
+}
+
+/**
+ * What became of one message's action, written before it could be lost: that a
+ * harness was asked to write, or the answer that came of it.
+ *
+ * A turn that only reads is asked again after a failure, because nothing it did
+ * survives the turn. A turn that writes leaves something behind, so it is never
+ * asked twice: a start with no end is an uncertain effect, said as one.
+ */
+type ActionState =
+  | { state: "started"; harness: string; place: string; at: string; before: Place }
+  | { state: "recorded"; answer: string; outcome: string; place: string; at: string };
+
+function actionFile(directory: string, id: string): string {
+  return path.join(directory, "actions", `${createHash("sha256").update(id).digest("hex").slice(0, 32)}.json`);
+}
+
+function writeAction(desk: ChatDesk, id: string, state: ActionState): void {
+  const file = actionFile(desk.directory, id);
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(file, JSON.stringify(state), { mode: 0o600 });
+}
+
+/** On disk before the harness is asked: a loop killed mid-run finds its own start, never a clean slate. */
+function startAction(desk: ChatDesk, id: string, harness: string, before: Place): void {
+  writeAction(desk, id, { state: "started", harness, place: desk.cwd, at: stamp(desk), before });
+}
+
+/** On disk before the answer is said: a pass that cannot say it says this instead of asking again. */
+function endedAction(desk: ChatDesk, id: string, answer: string, outcome: string): void {
+  writeAction(desk, id, { state: "recorded", answer, outcome, place: desk.cwd, at: stamp(desk) });
+}
+
+function rememberedAction(directory: string, id: string): ActionState | undefined {
+  try {
+    const state = JSON.parse(fs.readFileSync(actionFile(directory, id), "utf8")) as ActionState;
+    return state.state === "started" || state.state === "recorded" ? state : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** An action this place already ran, or began and never recorded: answered from disk, never asked again. */
+async function resumeAction(desk: ChatDesk, message: ChatMessage, state: ActionState, id: string): Promise<object> {
+  const say = (text: string) => desk.conversation.say!(message.place, text);
+  if (state.state === "recorded") await say(state.answer);
+  else await say(await uncertainSaid(desk, state));
+  done(desk.directory, id);
+  await desk.conversation.settle!(message.id);
+  return {};
+}
+
+/** An action that started and was never recorded: what it left is read, and the log says it is unknown. */
+async function uncertainSaid(desk: ChatDesk, state: { harness: string; place: string; before: Place }): Promise<string> {
+  const changed = await differences(desk.runner, state.place, state.before);
+  desk.log.append({ at: stamp(desk), kind: "chat.action", workId: "chat", detail: detailOf(state.harness, state.place, "uncertain", changed) });
+  return `The action ${state.harness} started and its effect is unknown, so it was not run again.${stoppedSaid(changed)}`;
 }
 
 function namesOf(harnesses: ReadonlyMap<string, Harness>): string {
