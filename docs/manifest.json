@@ -7143,6 +7143,10 @@
         ],
         "detail": [
           {
+            "field": "action",
+            "type": "string"
+          },
+          {
             "field": "harness",
             "type": "string"
           },

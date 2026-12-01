@@ -11,6 +11,7 @@ import { Asked, ChatCommandSpec, commandsIn, refusedCommands } from "./commands.
 import { ChatProgress } from "./progress.js";
 import { takeLock } from "../process-lock.js";
 import { Kept, Transcripts } from "./transcript.js";
+import { writeAtomically } from "../atomic-file.js";
 
 /** What `/action` hands the host to run: the commands, the blocks beside them, and where to say how it goes. */
 export interface ChatAction {
@@ -149,7 +150,7 @@ async function answerClaimed(desk: ChatDesk, transcripts: Transcripts, message: 
   const remembered = rememberedAction(desk.directory, id);
   if (remembered) {
     try {
-      return await resumeAction(desk, message, remembered, id);
+      return await resumeAction(desk, transcripts, message, remembered, id);
     } finally {
       claimed.stop();
     }
@@ -261,7 +262,7 @@ async function answerOne(desk: ChatDesk, transcripts: Transcripts, message: Chat
   if (lent !== undefined && "refused" in lent) {
     const read = writes ? await snapshotOf(desk.runner, desk.cwd) : undefined;
     const changed = unchanged(read);
-    await recordAction(desk, writes, { harness: "none", outcome: "refused" }, changed);
+    recordAction(desk, where.id, writes, { harness: "none", outcome: "refused" }, changed);
     return await refusedAction(desk, where, { writes, outcome: "refused", refused: lent.refused, changed });
   }
   return await turningPoint(desk, where, command, lent, writes, turn);
@@ -294,7 +295,7 @@ async function turningPoint(
     before === undefined ? undefined : (name) => startAction(desk, where.id, name, before));
   // One event whatever became of it, and the place its answer names (S10).
   const changed = writes ? await differences(desk.runner, desk.cwd, before) : undefined;
-  await recordAction(desk, writes, got, changed);
+  recordAction(desk, where.id, writes, got, changed);
   if (got.refused !== undefined) return await refusedAction(desk, where, { writes, outcome: got.outcome, refused: got.refused, changed });
 
   const reply = writes && changed !== undefined ? `${got.text!.trim()}\n\n${placeSaid(desk.cwd, changed)}` : got.text!;
@@ -510,9 +511,28 @@ function unanswered(desk: ChatDesk, name: string, turn: { writes: boolean }, err
 }
 
 /** The one `chat.action` event an action turn writes, whatever became of it (S10). */
-async function recordAction(desk: ChatDesk, writes: boolean, answer: TurnAnswer, changed: Changed | undefined): Promise<void> {
+function recordAction(desk: ChatDesk, id: string, writes: boolean, answer: TurnAnswer, changed: Changed | undefined): void {
   if (!writes) return;
-  desk.log.append({ at: stamp(desk), kind: "chat.action", workId: "chat", detail: detailOf(answer.harness ?? "none", desk.cwd, answer.outcome, changed) });
+  logAction(desk, id, answer.harness ?? "none", answer.outcome, changed);
+}
+
+/**
+ * One line per action, however many passes read the journal: the action's own
+ * name is what the log is asked for before it is written again, so a pass that
+ * died after writing it leaves one line and not two.
+ */
+function logAction(desk: ChatDesk, id: string, harness: string, outcome: string, changed: Changed | undefined): void {
+  const action = actionKey(id);
+  // A log nobody can read is no reason to lose the audit: the line is written, and a reader sees both.
+  const logged = (() => {
+    try {
+      return desk.log.read().some((event) => event.kind === "chat.action" && event.detail?.action === action);
+    } catch {
+      return false;
+    }
+  })();
+  if (logged) return;
+  desk.log.append({ at: stamp(desk), kind: "chat.action", workId: "chat", detail: { action, ...detailOf(harness, desk.cwd, outcome, changed) } });
 }
 
 /** What the log says about one action: the audit a reader has once the answer is gone. */
@@ -558,10 +578,13 @@ async function askGit(runner: CommandRunner, place: string, args: readonly strin
 
 /** What a place holds now, read before a turn so the turn is credited with its own changes only. */
 async function snapshotOf(runner: CommandRunner, place: string): Promise<Place> {
-  const status = await askGit(runner, place, ["status", "--porcelain"]);
+  // Every untracked file by name, not the directory holding it: the audit names files.
+  const status = await askGit(runner, place, ["status", "--porcelain", "-uall"]);
   if (!status.ok) return status.unread === undefined ? { repository: "no", shown: [] } : { repository: "unknown", unread: status.unread, shown: [] };
   const head = await askGit(runner, place, ["rev-parse", "HEAD"]);
-  return { repository: "yes", ...(head.ok ? { head: head.stdout.trim() } : {}), shown: status.stdout.split("\n").flatMap(shownLine) };
+  // Read by what the files hold, not by how git labels them: a line that does not change can hide one that did.
+  const shown = status.stdout.split("\n").flatMap(shownPath).map((one) => [one, fingerprintOf(place, one)] as const);
+  return { repository: "yes", ...(head.ok ? { head: head.stdout.trim() } : {}), shown };
 }
 
 /** What an action left in its place, read against what the place held when the turn started. */
@@ -582,10 +605,28 @@ function unchanged(before: Place | undefined): Changed {
   return { repository: place.repository, files: [], ...(place.unread === undefined ? {} : { unread: place.unread }) };
 }
 
-/** The paths whose line in the tree is not the one it held before, and none of those that are. */
+/**
+ * The paths whose file is not what it was before, and none of those that are.
+ *
+ * What a file holds is compared, not what git calls it: a file that was already
+ * dirty keeps the same status line when it changes again, and a file put back
+ * the way the commit holds it loses its line though the turn changed it.
+ */
 function touched(after: readonly (readonly [string, string])[], before: readonly (readonly [string, string])[]): string[] {
   const held = new Map(before);
-  return after.filter(([path, line]) => held.get(path) !== line).map(([path]) => path);
+  const now = new Map(after);
+  return [...new Set([...held.keys(), ...now.keys()])].filter((one) => held.get(one) !== now.get(one));
+}
+
+/** What one file holds, as one line: a directory by its entries, a file by its bytes, and nothing at all by `absent`. */
+function fingerprintOf(place: string, name: string): string {
+  try {
+    const full = path.join(place, name);
+    if (fs.statSync(full).isDirectory()) return `directory:${fs.readdirSync(full).sort().join(",")}`;
+    return createHash("sha256").update(fs.readFileSync(full)).digest("hex");
+  } catch {
+    return "absent";
+  }
 }
 
 /** The files an action's own commits touched, when the head moved under the turn. */
@@ -596,13 +637,13 @@ async function committedBetween(runner: CommandRunner, place: string, before: st
   return { paths: diff.stdout.split("\n").map((one) => one.trim()).filter(Boolean) };
 }
 
-/** One `git status --porcelain` line as the path it names and the line itself, and nothing for a blank one. */
-function shownLine(line: string): (readonly [string, string])[] {
+/** One `git status --porcelain` line as the path it names, and nothing for a blank one. */
+function shownPath(line: string): string[] {
   if (line.trim() === "") return [];
   const rest = line.slice(3);
   const moved = rest.includes(" -> ") ? rest.slice(rest.indexOf(" -> ") + 4) : rest;
   const trimmed = moved.trim();
-  return [[trimmed.startsWith('"') && trimmed.endsWith('"') ? trimmed.slice(1, -1) : trimmed, line] as const];
+  return [trimmed.startsWith('"') && trimmed.endsWith('"') ? trimmed.slice(1, -1) : trimmed];
 }
 
 /** Where an action ran, and what it left changed there: what its answer says (S9). */
@@ -645,7 +686,8 @@ function answerIn(reply: HarnessReply, name: string, names: readonly string[], w
     const ran = writes ? "" : " so nothing ran.";
     return { harness: name, outcome: "failed", refused: `${name} did not finish this turn (${reply.run.outcome})${ran}${detail ? ` ${detail}${writes ? "" : "."}` : ""}${other ? `\nAnother can: /harness ${other}` : ""}` };
   }
-  if (!reply.text.trim()) return { harness: name, outcome: "failed", refused: `${name} answered nothing, so nothing ran.` };
+  // A turn that was meant to write may have written before it said nothing: only a read-only one ran nothing.
+  if (!reply.text.trim()) return { harness: name, outcome: "failed", refused: writes ? `${name} answered nothing, and it may have changed this place before it stopped.` : `${name} answered nothing, so nothing ran.` };
   return { harness: name, outcome: "completed", text: reply.text };
 }
 
@@ -788,14 +830,20 @@ type ActionState =
   | { state: "started"; harness: string; place: string; at: string; before: Place }
   | { state: "recorded"; answer: string; outcome: string; place: string; at: string };
 
+/** One action's own name: the journal it is kept in and the line the log keeps for it are the same identity. */
+function actionKey(id: string): string {
+  return createHash("sha256").update(id).digest("hex").slice(0, 32);
+}
+
 function actionFile(directory: string, id: string): string {
-  return path.join(directory, "actions", `${createHash("sha256").update(id).digest("hex").slice(0, 32)}.json`);
+  return path.join(directory, "actions", `${actionKey(id)}.json`);
 }
 
 function writeAction(desk: ChatDesk, id: string, state: ActionState): void {
   const file = actionFile(desk.directory, id);
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  fs.writeFileSync(file, JSON.stringify(state), { mode: 0o600 });
+  // One whole write: a process that dies mid-write leaves the journal it had, never half of one.
+  writeAtomically(file, JSON.stringify(state));
 }
 
 /** On disk before the harness is asked: a loop killed mid-run finds its own start, never a clean slate. */
@@ -808,30 +856,65 @@ function endedAction(desk: ChatDesk, id: string, answer: string, outcome: string
   writeAction(desk, id, { state: "recorded", answer, outcome, place: desk.cwd, at: stamp(desk) });
 }
 
-function rememberedAction(directory: string, id: string): ActionState | undefined {
+/** What became of one action, or that what was kept of it cannot be read: never a clean slate that was not one. */
+type Journal = ActionState | { state: "unreadable"; why: string };
+
+function rememberedAction(directory: string, id: string): Journal | undefined {
+  let raw: string;
   try {
-    const state = JSON.parse(fs.readFileSync(actionFile(directory, id), "utf8")) as ActionState;
-    return state.state === "started" || state.state === "recorded" ? state : undefined;
+    raw = fs.readFileSync(actionFile(directory, id), "utf8");
+  } catch (error) {
+    // No journal is no action; one that cannot be opened may be an action nobody can rule out.
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? undefined : { state: "unreadable", why: messageOf(error) };
+  }
+  try {
+    const state = JSON.parse(raw) as ActionState;
+    return state.state === "started" || state.state === "recorded" ? state : { state: "unreadable", why: "it holds no state this amy writes" };
   } catch {
-    return undefined;
+    return { state: "unreadable", why: "it is not the journal this amy writes" };
   }
 }
 
-/** An action this place already ran, or began and never recorded: answered from disk, never asked again. */
-async function resumeAction(desk: ChatDesk, message: ChatMessage, state: ActionState, id: string): Promise<object> {
-  const say = (text: string) => desk.conversation.say!(message.place, text);
-  if (state.state === "recorded") await say(state.answer);
-  else await say(await uncertainSaid(desk, state));
+/**
+ * An action this place already ran, or began and never recorded: answered from disk, never asked again.
+ *
+ * The answer goes on disk and into the thread before it is said, so a pass that
+ * cannot send it is said by the next one rather than run again.
+ */
+async function resumeAction(desk: ChatDesk, transcripts: Transcripts, message: ChatMessage, state: Journal, id: string): Promise<object> {
+  const answer = state.state === "unreadable" ? unreadSaid(desk, id, state.why)
+    : state.state === "recorded" ? { answer: state.answer, at: state.at }
+    : await startedAnswered(desk, id, state);
+  const kept = transcripts.current(message.place);
+  // Kept once, whatever a failed send did: the thread holds this action's answer the way the log holds its line.
+  if (!kept.turns.some((one) => one.who === "amy" && one.text === answer.answer)) {
+    kept.turns.push({ at: answer.at, who: "person", text: message.text }, { at: answer.at, who: "amy", text: answer.answer });
+    transcripts.save(kept);
+  }
+  await desk.conversation.say!(message.place, answer.answer);
   done(desk.directory, id);
   await desk.conversation.settle!(message.id);
   return {};
 }
 
-/** An action that started and was never recorded: what it left is read, and the log says it is unknown. */
-async function uncertainSaid(desk: ChatDesk, state: { harness: string; place: string; before: Place }): Promise<string> {
+/** An action that started and was never recorded: what it left is read, and both the log and the journal say it is unknown. */
+async function startedAnswered(desk: ChatDesk, id: string, state: { harness: string; place: string; before: Place }): Promise<{ answer: string; at: string }> {
   const changed = await differences(desk.runner, state.place, state.before);
-  desk.log.append({ at: stamp(desk), kind: "chat.action", workId: "chat", detail: detailOf(state.harness, state.place, "uncertain", changed) });
-  return `The action ${state.harness} started and its effect is unknown, so it was not run again.${stoppedSaid(changed)}`;
+  logAction(desk, id, state.harness, "uncertain", changed);
+  const answer = `The action ${state.harness} started and its effect is unknown, so it was not run again.${stoppedSaid(changed)}`;
+  const at = stamp(desk);
+  // The answer is on disk before it is said: the next pass says this, rather than reading the place again.
+  writeAction(desk, id, { state: "recorded", answer, outcome: "uncertain", place: state.place, at });
+  return { answer, at };
+}
+
+/**
+ * A journal nobody can read is an effect nobody can rule out: it is never run
+ * again, and what could not be read is kept rather than overwritten with a guess.
+ */
+function unreadSaid(desk: ChatDesk, id: string, why: string): { answer: string; at: string } {
+  logAction(desk, id, "unknown", "uncertain", { repository: "unknown", unread: `its journal cannot be read: ${why}` });
+  return { answer: `The action's journal cannot be read (${why}), so its effect is unknown and it was not run again.`, at: stamp(desk) };
 }
 
 function namesOf(harnesses: ReadonlyMap<string, Harness>): string {

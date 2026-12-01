@@ -75,26 +75,6 @@ function deskOf(conversation: Conversation, harnesses: Record<string, Harness>, 
 }
 
 /**
- * A place whose git answers each question from a list, in order, repeating the
- * last: the first answer is what the tree held before the turn, the second what
- * it held after. A question the test never listed is not a repository.
- */
-function repoOf(answers: Record<string, string[]>) {
-  const asked: { command: string; args: readonly string[]; cwd?: string }[] = [];
-  const left = new Map(Object.entries(answers).map(([key, list]) => [key, [...list]]));
-  const runner = {
-    run: async (command: string, args: readonly string[], options?: { cwd?: string }): Promise<CommandResult> => {
-      asked.push({ command, args, ...(options?.cwd === undefined ? {} : { cwd: options.cwd }) });
-      const key = args.join(" ");
-      const list = left.get(key) ?? [];
-      if (list.length === 0) return { ok: false, exitCode: 128, stdout: "", stderr: "fatal: not a git repository" };
-      return { ok: true, exitCode: 0, stdout: list.length > 1 ? list.shift()! : list[0]!, stderr: "" };
-    },
-  };
-  return { asked, runner };
-}
-
-/**
  * A directory that is a real repository, one commit in it, and a runner that
  * runs git there for real: a fake porcelain cannot show a commit.
  */
@@ -421,7 +401,7 @@ describe("what a pass does not lose and does not act on", () => {
 
   it.each([
     ["a run that did not complete", { outcome: "failed" }, "```amy\nrestart\n```", /claude did not finish this turn \(failed\)/],
-    ["an empty answer", { outcome: "completed" }, "   ", /claude answered nothing, so nothing ran\./],
+    ["an empty answer", { outcome: "completed" }, "   ", /claude answered nothing, and it may have changed this place before it stopped\./],
   ])("acts on nothing from %s", async (_case, run, text, said) => {
     const chat = chatOf();
     const cli: Harness = { name: "claude", ask: async () => ({ text, run: run as never }) };
@@ -911,27 +891,37 @@ describe("an action turn asks its harness to write (A1, A3, A4)", () => {
 
   it("names the place it ran in and the files it changed, and records them once", async () => {
     const chat = chatOf();
+    const repo = await realRepo("amy-action-place-");
     const claude = harness("claude", ["Added the line."]);
-    // The tree was clean when the turn started, and holds these two after it.
-    const git = repoOf({ "status --porcelain": ["", " M README.md\n?? notes/new.txt\n"], "rev-parse HEAD": ["abc1234", "abc1234"] });
-    const { desk, events } = deskOf(chat.conversation, { claude: claude.cli }, { runner: git.runner });
+    const answers = claude.cli.ask;
+    claude.cli.ask = async (prompt, cwd, context) => {
+      fs.appendFileSync(path.join(cwd, "README.md"), "a line\n");
+      fs.mkdirSync(path.join(cwd, "notes"), { recursive: true });
+      fs.writeFileSync(path.join(cwd, "notes", "new.txt"), "new\n");
+      return answers(prompt, cwd, context);
+    };
+    const asked: { args: readonly string[]; cwd?: string }[] = [];
+    const runner = { run: (command: string, args: readonly string[], options?: { cwd?: string }) => { asked.push({ args, ...(options?.cwd === undefined ? {} : { cwd: options.cwd }) }); return repo.runner.run(command, args, options); } };
+    const { desk, events } = deskOf(chat.conversation, { claude: claude.cli }, { cwd: repo.dir, runner });
     chat.write("/action add a line to README.md");
+    const id = `|${chat.pending[0]!.id}`;
 
     await answerTheChat(desk);
 
     // The place is read before the turn and after it, always where the turn ran.
-    expect(git.asked.filter((one) => one.args.join(" ") === "status --porcelain")).toHaveLength(2);
-    expect(git.asked.every((one) => one.cwd === desk.cwd)).toBe(true);
+    expect(asked.filter((one) => one.args[0] === "status")).toHaveLength(2);
+    expect(asked.every((one) => one.cwd === desk.cwd)).toBe(true);
     expect(last(chat.said)).toContain(`Ran in \`${desk.cwd}\``);
     expect(last(chat.said)).toContain("changing README.md, notes/new.txt");
-    expect(events).toEqual([
-      {
-        at: expect.any(String),
-        kind: "chat.action",
-        workId: "chat",
-        detail: { harness: "claude", place: desk.cwd, outcome: "completed", repository: "yes", files: ["README.md", "notes/new.txt"] },
-      },
-    ]);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      kind: "chat.action",
+      workId: "chat",
+      detail: { harness: "claude", place: desk.cwd, outcome: "completed", repository: "yes", files: ["README.md", "notes/new.txt"] },
+    });
+    // The line the log keeps for this action is the journal's own name: one identity, however it is read.
+    expect(events[0]!.detail!.action).toBe(createHash("sha256").update(id).digest("hex").slice(0, 32));
+    expect(path.basename(actionState(desk.directory, id), ".json")).toBe(events[0]!.detail!.action);
   });
 
   it("says when the place is no repository, and records no file", async () => {
@@ -944,7 +934,7 @@ describe("an action turn asks its harness to write (A1, A3, A4)", () => {
 
     expect(last(chat.said)).toContain(`which is no repository, so nothing there is tracked`);
     expect(events).toHaveLength(1);
-    expect(events[0]!.detail).toEqual({ harness: "claude", place: desk.cwd, outcome: "completed", repository: "no" });
+    expect(events[0]!.detail).toMatchObject({ harness: "claude", place: desk.cwd, outcome: "completed", repository: "no" });
   });
 
   it("records the turn once when the harness cannot answer, and nothing more runs", async () => {
@@ -1145,6 +1135,224 @@ describe("an action's files are the ones it changed (A4)", () => {
     expect(acted).toEqual([]);
     // The file is there, so the answer does not say nothing happened.
     expect(last(chat.said)).toContain("half.md");
+    expect(last(chat.said)).not.toMatch(/nothing ran/);
+  });
+});
+
+describe("an action's journal is written once and read safely (A4, A5)", () => {
+  /** The claim of a loop that died mid-turn, which the next pass may take over. */
+  function abandoned(desk: ChatDesk, id: string): void {
+    fs.mkdirSync(path.join(desk.directory, "claims"), { recursive: true });
+    fs.writeFileSync(path.join(desk.directory, "claims", createHash("sha256").update(id).digest("hex").slice(0, 32)), "a loop that died");
+  }
+
+  /** A start a loop put on disk before asking its harness, and never ended. */
+  function started(desk: ChatDesk, id: string, place: string): void {
+    fs.mkdirSync(path.join(desk.directory, "actions"), { recursive: true });
+    fs.writeFileSync(actionState(desk.directory, id), JSON.stringify({ state: "started", harness: "claude", place, at: new Date().toISOString(), before: { repository: "yes", shown: [] } }));
+  }
+
+  /** A pass late enough to take over a claim its loop will never release. */
+  const later = (desk: ChatDesk, minutes = 11): ChatDesk => ({ ...desk, now: () => new Date(Date.now() + minutes * 60 * 1000) });
+
+  /** Every turn the desk kept for the conversation, oldest first. */
+  function historyOf(directory: string): { who: string; text: string }[] {
+    const sources = path.join(directory, "sources");
+    if (!fs.existsSync(sources)) return [];
+    return fs.readdirSync(sources, { recursive: true, encoding: "utf8" })
+      .filter((one) => one.includes("conversations") && one.endsWith(".json"))
+      .flatMap((one) => (JSON.parse(fs.readFileSync(path.join(sources, one), "utf8")) as { turns: { who: string; text: string }[] }).turns);
+  }
+
+  it("writes one event when the journal cannot be ended, and asks the harness once", async () => {
+    const chat = chatOf();
+    const repo = await realRepo("amy-action-between-");
+    const claude = harness("claude", ["Wrote notes.md."]);
+    const answers = claude.cli.ask;
+    claude.cli.ask = async (prompt, cwd, context) => {
+      fs.writeFileSync(path.join(cwd, "notes.md"), "a note\n");
+      return answers(prompt, cwd, context);
+    };
+    const base = deskOf(chat.conversation, { claude: claude.cli }, { cwd: repo.dir, runner: repo.runner });
+    const { desk, events } = base;
+    const actions = path.join(desk.directory, "actions");
+    // The loop dies between the event and the journal's end: the line is on the log, the journal still only holds a start,
+    // and the place it wrote to is no longer writable by this process.
+    const log = desk.log;
+    let frozen: string | undefined;
+    const crashing: ChatDesk = {
+      ...desk,
+      log: {
+        append: (event) => {
+          log.append(event);
+          if (event.kind !== "chat.action") return;
+          frozen = actionState(desk.directory, `|${chat.pending[0]!.id}`);
+          fs.chmodSync(frozen, 0o400);
+          fs.chmodSync(actions, 0o500);
+        },
+        read: (since) => log.read(since),
+      },
+    };
+    chat.write("/action write notes.md");
+
+    await expect(answerTheChat(crashing)).rejects.toThrow();
+    fs.chmodSync(actions, 0o700);
+    fs.chmodSync(frozen!, 0o600);
+
+    // What the journal held is still whole: the end that could not be written left no half-file behind.
+    expect(JSON.parse(fs.readFileSync(actionState(desk.directory, `|${chat.pending[0]!.id}`), "utf8")).state).toBe("started");
+    expect(fs.readdirSync(actions).filter((one) => !one.endsWith(".json"))).toEqual([]);
+
+    await answerTheChat(later(desk));
+
+    // One run, one line: the event the dead pass wrote is the event the recovered one keeps.
+    expect(claude.asked).toHaveLength(1);
+    expect(events.filter((one) => one.kind === "chat.action")).toHaveLength(1);
+    expect(events[0]!.detail).toMatchObject({ outcome: "completed", files: ["notes.md"] });
+    expect(chat.pending).toEqual([]);
+    expect(last(chat.said)).toMatch(/started and its effect is unknown/);
+  });
+
+  it("answers a start whose answer cannot be sent as one event, and never asks again", async () => {
+    const chat = chatOf();
+    const repo = await realRepo("amy-action-uncertain-say-");
+    const claude = harness("claude", ["Never asks."]);
+    const { desk, events } = deskOf(chat.conversation, { claude: claude.cli }, { cwd: repo.dir, runner: repo.runner });
+    chat.write("/action write notes.md");
+    abandoned(desk, `|${chat.pending[0]!.id}`);
+    started(desk, `|${chat.pending[0]!.id}`, repo.dir);
+    const say = chat.conversation.say!;
+    let down = true;
+    chat.conversation.say = async (place, text) => {
+      if (down) {
+        down = false;
+        throw new Error("telegram is down");
+      }
+      return say(place, text);
+    };
+
+    await expect(answerTheChat(later(desk))).rejects.toThrow(/telegram is down/);
+    await answerTheChat(later(desk, 30));
+
+    // Saying it twice must not log it twice, and nothing about it is asked again.
+    expect(claude.asked).toHaveLength(0);
+    expect(events.filter((one) => one.kind === "chat.action")).toHaveLength(1);
+    expect(events[0]!.detail).toMatchObject({ outcome: "uncertain" });
+    expect(chat.pending).toEqual([]);
+    expect(last(chat.said)).toMatch(/started and its effect is unknown/);
+  });
+
+  it("answers a journal it cannot read without asking the harness again", async () => {
+    const chat = chatOf();
+    const repo = await realRepo("amy-action-corrupt-");
+    const claude = harness("claude", ["Written by a harness nothing should have asked."]);
+    const { desk, events } = deskOf(chat.conversation, { claude: claude.cli }, { cwd: repo.dir, runner: repo.runner });
+    chat.write("/action write notes.md");
+    const id = `|${chat.pending[0]!.id}`;
+    abandoned(desk, id);
+    fs.mkdirSync(path.join(desk.directory, "actions"), { recursive: true });
+    fs.writeFileSync(actionState(desk.directory, id), "{ this is not a journal");
+
+    await answerTheChat(later(desk));
+
+    // A record that cannot be read is an effect nobody can rule out: it is said, never run again.
+    expect(claude.asked).toHaveLength(0);
+    expect(events.filter((one) => one.kind === "chat.action")).toHaveLength(1);
+    expect(events[0]!.detail).toMatchObject({ outcome: "uncertain" });
+    expect(String(events[0]!.detail!.unread)).toMatch(/journal/i);
+    expect(last(chat.said)).toMatch(/cannot be read/);
+    expect(last(chat.said)).not.toMatch(/nothing ran/);
+    expect(chat.pending).toEqual([]);
+  });
+
+  it("keeps the recovered action and its answer once in the history", async () => {
+    const chat = chatOf();
+    const repo = await realRepo("amy-action-history-");
+    const claude = harness("claude", ["Never asks."]);
+    const { desk } = deskOf(chat.conversation, { claude: claude.cli }, { cwd: repo.dir, runner: repo.runner });
+    chat.write("/action write notes.md");
+    const id = `|${chat.pending[0]!.id}`;
+    abandoned(desk, id);
+    started(desk, id, repo.dir);
+    const say = chat.conversation.say!;
+    let down = true;
+    chat.conversation.say = async (place, text) => {
+      if (down) {
+        down = false;
+        throw new Error("telegram is down");
+      }
+      return say(place, text);
+    };
+
+    await expect(answerTheChat(later(desk))).rejects.toThrow(/telegram is down/);
+    await answerTheChat(later(desk, 30));
+
+    // The thread goes on: the next question is answered with the action already in its history, exactly once.
+    chat.write("and now?");
+    await answerTheChat(desk);
+
+    const turns = historyOf(desk.directory);
+    expect(turns.filter((one) => one.text === "/action write notes.md")).toHaveLength(1);
+    expect(turns.filter((one) => /started and its effect is unknown/.test(one.text))).toHaveLength(1);
+  });
+
+  it("credits the action with a change to a file that was already dirty", async () => {
+    const chat = chatOf();
+    const repo = await realRepo("amy-action-already-dirty-");
+    // The person's own work in progress, before the action starts.
+    fs.appendFileSync(path.join(repo.dir, "README.md"), "the person's line\n");
+    const claude = harness("claude");
+    claude.cli.ask = async (_prompt, cwd) => {
+      fs.appendFileSync(path.join(cwd, "README.md"), "the harness's line\n");
+      return { text: "Edited README.md.", run: { outcome: "completed", tokens: NO_TOKENS, durationMs: 1 } as never };
+    };
+    const { desk, events } = deskOf(chat.conversation, { claude: claude.cli }, { cwd: repo.dir, runner: repo.runner });
+    chat.write("/action add a line to README.md");
+
+    await answerTheChat(desk);
+
+    // The file was already dirty, so its status line did not change: what it holds did.
+    expect(events[0]!.detail).toMatchObject({ outcome: "completed", repository: "yes" });
+    expect(events[0]!.detail!.files).toContain("README.md");
+    expect(last(chat.said)).toContain("README.md");
+  });
+
+  it("credits the action with a dirty file it put back the way git holds it", async () => {
+    const chat = chatOf();
+    const repo = await realRepo("amy-action-restored-");
+    fs.appendFileSync(path.join(repo.dir, "README.md"), "the person's line\n");
+    const claude = harness("claude");
+    claude.cli.ask = async (_prompt, cwd) => {
+      // Put back exactly what the commit holds: the tree is clean afterwards, and the turn did it.
+      fs.writeFileSync(path.join(cwd, "README.md"), "one\n");
+      return { text: "Cleaned README.md.", run: { outcome: "completed", tokens: NO_TOKENS, durationMs: 1 } as never };
+    };
+    const { desk, events } = deskOf(chat.conversation, { claude: claude.cli }, { cwd: repo.dir, runner: repo.runner });
+    chat.write("/action revert my README.md changes");
+
+    await answerTheChat(desk);
+
+    // A clean tree is not an untouched one: the line the person had is gone, and the action took it.
+    expect(events[0]!.detail).toMatchObject({ outcome: "completed", repository: "yes" });
+    expect(events[0]!.detail!.files).toContain("README.md");
+    expect(last(chat.said)).toContain("README.md");
+  });
+
+  it("keeps the audit and does not say nothing ran when a harness writes and answers nothing", async () => {
+    const chat = chatOf();
+    const repo = await realRepo("amy-action-empty-answer-");
+    const claude = harness("claude");
+    claude.cli.ask = async (_prompt, cwd) => {
+      fs.writeFileSync(path.join(cwd, "empty.md"), "written\n");
+      return { text: "  \n ", run: { outcome: "completed", tokens: NO_TOKENS, durationMs: 1 } as never };
+    };
+    const { desk, events } = deskOf(chat.conversation, { claude: claude.cli }, { cwd: repo.dir, runner: repo.runner });
+    chat.write("/action write empty.md");
+
+    await answerTheChat(desk);
+
+    expect(events[0]!.detail).toMatchObject({ outcome: "failed", files: ["empty.md"] });
+    expect(last(chat.said)).toContain("empty.md");
     expect(last(chat.said)).not.toMatch(/nothing ran/);
   });
 });

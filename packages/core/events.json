@@ -138,6 +138,7 @@
         "workId"
       ],
       "detail": {
+        "action": "string",
         "harness": "string",
         "place": "string",
         "outcome": "string",

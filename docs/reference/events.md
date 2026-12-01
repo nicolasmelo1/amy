@@ -109,6 +109,7 @@ wrote it; a line about one piece of work names its `workId` and `state`. See
 
 | Field | Type |
 | :-- | :-- |
+| `action` | `string` |
 | `harness` | `string` |
 | `place` | `string` |
 | `outcome` | `string` |
