@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ChatDesk, ChatMessage, Conversation, Harness, NO_TOKENS, OUTSIDE_TEXT_NOTICE, answerTheChat } from "@amykit/core";
+import { ChatDesk, ChatMessage, CommandResult, CommandRunner, Conversation, EventLog, Harness, NO_TOKENS, OUTSIDE_TEXT_NOTICE, answerTheChat } from "@amykit/core";
 import { fakeRun, mountTicketToQa, observation, record, thread, ticket } from "@amykit/test-fixtures";
 // The operator's own prompts, read from their sources: this test proves they
 // stay unfenced, so it needs the words each one writes, not a dependency.
@@ -17,6 +17,10 @@ import {
   threadPrompt,
   triagePrompt,
 } from "../src/agent-steps.js";
+
+/** A log and a place that record nothing: this is about the prompt a chat turn is given. */
+const silentLog: EventLog = { append: () => {}, read: () => [] };
+const noRepository: CommandRunner = { run: async (): Promise<CommandResult> => ({ ok: false, exitCode: 128, stdout: "", stderr: "not a git repository" }) };
 
 /**
  * The prompts are the contract here: whatever a ticket carries has to reach
@@ -356,6 +360,8 @@ async function chatPrompt(text: string): Promise<string> {
       conversation,
       harnesses: new Map([["claude", harness]]),
       cwd: directory,
+      log: silentLog,
+      runner: noRepository,
       directory,
       commands: [],
       act: async () => ({ text: "" }),

@@ -110,11 +110,22 @@ is on in `config.yaml`.
 
 ## Act with /action
 
-A message that starts with `/action` may change amy. The answer names amy
-commands from a fixed list (`status`, `look <id>`, `start`, `stop`, `restart`,
-`add`, `remove`, `config apply`, `brief write`, and the like), and amy runs
-them as amy, with arguments, never as a shell. A command off the list refuses
-the whole turn by name. The same answer without `/action` runs nothing.
+A message that starts with `/action` may change things. Its harness is asked to
+write, under the writing mode you configured for it, so it may edit files in the
+[project](../concepts/glossary.md#project) root (or in amy's home when the profile
+has no project), run commands and use its own tools. What it can do is what that
+mode allows, and the answer says where the turn ran and what changed there.
+
+Each turn that starts with `/action` is one `chat.action` event in the log,
+naming its harness, place and outcome, plus the files git reports changed when
+the place is a repository.
+
+The answer also names amy commands from a fixed list (`status`, `look <id>`,
+`start`, `stop`, `restart`, `add`, `remove`, `config apply`, `brief write`, and
+the like), and amy runs them as amy, with arguments, never as a shell, after
+whatever the harness changed. A command off the list refuses the whole turn by
+name. The same answer without `/action` runs nothing, and its harness changes
+nothing: a message with no `/action` is an ask, read only.
 
 - `config apply` shows the change as a diff and writes `config.yaml` only if
   the new config mounts.

@@ -3,8 +3,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { ChatMessage, CommandResult, CommandRunner, Conversation, Harness, answerTheChat, commandsIn } from "@amykit/core";
+import { ChatMessage, CommandResult, CommandRunner, Conversation, EventLog, Harness, answerTheChat, commandsIn } from "@amykit/core";
 import { CHAT_COMMANDS, chatAct, lineDiff } from "../src/chat-action.js";
+
+/** A log and a place that record nothing: these are about the commands a turn runs, not its event. */
+const silentLog: EventLog = { append: () => {}, read: () => [] };
+const noRepository: CommandRunner = { run: async (): Promise<CommandResult> => ({ ok: false, exitCode: 128, stdout: "", stderr: "not a git repository" }) };
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -74,7 +78,8 @@ function setup(answer: string, message: string, extra: { unsupervised?: string }
     ...extra,
   });
   const { conversation, said } = chatWith(message);
-  const desk = { conversation, harnesses: new Map([["claude", answering(answer)]]), cwd: home, directory: path.join(home, "chat"), commands: CHAT_COMMANDS, act };
+
+  const desk = { conversation, harnesses: new Map([["claude", answering(answer)]]), cwd: home, log: silentLog, runner: noRepository, directory: path.join(home, "chat"), commands: CHAT_COMMANDS, act };
   return { home, config, ran, exits, said, desk };
 }
 
@@ -319,6 +324,8 @@ describe("a block an answer carries reaches the command as a file (A8, A9)", () 
       conversation,
       harnesses: new Map([["claude", answering(answer)]]),
       cwd: home,
+      log: silentLog,
+      runner: noRepository,
       directory: path.join(home, "chat"),
       commands: CHAT_COMMANDS,
       act,

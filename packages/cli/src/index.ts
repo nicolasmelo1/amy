@@ -986,6 +986,9 @@ function chatReader(profile: Profile, config: AmyConfig, mounted: { mountProblem
         conversation,
         harnesses: mounted.parts.harnesses,
         cwd: profile.project?.root ?? home,
+        // Every action turn is one event, whether or not the chat is charged.
+        log: new FileEventLog(profilePaths(home, profile).log, undefined, build),
+        runner,
         directory: path.join(home, "chat"),
         commands: CHAT_COMMANDS,
         act,

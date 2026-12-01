@@ -183,6 +183,12 @@ A run that repeats a call whose answer does not move is ended where the
 repetition shows, by the harness reading its own stream: [a run that goes in
 circles stops](docs/design/a-run-that-goes-in-circles-stops.md).
 
+In the chat, only the message a person marked with `/action` lets the harness
+change anything: every other turn is an ask, asked read-only, and each action is
+one `chat.action` event naming where it ran and what it changed. Why the turn
+writes under the harness's own writing mode rather than an amy sandbox: [an
+action acts](docs/design/an-action-acts.md).
+
 When one of these rules fires, its message says why the rule exists. Read it
 before changing the code, and never loosen the rule to get past it: the rule
 files are hash-locked, so loosening one shows up in the diff.

@@ -132,6 +132,19 @@
         "tokens": "object?"
       }
     },
+    "chat.action": {
+      "says": "A turn starting with /action asked its harness to change things, and what changed.",
+      "requires": [
+        "workId"
+      ],
+      "detail": {
+        "harness": "string",
+        "place": "string",
+        "outcome": "string",
+        "repository": "boolean",
+        "files": "array?"
+      }
+    },
     "agent.handoff": {
       "says": "An agent was handed over to another one, and which axis moved.",
       "requires": [

@@ -3,7 +3,7 @@
   "files": {
     "docs/development/the-factory.md": "3fe99e50dcbd7605407d4ee31742e55f75c99aa623b8356633122079c12bca71",
     "docs/rules.md": "959c5c74c74018e6be0a57deab41fa51521658ef87edd7103d999ddf002afcd0",
-    "packages/core/events.json": "97de823c732016a144f2015d89e8e439b2c9129621d517734ec6891be959bab3",
+    "packages/core/events.json": "946e77896954f5042b705dcafad29ce753e9cb6b2a77046c01b749d8b07d515b",
     "packages/model-specs/specs.json": "510a95116df96792c6ee7b71876f27a201c6163e425664334adac1328cce65c8",
     "packages/services/openapi.json": "0895d90c073b3dbe7d71849addf3e92ab888f0caa42cee7da8d58089808cf93f",
     "packages/ui/conformance/config.yaml": "5f23918134d5533df1876e7cac6e4f9016fbbbc29b963a503765a8e260ac43ed",

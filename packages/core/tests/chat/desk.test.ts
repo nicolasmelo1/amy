@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { AskContext, ChatAction, ChatDesk, ChatMessage, Conversation, Harness, NO_TOKENS, answerTheChat } from "../../src/index.js";
+import { AskContext, ChatAction, ChatDesk, ChatMessage, CommandResult, Conversation, Event, Harness, NO_TOKENS, answerTheChat } from "../../src/index.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -54,10 +54,14 @@ function deskOf(conversation: Conversation, harnesses: Record<string, Harness>, 
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "amy-desk-"));
   dirs.push(directory);
   const acted: ChatAction[] = [];
+  const events: Event[] = [];
   const desk: ChatDesk = {
     conversation,
     harnesses: new Map(Object.entries(harnesses)),
     cwd: directory,
+    log: { append: (event) => void events.push(event), read: () => [...events] },
+    // Nothing here is a repository unless a test says so.
+    runner: { run: async (): Promise<CommandResult> => ({ ok: false, exitCode: 128, stdout: "", stderr: "not a git repository" }) },
     directory,
     commands: [{ words: ["status"], summary: "what is running" }, { words: ["restart"], summary: "restart" }],
     act: async (action) => {
@@ -66,7 +70,19 @@ function deskOf(conversation: Conversation, harnesses: Record<string, Harness>, 
     },
     ...extra,
   };
-  return { desk, acted };
+  return { desk, acted, events };
+}
+
+/** A place that is a repository, and what git says changed in it. */
+function repoOf(porcelain: string) {
+  const asked: { command: string; args: readonly string[]; cwd?: string }[] = [];
+  const runner = {
+    run: async (command: string, args: readonly string[], options?: { cwd?: string }): Promise<CommandResult> => {
+      asked.push({ command, args, ...(options?.cwd === undefined ? {} : { cwd: options.cwd }) });
+      return { ok: true, exitCode: 0, stdout: porcelain, stderr: "" };
+    },
+  };
+  return { asked, runner };
 }
 
 const last = (said: { text: string }[]) => said.at(-1)!.text;
@@ -831,5 +847,88 @@ describe("a skill deleted while its pass is still answering (failures: chat)", (
     expect(claude.asked).toHaveLength(1);
     expect(acted).toHaveLength(1);
     expect(last(chat.said)).toMatch(/`\/amy-groom` is on this chat's ladder, but it is not installed here: nothing ran\. Run `amy skills`/);
+  });
+});
+
+describe("an action turn asks its harness to write (A1, A3, A4)", () => {
+  it("asks read-only false, and says it may change things and must say what it changed", async () => {
+    const chat = chatOf();
+    const claude = harness("claude", ["Added the line to README.md."]);
+    const { desk } = deskOf(chat.conversation, { claude: claude.cli });
+    chat.write("/action add a line to README.md");
+
+    await answerTheChat(desk);
+
+    expect(claude.asked[0]!.context?.readOnly).toBe(false);
+    expect(claude.asked[0]!.prompt).toContain("may change things");
+    expect(claude.asked[0]!.prompt).toContain("Say in your answer what you changed, and where.");
+    expect(claude.asked[0]!.prompt).not.toContain("This turn is read-only");
+  });
+
+  it("names the place it ran in and the files it changed, and records them once", async () => {
+    const chat = chatOf();
+    const claude = harness("claude", ["Added the line."]);
+    const git = repoOf(" M README.md\n?? notes/new.txt\n");
+    const { desk, events } = deskOf(chat.conversation, { claude: claude.cli }, { runner: git.runner });
+    chat.write("/action add a line to README.md");
+
+    await answerTheChat(desk);
+
+    // The place is asked, where the turn ran, and what it says is what the answer names.
+    expect(git.asked).toEqual([{ command: "git", args: ["status", "--porcelain"], cwd: desk.cwd }]);
+    expect(last(chat.said)).toContain(`Ran in \`${desk.cwd}\``);
+    expect(last(chat.said)).toContain("changing README.md, notes/new.txt");
+    expect(events).toEqual([
+      {
+        at: expect.any(String),
+        kind: "chat.action",
+        workId: "chat",
+        detail: { harness: "claude", place: desk.cwd, outcome: "completed", repository: true, files: ["README.md", "notes/new.txt"] },
+      },
+    ]);
+  });
+
+  it("says when the place is no repository, and records no file", async () => {
+    const chat = chatOf();
+    const claude = harness("claude", ["Added the line."]);
+    const { desk, events } = deskOf(chat.conversation, { claude: claude.cli });
+    chat.write("/action add a line to README.md");
+
+    await answerTheChat(desk);
+
+    expect(last(chat.said)).toContain(`which is no repository, so nothing there is tracked`);
+    expect(events).toHaveLength(1);
+    expect(events[0]!.detail).toEqual({ harness: "claude", place: desk.cwd, outcome: "completed", repository: false });
+  });
+
+  it("records the turn once when the harness cannot answer, and nothing more runs", async () => {
+    const chat = chatOf();
+    const { desk, events, acted } = deskOf(chat.conversation, { claude: harness("claude", [], "claude cannot write").cli });
+    chat.write("/action add a line to README.md");
+
+    await answerTheChat(desk);
+
+    expect(events).toHaveLength(1);
+    expect(events[0]!.detail).toMatchObject({ harness: "claude", outcome: "failed", repository: false });
+    expect(last(chat.said)).toMatch(/claude could not answer this turn, so nothing ran: claude cannot write/);
+    expect(acted).toEqual([]);
+  });
+
+  it("writes no chat.action for an ask, nor for a skill turn", async () => {
+    const chat = chatOf();
+    const claude = harness("claude", ["Here is how."]);
+    const skill = fs.mkdtempSync(path.join(os.tmpdir(), "amy-skill-"));
+    dirs.push(skill);
+    fs.writeFileSync(path.join(skill, "SKILL.md"), "# amy-groom\n");
+    const { desk, events } = deskOf(chat.conversation, { claude: claude.cli }, { skills: new Map<string, string | undefined>([["amy-groom", skill]]) });
+
+    chat.write("what is running?");
+    await answerTheChat(desk);
+    chat.write("/amy-groom PROJ-1");
+    await answerTheChat(desk);
+
+    // A skill turn acts on amy through the commands it names, and still writes nothing.
+    expect(claude.asked.map((one) => one.context?.readOnly)).toEqual([true, true]);
+    expect(events).toEqual([]);
   });
 });
