@@ -59,7 +59,7 @@ exit: "in Slack, /action add a line to README.md edits the file in the project r
 
 # An action acts
 
-`/action` runs today with the harness read-only, so all it can do is name amy
+`/action` once ran with the harness read-only, so all it could do was name amy
 commands. The person meant "do it": edit code, run a migration, drop a database.
 An action turn now asks its harness to write, under that harness's configured
 writing mode, says where it ran and what it changed, and is one `chat.action`
