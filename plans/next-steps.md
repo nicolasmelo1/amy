@@ -94,3 +94,4 @@ The next foundation after An action acts is composable MAD: durable outcomes, op
 | 83 | [A reply is said where the config names it](a-reply-is-said-where-the-config-names-it.md) |
 
 
+| 84 | [A lockfile moves with the advisory](a-lockfile-moves-with-the-advisory.md) |
