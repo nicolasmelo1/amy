@@ -9,6 +9,7 @@ import {
   WorkRecord,
   Workflow,
   WorkflowRuntime,
+  act,
   actionsOf,
   advance,
   applyPlan,
@@ -328,5 +329,72 @@ describe("a step's saved outcome survives a look that only waits", () => {
     expect(held.plan).toMatchObject({ kind: "wait" });
     expect(runs).toEqual(["W-10"]);
     expect(resumed.plan).toMatchObject({ kind: "advance", to: "REVIEW", effects: [] });
+  });
+});
+
+describe("a step is the action it binds, not every action in its state", () => {
+  const STAGED = `stateDiagram-v2
+    [*] --> BUILD
+    BUILD --> REVIEW: passed
+    REVIEW --> DONE
+    DONE --> [*]
+    class BUILD step
+`;
+  const runs: string[] = [];
+
+  /** A workflow whose hook prepares before the step and audits after it. */
+  function staged(stage: { at: string }) {
+    return withDiagram(defineWorkflow({
+      name: "staged",
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      steps: { BUILD: step({ action: "build", outcomes: ["passed"] }) },
+      decide: { REVIEW: () => advance("DONE", "reviewed") },
+      before: (record) => {
+        if (record.state !== "BUILD") return undefined;
+        if (!record.step && stage.at === "prepare") return act("preparing", { type: "prepare" });
+        if (record.step && stage.at === "audit") return act("auditing", { type: "audit" });
+        return undefined;
+      },
+      record: () => ({}),
+      observe: async () => ({}),
+      actions: {
+        prepare: async () => { runs.push("prepare"); stage.at = "build"; },
+        build: async (_scope, work) => { runs.push("build"); work.outcomes.build = { outcome: "passed" }; stage.at = "audit"; },
+        audit: async () => { runs.push("audit"); stage.at = "after"; },
+      },
+    }), STAGED);
+  }
+
+  it("runs a hook's preparatory action without asking it for the step's outcome", async () => {
+    runs.length = 0;
+    const stage = { at: "prepare" };
+    const { workflow, runtime } = await mounted([staged(stage)]);
+
+    const prepared = await look(workflow, runtime, runtime.newRecord("W-11", HOST.now()));
+    const built = await look(workflow, runtime, prepared.record);
+
+    expect(prepared.plan).toMatchObject({ kind: "act", effects: [{ type: "prepare" }] });
+    expect(prepared.record.step).toBeUndefined();
+    expect(built.plan).toMatchObject({ kind: "act", effects: [{ type: "build" }] });
+    expect(built.record.step).toMatchObject({ state: "BUILD", outcome: "passed" });
+    expect(runs).toEqual(["prepare", "build"]);
+  });
+
+  it("leaves a saved outcome intact when a hook acts after it, and still advances on it", async () => {
+    runs.length = 0;
+    const stage = { at: "prepare" };
+    const { workflow, runtime } = await mounted([staged(stage)]);
+    const prepared = await look(workflow, runtime, runtime.newRecord("W-12", HOST.now()));
+    const built = await look(workflow, runtime, prepared.record);
+
+    const audited = await look(workflow, runtime, built.record);
+    const advanced = await look(workflow, runtime, audited.record);
+
+    expect(audited.plan).toMatchObject({ kind: "act", effects: [{ type: "audit" }] });
+    expect(audited.record.step).toEqual(built.record.step);
+    expect(advanced.plan).toMatchObject({ kind: "advance", to: "REVIEW", effects: [] });
+    expect(runs).toEqual(["prepare", "build", "audit"]);
   });
 });

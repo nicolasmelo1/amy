@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "gate": "ticket-to-qa",
-  "implementation_sha256": "447c0f0493d3ea5fb70a8c0c1b65d730b958005b77053f5e3ae6fbc750061ccd",
+  "implementation_sha256": "ec8283bf0b3aaf013bb3990d2288e086f53e4383e3e24591d59bed685dce9158",
   "runs": [
     {
       "scenario": "ticket-to-qa",
       "status": "passed",
       "actor": "Claude (agent), driving the installed executable through one ticket against stand-in services on macOS, for Nicolas Melo",
       "report": ".software-factory/evidence/ticket-to-qa-run.json",
-      "report_sha256": "75c4b870fccf92aa9c23b8e7cd4afdb5a18cfd492d627b0ff64d4674480698ba",
+      "report_sha256": "43925c76bc1da084770d98622263ec6d779d96fedb0f19a47e9b427cbe345301",
       "required_assertions": []
     }
   ]

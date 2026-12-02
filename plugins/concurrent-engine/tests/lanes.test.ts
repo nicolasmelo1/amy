@@ -344,3 +344,107 @@ describe("a lane's move is checked against its own diagram, before it runs", () 
     expect(results.some((result) => result.kind === "failed" && /rogue-lane workflow would move/.test(result.error ?? ""))).toBe(true);
   });
 });
+
+describe("one lane's bad outcome does not undo the lane beside it", () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "amy-lane-fold-"));
+  });
+  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const runs: string[] = [];
+
+  /** A lane whose step reports a valid outcome, or one its step never declared. */
+  function stepLane(name: string, says: string) {
+    return withDiagram(defineWorkflow({
+      name,
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      steps: { WORKING: step({ action: "work", outcomes: ["done"] }) },
+      decide: {},
+      record: () => ({}),
+      observe: async () => ({}),
+      actions: {
+        work: async (_scope, work) => {
+          runs.push(work.record.id);
+          work.outcomes.work = { outcome: says };
+        },
+      },
+    }), `stateDiagram-v2
+    [*] --> WORKING
+    WORKING --> DONE: done
+    DONE --> [*]
+    class WORKING step
+`);
+  }
+
+  function splitting(): Plugin {
+    return withDiagram(defineWorkflow({
+      name: "splitting",
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      calls: { LANE_A: call(stepLane("good-lane", "done")), LANE_B: call(stepLane("bad-lane", "nope")) },
+      decide: { START: () => advance("split", "split it"), merge: () => settled("merged") },
+      record: () => ({}),
+      discover: async () => ["PLAN-1"],
+      observe: async () => ({}),
+      actions: {},
+    }), `stateDiagram-v2
+    state split <<fork>>
+    state merge <<join>>
+    [*] --> START
+    START --> split
+    split --> LANE_A
+    split --> LANE_B
+    LANE_A --> merge: DONE
+    LANE_B --> merge: DONE
+    merge --> DONE
+    DONE --> [*]
+    class LANE_A, LANE_B call
+`);
+  }
+
+  it("keeps the folded lane and does not ask its action again, while the invalid lane is retried", async () => {
+    runs.length = 0;
+    const records = new InMemoryStore();
+    const ports: Plugin = {
+      name: "ports",
+      register: (registry) => {
+        registry.queue(new FileQueue(path.join(dir, "queue")));
+        registry.store(records);
+        registry.port("notifier", { announce: async () => undefined });
+      },
+    };
+    const host: HostServices = {
+      runner: { run: async () => ({ ok: true, exitCode: 0, stdout: "", stderr: "" }) },
+      now: () => new Date("2026-12-02T12:00:00.000Z"),
+      paths: { state: dir },
+    };
+    const outcome = await mount([ports, splitting(), concurrent], { [concurrent.name]: { retryDelayMs: 0 } }, host);
+    if (!outcome.ok) throw new Error(outcome.problems.join("; "));
+    const driven = outcome.mounted.engine as Engine;
+    await driven.discover();
+
+    const first = (await driven.tick()) as { kind: string };
+    const second = (await driven.tick()) as { kind: string; error?: string };
+
+    expect(first.kind).toBe("worked");
+    expect(second).toMatchObject({ kind: "failed" });
+    expect(second.error).toContain("reported `nope`, which it does not declare");
+
+    const saved = records.load("PLAN-1")!;
+    const laneA = saved.calls![saved.lanes!.LANE_A!.call]!;
+    const laneB = saved.calls![saved.lanes!.LANE_B!.call]!;
+    expect(laneA.step).toMatchObject({ state: "WORKING", outcome: "done" });
+    expect(laneA.attempts.WORKING).toBe(1);
+    expect(laneB.step).toBeUndefined();
+
+    await driven.tick();
+
+    // The lane that folded is not asked again; the one that never folded is retried.
+    expect(runs.filter((id) => id.endsWith("LANE_A#1"))).toHaveLength(1);
+    expect(runs.filter((id) => id.endsWith("LANE_B#1"))).toHaveLength(2);
+  });
+});

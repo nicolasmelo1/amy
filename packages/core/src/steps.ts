@@ -94,7 +94,14 @@ export function foldStep<R extends WorkRecord>(
   moved: Moved | null,
   outcomes: object,
 ): R {
-  if (plan.kind === "act") return recordTheOutcome(record, steps[record.state], outcomes);
+  if (plan.kind === "act") {
+    // A hook may act in the step's state for reasons of its own. Only the look
+    // that ran the action the step binds owes an outcome; the others leave the
+    // saved result exactly as it is.
+    const resolved = steps[record.state];
+    if (!resolved || !plan.effects.some((effect) => effect.type === resolved.action)) return record;
+    return recordTheOutcome(record, resolved, outcomes);
+  }
   if (plan.kind === "advance" && moved && steps[moved.from] && record.step?.state === moved.from) {
     const { step: _left, ...rest } = record;
     return rest as R;

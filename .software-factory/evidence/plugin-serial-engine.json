@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "gate": "plugin-serial-engine",
-  "implementation_sha256": "4e462c2e3a9ab1f40533a5cf372c1fa7bb07ac229301ee17fad61b556f65a896",
+  "implementation_sha256": "56b89341b09ef54f4af27a4483d01f69f2f73b842f13b0fc72a9d54db1257e3e",
   "runs": [
     {
       "scenario": "plugin-serial-engine",

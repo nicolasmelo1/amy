@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "gate": "a-private-workflow-composes",
-  "implementation_sha256": "ca9ad87bec723288914823355f816fabb055c7d29011ca7bacee5526a2998e86",
+  "implementation_sha256": "286370cf4ff8cbaeb73acfbdebad646d3288916b02bab2000119500878cc0eac",
   "runs": [
     {
       "scenario": "a-private-workflow-composes",
       "status": "passed",
       "actor": "Claude (agent), driving the installed executable with its writes handed to an operator across two repositories, and the built adapters against real git and a stand-in gh, on macOS, for Nicolas Melo",
       "report": ".software-factory/evidence/a-private-workflow-composes-run.json",
-      "report_sha256": "d3d35a0043bf4f25b7963150ad1b7c538a46e13a41426858fb5faf77880460f5",
+      "report_sha256": "8ea870ea57996b3ab8631f9f617aa870472db77ada685951d7a8b133402903b5",
       "required_assertions": []
     }
   ]

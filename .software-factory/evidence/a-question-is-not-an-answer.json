@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "gate": "a-question-is-not-an-answer",
-  "implementation_sha256": "1a66f32a0bd276947df5fe0337af277d6244258140a74adad95c05d321f5cbce",
+  "implementation_sha256": "12d31b1f47651b232e4070439761bb104d719f4f40a341672e227719c3a72754",
   "runs": [
     {
       "scenario": "a-question-is-not-an-answer",
