@@ -25,6 +25,7 @@ import {
   port,
   runAction,
   settled,
+  step,
   portReachedBy,
   unitOf,
   withDiagram,
@@ -909,3 +910,73 @@ describe("a piece, called and never a project", () => {
 
 type workRecordWith = WorkRecord & { calls?: Record<string, WorkRecord> };
 
+
+describe("a called child is held to its own diagram before its effect runs", () => {
+  const CHILD = `stateDiagram-v2
+    [*] --> STEPPED
+    STEPPED --> REVIEW: done
+    REVIEW --> DONE
+    DONE --> [*]
+    class STEPPED step
+`;
+  const CALLER = `stateDiagram-v2
+    [*] --> CALLING
+    CALLING --> DONE: DONE
+    DONE --> [*]
+    class CALLING call
+`;
+
+  function child(): Plugin {
+    return withDiagram(defineWorkflow({
+      name: "little",
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      decide: { REVIEW: () => advance("LOST", "the review wandered") },
+      steps: { STEPPED: step({ action: "look", outcomes: ["done"] }) },
+      record: () => ({}),
+      observe: async () => ({}),
+      actions: { look: async (_scope, work) => { work.outcomes.look = { outcome: "done" }; } },
+    }), CHILD);
+  }
+
+  function parent(): Plugin {
+    return withDiagram(defineWorkflow({
+      name: "parent",
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      calls: { CALLING: call(child()) },
+      decide: {},
+      record: () => ({}),
+      observe: async () => ({}),
+      actions: {},
+    }), CALLER);
+  }
+
+  it("refuses the move the callee's hook would make, naming the callee and the record", async () => {
+    const { workflow, runtime } = await mounted([parent()]);
+    let record = runtime.newRecord("C-1", HOST.now());
+    const failures: string[] = [];
+    for (let look = 0; look < 4; look += 1) {
+      const observation = await runtime.observe(record);
+      let plan;
+      try {
+        plan = workflow.plan(record, observation, runtime.policy);
+      } catch (error) {
+        failures.push((error as Error).message);
+        break;
+      }
+      const outcomes: Record<string, unknown> = {};
+      for (const action of actionsOf(plan)) {
+        await runAction(implementationOf(runtime, action.type), action, { record, observation, outcomes }, () => undefined);
+      }
+      record = runtime.apply(applyPlan(record, plan, HOST.now(), outcomes), plan, outcomes, observation, HOST.now(), movedBy(record, plan));
+    }
+
+    expect(failures).toEqual([
+      "the little workflow would move C-1/CALLING#1 from `REVIEW` to `LOST`, and its diagram draws no such edge; a managed workflow moves only where its diagram does",
+    ]);
+    expect(record.calls?.["C-1/CALLING#1"]?.state).toBe("REVIEW");
+  });
+});

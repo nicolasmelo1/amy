@@ -545,6 +545,11 @@
           "description": ""
         },
         {
+          "title": "An edge is named for an outcome",
+          "path": "/design/an-edge-is-named-for-an-outcome",
+          "description": ""
+        },
+        {
           "title": "An update keeps the workflow current",
           "path": "/design/an-update-keeps-the-workflow-current",
           "description": ""
@@ -1081,6 +1086,11 @@
           "depth": 3,
           "title": "**An action acts: a turn starting with /action asks its harness to write, and is recorded as one chat.action.**",
           "slug": "an-action-acts-a-turn-starting-with-action-asks-its-harness-to-write-and-is-recorded-as-one-chataction"
+        },
+        {
+          "depth": 3,
+          "title": "**An edge is named for an outcome: a state marked step runs one action, keeps what it said, and leaves on the edge that outcome labels.**",
+          "slug": "an-edge-is-named-for-an-outcome-a-state-marked-step-runs-one-action-keeps-what-it-said-and-leaves-on-the-edge-that-outcome-labels"
         },
         {
           "depth": 3,
@@ -3090,6 +3100,17 @@
       ]
     },
     {
+      "path": "/design/an-edge-is-named-for-an-outcome",
+      "file": "docs/design/an-edge-is-named-for-an-outcome.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/an-edge-is-named-for-an-outcome.md",
+      "title": "An edge is named for an outcome",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
+    },
+    {
       "path": "/design/an-update-keeps-the-workflow-current",
       "file": "docs/design/an-update-keeps-the-workflow-current.md",
       "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/an-update-keeps-the-workflow-current.md",
@@ -4849,6 +4870,11 @@
           "depth": 2,
           "title": "actions: what happens in the world",
           "slug": "actions-what-happens-in-the-world"
+        },
+        {
+          "depth": 2,
+          "title": "steps: one action, one outcome",
+          "slug": "steps-one-action-one-outcome"
         },
         {
           "depth": 2,
@@ -12119,6 +12145,18 @@
             "package": "@amykit/cli",
             "level": "minor"
           },
+          {
+            "package": "@amykit/core",
+            "level": "minor"
+          }
+        ],
+        "level": "minor"
+      },
+      {
+        "id": "an-edge-is-named-for-an-outcome",
+        "title": "**An edge is named for an outcome: a state marked `step` runs one action, keeps what it said, and leaves on the edge that outcome labels.**",
+        "body": "A state drawn `class NAME step` declares one action and the finite outcomes that action may report; each outgoing edge carries an outcome as its label, so the diagram stays the only place a destination is written. The first look of a visit runs the action and saves its outcome on the record, keyed to that visit, and the following look advances on the labelled edge without asking the action again. Leaving the state forgets the result, so a later visit acts again, and an outcome the step does not declare fails the look and moves nothing.\n\nA workflow that declares a step is managed: every automatic advance it makes, one proposed by a hook or a custom decision included, must be an edge its diagram draws. The move is refused before any effect runs, naming the workflow, the record and both ends, and the record stays where it was for the operator to repair and requeue. A workflow without a step keeps its logged `workflow.undrawn_transition`. A terminal state that declares no decision now settles, and a record saved before steps existed reads as a state that has not answered in this visit.",
+        "bumps": [
           {
             "package": "@amykit/core",
             "level": "minor"
