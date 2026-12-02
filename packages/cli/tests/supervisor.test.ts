@@ -3,16 +3,22 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { ChatMessage, CommandResult, CommandRunner, Conversation, NodeCommandRunner, answerTheChat } from "@amykit/core";
-import { CHAT_COMMANDS, chatAct } from "../src/chat-action.js";
+import { ChatMessage, CommandResult, CommandRunner, Conversation, EventLog, NodeCommandRunner, answerTheChat } from "@amykit/core";
+
 import { loadConfig } from "../src/config.js";
 import { supervisorCheck } from "../src/doctor.js";
 import { profilePaths } from "../src/paths.js";
 import { resolveProfile } from "../src/profiles.js";
 import { LoopSpec, MachineFacts, findSupervisor, labelFor } from "../src/supervisor/index.js";
+
 import { launchd, plistOf } from "../src/supervisor/launchd.js";
 import { unitOf } from "../src/supervisor/systemd.js";
 import { launcherOf, taskOf } from "../src/supervisor/windows.js";
+import { CHAT_COMMANDS, chatAct } from "../src/chat-action.js";
+
+/** A log and a place that record nothing: this is about the loop a restart hands back. */
+const silentLog: EventLog = { append: () => {}, read: () => [] };
+const noRepository: CommandRunner = { run: async (): Promise<CommandResult> => ({ ok: false, exitCode: 128, stdout: "", stderr: "not a git repository" }) };
 
 /** A machine whose commands answer from a script, by command and first arguments. */
 function machineWith(platform: NodeJS.Platform, answers: Record<string, Partial<CommandResult>>, extra: Partial<MachineFacts> = {}): MachineFacts {
@@ -193,7 +199,7 @@ describe("with no working systemd, a restart is refused and the chat still answe
       exit: async (how) => void exits.push(how),
     });
     const answers = ["```amy\nrestart\n```", "Nothing is waiting on you."];
-    const desk = { conversation, harnesses: new Map([["claude", { name: "claude", ask: async () => ({ text: answers.shift()!, run: { outcome: "completed" } as never }) }]]), cwd: home, directory: path.join(home, "chat"), commands: CHAT_COMMANDS, act };
+    const desk = { conversation, harnesses: new Map([["claude", { name: "claude", ask: async () => ({ text: answers.shift()!, run: { outcome: "completed" } as never }) }]]), cwd: home, log: silentLog, runner: noRepository, directory: path.join(home, "chat"), commands: CHAT_COMMANDS, act };
 
     pending.push({ id: "1", at: "2026-11-09T10:00:00.000Z", author: "op", text: "/action restart", place: "chat" });
     const pass = await answerTheChat(desk);

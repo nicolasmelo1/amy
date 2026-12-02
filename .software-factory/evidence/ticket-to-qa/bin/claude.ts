@@ -185,15 +185,30 @@ function implement(): string {
  */
 function chat(): string {
   const newest = prompt.slice(prompt.lastIndexOf("Person: ") + "Person: ".length);
-  const rules = JSON.parse(fs.readFileSync(path.join(world!, "chat.json"), "utf-8")) as { when: string; answer: string; configLine?: string; configReplace?: [string, string]; commands?: string[] }[];
+  const rules = JSON.parse(fs.readFileSync(path.join(world!, "chat.json"), "utf-8")) as { when: string; answer: string; configLine?: string; configReplace?: [string, string]; commands?: string[]; file?: { name: string; text: string } }[];
   const rule = rules.find((one) => newest.includes(one.when));
   if (!rule) return `I have no scripted answer for: ${newest}`;
+  if (rule.file) return writtenIn({ answer: rule.answer, file: rule.file });
   if (rule.configLine === undefined && rule.configReplace === undefined) return rule.answer;
   let config = fs.readFileSync(path.join(process.env.HOME ?? "", ".amy", "config.yaml"), "utf-8").trimEnd();
   if (rule.configReplace) config = config.split(rule.configReplace[0]).join(rule.configReplace[1]);
   if (rule.configLine !== undefined) config = `${config}\n${rule.configLine}`;
   const commands = (rule.commands ?? ["config apply"]).join("\n");
   return `${rule.answer}\n\n\`\`\`config.yaml\n${config}\n\`\`\`\n\n\`\`\`amy\n${commands}\n\`\`\`\n`;
+}
+
+/**
+ * A chat rule that touches a file: written when the run may write, and read
+ * back either way, so a read-only turn answers what it left there.
+ */
+function writtenIn(rule: { answer: string; file: { name: string; text: string } }): string {
+  const file = path.join(process.cwd(), rule.file.name);
+  if (!process.argv.includes("plan")) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, rule.file.text, "utf-8");
+  }
+  const held = fs.existsSync(file) ? fs.readFileSync(file, "utf-8") : "";
+  return `${rule.answer}\n\n${rule.file.name} holds: ${JSON.stringify(held)}`;
 }
 
 const ANSWERS: Record<string, () => string> = {

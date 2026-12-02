@@ -32,14 +32,14 @@ touches:
   - CONTRIBUTING.md
   - registry/*.json
 criteria:
-  - { id: A1, statement: "a turn starting with /action asks its harness with readOnly false, and its prompt says it may change things and must say what it changed", proof: "deferred:test:packages/core/tests/chat/desk.test.ts", sources: [S1, S2, S8] }
-  - { id: A2, statement: "for any message that does not start with /action, quoted ones included, the harness is asked read-only", proof: "deferred:property:packages/core/tests/chat/action.property.test.ts#a_plan_turn_writes", sources: [S2, S12] }
-  - { id: A3, statement: "an action turn runs in the project root, or in amy's home without a project, and its answer names that place", proof: "deferred:test:packages/core/tests/chat/desk.test.ts", sources: [S5, S9] }
-  - { id: A4, statement: "every action turn writes one chat.action event with its harness, place and outcome, and the files changed when the place is a repository", proof: "deferred:test:packages/core/tests/chat/desk.test.ts", sources: [S10] }
-  - { id: A5, statement: "for any action turn, exactly one chat.action event is written, whether the harness completed, failed or was refused", proof: "deferred:property:packages/core/tests/chat/action.property.test.ts#an_action_left_unrecorded", sources: [S10] }
-  - { id: A6, statement: "an action whose answer names amy commands runs them from the list after the harness's changes; a command off the list is refused and nothing more runs", proof: "deferred:test:packages/cli/tests/chat-action.test.ts", sources: [S3, S11] }
-  - { id: A7, statement: "a Claude action turn runs under the configured permissionMode, never plan, and an ask under plan", proof: "deferred:test:plugins/claude/tests/ClaudeHarness.test.ts", sources: [S6, S7, S8] }
-  - { id: A8, statement: "on the fakes, a plan turn asking to edit a file leaves it unchanged; the same text under /action changes it, logs chat.action, and the next plan turn reads the change", proof: "assertion:chat.only_an_action_acts", sources: [S1, S4, S8, S10] }
+  - { id: A1, statement: "a turn starting with /action asks its harness with readOnly false, and its prompt says it may change things and must say what it changed", proof: "test:packages/core/tests/chat/desk.test.ts", sources: [S1, S2, S8], done: true }
+  - { id: A2, statement: "for any message that does not start with /action, quoted ones included, the harness is asked read-only", proof: "property:packages/core/tests/chat/action.property.test.ts#a_plan_turn_writes", sources: [S2, S12], done: true }
+  - { id: A3, statement: "an action turn runs in the project root, or in amy's home without a project, and its answer names that place", proof: "test:packages/core/tests/chat/desk.test.ts", sources: [S5, S9], done: true }
+  - { id: A4, statement: "every action turn writes one chat.action event with its harness, place and outcome, and the files changed when the place is a repository", proof: "test:packages/core/tests/chat/desk.test.ts", sources: [S10], done: true }
+  - { id: A5, statement: "for any action turn, exactly one chat.action event is written, whether the harness completed, failed or was refused", proof: "property:packages/core/tests/chat/action.property.test.ts#an_action_left_unrecorded", sources: [S10], done: true }
+  - { id: A6, statement: "an action whose answer names amy commands runs them from the list after the harness's changes; a command off the list is refused and nothing more runs", proof: "test:packages/cli/tests/chat-action.test.ts", sources: [S3, S11], done: true }
+  - { id: A7, statement: "a Claude action turn runs under the configured permissionMode, never plan, and an ask under plan", proof: "test:plugins/claude/tests/ClaudeHarness.test.ts", sources: [S6, S7, S8], done: true }
+  - { id: A8, statement: "on the fakes, a plan turn asking to edit a file leaves it unchanged; the same text under /action changes it, logs chat.action, and the next plan turn reads the change", proof: "assertion:chat.only_an_action_acts", sources: [S1, S4, S8, S10], done: true }
 crosses:
   - { mechanism: events-and-notifications, answer: works, proof: "deferred:A4, A5" }
   - { mechanism: tracker-and-host-writes, answer: n/a, why: "the event port gains the name of a kind and the desk appends it; no tracker or code-host write changes" }
@@ -56,6 +56,11 @@ cut:
   - "action as the default in Slack and Telegram: each message there still starts with /action"
 exit: "in Slack, /action add a line to README.md edits the file in the project root, records chat.action naming it, and the same text without /action changes nothing"
 ---
+
 # An action acts
 
-`/action` runs today with the harness read-only: all it can do is name amy commands. The person meant "do it": edit code, run a migration, drop a database. This plan lets an action turn write under the harness's own writing mode and records each one. It supersedes A7 of *a skill is asked for in the chat*, now delivered.
+`/action` once ran with the harness read-only, so all it could do was name amy
+commands. The person meant "do it": edit code, run a migration, drop a database.
+An action turn now asks its harness to write, under that harness's configured
+writing mode, says where it ran and what it changed, and is one `chat.action`
+event; an ask and a skill turn stay read-only, so only the marked message acts.

@@ -46,6 +46,7 @@ because that version would describe no commit.
 | `agent.handoff` | An agent was handed over to another one, and which axis moved. | `workId` |
 | `agent.run` | An agent ran: which harness, which model, what it cost. | `workId`, `state` |
 | `budget.parked` | Work was parked because a budget window is nearly spent. | `workId`, `state` |
+| `chat.action` | A turn starting with /action asked its harness to change things, and what changed. | `workId` |
 | `notify.failed` | An announcement could not be delivered, and what it said. | `workId`, `state` |
 | `progress.parked` | Work was parked because another agent run would add no evidence. | `workId`, `state` |
 | `run.claimed` | The engine took an item off the queue, and why it was there. | `workId` |

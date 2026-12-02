@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "gate": "the-event-log-can-be-watched",
-  "implementation_sha256": "abc1981bf85a6aa7619e50d035ff24f5cefd2776b8a641c688c164e4a6a1d49c",
+  "implementation_sha256": "f511420d0171f6f0dee32e05f9943878524ab449b3628eafa5d0f1f619e53260",
   "runs": [
     {
       "scenario": "the-event-log-can-be-watched",

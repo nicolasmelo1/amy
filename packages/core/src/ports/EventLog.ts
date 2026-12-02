@@ -17,6 +17,8 @@ export type EventKind =
   | "action.failed"
   /** An agent ran: which harness, which model, what it cost. */
   | "agent.run"
+  /** A turn starting with `/action` asked its harness to change things, and what changed. */
+  | "chat.action"
   /** An agent was handed over to another one, and why. */
   | "agent.handoff"
   /** The operator pulled the handbrake, and the engine obeyed. */
@@ -60,6 +62,7 @@ export const EVENT_KINDS: Readonly<Record<EventKind, string>> = {
   "action.finished": "one action finished",
   "action.failed": "one action threw",
   "agent.run": "an agent ran, and what it cost",
+  "chat.action": "an action turn asked its harness to write, and what it changed",
   "agent.handoff": "an agent was handed over to another one",
   "stop.requested": "the operator pulled the handbrake",
   "stop.enforced": "the engine obeyed the handbrake",

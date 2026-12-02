@@ -4,12 +4,14 @@ import path from "node:path";
 import { AgentRun } from "../agent-run.js";
 import { Budget } from "../ports/Budget.js";
 import { ChatMessage, Conversation } from "../ports/Conversation.js";
+import { CommandRunner } from "../ports/CommandRunner.js";
 import { EventLog } from "../ports/EventLog.js";
 import { Harness, HarnessReply } from "../ports/Harness.js";
 import { Asked, ChatCommandSpec, commandsIn, refusedCommands } from "./commands.js";
 import { ChatProgress } from "./progress.js";
 import { takeLock } from "../process-lock.js";
 import { Kept, Transcripts } from "./transcript.js";
+import { writeAtomically } from "../atomic-file.js";
 
 /** What `/action` hands the host to run: the commands, the blocks beside them, and where to say how it goes. */
 export interface ChatAction {
@@ -40,6 +42,14 @@ export interface ChatDesk {
   readonly harnesses: ReadonlyMap<string, Harness>;
   /** Where a turn's harness reads from. Nothing there is changed. */
   readonly cwd: string;
+  /**
+   * Where an action turn is recorded: one `chat.action` event each (S10),
+   * whatever the run came to.
+   */
+  readonly log: EventLog;
+
+  /** Asks an action's place what changed there, when it is a repository. */
+  readonly runner: CommandRunner;
   /** Where conversations and claims are kept. */
   readonly directory: string;
   /** The fixed list of commands an answer may name (S12, S13). */
@@ -79,6 +89,8 @@ const ABANDONED_CLAIM_MS = 10 * 60 * 1000;
  * sandbox or refused (S9), and nothing it names runs. A message starting
  * with `/action` is the green flag for that one turn: the amy commands its
  * answer names run, every one of them on the fixed list or none of them.
+ * That turn also asks its harness to write, and is recorded as one
+ * `chat.action` event naming where it ran and what it changed (S8, S10).
  * `/new` starts another conversation in a chat without threads, and
  * `/harness` switches the one answering mid-conversation (S21).
  *
@@ -134,10 +146,19 @@ async function answerClaimed(desk: ChatDesk, transcripts: Transcripts, message: 
   }
   const claimed = hold(desk, id);
   if (!claimed) return undefined;
+  // An action this place already ran, or began and never recorded, is answered from disk: it is never asked again.
+  const remembered = rememberedAction(desk.directory, id);
+  if (remembered) {
+    try {
+      return await resumeAction(desk, transcripts, message, remembered, id);
+    } finally {
+      claimed.stop();
+    }
+  }
   const turn: Turn = { acted: false, persist: () => done(desk.directory, id) };
-  let outcome: ChatActOutcome | undefined;
+  let outcome: ChatActOutcome | Stayed | undefined;
   try {
-    outcome = await answerOne(desk, transcripts, message, turn);
+    outcome = await answerOne(desk, transcripts, message, turn, id);
   } catch (error) {
     if (!turn.acted) {
       claimed.release();
@@ -160,8 +181,18 @@ async function answerClaimed(desk: ChatDesk, transcripts: Transcripts, message: 
   } finally {
     claimed.stop();
   }
+  // Nothing ran and nothing is decided: the message keeps its place in the inbox for the next pass.
+  if (outcome instanceof Stayed) {
+    claimed.release();
+    return undefined;
+  }
   done(desk.directory, id);
-  if (outcome?.after) {
+  return await settled(desk, message, outcome);
+}
+
+/** The message is settled once its turn is done, and what the turn asked to do after it owns the pass. */
+async function settled(desk: ChatDesk, message: ChatMessage, outcome: ChatActOutcome | undefined): Promise<{ after?: () => Promise<void> }> {
+  if (outcome !== undefined && outcome.after) {
     try {
       await desk.conversation.settle!(message.id);
     } catch {
@@ -221,7 +252,7 @@ function hold(desk: ChatDesk, id: string): { stop(): void; release(): void } | u
   };
 }
 
-async function answerOne(desk: ChatDesk, transcripts: Transcripts, message: ChatMessage, turn: Turn): Promise<ChatActOutcome | undefined> {
+async function answerOne(desk: ChatDesk, transcripts: Transcripts, message: ChatMessage, turn: Turn, id: string): Promise<ChatActOutcome | Stayed | undefined> {
   const say = (text: string) => desk.conversation.say!(message.place, text);
   // A quote that reached no work is an ask, whatever it starts with: it starts nothing and switches nothing.
   const command = message.unaddressed ? { rest: message.text } : leadingCommand(message.text);
@@ -232,26 +263,96 @@ async function answerOne(desk: ChatDesk, transcripts: Transcripts, message: Chat
   const at = stamp(desk);
   // The skill this turn is answered with, when the message starts with one on
   // the chat's ladder or the thread was started with one (S11, S12).
-  const lent = await lentTurn(desk, transcripts, message, command, kept, at, say);
-  if (lent === "refused") return undefined;
+  const lent = lentTurn(desk, transcripts, message, command, kept);
+  const where: Answered = { transcripts, kept, message, at, id, say };
+  // Only `/action` lets the harness write (S1, S8): a skill turn acts on amy
+  // through the commands its answer names, and still changes no file.
+  const writes = command.name === "action";
+  // An action the audit already holds is said again, not run again: what decided it is not asked twice (A5).
+  if (writes) {
+    const audited = loggedAction(desk, where.id);
+    if (audited.state === "outcome") return void await recordSaid(desk, where, audited.outcome);
+    // An audit nobody can consult decides nothing, so nothing runs: the turn waits rather than act unaudited.
+    if (audited.state === "unreadable") return await stayedUnaudited(where, audited.why);
+  }
+  // A turn refused before its harness is asked is still one action turn, and one line (A5).
+  if (lent !== undefined && "refused" in lent) {
+    const read = writes ? await snapshotOf(desk.runner, desk.cwd) : undefined;
+    const changed = unchanged(read);
+    recordAction(desk, where.id, writes, { harness: "none", outcome: "refused" }, changed);
+    return await refusedAction(desk, where, { writes, outcome: "refused", refused: lent.refused, changed });
+  }
+  return await turningPoint(desk, where, command, lent, writes, turn);
+}
 
+/** Where a turn is answered: the conversation it belongs to, the message, and how to say what came of it. */
+interface Answered {
+  transcripts: Transcripts;
+  kept: Kept;
+  message: ChatMessage;
+  at: string;
+  id: string;
+  say: (text: string) => Promise<string>;
+}
+
+/** The turn itself: the harness asked, the one event it owes, and the answer it is given. */
+async function turningPoint(
+  desk: ChatDesk,
+  where: Answered,
+  command: { name?: "new" | "harness" | "action"; rest: string },
+  lent: { name: string; path: string; text: string } | undefined,
+  writes: boolean,
+  turn: Turn,
+): Promise<ChatActOutcome | undefined> {
   const action = command.name === "action" || lent !== undefined;
-  const warning = mountWarning(desk);
-  const progress = new ChatProgress(desk.conversation, message.place);
-  const reply = await readOnlyAnswer(desk, kept, lent ? lent.text : action ? command.rest.trim() : message.text, action, progress, lent);
-  if (typeof reply !== "string") return void await refusalSaid(transcripts, kept, message, at, say, `${warning}${reply.refused}`);
+  const before = writes ? await snapshotOf(desk.runner, desk.cwd) : undefined;
+  const progress = new ChatProgress(desk.conversation, where.message.place);
+  const text = askedAbout(command, lent, where.message);
+  const got = await answerTurn(desk, where.kept, text, { action, writes }, progress, lent,
+    before === undefined ? undefined : (name) => startAction(desk, where.id, name, before));
+  // One event whatever became of it, and the place its answer names (S10).
+  const changed = writes ? await differences(desk.runner, desk.cwd, before) : undefined;
+  recordAction(desk, where.id, writes, got, changed);
+  if (got.refused !== undefined) return await refusedAction(desk, where, { writes, outcome: got.outcome, refused: got.refused, changed });
 
-  const { said, outcome } = await carriedOut(desk, reply, action, message.place, progress, turn);
-  const answer = quotedAnswer(message, said);
+  const reply = writes && changed !== undefined ? `${got.text!.trim()}\n\n${placeSaid(desk.cwd, changed)}` : got.text!;
+  const { said, outcome } = await carriedOut(desk, reply, action, where.message.place, progress, turn);
+  const answer = quotedAnswer(where.message, said);
   const record = () => {
-    kept.turns.push({ at, who: "person", text: message.text }, { at: stamp(desk), who: "amy", text: answer });
-    transcripts.save(kept);
+    where.kept.turns.push({ at: where.at, who: "person", text: where.message.text }, { at: stamp(desk), who: "amy", text: answer });
+    where.transcripts.save(where.kept);
+    // On disk once it landed: a later pass says this answer rather than adding this action to the thread twice.
+    if (writes) endedAction(desk, where.id, answer, got.outcome, true);
   };
+  // On disk before it is said: a later pass says this answer rather than asking the harness again.
+  if (writes) endedAction(desk, where.id, answer, got.outcome, false);
   // What ran is the conversation's even if saying so fails; a turn nothing ran in is kept only once said, so a retry is not doubled.
   if (turn.acted) record();
-  await say(`${warning}${answer}`);
+  await where.say(`${mountWarning(desk)}${answer}`);
   if (!turn.acted) record();
   return outcome;
+}
+
+/** What this turn asks about: the skill's own text, the action's words, or the message itself. */
+function askedAbout(
+  command: { name?: "new" | "harness" | "action"; rest: string },
+  lent: { text: string } | undefined,
+  message: ChatMessage,
+): string {
+  if (lent !== undefined) return lent.text;
+  return command.name === "action" ? command.rest.trim() : message.text;
+}
+
+/** A turn with no answer: its line on disk, and the refusal said in full with what it left. */
+async function refusedAction(
+  desk: ChatDesk,
+  where: Answered,
+  says: { writes: boolean; outcome: TurnAnswer["outcome"]; refused: string; changed?: Changed },
+): Promise<undefined> {
+  const left = says.writes && says.changed !== undefined ? stoppedSaid(says.changed) : "";
+  const said = `${mountWarning(desk)}${says.refused}${left}`;
+  if (says.writes) endedAction(desk, where.id, said, says.outcome);
+  return await refusalSaid(where.transcripts, where.kept, where.message, where.at, where.say, said);
 }
 
 function stamp(desk: ChatDesk): string {
@@ -280,23 +381,18 @@ async function refusalSaid(transcripts: Transcripts, kept: Kept, message: ChatMe
 }
 
 /**
- * The skill this turn is answered with, kept for the thread, or `refused` when
- * the ladder cannot answer with it and the refusal was said.
+ * The skill this turn is answered with, kept for the thread, or why it cannot
+ * be: the caller says the refusal, so an action it refused is still recorded.
  */
-async function lentTurn(
+function lentTurn(
   desk: ChatDesk,
   transcripts: Transcripts,
   message: ChatMessage,
   command: { name?: "new" | "harness" | "action"; rest: string },
   kept: Kept,
-  at: string,
-  say: (text: string) => Promise<string>,
-): Promise<{ name: string; path: string; text: string } | undefined | "refused"> {
+): { name: string; path: string; text: string } | { refused: string } | undefined {
   const lent = skillFor(desk, message, command, kept);
-  if (lent && "refused" in lent) {
-    await refusalSaid(transcripts, kept, message, at, say, lent.refused);
-    return "refused";
-  }
+  if (lent && "refused" in lent) return lent;
   // A thread started with a skill keeps it: the next message is answered with it lent too.
   if (lent && kept.skill !== lent.name) {
     kept.skill = lent.name;
@@ -371,37 +467,269 @@ function ladderNames(ladder: ReadonlyMap<string, string | undefined>): string {
   return [...ladder.keys()].map((name) => `/${name}`).join(", ");
 }
 
-/** The harness's answer to one turn, run read-only, or what to say when there is none. */
-async function readOnlyAnswer(
+/** What one turn's harness made of it: who was asked, how it went, and its answer or why there is none. */
+interface TurnAnswer {
+  /** The harness that was asked, when one was. */
+  readonly harness?: string;
+  /** `completed` for an answer, `failed` for a run that did not finish one, `refused` for none made. */
+  readonly outcome: "completed" | "failed" | "refused";
+  readonly text?: string;
+  readonly refused?: string;
+}
+
+/**
+ * The harness's answer to one turn, asked to write only when the message said
+ * `/action` (S1, S8), or why there is none.
+ */
+async function answerTurn(
   desk: ChatDesk,
   kept: Kept,
   text: string,
-  action: boolean,
+  turn: { action: boolean; writes: boolean },
   progress: ChatProgress,
   skill?: { name: string; path: string },
-): Promise<string | { refused: string }> {
+  beforeAsk?: (harness: string) => void,
+): Promise<TurnAnswer> {
   const chosen = harnessFor(desk, kept);
-  if ("refused" in chosen) return chosen;
+  if ("refused" in chosen) return { outcome: "refused", refused: chosen.refused };
   const { name, harness } = chosen;
-  // A skill turn the harness cannot be handed a skill for would act without
-  // the method it was addressed to; it is refused rather than run bare.
-  const other = [...desk.harnesses].find(([other, one]) => other !== name && one.lendsSkill === true)?.[0];
-  if (skill && harness.lendsSkill !== true) {
-    return { refused: `${name} cannot be handed a skill, so nothing ran: a skill turn on it would act without the method.${other ? `\nAnother can: /harness ${other}` : ""}` };
-  }
-  await progress.line(`${action ? "Acting" : "Thinking"} with ${name}…`);
+  const refused = skillRefusal(desk, name, harness, skill);
+  if (refused !== undefined) return { harness: name, outcome: "refused", refused };
+  await progress.line(`${turn.writes ? "Acting" : "Thinking"} with ${name}…`);
   try {
-    const reply = await harness.ask(promptFor(desk, kept, text, action, skill), desk.cwd, {
-      readOnly: true,
+    // What the place held, and that this turn began, are on disk before the harness can touch either.
+    beforeAsk?.(name);
+    const reply = await harness.ask(promptFor(desk, kept, text, turn, skill), desk.cwd, {
+      readOnly: !turn.writes,
       step: "chat",
       ...(skill ? { skill: { name: skill.name, path: skill.path } } : {}),
     });
     if (desk.spend && reply.run) charge(desk.spend.log, reply.run, desk.now?.() ?? new Date());
-    return answerIn(reply, name, [...desk.harnesses.keys()]);
+    return answerIn(reply, name, [...desk.harnesses.keys()], turn.writes);
   } catch (error) {
-    const another = [...desk.harnesses.keys()].find((one) => one !== name);
-    return { refused: `${name} could not answer read-only, so nothing ran: ${messageOf(error)}${another ? `\nAnother can: /harness ${another}` : ""}` };
+    return unanswered(desk, name, turn, error);
   }
+}
+
+/**
+ * Why a harness cannot be handed the skill this turn is addressed to, when it
+ * cannot: a skill turn run bare would act without the method it was addressed to.
+ */
+function skillRefusal(desk: ChatDesk, name: string, harness: Harness, skill: { name: string } | undefined): string | undefined {
+  if (!skill || harness.lendsSkill === true) return undefined;
+  const other = [...desk.harnesses].find(([other, one]) => other !== name && one.lendsSkill === true)?.[0];
+  return `${name} cannot be handed a skill, so nothing ran: a skill turn on it would act without the method.${other ? `\nAnother can: /harness ${other}` : ""}`;
+}
+
+/** A harness that could not answer at all: a failed turn, saying what it said and who else could. */
+function unanswered(desk: ChatDesk, name: string, turn: { writes: boolean }, error: unknown): TurnAnswer {
+  const another = [...desk.harnesses.keys()].find((one) => one !== name);
+  // A turn that was meant to write may have written before it stopped: only a read-only one ran nothing.
+  const how = turn.writes ? "finish this turn" : "answer read-only, so nothing ran";
+  return { harness: name, outcome: "failed", refused: `${name} could not ${how}: ${messageOf(error)}${another ? `\nAnother can: /harness ${another}` : ""}` };
+}
+
+/** The one `chat.action` event an action turn writes, whatever became of it (S10). */
+function recordAction(desk: ChatDesk, id: string, writes: boolean, answer: TurnAnswer, changed: Changed | undefined): void {
+  if (!writes) return;
+  logAction(desk, id, answer.harness ?? "none", answer.outcome, changed);
+}
+
+/**
+ * One line per action, however many passes read the journal: the action's own
+ * name is what the log is asked for before it is written again, so a pass that
+ * died after writing it leaves one line and not two.
+ */
+function logAction(desk: ChatDesk, id: string, harness: string, outcome: string, changed: Changed | undefined): void {
+  const action = actionKey(id);
+  let logged: boolean;
+  try {
+    logged = desk.log.read().some((event) => event.kind === "chat.action" && event.detail?.action === action);
+  } catch {
+    // A log that cannot be asked whether the line is already there gets no second one: an audit may fall short, never double.
+    return;
+  }
+  if (logged) return;
+  desk.log.append({ at: stamp(desk), kind: "chat.action", workId: "chat", detail: { action, ...detailOf(harness, desk.cwd, outcome, changed) } });
+}
+
+/**
+ * What the audit says about one action: the outcome it already holds, that it
+ * holds none, or that nobody can say. An audit nobody can read is not an audit
+ * with no line — the difference is whether the action may run at all.
+ */
+type Audited = { state: "outcome"; outcome: string } | { state: "none" } | { state: "unreadable"; why: string };
+
+function loggedAction(desk: ChatDesk, id: string): Audited {
+  const action = actionKey(id);
+  try {
+    const line = desk.log.read().find((event) => event.kind === "chat.action" && event.detail?.action === action);
+    if (line === undefined) return { state: "none" };
+    return { state: "outcome", outcome: String(line.detail?.outcome) };
+  } catch (error) {
+    return { state: "unreadable", why: messageOf(error) };
+  }
+}
+
+/** A turn that neither ran nor was settled: what could not be decided this pass, and stays for the next one. */
+class Stayed {
+  readonly stayed = true;
+}
+
+const STAYED = new Stayed();
+
+/** An action the audit cannot be asked about is said, not run: its message stays queued for a pass that can read the log. */
+async function stayedUnaudited(where: Answered, why: string): Promise<Stayed> {
+  await where.say(`The audit cannot be read (${why}), so this action was not run. It stays queued for another pass.`);
+  return STAYED;
+}
+
+/** An action decided before this pass: said as what the log holds, kept in the thread once, and never run. */
+async function recordSaid(desk: ChatDesk, where: Answered, outcome: string): Promise<void> {
+  const answer = outcome === "refused"
+    ? "This action was refused when it was first asked, so nothing ran for it."
+    : `This action was already recorded as ${outcome}, and it is not run again.`;
+  // The journal it was kept in is gone or unreadable, so the answer's own words are all this pass can match on.
+  if (!where.kept.turns.some((one) => one.who === "amy" && one.text === answer)) {
+    where.kept.turns.push({ at: where.at, who: "person", text: where.message.text }, { at: stamp(desk), who: "amy", text: answer });
+    where.transcripts.save(where.kept);
+  }
+  await where.say(answer);
+  done(desk.directory, where.id);
+  await desk.conversation.settle!(where.message.id);
+}
+
+/** What the log says about one action: the audit a reader has once the answer is gone. */
+function detailOf(harness: string, place: string, outcome: string, changed: Changed | undefined): Record<string, unknown> {
+  const known = changed ?? { repository: "unknown" as const, unread: "the place was not read" };
+  return {
+    harness, place, outcome,
+    repository: known.repository,
+    ...(known.files === undefined ? {} : { files: [...known.files] }),
+    ...(known.unread === undefined ? {} : { unread: known.unread }),
+  };
+}
+
+/** What a place held when it was read: whether git answers there, at what commit, and what its tree shows. */
+interface Place {
+  readonly repository: "yes" | "no" | "unknown";
+  readonly unread?: string;
+  readonly head?: string;
+  readonly shown: readonly (readonly [string, string])[];
+}
+
+/** What one action left in its place: the files it changed, and the ones its own commits touched. */
+interface Changed {
+  readonly repository: "yes" | "no" | "unknown";
+  readonly files?: readonly string[];
+  readonly committed?: readonly string[];
+  readonly unread?: string;
+}
+
+/** What git said, or why it could not be asked: a place that is no repository is not a failed reading. */
+async function askGit(runner: CommandRunner, place: string, args: readonly string[]): Promise<{ ok: boolean; stdout: string; unread?: string }> {
+  try {
+    const result = await runner.run("git", [...args], { cwd: place });
+    if (result.ok) return { ok: true, stdout: result.stdout };
+    // The place answered, and what it answered is that it holds no repository.
+    if (/not a git repository/i.test(result.stderr)) return { ok: false, stdout: "" };
+    const said = result.stderr.trim().split("\n").at(-1) ?? `git answered ${result.exitCode}`;
+    return { ok: false, stdout: "", unread: said };
+  } catch (error) {
+    return { ok: false, stdout: "", unread: messageOf(error) };
+  }
+}
+
+/** What a place holds now, read before a turn so the turn is credited with its own changes only. */
+async function snapshotOf(runner: CommandRunner, place: string): Promise<Place> {
+  // Every untracked file by name, not the directory holding it: the audit names files.
+  const status = await askGit(runner, place, ["status", "--porcelain", "-uall"]);
+  if (!status.ok) return status.unread === undefined ? { repository: "no", shown: [] } : { repository: "unknown", unread: status.unread, shown: [] };
+  const head = await askGit(runner, place, ["rev-parse", "HEAD"]);
+  // Read by what the files hold, not by how git labels them: a line that does not change can hide one that did.
+  const shown = status.stdout.split("\n").flatMap(shownPath).map((one) => [one, fingerprintOf(place, one)] as const);
+  return { repository: "yes", ...(head.ok ? { head: head.stdout.trim() } : {}), shown };
+}
+
+/** What an action left in its place, read against what the place held when the turn started. */
+async function differences(runner: CommandRunner, place: string, before: Place | undefined): Promise<Changed> {
+  if (before === undefined) return { repository: "unknown", unread: "the place was not read before the turn" };
+  if (before.repository !== "yes") return { repository: before.repository, ...(before.unread === undefined ? {} : { unread: before.unread }) };
+  const after = await snapshotOf(runner, place);
+  if (after.repository !== "yes") return { repository: "unknown", ...(after.unread === undefined ? {} : { unread: after.unread }) };
+  const working = touched(after.shown, before.shown);
+  const committed = await committedBetween(runner, place, before.head, after.head);
+  const files = [...new Set([...working, ...(committed.paths ?? [])])];
+  return { repository: "yes", files, committed: committed.paths ?? [], ...(committed.unread === undefined ? {} : { unread: committed.unread }) };
+}
+
+/** A turn nothing was attempted in: what its place held is the whole of what changed, and none of it is the turn's. */
+function unchanged(before: Place | undefined): Changed {
+  const place: Place = before ?? { repository: "unknown", unread: "the place was not read", shown: [] };
+  return { repository: place.repository, files: [], ...(place.unread === undefined ? {} : { unread: place.unread }) };
+}
+
+/**
+ * The paths whose file is not what it was before, and none of those that are.
+ *
+ * What a file holds is compared, not what git calls it: a file that was already
+ * dirty keeps the same status line when it changes again, and a file put back
+ * the way the commit holds it loses its line though the turn changed it.
+ */
+function touched(after: readonly (readonly [string, string])[], before: readonly (readonly [string, string])[]): string[] {
+  const held = new Map(before);
+  const now = new Map(after);
+  return [...new Set([...held.keys(), ...now.keys()])].filter((one) => held.get(one) !== now.get(one));
+}
+
+/** What one file holds, as one line: a directory by its entries, a file by its bytes, and nothing at all by `absent`. */
+function fingerprintOf(place: string, name: string): string {
+  try {
+    const full = path.join(place, name);
+    if (fs.statSync(full).isDirectory()) return `directory:${fs.readdirSync(full).sort().join(",")}`;
+    return createHash("sha256").update(fs.readFileSync(full)).digest("hex");
+  } catch {
+    return "absent";
+  }
+}
+
+/** The files an action's own commits touched, when the head moved under the turn. */
+async function committedBetween(runner: CommandRunner, place: string, before: string | undefined, after: string | undefined): Promise<{ paths?: string[]; unread?: string }> {
+  if (before === undefined || after === undefined || before === after) return { paths: [] };
+  const diff = await askGit(runner, place, ["diff", "--name-only", `${before}..${after}`]);
+  if (!diff.ok) return { paths: [], ...(diff.unread === undefined ? {} : { unread: diff.unread }) };
+  return { paths: diff.stdout.split("\n").map((one) => one.trim()).filter(Boolean) };
+}
+
+/** One `git status --porcelain` line as the path it names, and nothing for a blank one. */
+function shownPath(line: string): string[] {
+  if (line.trim() === "") return [];
+  const rest = line.slice(3);
+  const moved = rest.includes(" -> ") ? rest.slice(rest.indexOf(" -> ") + 4) : rest;
+  const trimmed = moved.trim();
+  return [trimmed.startsWith('"') && trimmed.endsWith('"') ? trimmed.slice(1, -1) : trimmed];
+}
+
+/** Where an action ran, and what it left changed there: what its answer says (S9). */
+function placeSaid(place: string, changed: Changed): string {
+  if (changed.repository === "no") return `Ran in \`${place}\`, which is no repository, so nothing there is tracked.`;
+  if (changed.repository === "unknown") return `Ran in \`${place}\`, and git could not be read there, so what it changed could not be read either: ${changed.unread ?? "git did not say why"}.`;
+  const files = changed.files ?? [];
+  if (files.length === 0) return `Ran in \`${place}\`, changing no file.`;
+  const committed = changed.committed ?? [];
+  const written = files.filter((one) => !committed.includes(one));
+  if (written.length === 0) return `Ran in \`${place}\`, committing ${committed.join(", ")}.`;
+  return committed.length === 0
+    ? `Ran in \`${place}\`, changing ${written.join(", ")}.`
+    : `Ran in \`${place}\`, changing ${written.join(", ")}, and committing ${committed.join(", ")}.`;
+}
+
+/** What a turn that stopped said about what it left: the audit it can still keep. */
+function stoppedSaid(changed: Changed): string {
+  if (changed.repository === "unknown") return "\n\nWhether it changed anything there could not be read.";
+  const files = changed.files ?? [];
+  if (changed.repository === "no" || files.length === 0) return "";
+  return `\n\nBefore it stopped, it changed ${files.join(", ")}.`;
 }
 
 /** The harness this conversation runs on, if one is mounted and the budget, when counted, lets it start. */
@@ -415,14 +743,16 @@ function harnessFor(desk: ChatDesk, kept: Kept): { name: string; harness: Harnes
 }
 
 /** A run that did not complete, or said nothing, is no answer: its text is not acted on. */
-function answerIn(reply: HarnessReply, name: string, names: readonly string[]): string | { refused: string } {
+function answerIn(reply: HarnessReply, name: string, names: readonly string[], writes: boolean): TurnAnswer {
   if (reply.run && reply.run.outcome !== "completed") {
     const detail = (typeof reply.run.output === "string" ? reply.run.output.trim() : "") || reply.text.trim();
     const other = names.find((one) => one !== name);
-    return { refused: `${name} did not finish this turn (${reply.run.outcome}), so nothing ran.${detail ? ` ${detail}` : ""}${other ? `\nAnother can: /harness ${other}` : ""}` };
+    const ran = writes ? "" : " so nothing ran.";
+    return { harness: name, outcome: "failed", refused: `${name} did not finish this turn (${reply.run.outcome})${ran}${detail ? ` ${detail}${writes ? "" : "."}` : ""}${other ? `\nAnother can: /harness ${other}` : ""}` };
   }
-  if (!reply.text.trim()) return { refused: `${name} answered nothing, so nothing ran.` };
-  return reply.text;
+  // A turn that was meant to write may have written before it said nothing: only a read-only one ran nothing.
+  if (!reply.text.trim()) return { harness: name, outcome: "failed", refused: writes ? `${name} answered nothing, and it may have changed this place before it stopped.` : `${name} answered nothing, so nothing ran.` };
+  return { harness: name, outcome: "completed", text: reply.text };
 }
 
 /** One chat run in the ledger, as any agent run is written, against the chat rather than a work. */
@@ -525,15 +855,17 @@ function skillIn(text: string): { skill: string; rest: string } | undefined {
  * A skill turn is addressed to the skill the way a relay addresses one, so
  * the harness it was lent to reads it as the method rather than as context.
  */
-function promptFor(desk: ChatDesk, kept: Kept, text: string, action: boolean, skill?: { name: string }): string {
+function promptFor(desk: ChatDesk, kept: Kept, text: string, turn: { action: boolean; writes: boolean }, skill?: { name: string }): string {
   const list = desk.commands.map((spec) => `  amy ${[...spec.words, spec.args].filter(Boolean).join(" ")} — ${spec.summary}`).join("\n");
-  const history = kept.turns.map((turn) => `${turn.who === "person" ? "Person" : "amy"}: ${turn.text}`).join("\n\n");
+  const history = kept.turns.map((keptTurn) => `${keptTurn.who === "person" ? "Person" : "amy"}: ${keptTurn.text}`).join("\n\n");
   const body = [
     "You are amy, answering the person who runs it, in their chat. Be brief: this is read on a phone.",
     desk.about ?? "",
-    skill ? `This turn is answered by the skill \`/${skill.name}\`, which is lent to you for this run: follow it, one question at a time, and ask before writing anything.` : "",
-    "This turn is read-only: read anything you need and change nothing — no file, no commit, no tracker or code host.",
-    action
+    skill ? `This turn is answered by the skill \`/${skill.name}\`, which is lent to you for this run: follow it${turn.writes ? "" : ", one question at a time, and ask before writing anything"}.` : "",
+    turn.writes
+      ? "This turn may change things: edit files, run commands, use your tools, as your own settings allow. Say in your answer what you changed, and where."
+      : "This turn is read-only: read anything you need and change nothing — no file, no commit, no tracker or code host.",
+    turn.action
       ? "The person started this message with /action: to act on amy, end your answer with a fenced block tagged `amy`, one command per line, from the list below. amy runs them, not a shell; a line off the list refuses the whole block."
       : "To act on amy, the person starts a message with /action. If acting would help, say which command, in a fenced block tagged `amy`: it will not run this turn.",
     `The commands:\n${list}`,
@@ -548,6 +880,117 @@ function promptFor(desk: ChatDesk, kept: Kept, text: string, action: boolean, sk
 
 function claimFile(directory: string, id: string): string {
   return path.join(directory, "claims", createHash("sha256").update(id).digest("hex").slice(0, 32));
+}
+
+/**
+ * What became of one message's action, written before it could be lost: that a
+ * harness was asked to write, or the answer that came of it.
+ *
+ * A turn that only reads is asked again after a failure, because nothing it did
+ * survives the turn. A turn that writes leaves something behind, so it is never
+ * asked twice: a start with no end is an uncertain effect, said as one.
+ */
+type ActionState =
+  | { state: "started"; harness: string; place: string; at: string; before: Place }
+  | { state: "recorded"; answer: string; outcome: string; place: string; at: string; inThread?: boolean };
+
+/** One action's own name: the journal it is kept in and the line the log keeps for it are the same identity. */
+function actionKey(id: string): string {
+  return createHash("sha256").update(id).digest("hex").slice(0, 32);
+}
+
+function actionFile(directory: string, id: string): string {
+  return path.join(directory, "actions", `${actionKey(id)}.json`);
+}
+
+function writeAction(desk: ChatDesk, id: string, state: ActionState): void {
+  const file = actionFile(desk.directory, id);
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  // One whole write: a process that dies mid-write leaves the journal it had, never half of one.
+  writeAtomically(file, JSON.stringify(state));
+}
+
+/** On disk before the harness is asked: a loop killed mid-run finds its own start, never a clean slate. */
+function startAction(desk: ChatDesk, id: string, harness: string, before: Place): void {
+  writeAction(desk, id, { state: "started", harness, place: desk.cwd, at: stamp(desk), before });
+}
+
+/** On disk before the answer is said: a pass that cannot say it says this instead of asking again. */
+function endedAction(desk: ChatDesk, id: string, answer: string, outcome: string, inThread = false): void {
+  writeAction(desk, id, { state: "recorded", answer, outcome, place: desk.cwd, at: stamp(desk), ...(inThread ? { inThread } : {}) });
+}
+
+/** On disk once the thread holds it: the next pass says this answer rather than adding this action to the thread twice. */
+function markedInThread(desk: ChatDesk, id: string): void {
+  const state = rememberedAction(desk.directory, id);
+  if (state?.state === "recorded") writeAction(desk, id, { ...state, inThread: true });
+}
+
+/** Whether this action's answer is already in its thread: an action is kept by its own name, never by its words. */
+function inThread(state: Journal): boolean {
+  return state.state === "recorded" && state.inThread === true;
+}
+
+/** What became of one action, or that what was kept of it cannot be read: never a clean slate that was not one. */
+type Journal = ActionState | { state: "unreadable"; why: string };
+
+function rememberedAction(directory: string, id: string): Journal | undefined {
+  let raw: string;
+  try {
+    raw = fs.readFileSync(actionFile(directory, id), "utf8");
+  } catch (error) {
+    // No journal is no action; one that cannot be opened may be an action nobody can rule out.
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? undefined : { state: "unreadable", why: messageOf(error) };
+  }
+  try {
+    const state = JSON.parse(raw) as ActionState;
+    return state.state === "started" || state.state === "recorded" ? state : { state: "unreadable", why: "it holds no state this amy writes" };
+  } catch {
+    return { state: "unreadable", why: "it is not the journal this amy writes" };
+  }
+}
+
+/**
+ * An action this place already ran, or began and never recorded: answered from disk, never asked again.
+ *
+ * The answer goes on disk and into the thread before it is said, so a pass that
+ * cannot send it is said by the next one rather than run again.
+ */
+async function resumeAction(desk: ChatDesk, transcripts: Transcripts, message: ChatMessage, state: Journal, id: string): Promise<object> {
+  const answer = state.state === "unreadable" ? unreadSaid(desk, id, state.why)
+    : state.state === "recorded" ? { answer: state.answer, at: state.at }
+    : await startedAnswered(desk, id, state);
+  const kept = transcripts.current(message.place);
+  // Kept once, whatever a failed send did: the journal says whether this action's answer is already in the thread.
+  if (!inThread(state) && !kept.turns.some((one) => one.who === "amy" && one.text === answer.answer && state.state === "unreadable")) {
+    kept.turns.push({ at: answer.at, who: "person", text: message.text }, { at: answer.at, who: "amy", text: answer.answer });
+    transcripts.save(kept);
+    if (state.state !== "unreadable") markedInThread(desk, id);
+  }
+  await desk.conversation.say!(message.place, answer.answer);
+  done(desk.directory, id);
+  await desk.conversation.settle!(message.id);
+  return {};
+}
+
+/** An action that started and was never recorded: what it left is read, and both the log and the journal say it is unknown. */
+async function startedAnswered(desk: ChatDesk, id: string, state: { harness: string; place: string; before: Place }): Promise<{ answer: string; at: string }> {
+  const changed = await differences(desk.runner, state.place, state.before);
+  logAction(desk, id, state.harness, "uncertain", changed);
+  const answer = `The action ${state.harness} started and its effect is unknown, so it was not run again.${stoppedSaid(changed)}`;
+  const at = stamp(desk);
+  // The answer is on disk before it is said: the next pass says this, rather than reading the place again.
+  writeAction(desk, id, { state: "recorded", answer, outcome: "uncertain", place: state.place, at });
+  return { answer, at };
+}
+
+/**
+ * A journal nobody can read is an effect nobody can rule out: it is never run
+ * again, and what could not be read is kept rather than overwritten with a guess.
+ */
+function unreadSaid(desk: ChatDesk, id: string, why: string): { answer: string; at: string } {
+  logAction(desk, id, "unknown", "uncertain", { repository: "unknown", unread: `its journal cannot be read: ${why}` });
+  return { answer: `The action's journal cannot be read (${why}), so its effect is unknown and it was not run again.`, at: stamp(desk) };
 }
 
 function namesOf(harnesses: ReadonlyMap<string, Harness>): string {

@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "gate": "every-claim-and-path-agrees",
-  "implementation_sha256": "c8d05fcab598a802ed1d8ce655616b3aecc0263df5159acdab4ff2852ae1e7c2",
+  "implementation_sha256": "714890a2cf82f5e3d2453899512b929dc7ae450b827354a444aac7061a614fd7",
   "runs": [
     {
       "scenario": "every-claim-and-path-agrees",
       "status": "passed",
       "actor": "Claude (agent), driving the built amy's claims in separate processes with .software-factory/evidence/every-claim-and-path-agrees-scenario.sh on macOS for Nicolas Melo",
       "report": ".software-factory/evidence/every-claim-and-path-agrees-run.json",
-      "report_sha256": "cddbbfc484306a6210c56eb7f6d91e653842c02288db3cb5e25836bb5ae30736",
+      "report_sha256": "3209ba087b8278207c677ad4b69da19a9a8f15ffaa2f3e40100a746045681755",
       "required_assertions": [
         "agree.a_stale_update_claim_is_recovered_once",
         "agree.amy_stop_writes_where_the_launcher_reads"
