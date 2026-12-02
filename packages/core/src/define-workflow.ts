@@ -1003,6 +1003,9 @@ function workflowFor<S extends ConfigSchema, P extends object, R extends WorkRec
     if (config === undefined) return [];
     return value({ config, policy });
   };
+  const managed = Object.keys(steps).length > 0;
+  /** Every plan this workflow makes is held to its diagram, whichever hook proposed it. */
+  const checked = (record: R, plan: Plan): Plan => drawnMove(declaration.name, shape, managed, record, plan);
   return {
     name: declaration.name,
     states: shape.states,
@@ -1017,9 +1020,13 @@ function workflowFor<S extends ConfigSchema, P extends object, R extends WorkRec
     // What it says before any decision passes through `after` like any plan,
     // so a write it makes in a fork is handed over as one anywhere else is.
     ...(declaration.before ? {
+      // A fork is interrupted here rather than by `plan`, so the same check has
+      // to stand on this path too: an interrupt is an automatic decision.
       interrupt: (record: WorkRecord, observation: O, chosen: P) => {
-        const early = declaration.before!(record as R, observation, chosen);
-        return early && (declaration.after?.(early, record as R, observation, chosen) ?? early);
+        const current = record as R;
+        const early = declaration.before!(current, observation, chosen);
+        if (!early) return undefined;
+        return checked(current, declaration.after?.(early, current, observation, chosen) ?? early);
       },
     } : {}),
     plan: (record, observation, chosen) => {
@@ -1027,7 +1034,7 @@ function workflowFor<S extends ConfigSchema, P extends object, R extends WorkRec
       const early = declaration.before?.(current, observation, chosen);
       const decided = early ?? decidedBy(declaration, shape, steps, current, observation, chosen);
       const final = declaration.after?.(decided, current, observation, chosen) ?? decided;
-      return drawnMove(declaration.name, shape, Object.keys(steps).length > 0, current, final);
+      return checked(current, final);
     },
   };
 }
