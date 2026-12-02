@@ -1,5 +1,5 @@
 ---
-base: 0cb4f8fb049e91d24d62320656a61f387a9b48ba
+base: 82a0e7f5e5ec54b47b6cde96ce117b8be41cacc3
 sources:
   - { id: "S1", kind: "reference", ref: "docs/concepts/mad-and-bep.md", said: "Mermaid owns topology, decide is pure, act reaches the world." }
   - { id: "S2", kind: "code", ref: "packages/core/src/define-workflow.ts", said: "Calls already route by terminal outcomes; ordinary states require a decision." }
@@ -29,6 +29,9 @@ touches:
   - plugins/concurrent-engine/tests/lanes.test.ts
   - packages/core/src/calls.ts
   - packages/core/tests/calls.test.ts
+  - registry/core.json
+  - docs/reference/configuration.md
+  - docs/start/installation.md
 criteria:
   - { id: "A1", statement: "A state marked step binds one action and declares finite outcomes; the first look acts and persists a validated outcome, the following pure decision advances on its named edge without invoking the action again.", proof: "deferred:test:packages/core/tests/steps.test.ts", sources: [S1, S2, S3, S4] }
   - { id: "A2", statement: "Mount rejects a missing or duplicate outcome edge, an unknown action, a conflicting call or custom decision, and a step outcome without an edge; an undeclared runtime outcome fails without advancing.", proof: "deferred:test:packages/core/tests/steps.test.ts", sources: [S2, S4, S5] }
