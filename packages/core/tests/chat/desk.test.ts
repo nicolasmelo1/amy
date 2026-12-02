@@ -1331,6 +1331,63 @@ describe("an action's journal is written once and read safely (A4, A5)", () => {
     expect(last(chat.said)).toMatch(/started and its effect is unknown/);
   });
 
+  it("runs nothing and keeps the action queued when the audit cannot be read", async () => {
+    const chat = chatOf();
+    const repo = await realRepo("amy-action-audit-shut-");
+    const claude = harness("claude", ["Written by a harness no audit could have recorded."]);
+    const { desk, events } = deskOf(chat.conversation, { claude: claude.cli }, { cwd: repo.dir, runner: repo.runner });
+    chat.write("/action write notes.md");
+    const blind: ChatDesk = {
+      ...desk,
+      log: {
+        append: (event) => void events.push(event),
+        read: () => {
+          throw new Error("the log is closed to this pass");
+        },
+      },
+    };
+
+    await answerTheChat(blind);
+
+    // The action cannot be decided, so it is not run: no effect without an audit, and nothing quietly dropped.
+    expect(claude.asked).toHaveLength(0);
+    expect(chat.pending).toHaveLength(1);
+    expect(events.filter((one) => one.kind === "chat.action")).toHaveLength(0);
+    expect(last(chat.said)).toMatch(/audit cannot be read/i);
+  });
+
+  it("does not run a refusal again when the audit cannot be read", async () => {
+    const chat = chatOf();
+    const repo = await realRepo("amy-action-refused-audit-shut-");
+    const claude = harness("claude", ["Groomed it, though it was refused before."]);
+    const { desk, events } = deskOf(chat.conversation, { claude: claude.cli }, { cwd: repo.dir, runner: repo.runner });
+    chat.write("/action groom PROJ-1");
+    const id = `|${chat.pending[0]!.id}`;
+    // A refusal this place made before, with no journal to read and a line the log cannot be asked about.
+    events.push({
+      at: new Date().toISOString(),
+      kind: "chat.action",
+      workId: "chat",
+      detail: { action: createHash("sha256").update(id).digest("hex").slice(0, 32), harness: "none", place: repo.dir, outcome: "refused", repository: "yes", files: [] },
+    } as Event);
+    const blind: ChatDesk = {
+      ...desk,
+      log: {
+        append: (event) => void events.push(event),
+        read: () => {
+          throw new Error("the log is closed to this pass");
+        },
+      },
+    };
+
+    await answerTheChat(blind);
+
+    // An audit nobody can consult is not an action nobody made: the harness is not asked, and the turn waits.
+    expect(claude.asked).toHaveLength(0);
+    expect(chat.pending).toHaveLength(1);
+    expect(events.filter((one) => one.kind === "chat.action")).toHaveLength(1);
+  });
+
   it("does not run an action its own recorded refusal already answered", async () => {
     const chat = chatOf();
     const repo = await realRepo("amy-action-refused-lost-");

@@ -156,7 +156,7 @@ async function answerClaimed(desk: ChatDesk, transcripts: Transcripts, message: 
     }
   }
   const turn: Turn = { acted: false, persist: () => done(desk.directory, id) };
-  let outcome: ChatActOutcome | undefined;
+  let outcome: ChatActOutcome | Stayed | undefined;
   try {
     outcome = await answerOne(desk, transcripts, message, turn, id);
   } catch (error) {
@@ -181,8 +181,18 @@ async function answerClaimed(desk: ChatDesk, transcripts: Transcripts, message: 
   } finally {
     claimed.stop();
   }
+  // Nothing ran and nothing is decided: the message keeps its place in the inbox for the next pass.
+  if (outcome instanceof Stayed) {
+    claimed.release();
+    return undefined;
+  }
   done(desk.directory, id);
-  if (outcome?.after) {
+  return await settled(desk, message, outcome);
+}
+
+/** The message is settled once its turn is done, and what the turn asked to do after it owns the pass. */
+async function settled(desk: ChatDesk, message: ChatMessage, outcome: ChatActOutcome | undefined): Promise<{ after?: () => Promise<void> }> {
+  if (outcome !== undefined && outcome.after) {
     try {
       await desk.conversation.settle!(message.id);
     } catch {
@@ -242,7 +252,7 @@ function hold(desk: ChatDesk, id: string): { stop(): void; release(): void } | u
   };
 }
 
-async function answerOne(desk: ChatDesk, transcripts: Transcripts, message: ChatMessage, turn: Turn, id: string): Promise<ChatActOutcome | undefined> {
+async function answerOne(desk: ChatDesk, transcripts: Transcripts, message: ChatMessage, turn: Turn, id: string): Promise<ChatActOutcome | Stayed | undefined> {
   const say = (text: string) => desk.conversation.say!(message.place, text);
   // A quote that reached no work is an ask, whatever it starts with: it starts nothing and switches nothing.
   const command = message.unaddressed ? { rest: message.text } : leadingCommand(message.text);
@@ -260,8 +270,10 @@ async function answerOne(desk: ChatDesk, transcripts: Transcripts, message: Chat
   const writes = command.name === "action";
   // An action the audit already holds is said again, not run again: what decided it is not asked twice (A5).
   if (writes) {
-    const recorded = loggedAction(desk, where.id);
-    if (recorded !== undefined) return void await recordSaid(desk, where, recorded);
+    const audited = loggedAction(desk, where.id);
+    if (audited.state === "outcome") return void await recordSaid(desk, where, audited.outcome);
+    // An audit nobody can consult decides nothing, so nothing runs: the turn waits rather than act unaudited.
+    if (audited.state === "unreadable") return await stayedUnaudited(where, audited.why);
   }
   // A turn refused before its harness is asked is still one action turn, and one line (A5).
   if (lent !== undefined && "refused" in lent) {
@@ -541,14 +553,35 @@ function logAction(desk: ChatDesk, id: string, harness: string, outcome: string,
   desk.log.append({ at: stamp(desk), kind: "chat.action", workId: "chat", detail: { action, ...detailOf(harness, desk.cwd, outcome, changed) } });
 }
 
-/** The outcome the log already holds for one action, or nothing when it holds none: an unreadable log answers nothing. */
-function loggedAction(desk: ChatDesk, id: string): string | undefined {
+/**
+ * What the audit says about one action: the outcome it already holds, that it
+ * holds none, or that nobody can say. An audit nobody can read is not an audit
+ * with no line — the difference is whether the action may run at all.
+ */
+type Audited = { state: "outcome"; outcome: string } | { state: "none" } | { state: "unreadable"; why: string };
+
+function loggedAction(desk: ChatDesk, id: string): Audited {
   const action = actionKey(id);
   try {
-    return desk.log.read().find((event) => event.kind === "chat.action" && event.detail?.action === action)?.detail?.outcome as string | undefined;
-  } catch {
-    return undefined;
+    const line = desk.log.read().find((event) => event.kind === "chat.action" && event.detail?.action === action);
+    if (line === undefined) return { state: "none" };
+    return { state: "outcome", outcome: String(line.detail?.outcome) };
+  } catch (error) {
+    return { state: "unreadable", why: messageOf(error) };
   }
+}
+
+/** A turn that neither ran nor was settled: what could not be decided this pass, and stays for the next one. */
+class Stayed {
+  readonly stayed = true;
+}
+
+const STAYED = new Stayed();
+
+/** An action the audit cannot be asked about is said, not run: its message stays queued for a pass that can read the log. */
+async function stayedUnaudited(where: Answered, why: string): Promise<Stayed> {
+  await where.say(`The audit cannot be read (${why}), so this action was not run. It stays queued for another pass.`);
+  return STAYED;
 }
 
 /** An action decided before this pass: said as what the log holds, kept in the thread once, and never run. */
