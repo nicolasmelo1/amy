@@ -19,6 +19,7 @@ import {
   runAction,
   settled,
   step,
+  wait,
   withDiagram,
 } from "../src/index.js";
 import { ResolvedStep, stepPlan } from "../src/steps.js";
@@ -245,28 +246,40 @@ describe("a saved step result belongs to the visit that made it", () => {
     return PLANTED && plan.kind === "act" ? { kind: "advance", to: "REVIEW", effects: [], why: "planted" } : plan;
   }
 
-  function recordWith(visit: number, looks: number): WorkRecord {
+  /**
+   * A record in BUILD that had made `moves` transitions when its step answered,
+   * and has made `now` since; looks and waits are counted apart from both.
+   */
+  function recordWith(visit: number, moves: number, looks: number): WorkRecord {
+    const history = Array.from({ length: moves }, (_one, index) => ({
+      at: `2026-12-02T12:00:0${index}.000Z`,
+      from: "REVIEW",
+      to: "BUILD",
+      why: "back to building",
+    }));
     return {
       id: "W-9",
       state: "BUILD",
       updatedAt: "2026-12-02T12:00:00.000Z",
       attempts: {},
       looks: { BUILD: looks },
-      history: [],
+      history,
       step: { v: 1, state: "BUILD", visit, outcome: "passed" },
     };
   }
 
   it("moves a later visit only when its own action has run", () => {
     fc.assert(fc.property(
-      fc.integer({ min: 1, max: 20 }),
+      fc.integer({ min: 0, max: 20 }),
+      fc.integer({ min: 0, max: 20 }),
       fc.integer({ min: 1, max: 20 }),
       fc.constantFrom("passed", "failed"),
-      (saved, current, outcome) => {
-        const record = { ...recordWith(saved, current), step: { ...recordWith(saved, current).step!, outcome } };
+      (saved, moves, looks, outcome) => {
+        const record = { ...recordWith(saved, moves, looks), step: { ...recordWith(saved, moves, looks).step!, outcome } };
         const plan = decided(stepPlan(resolved, record));
-        if (saved === current) {
-          // The completed fold decides: the action is not asked again.
+        if (saved === moves) {
+          // The completed fold decides, whatever looks and waits came between: the action
+          // is not asked again.
           expect(plan).toEqual({ kind: "advance", to: resolved.outcomes[outcome], effects: [], why: `build said ${outcome}` });
           return;
         }
@@ -274,5 +287,46 @@ describe("a saved step result belongs to the visit that made it", () => {
         expect(plan).toEqual({ kind: "act", effects: [{ type: "build" }], why: "build runs in BUILD" });
       },
     ));
+  });
+});
+
+describe("a step's saved outcome survives a look that only waits", () => {
+  it("keeps the result while the record stays in the state, and acts exactly once", async () => {
+    let waitOnce = true;
+    const runs: string[] = [];
+    const waiting = withDiagram(defineWorkflow({
+      name: "waiting",
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      steps: { BUILD: step({ action: "build", outcomes: ["passed"] }) },
+      decide: { REVIEW: () => advance("DONE", "reviewed") },
+      before: (record) => {
+        // A look that interrupts the visit without leaving the state.
+        if (record.state === "BUILD" && record.step && waitOnce) {
+          waitOnce = false;
+          return wait(60_000, "the harness is busy");
+        }
+        return undefined;
+      },
+      record: () => ({}),
+      observe: async () => ({}),
+      actions: { build: async (_scope, work) => { runs.push(work.record.id); work.outcomes.build = { outcome: "passed" }; } },
+    }), `stateDiagram-v2
+    [*] --> BUILD
+    BUILD --> REVIEW: passed
+    REVIEW --> DONE
+    DONE --> [*]
+    class BUILD step
+`);
+    const { workflow, runtime } = await mounted([waiting]);
+
+    const first = await look(workflow, runtime, runtime.newRecord("W-10", HOST.now()));
+    const held = await look(workflow, runtime, first.record);
+    const resumed = await look(workflow, runtime, held.record);
+
+    expect(held.plan).toMatchObject({ kind: "wait" });
+    expect(runs).toEqual(["W-10"]);
+    expect(resumed.plan).toMatchObject({ kind: "advance", to: "REVIEW", effects: [] });
   });
 });

@@ -7,7 +7,7 @@
  */
 
 import { Diagram } from "./diagram.js";
-import { Moved, Plan, WorkRecord, looksIn } from "./work.js";
+import { Moved, Plan, WorkRecord } from "./work.js";
 
 /** One action a step runs, and the finite outcomes it may report. */
 export interface StepDefinition {
@@ -52,9 +52,15 @@ function stepResultOf(record: WorkRecord, state: string): StepResult | undefined
   return held && held.v === 1 && held.state === state ? held : undefined;
 }
 
-/** Whether a saved result was made by this visit, or by one the record has left. */
-function belongsHere(result: StepResult, record: WorkRecord, state: string): boolean {
-  return result.visit === looksIn(record, state);
+/**
+ * Whether a saved result was made by this visit, or by one the record has left.
+ *
+ * The visit is the number of moves the record had made when the step answered,
+ * not how many times it was looked at: a wait is a look that stays where it is,
+ * and it must not retire an answer the state is still holding.
+ */
+function belongsHere(result: StepResult, record: WorkRecord): boolean {
+  return result.visit === record.history.length;
 }
 
 /**
@@ -64,7 +70,7 @@ function belongsHere(result: StepResult, record: WorkRecord, state: string): boo
  */
 export function stepPlan(resolved: ResolvedStep, record: WorkRecord): Plan {
   const held = stepResultOf(record, record.state);
-  if (held && belongsHere(held, record, record.state)) {
+  if (held && belongsHere(held, record)) {
     const to = resolved.outcomes[held.outcome];
     if (to === undefined) {
       throw new Error(
@@ -115,7 +121,7 @@ function recordTheOutcome<R extends WorkRecord>(
       `${record.id}: the ${record.state} step reported \`${said}\`, which it does not declare; it declares ${declared}`,
     );
   }
-  return { ...record, step: { v: 1, state: record.state, visit: looksIn(record, record.state), outcome: said } };
+  return { ...record, step: { v: 1, state: record.state, visit: record.history.length, outcome: said } };
 }
 
 /**
