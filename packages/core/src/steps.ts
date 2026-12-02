@@ -34,9 +34,6 @@ export interface StepResult {
   readonly outcome: string;
 }
 
-/** The mutation a property test may plant, and the branch it turns off. */
-const STALE_VISIT = "stale_outcome_moves_a_new_visit";
-
 export function step(definition: StepDefinition): StepDefinition {
   return Object.freeze({ action: definition.action, outcomes: Object.freeze([...definition.outcomes]) });
 }
@@ -57,9 +54,6 @@ function stepResultOf(record: WorkRecord, state: string): StepResult | undefined
 
 /** Whether a saved result was made by this visit, or by one the record has left. */
 function belongsHere(result: StepResult, record: WorkRecord, state: string): boolean {
-  // The falsifier turns the visit check off, so the property that cites it
-  // fails on the code as it is rather than on a copy of it.
-  if (process.env.SF_FALSIFIER === STALE_VISIT) return true;
   return result.visit === looksIn(record, state);
 }
 

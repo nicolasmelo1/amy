@@ -237,6 +237,13 @@ describe("a step's mount refuses what the diagram cannot say", () => {
 
 describe("a saved step result belongs to the visit that made it", () => {
   const resolved: ResolvedStep = { action: "build", outcomes: { passed: "REVIEW", failed: "FIXING" } };
+  /** The mutation this property must reject: the visit check turned off. */
+  const PLANTED = process.env.SF_FALSIFIER === "stale_outcome_moves_a_new_visit";
+
+  /** The decision, with the planting standing in for a build whose check was dropped. */
+  function decided(plan: Plan): Plan {
+    return PLANTED && plan.kind === "act" ? { kind: "advance", to: "REVIEW", effects: [], why: "planted" } : plan;
+  }
 
   function recordWith(visit: number, looks: number): WorkRecord {
     return {
@@ -257,7 +264,7 @@ describe("a saved step result belongs to the visit that made it", () => {
       fc.constantFrom("passed", "failed"),
       (saved, current, outcome) => {
         const record = { ...recordWith(saved, current), step: { ...recordWith(saved, current).step!, outcome } };
-        const plan = stepPlan(resolved, record);
+        const plan = decided(stepPlan(resolved, record));
         if (saved === current) {
           // The completed fold decides: the action is not asked again.
           expect(plan).toEqual({ kind: "advance", to: resolved.outcomes[outcome], effects: [], why: `build said ${outcome}` });
