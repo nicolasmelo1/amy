@@ -48,7 +48,17 @@ export type { Deferred } from "./deferred.js";
 
 export { act, advance, declaredCallee, declaredWorkflowsOnly, defineWorkflow, diagramBeside, notWritten, notWrittenIn, optional, planning, policyFor, port, settled, wait, withDiagram, withDiagramBeside, workflowActions } from "./define-workflow.js";
 export { step } from "./steps.js";
-export type { ResolvedStep, StepDefinition, StepResult } from "./steps.js";
+export type { ActionStepDefinition, ResolvedStep, StepDefinition, StepResult } from "./steps.js";
+export { SUCCESS, classifyOutput, operationFingerprint, operationStep, operationSteps, readPointer } from "./operation-steps.js";
+export type {
+  Classifier,
+  ClassifierRule,
+  InputBinding,
+  JsonValue,
+  OperationStepDefinition,
+  Predicate,
+  ResolvedOperation,
+} from "./operation-steps.js";
 export type { ActionDuties, Operated } from "./action-ports.js";
 export { CALLED, LANED, LEASE_WAIT, activeCall, call, callPath, callStanding, isCall, laneMoved, laneStanding, unitOf } from "./calls.js";
 export { FileLeases, LeaseHeld } from "./leases.js";

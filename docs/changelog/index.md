@@ -55,6 +55,12 @@ A state drawn `class NAME step` declares one action and the finite outcomes that
 
 A workflow that declares a step is managed: every automatic advance it makes, one proposed by a hook or a custom decision included, must be an edge its diagram draws. The move is refused before any effect runs, naming the workflow, the record and both ends, and the record stays where it was for the operator to repair and requeue. A workflow without a step keeps its logged `workflow.undrawn_transition`. A terminal state that declares no decision now settles, and a record saved before steps existed reads as a state that has not answered in this visit.
 
+### **An operation is a step: a state marked `step` may bind a mounted operation, and a classifier turns its validated output into the outcome the diagram routes on.**
+
+`minor` · `@amykit/core`
+
+A binding names the operation, maps its input from the record, the config or the observation by JSON pointer or literal, and keeps the operation's own schema as the only contract: a mount refuses a missing operation, a fingerprint that does not match, a required field left unmapped, an unsupported schema construct and a write claim the binding does not carry. The validated output is saved with the visit and classified on the next look by ordered first-match rules over equality, numeric comparison and presence, with one default; no expression language is evaluated. A declared business error leaves on the edge labelled with its exact code, and an input or output the schema refuses, a throw, or an undeclared error fails the look without selecting one. A JSON bindings file is read as data by `operationSteps`, and a state owned by both the file and the workflow is refused.
+
 ### Check the Claude executable only when the selected profile mounts the Claude plugin.
 
 `patch` · `@amykit/cli`, `@amykit/plugin-claude`
