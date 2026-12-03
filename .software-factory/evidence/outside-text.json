@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "gate": "outside-text-reaches-the-agent-as-data",
-  "implementation_sha256": "661e2eefc0f7a661497cf8c42916eb7cbcbe03f28eb01c1126b7b01e130447cb",
+  "implementation_sha256": "579f37aefe3f2d88981d179df3aafbb72f0c3f8b58308fe661d4c795f271a588",
   "runs": [
     {
       "scenario": "outside-text",

@@ -20,7 +20,9 @@ import {
   withDiagram,
   workflowActions,
   act,
+  advance,
   settled,
+  step,
   wait,
 } from "../src/index.js";
 
@@ -408,7 +410,7 @@ describe("a workflow in three pieces", () => {
       : never;
   }>;
 
-  function pieces(overrides: PieceOverrides = {}) {
+  function pieces(overrides: PieceOverrides = {}, drawn = diagram) {
     return withDiagram(defineWorkflow<typeof schema, readonly [string, ...string[]], { attempts: number }, typeof pieceNeeds, TestRecord, { value: string }>({
       name: "pieces",
       configSchema: schema,
@@ -424,11 +426,19 @@ describe("a workflow in three pieces", () => {
       actions: {},
       remember: (_scope, record) => ({ ...record, customer: `${record.customer}!` }),
       ...overrides,
-    }), diagram);
+    }), drawn);
   }
 
   it("refuses missing and extra decision state names at boot", async () => {
-    const missing = pieces({ decide: { NEW: () => ({ kind: "settled", why: "no" }) } });
+    // A terminal state settles with no decision of its own now, so the missing
+    // one is a state the work has to leave.
+    const threeStates = `stateDiagram-v2
+    [*] --> NEW
+    NEW --> WORKING
+    WORKING --> DONE
+    DONE --> [*]
+`;
+    const missing = pieces({ decide: { NEW: () => ({ kind: "settled", why: "no" }) } }, threeStates);
     const extra = pieces({
       decide: {
         NEW: () => ({ kind: "settled", why: "no" }),
@@ -439,7 +449,7 @@ describe("a workflow in three pieces", () => {
 
     const missingOutcome = await mount([missing, source], {}, HOST);
     const extraOutcome = await mount([extra, source], {}, HOST);
-    expect(!missingOutcome.ok && missingOutcome.problems.join("; ")).toContain("missing `DONE`");
+    expect(!missingOutcome.ok && missingOutcome.problems.join("; ")).toContain("missing `WORKING`");
     expect(!extraOutcome.ok && extraOutcome.problems.join("; ")).toContain("extra `LOST`");
   });
 
@@ -654,5 +664,74 @@ describe("a decision nobody has written yet", () => {
   it("is told apart from a decision that settles on its own", () => {
     expect(notWrittenIn({ kind: "settled", why: "the work is done" })).toBeUndefined();
     expect(notWrittenIn({ kind: "advance", to: "DONE", effects: [], why: "the decision for `X` is not written yet" })).toBeUndefined();
+  });
+});
+
+describe("a terminal state", () => {
+  const NO_SETTINGS = {} satisfies ConfigSchema;
+  const ENDS = `stateDiagram-v2
+    [*] --> NEW
+    NEW --> DONE
+    DONE --> [*]
+`;
+
+  function ending(extra: { decide?: Record<string, () => Plan> } = {}) {
+    return withDiagram(defineWorkflow({
+      name: "ending",
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      decide: { NEW: () => advance("DONE", "done"), ...(extra.decide ?? {}) },
+      record: () => ({}),
+      observe: async () => ({}),
+      actions: {},
+    }), ENDS);
+  }
+
+  it("settles without a decision of its own", async () => {
+    const outcome = await mount([ending()], {}, HOST);
+    if (!outcome.ok) throw new Error(outcome.problems.join("; "));
+    const workflow = outcome.mounted.workflow as unknown as Workflow;
+    const runtime = outcome.mounted.contributions.get(WORKFLOW_RUNTIME)!.get(workflow.name) as WorkflowRuntime;
+    const record = { ...runtime.newRecord("W-1", HOST.now()), state: "DONE" };
+
+    expect(workflow.plan(record, {}, runtime.policy)).toEqual({ kind: "settled", why: "DONE is where this work ends" });
+  });
+
+  it("is decided by its own decision when it declares one", async () => {
+    const outcome = await mount([ending({ decide: { DONE: () => settled("the work is done") } })], {}, HOST);
+    if (!outcome.ok) throw new Error(outcome.problems.join("; "));
+    const workflow = outcome.mounted.workflow as unknown as Workflow;
+    const runtime = outcome.mounted.contributions.get(WORKFLOW_RUNTIME)!.get(workflow.name) as WorkflowRuntime;
+    const record = { ...runtime.newRecord("W-2", HOST.now()), state: "DONE" };
+
+    expect(workflow.plan(record, {}, runtime.policy)).toEqual({ kind: "settled", why: "the work is done" });
+  });
+
+  it("reads a record saved before steps existed as one that has not answered in this visit", async () => {
+    const STEPPED = `stateDiagram-v2
+    [*] --> BUILD
+    BUILD --> DONE: passed
+    DONE --> [*]
+    class BUILD step
+`;
+    const stepped = withDiagram(defineWorkflow({
+      name: "stepping",
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      decide: {},
+      steps: { BUILD: step({ action: "build", outcomes: ["passed"] }) },
+      record: () => ({}),
+      observe: async () => ({}),
+      actions: { build: async () => undefined },
+    }), STEPPED);
+    const outcome = await mount([stepped], {}, HOST);
+    if (!outcome.ok) throw new Error(outcome.problems.join("; "));
+    const workflow = outcome.mounted.workflow as unknown as Workflow;
+    const runtime = outcome.mounted.contributions.get(WORKFLOW_RUNTIME)!.get(workflow.name) as WorkflowRuntime;
+    const old = runtime.newRecord("W-3", HOST.now());
+
+    expect(workflow.plan(old, {}, runtime.policy)).toMatchObject({ kind: "act", effects: [{ type: "build" }] });
   });
 });

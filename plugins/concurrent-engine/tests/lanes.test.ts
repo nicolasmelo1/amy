@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ConfigSchema, Engine, HostServices, Plugin, WorkRecord, acceptsAction, act, advance, call, defineWorkflow, mount, settled, withDiagram } from "@amykit/core";
+import { ConfigSchema, Engine, HostServices, Plugin, WorkRecord, acceptsAction, act, advance, call, defineWorkflow, mount, settled, step, withDiagram } from "@amykit/core";
 import { FileQueue } from "@amykit/plugin-file-queue";
 import { plugin as serial } from "@amykit/plugin-serial-engine";
 import { InMemoryStore, fakeWorkspace } from "@amykit/test-fixtures";
@@ -227,5 +227,224 @@ describe("the concurrent engine", () => {
 
     const states = Object.values(record.calls ?? {}).map((child) => [child.input?.task, child.state]);
     expect(states).toEqual([["broken", "WORKING"], ["write", "DONE"], ["test", "DONE"]]);
+  });
+});
+
+describe("a lane's move is checked against its own diagram, before it runs", () => {
+  const NO_SETTINGS_2 = {} satisfies ConfigSchema;
+  let dir: string;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "amy-lane-check-"));
+  });
+  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const GOOD = `stateDiagram-v2
+    [*] --> WORKING
+    WORKING --> DONE
+    DONE --> [*]
+`;
+  const ROGUE = `stateDiagram-v2
+    [*] --> STEPPED
+    STEPPED --> END: done
+    END --> [*]
+    class STEPPED step
+`;
+
+  function lane(name: string, drawn: string, extra: Record<string, unknown> = {}) {
+    return withDiagram(defineWorkflow({
+      name,
+      configSchema: NO_SETTINGS_2,
+      policy: {},
+      needs: {},
+      decide: { WORKING: () => settled("done") },
+      record: () => ({}),
+      observe: async () => ({}),
+      actions: {},
+      ...extra,
+    }), drawn);
+  }
+
+  /** A fork whose second lane is a managed workflow whose own hook would move it off the drawing. */
+  function splitting() {
+    const good = lane("good-lane", GOOD);
+    const rogue = lane("rogue-lane", ROGUE, {
+      decide: {},
+      steps: { STEPPED: step({ action: "look", outcomes: ["done"] }) },
+      actions: { look: async () => undefined },
+      after: () => advance("MISSING", "the hook moved it"),
+    });
+    return withDiagram(defineWorkflow({
+      name: "splitting",
+      configSchema: NO_SETTINGS_2,
+      policy: {},
+      needs: {},
+      calls: { LANE_A: call(good), LANE_B: call(rogue) },
+      decide: { START: () => advance("split", "split it"), merge: () => settled("merged") },
+      record: () => ({}),
+      discover: async () => ["PLAN-1"],
+      observe: async () => ({}),
+      actions: {},
+    }), `stateDiagram-v2
+    state split <<fork>>
+    state merge <<join>>
+    [*] --> START
+    START --> split
+    split --> LANE_A
+    split --> LANE_B
+    LANE_A --> merge: DONE
+    LANE_B --> merge: END
+    merge --> DONE
+    DONE --> [*]
+    class LANE_A, LANE_B call
+`);
+  }
+
+  async function drive(engine: Plugin): Promise<{ results: { kind: string; error?: string }[]; record: WorkRecord }> {
+    const records = new InMemoryStore();
+    const ports: Plugin = {
+      name: "ports",
+      register: (registry) => {
+        registry.queue(new FileQueue(path.join(dir, "queue")));
+        registry.store(records);
+        registry.port("notifier", { announce: async () => undefined });
+      },
+    };
+    const host: HostServices = {
+      runner: { run: async () => ({ ok: true, exitCode: 0, stdout: "", stderr: "" }) },
+      now: () => new Date("2026-12-02T12:00:00.000Z"),
+      paths: { state: dir },
+    };
+    const outcome = await mount([ports, splitting(), engine], { [engine.name]: { retryDelayMs: 0 } }, host);
+    if (!outcome.ok) throw new Error(outcome.problems.join("; "));
+    const driven = outcome.mounted.engine as Engine;
+    await driven.discover();
+    const results: { kind: string; error?: string }[] = [];
+    for (let tick = 0; tick < 4; tick += 1) {
+      const result = (await driven.tick()) as { kind: string; error?: string };
+      results.push(result);
+      if (result.kind === "idle") break;
+    }
+    return { results, record: records.load("PLAN-1")! };
+  }
+
+  it("refuses the lane whose hook leaves its drawing, naming that lane, and leaves its sibling's record alone", async () => {
+    const { results, record } = await drive(concurrent);
+    const failed = results.find((result) => result.kind === "failed");
+
+    expect(failed?.error).toContain("the rogue-lane workflow would move PLAN-1/LANE_B#1 from `STEPPED` to `MISSING`");
+    // The valid sibling never ran, and its record is exactly as it was.
+    const sibling = Object.values(record.calls ?? {}).find((child) => child.id.endsWith("LANE_A#1"))!;
+    expect(sibling.state).toBe("WORKING");
+    expect(sibling.attempts).toEqual({});
+  });
+
+  it("refuses the same move in turn, so both engines hold the lane to its diagram", async () => {
+    const { results } = await drive(serial);
+
+    expect(results.some((result) => result.kind === "failed" && /rogue-lane workflow would move/.test(result.error ?? ""))).toBe(true);
+  });
+});
+
+describe("one lane's bad outcome does not undo the lane beside it", () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "amy-lane-fold-"));
+  });
+  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const runs: string[] = [];
+
+  /** A lane whose step reports a valid outcome, or one its step never declared. */
+  function stepLane(name: string, says: string) {
+    return withDiagram(defineWorkflow({
+      name,
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      steps: { WORKING: step({ action: "work", outcomes: ["done"] }) },
+      decide: {},
+      record: () => ({}),
+      observe: async () => ({}),
+      actions: {
+        work: async (_scope, work) => {
+          runs.push(work.record.id);
+          work.outcomes.work = { outcome: says };
+        },
+      },
+    }), `stateDiagram-v2
+    [*] --> WORKING
+    WORKING --> DONE: done
+    DONE --> [*]
+    class WORKING step
+`);
+  }
+
+  function splitting(): Plugin {
+    return withDiagram(defineWorkflow({
+      name: "splitting",
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      calls: { LANE_A: call(stepLane("good-lane", "done")), LANE_B: call(stepLane("bad-lane", "nope")) },
+      decide: { START: () => advance("split", "split it"), merge: () => settled("merged") },
+      record: () => ({}),
+      discover: async () => ["PLAN-1"],
+      observe: async () => ({}),
+      actions: {},
+    }), `stateDiagram-v2
+    state split <<fork>>
+    state merge <<join>>
+    [*] --> START
+    START --> split
+    split --> LANE_A
+    split --> LANE_B
+    LANE_A --> merge: DONE
+    LANE_B --> merge: DONE
+    merge --> DONE
+    DONE --> [*]
+    class LANE_A, LANE_B call
+`);
+  }
+
+  it("keeps the folded lane and does not ask its action again, while the invalid lane is retried", async () => {
+    runs.length = 0;
+    const records = new InMemoryStore();
+    const ports: Plugin = {
+      name: "ports",
+      register: (registry) => {
+        registry.queue(new FileQueue(path.join(dir, "queue")));
+        registry.store(records);
+        registry.port("notifier", { announce: async () => undefined });
+      },
+    };
+    const host: HostServices = {
+      runner: { run: async () => ({ ok: true, exitCode: 0, stdout: "", stderr: "" }) },
+      now: () => new Date("2026-12-02T12:00:00.000Z"),
+      paths: { state: dir },
+    };
+    const outcome = await mount([ports, splitting(), concurrent], { [concurrent.name]: { retryDelayMs: 0 } }, host);
+    if (!outcome.ok) throw new Error(outcome.problems.join("; "));
+    const driven = outcome.mounted.engine as Engine;
+    await driven.discover();
+
+    const first = (await driven.tick()) as { kind: string };
+    const second = (await driven.tick()) as { kind: string; error?: string };
+
+    expect(first.kind).toBe("worked");
+    expect(second).toMatchObject({ kind: "failed" });
+    expect(second.error).toContain("reported `nope`, which it does not declare");
+
+    const saved = records.load("PLAN-1")!;
+    const laneA = saved.calls![saved.lanes!.LANE_A!.call]!;
+    const laneB = saved.calls![saved.lanes!.LANE_B!.call]!;
+    expect(laneA.step).toMatchObject({ state: "WORKING", outcome: "done" });
+    expect(laneA.attempts.WORKING).toBe(1);
+    expect(laneB.step).toBeUndefined();
+
+    await driven.tick();
+
+    // The lane that folded is not asked again; the one that never folded is retried.
+    expect(runs.filter((id) => id.endsWith("LANE_A#1"))).toHaveLength(1);
+    expect(runs.filter((id) => id.endsWith("LANE_B#1"))).toHaveLength(2);
   });
 });

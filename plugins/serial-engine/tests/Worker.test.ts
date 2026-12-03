@@ -2,7 +2,24 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { EnqueueRequest, Moved, Plan, WorkflowRuntime, WorkRecord, acceptsAction } from "@amykit/core";
+import {
+  EnqueueRequest,
+  HostServices,
+  Moved,
+  Plan,
+  WORKFLOW_RUNTIME,
+  Workflow,
+  WorkflowRuntime,
+  WorkRecord,
+  acceptsAction,
+  advance,
+  call,
+  defineWorkflow,
+  mount,
+  settled,
+  step,
+  withDiagram,
+} from "@amykit/core";
 import { Worker } from "../src/Worker.js";
 import { FileQueue } from "@amykit/plugin-file-queue";
 import { DEFAULT_POLICY } from "@amykit/workflow-ticket-to-qa";
@@ -715,5 +732,196 @@ describe("Worker dispatch", () => {
 
     expect(records.load("W-1")?.state).toBe("DONE");
     expect(queue.pending()[0]?.progress).toBeUndefined();
+  });
+});
+
+describe("a managed workflow moves only where its diagram draws", () => {
+  const NOW = new Date(WORKDAY);
+  const HOST: HostServices = {
+    runner: { run: async () => ({ ok: true, exitCode: 0, stdout: "", stderr: "" }) },
+    now: () => new Date(WORKDAY),
+    paths: { state: "/state" },
+  };
+
+  const DRAWN = `stateDiagram-v2
+    [*] --> BUILD
+    BUILD --> REVIEW: passed
+    BUILD --> HOLD: failed
+    HOLD --> REVIEW
+    REVIEW --> DONE
+    DONE --> [*]
+    class BUILD step
+`;
+
+  /** A managed workflow: one state is a step, so every automatic move it makes is checked. */
+  function managed(drawn: string, review: Plan, extra: Record<string, () => Plan> = {}) {
+    return withDiagram(defineWorkflow({
+      name: "managed",
+      configSchema: {},
+      policy: {},
+      needs: {},
+      decide: { HOLD: () => advance("REVIEW", "held work is reviewed"), REVIEW: () => review, ...extra },
+      steps: { BUILD: step({ action: "build", outcomes: ["passed", "failed"] }) },
+      record: () => ({}),
+      observe: async () => ({}),
+      actions: { build: async () => undefined },
+    }), drawn);
+  }
+
+  /** A store the test record fits, rather than the ticket-shaped fixture's. */
+  function memoryStore(): { load(id: string): WorkRecord | null; save(record: WorkRecord): void; all(): WorkRecord[]; held: Map<string, WorkRecord> } {
+    const held = new Map<string, WorkRecord>();
+    return { held, load: (id) => held.get(id) ?? null, save: (record) => { held.set(record.id, record); }, all: () => [...held.values()] };
+  }
+
+  async function drive(workflow: ReturnType<typeof managed>, record: WorkRecord): Promise<{ worker: Worker; records: ReturnType<typeof memoryStore>; queue: FileQueue }> {
+    const outcome = await mount([workflow], {}, HOST);
+    if (!outcome.ok) throw new Error(outcome.problems.join("; "));
+    const mounted = outcome.mounted.workflow as unknown as Workflow;
+    const runtime = outcome.mounted.contributions.get(WORKFLOW_RUNTIME)!.get(mounted.name) as WorkflowRuntime;
+    const store = memoryStore();
+    store.save(record);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "amy-managed-"));
+    const localQueue = new FileQueue(path.join(dir, "queue"));
+    localQueue.enqueue({ workId: record.id, reason: "test" }, NOW);
+    return {
+      worker: new Worker({
+        queue: localQueue,
+        records: store,
+        workflow: mounted,
+        runtime,
+        notifier: new RecordingNotifier(),
+        now: () => NOW,
+        config: { ...workerConfig },
+      }),
+      records: store,
+      queue: localQueue,
+    };
+  }
+
+  function reviewRecord(state = "REVIEW", history: WorkRecord["history"] = []): WorkRecord {
+    return {
+      id: "W-1",
+      state,
+      updatedAt: NOW.toISOString(),
+      attempts: {},
+      looks: {},
+      history,
+    };
+  }
+
+  it("refuses an automatic move its diagram does not draw, before any effect runs", async () => {
+    const { worker, records, queue } = await drive(managed(DRAWN, advance("BUILD", "the review sent it back")), reviewRecord());
+
+    const result = await worker.tick();
+
+    expect(result).toMatchObject({ kind: "failed", workId: "W-1", state: "REVIEW" });
+    expect(result.kind === "failed" && result.error).toContain("the managed workflow would move W-1 from `REVIEW` to `BUILD`");
+    expect(result.kind === "failed" && result.error).toContain("its diagram draws no such edge");
+    // The record does not move, and the work keeps its place in the queue for repair.
+    expect(records.load("W-1")).toMatchObject({ state: "REVIEW" });
+    expect(queue.pending()).toHaveLength(1);
+  });
+
+  it("lets a move to an `anywhere` state through", async () => {
+    const anywhere = DRAWN.replace("    REVIEW --> DONE\n", "    REVIEW --> DONE\n    REVIEW --> PAUSED\n").replace("    DONE --> [*]\n", "    DONE --> [*]\n    class PAUSED anywhere\n");
+    const { worker } = await drive(managed(anywhere, advance("PAUSED", "the review is paused"), { PAUSED: () => settled("paused") }), reviewRecord());
+
+    const result = await worker.tick();
+
+    expect(result).toMatchObject({ kind: "worked", from: "REVIEW", to: "PAUSED" });
+  });
+
+  it("lets a `returns` state go back to where the record came from", async () => {
+    const returning = DRAWN.replace("    REVIEW --> DONE\n", "    REVIEW --> DONE\n").replace("    DONE --> [*]\n", "    DONE --> [*]\n    class REVIEW returns\n");
+    const history = [{ at: NOW.toISOString(), from: "BUILD", to: "REVIEW", why: "passed" }];
+    const { worker } = await drive(managed(returning, advance("BUILD", "the review handed it back")), reviewRecord("REVIEW", history));
+
+    const result = await worker.tick();
+
+    expect(result).toMatchObject({ kind: "worked", from: "REVIEW", to: "BUILD" });
+  });
+});
+
+describe("a managed workflow's fork is held to its diagram too", () => {
+  const NOW = new Date(WORKDAY);
+  const HOST: HostServices = {
+    runner: { run: async () => ({ ok: true, exitCode: 0, stdout: "", stderr: "" }) },
+    now: () => NOW,
+    paths: { state: "/state" },
+  };
+
+  function lane(): ReturnType<typeof defineWorkflow> {
+    return withDiagram(defineWorkflow({
+      name: "lane",
+      configSchema: {},
+      policy: {},
+      needs: {},
+      decide: { WORKING: () => settled("done") },
+      record: () => ({}),
+      observe: async () => ({}),
+      actions: {},
+    }), "stateDiagram-v2\n    [*] --> WORKING\n    WORKING --> DONE\n    DONE --> [*]\n");
+  }
+
+  /** Managed, because START is a step; its interrupt would leave the fork for a state the fork does not draw. */
+  function forked(effects: string[]) {
+    return withDiagram(defineWorkflow({
+      name: "splitting",
+      configSchema: {},
+      policy: {},
+      needs: {},
+      calls: { LANE_A: call(lane()), LANE_B: call(lane()) },
+      steps: { START: step({ action: "begin", outcomes: ["ready"] }) },
+      decide: { merge: () => settled("merged") },
+      before: (record) =>
+        record.state === "split" ? advance("DONE", "an operator gave up", { type: "note" }) : undefined,
+      record: () => ({}),
+      discover: async () => ["PLAN-1"],
+      observe: async () => ({}),
+      actions: {
+        begin: async (_scope, work) => { work.outcomes.begin = { outcome: "ready" }; },
+        note: async () => { effects.push("note"); },
+      },
+    }), `stateDiagram-v2
+    state split <<fork>>
+    state merge <<join>>
+    [*] --> START
+    START --> split: ready
+    split --> LANE_A
+    split --> LANE_B
+    LANE_A --> merge: DONE
+    LANE_B --> merge: DONE
+    merge --> DONE
+    DONE --> [*]
+    class START step
+    class LANE_A, LANE_B call
+`);
+  }
+
+  it("refuses its interrupt's undrawn move before any effect, leaving the record waiting in the fork", async () => {
+    const effects: string[] = [];
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "amy-fork-interrupt-"));
+    const queue = new FileQueue(path.join(dir, "queue"));
+    const store = (() => {
+      const held = new Map<string, WorkRecord>();
+      return { held, load: (id: string) => held.get(id) ?? null, save: (record: WorkRecord) => { held.set(record.id, record); }, all: () => [...held.values()] };
+    })();
+    const outcome = await mount([forked(effects)], {}, HOST);
+    if (!outcome.ok) throw new Error(outcome.problems.join("; "));
+    const workflow = outcome.mounted.workflow as unknown as Workflow;
+    const runtime = outcome.mounted.contributions.get(WORKFLOW_RUNTIME)!.get(workflow.name) as WorkflowRuntime;
+    queue.enqueue({ workId: "PLAN-1", reason: "test" }, NOW);
+    const worker = new Worker({ queue, records: store, workflow, runtime, notifier: new RecordingNotifier(), now: () => NOW, config: { ...workerConfig } });
+
+    const results = [];
+    for (let tick = 0; tick < 4; tick += 1) results.push(await worker.tick());
+    const failed = results.find((result) => result.kind === "failed");
+
+    expect(failed).toMatchObject({ kind: "failed", workId: "PLAN-1", state: "split" });
+    expect(failed?.kind === "failed" && failed.error).toContain("the splitting workflow would move PLAN-1 from `split` to `DONE`");
+    expect(effects).toEqual([]);
+    expect(store.load("PLAN-1")).toMatchObject({ state: "split" });
+    expect(queue.pending()).toHaveLength(1);
   });
 });

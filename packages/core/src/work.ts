@@ -7,6 +7,9 @@
  */
 export type Action = { type: string } & Record<string, unknown>;
 
+import type { StepResult } from "./steps.js";
+
+
 export interface Transition {
   at: string;
   from: string;
@@ -86,6 +89,13 @@ export interface WorkRecord {
    * go back on its next look.
    */
   abandoned?: string[];
+  /**
+   * What a state marked `step` last reported, kept with the visit that made
+   * it. Optional and versioned, so a record written before steps existed —
+   * and one written by a later version — is read as a state that has not yet
+   * answered in this visit.
+   */
+  step?: StepResult;
 }
 
 /** One lane of a fork, as its caller holds it. */

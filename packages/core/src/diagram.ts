@@ -38,6 +38,8 @@ export interface Diagram {
   readonly verified: readonly string[];
   /** Work that comes back from here is counted against its own origins. */
   readonly sendsBack: readonly string[];
+  /** Its state runs one action, and each of its edges is labelled with an outcome that action may report. */
+  readonly step: readonly string[];
   /**
    * Every `<<fork>>`, with the lanes drawn out of it and the `<<join>>` they
    * all lead to. A record waits in the fork while its lanes run, each lane a
@@ -58,7 +60,7 @@ export interface Fork {
 }
 
 /** The classes amy reads. Any other class is left for whoever renders the file. */
-export const DIAGRAM_CLASSES = ["waiting", "attention", "anywhere", "returns", "call", "verified", "sendsBack"] as const;
+export const DIAGRAM_CLASSES = ["waiting", "attention", "anywhere", "returns", "call", "verified", "sendsBack", "step"] as const;
 type DiagramClass = (typeof DIAGRAM_CLASSES)[number];
 
 const START = "[*]";
@@ -322,6 +324,7 @@ function settle(reading: Reading, text: string, source: string): Diagram {
     calls: of("call"),
     verified: of("verified"),
     sendsBack: of("sendsBack"),
+    step: of("step"),
     forks: forksOf(reading, source),
     labels: reading.labels,
     transitions: reading.transitions,
@@ -361,6 +364,7 @@ function pseudoFits(reading: Reading, state: string, refuse: Refuse): void {
   if (reading.forks.has(state) && reading.joins.has(state)) refuse(`\`${state}\` is drawn as a fork and as a join; a state is one or the other`);
   if (reading.initial.includes(state) || reading.terminal.has(state)) refuse(`\`${state}\` is a fork or a join, and work neither starts nor ends in one`);
   if (reading.classes.get("call")!.has(state)) refuse(`\`${state}\` is a fork or a join and a call; the lanes are the calls`);
+  if (reading.classes.get("step")!.has(state)) refuse(`\`${state}\` is a fork or a join and a step; a step is a state of its own`);
 }
 
 /** One fork's lanes, each a call started only there, and the join every one of them leads to. */

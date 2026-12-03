@@ -245,6 +245,65 @@ Something must mount the `pager` port: a [plugin](../concepts/glossary.md#plugin
 of yours ([Write a plugin](write-a-plugin.md)) or one you install, listed under
 the profile's `plugins`.
 
+## steps: one action, one outcome
+
+A state whose outgoing arrows are labelled with what the action found is a
+step. Mark it in the diagram with `class NAME step`, label each arrow with an
+outcome the action may report, and declare the action in `steps` with those
+outcomes. The diagram stays the only place a destination is written.
+
+<!-- amy:file workflow.mmd -->
+```mermaid
+stateDiagram-v2
+    [*] --> building
+    building --> reviewing: passed
+    building --> fixing: failed
+    fixing --> building
+    reviewing --> done
+    done --> [*]
+    class building step
+```
+
+<!-- amy:file steps.ts -->
+```ts
+import { advance, step } from "@amykit/core";
+
+export const steps = {
+  building: step({ action: "build", outcomes: ["passed", "failed"] }),
+};
+
+export const decide = {
+  fixing: () => advance("building", "the branch was fixed"),
+  reviewing: () => advance("done", "the change was reviewed"),
+};
+```
+
+`decide` has no key for `building`: the step is its decision. The action
+reports what it found on the look's outcomes, under its own name:
+
+<!-- amy:untyped a fragment of the actions map, not a file of its own -->
+```ts
+actions: {
+  build: async (scope, work) => {
+    work.outcomes.build = { outcome: built(scope.checkouts) ? "passed" : "failed" };
+  },
+},
+```
+
+The first look of a visit runs the action and saves that outcome on the
+record, keyed to the visit. The next look reads it and advances on the arrow it
+labels, so the action is not asked again; leaving the state forgets the result,
+and a later visit acts again. An outcome the step does not declare fails the
+look and moves nothing.
+
+A workflow that declares a step is managed, and every automatic advance it
+makes has to be an arrow the diagram draws: one proposed by a hook or a custom
+decision included. The move is refused before any effect runs, naming the
+workflow, the record and both ends; the record stays where it was, and the work
+waits for you to repair the drawing or the workflow. A workflow without a step
+keeps the log-only behaviour the [concepts page](../concepts/mad-and-bep.md)
+describes.
+
 ## The walkthrough test
 
 `amy workflow check oncall` is what to run while editing. It drives the

@@ -332,8 +332,16 @@ export class Worker {
       return result.status === "fulfilled" ? [{ plan, outcomes: result.value }] : [];
     });
     let next = record;
+    let unfolded: unknown;
     for (const { plan, outcomes } of moved) {
-      next = this.deps.runtime.apply(applyPlan(next, plan, now, outcomes), plan, outcomes, observation, now, null);
+      try {
+        next = this.deps.runtime.apply(applyPlan(next, plan, now, outcomes), plan, outcomes, observation, now, null);
+      } catch (error) {
+        // A lane whose outcome cannot be folded is that lane's failure. The
+        // lanes folded before it are saved below, so a retry spends no second
+        // run on work that already recorded its answer.
+        unfolded ??= error;
+      }
     }
     this.deps.records.save(next);
     const progress = this.lanesProgress(item, record, moved);
@@ -341,6 +349,7 @@ export class Worker {
     // The look failed, and the evidence its other lanes reported still counts:
     // a retry must not buy them a run past the ceiling.
     if (failed) return this.recordFailure({ ...item, progress: progress.next }, next, failed.reason);
+    if (unfolded) return this.recordFailure({ ...item, progress: progress.next }, next, unfolded);
     if (progress.parked) {
       this.park({ ...item, progress: progress.next }, progress.parked, now);
       return progress.parked;

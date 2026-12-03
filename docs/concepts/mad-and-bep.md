@@ -26,6 +26,12 @@ A workflow is a diagram and one `defineWorkflow` call:
 | **Mermaid** | `workflow.mmd` | where work *can* go: the states, where it starts, waits and ends, and every arrow between them |
 | **Decide** | `decide` in `defineWorkflow` | where *this* piece of work goes next, given what the world says. Pure: no I/O, no clock |
 | **Act** | `actions` in `defineWorkflow` | what happens in the world: an agent run, a branch, a message. Reached only through the ports the workflow `needs` |
+| **Step** | `steps` in `defineWorkflow` | a state that runs one action and leaves on the arrow its outcome labels: the action's answer is saved with the visit that ran it, and the following look reads it |
+
+A step is a decide whose input the action itself produced, kept apart because
+the action's answer does not exist when the look plans. It is optional, and a
+workflow that declares none reads exactly as before. Why:
+[a step acts once per visit](../design/an-edge-is-named-for-an-outcome.md).
 
 The name reads in that order and a look runs in another: it reads the
 diagram, decides, then acts.
@@ -42,9 +48,12 @@ What amy holds you to:
   record and says so instead of guessing a move. Why:
   [the pieces of a workflow](../design/a-workflow-is-three-pieces.md).
 - **A move is one the diagram draws.** The walkthrough fails an `advance` the
-  diagram does not connect, naming both ends. At runtime the move is still
-  made and logged as `workflow.undrawn_transition`, because refusing it would
-  leave somebody's work stuck over a drawing mistake.
+  diagram does not connect, naming both ends. A workflow that declares a step
+  is managed, and an automatic move its diagram does not draw is refused
+  before any effect runs, naming the workflow, the record and both ends. A
+  workflow without a step still makes the move and logs it as
+  `workflow.undrawn_transition`, because refusing it would leave somebody's
+  work stuck over a drawing mistake.
 - **An action is declared once.** The actions a decision may emit are the keys
   of `actions`, and a plan carrying anything else is refused before its first
   action runs. Why:

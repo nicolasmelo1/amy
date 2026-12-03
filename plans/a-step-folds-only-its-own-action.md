@@ -29,5 +29,5 @@ exit: "A hook's action in a step state runs without the step's outcome, and a la
 
 A hook may act in a step's state, preparing before the action or auditing after its
 result is saved. Neither look owes the step's outcome: the fold follows the action.
-Concurrent lanes fold in turn, and one lane's undeclared outcome must not undo the
-folds before it; those are saved, so the retry asks only the lane that never recorded.
+Concurrent lanes fold in turn: one lane's undeclared outcome must not undo the folds
+before it, so those are saved and the retry asks only the lane that never recorded.

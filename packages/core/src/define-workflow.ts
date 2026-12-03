@@ -6,7 +6,7 @@ import { ActionSpec, CORE_ACTIONS } from "./actions.js";
 import { ActionDuties, actionPorts } from "./action-ports.js";
 import { PluginCheck, PluginFile, PluginSetup } from "./commands.js";
 import { OPERATIONS_COLLECTION, MountedOperation } from "./operation.js";
-import { DIAGRAM_FILE, Diagram, readDiagram } from "./diagram.js";
+import { DIAGRAM_FILE, Diagram, cameFrom, connects, readDiagram } from "./diagram.js";
 import { ConfigOf, ConfigSchema, ValueFor, validateConfig } from "./config-schema.js";
 import { Call, CallSite, ForkSite, Signature, calledStore, composedRuntime, composedWorkflow, enterCall, isCall } from "./calls.js";
 import type { Store } from "./ports/Store.js";
@@ -16,6 +16,7 @@ import { deferred } from "./deferred.js";
 import { Plugin, PluginContext, PluginPieces, Registry, Workflow, ProjectPhases } from "./plugin.js";
 import { WorkflowRuntime } from "./runtime.js";
 import { Action, Moved, Plan, WorkRecord } from "./work.js";
+import { ResolvedStep, StepDefinition, foldStep, stepPlan, stepsFit } from "./steps.js";
 import { ActionContext, ActionImplementation, FoundWork, ProgressPolicy } from "./runtime.js";
 import { WORKFLOW_RUNTIME } from "./runtime.js";
 import type { BriefRecord } from "./ports/Brief.js";
@@ -279,8 +280,14 @@ interface DeclarationBase<
    * it can raise. The two lists must name the same states.
    */
   readonly origins?: Readonly<Record<string, readonly string[]>>;
-  /** The states whose step declares a verify, so the diagram marks exactly those \`verified\`. */
+  /** The states whose step declares a verify, so the diagram marks exactly those `verified`. */
   readonly verifies?: readonly string[];
+  /**
+   * Each state the diagram marks `step`, bound to the one action it runs and
+   * the finite outcomes that action may report. Where each outcome goes is
+   * the diagram's labelled edge, never a second list here.
+   */
+  readonly steps?: Readonly<Record<string, StepDefinition>>;
   /** What `amy init` prepares for this workflow, and the environment variables it reads: a plugin's own, carried as they are. */
   readonly environment?: readonly string[];
   runtimePolicy?(args: { readonly ports: PortsOf<N>; readonly config: ConfigOf<S>; readonly policy: P }): P;
@@ -481,9 +488,10 @@ function assemble(
   const lent = new Map<string, string>();
   const sites = callSites(declaration, shape, ctx, policy, path, trail, leases && { leases, lent });
   const forks = forkSites(shape, sites, path, leases && { leases, lent });
+  const steps = stepsFit(declaration.name, shape.diagram, declaration.steps, declaration.decide, [...sites.keys()], [...forks.keys()]);
   // Judged at mount, as it always was: a module's exported declaration is
   // read by suites that walk it to find exactly this kind of mistake.
-  if (ctx) decisionsFit(declaration.name, shape.states, declaration.decide, [...sites.keys()], [...forks.keys()]);
+  if (ctx) decisionsFit(declaration.name, shape, declaration.decide, [...sites.keys()], [...forks.keys()], Object.keys(steps));
   originsFit(declaration.name, shape, declaration.origins, declaration.verifies);
   const own = (workId: string, now: Date, input?: unknown): WorkRecord => ({
     ...declaration.record(workId),
@@ -500,7 +508,7 @@ function assemble(
     const site = sites.get(record.state);
     return site ? enterCall(record, site, now) : record;
   };
-  const workflow = composedWorkflow(workflowFor(declaration, shape, policy, config as ConfigOf<ConfigSchema> | undefined), sites, forks);
+  const workflow = composedWorkflow(workflowFor(declaration, shape, policy, steps, config as ConfigOf<ConfigSchema> | undefined), sites, forks);
 
   const runtime = (): WorkflowRuntime => {
     if (!ctx) throw new Error(`the ${declaration.name} workflow is not mounted, so it has no runtime`);
@@ -508,7 +516,7 @@ function assemble(
     const settings = ctx.config as ConfigOf<ConfigSchema>;
     const runtimePolicy = declaration.runtimePolicy?.({ ports, config: settings, policy }) ?? policy;
     const args = { ports, config: settings, policy: runtimePolicy, checkouts: ctx.checkouts(), ctx: ctx as PluginContext<ConfigOf<ConfigSchema>> };
-    const parts = runtimeFromPieces(declaration, args);
+    const parts = runtimeFromPieces(declaration, args, steps);
     coreActionsFit(declaration, parts.actions, path);
     for (const site of sites.values()) site.runtime = (site as PendingSite).build();
     const lookup: PortLookup = (kind) => (ctx.workflowPort ?? ctx.port)(kind);
@@ -982,6 +990,7 @@ function workflowFor<S extends ConfigSchema, P extends object, R extends WorkRec
   },
   shape: Shape,
   policy: P,
+  steps: Readonly<Record<string, ResolvedStep>>,
   config?: ConfigOf<S>,
 ): Workflow<O, P> {
   // A claim written as a function is read only where a configuration exists:
@@ -994,6 +1003,9 @@ function workflowFor<S extends ConfigSchema, P extends object, R extends WorkRec
     if (config === undefined) return [];
     return value({ config, policy });
   };
+  const managed = Object.keys(steps).length > 0;
+  /** Every plan this workflow makes is held to its diagram, whichever hook proposed it. */
+  const checked = (record: R, plan: Plan): Plan => drawnMove(declaration.name, shape, managed, record, plan);
   return {
     name: declaration.name,
     states: shape.states,
@@ -1008,19 +1020,61 @@ function workflowFor<S extends ConfigSchema, P extends object, R extends WorkRec
     // What it says before any decision passes through `after` like any plan,
     // so a write it makes in a fork is handed over as one anywhere else is.
     ...(declaration.before ? {
+      // A fork is interrupted here rather than by `plan`, so the same check has
+      // to stand on this path too: an interrupt is an automatic decision.
       interrupt: (record: WorkRecord, observation: O, chosen: P) => {
-        const early = declaration.before!(record as R, observation, chosen);
-        return early && (declaration.after?.(early, record as R, observation, chosen) ?? early);
+        const current = record as R;
+        const early = declaration.before!(current, observation, chosen);
+        if (!early) return undefined;
+        return checked(current, declaration.after?.(early, current, observation, chosen) ?? early);
       },
     } : {}),
     plan: (record, observation, chosen) => {
       const current = record as R;
       const early = declaration.before?.(current, observation, chosen);
-      const decision = early ?? declaration.decide[current.state]?.(current, observation, chosen);
-      if (!decision) throw new Error(`${declaration.name} has no decision for state \`${current.state}\``);
-      return declaration.after?.(decision, current, observation, chosen) ?? decision;
+      const decided = early ?? decidedBy(declaration, shape, steps, current, observation, chosen);
+      const final = declaration.after?.(decided, current, observation, chosen) ?? decided;
+      return checked(current, final);
     },
   };
+}
+
+/**
+ * What the state decides: a step's saved outcome, the state's own decision, or
+ * a terminal state settling when it declares none.
+ */
+function decidedBy<P extends object, R extends WorkRecord, O>(
+  declaration: {
+    readonly name: string;
+    readonly decide: Readonly<Record<string, WorkflowDecision<R, O, P>>>;
+  },
+  shape: Shape,
+  steps: Readonly<Record<string, ResolvedStep>>,
+  record: R,
+  observation: O,
+  policy: P,
+): Plan {
+  const step = steps[record.state];
+  if (step) return stepPlan(step, record);
+  const decision = declaration.decide[record.state]?.(record, observation, policy);
+  if (decision) return decision;
+  if (shape.terminal.includes(record.state)) return { kind: "settled", why: `${record.state} is where this work ends` };
+  throw new Error(`${declaration.name} has no decision for state \`${record.state}\``);
+}
+
+/**
+ * A managed workflow — one declaring a step — moves only where its diagram
+ * draws an edge, refused after every decision hook has had its say and before
+ * any effect it planned runs. A handwritten workflow keeps its logged move.
+ */
+function drawnMove(name: string, shape: Shape, managed: boolean, record: WorkRecord, plan: Plan): Plan {
+  if (!managed || !shape.diagram || plan.kind !== "advance") return plan;
+  const cameFromState = cameFrom(record.history, record.state);
+  if (connects(shape.diagram, record.state, plan.to, cameFromState)) return plan;
+  throw new Error(
+    `the ${name} workflow would move ${record.id} from \`${record.state}\` to \`${plan.to}\`, ` +
+      "and its diagram draws no such edge; a managed workflow moves only where its diagram does",
+  );
 }
 
 const GONE = { plan: "`decide`, one key per drawn state", runtime: "`discover`, `observe`, `actions` and `remember`" } as const;
@@ -1041,9 +1095,20 @@ function declarationMode(declaration: { readonly name: string }): void {
   }
 }
 
-function decisionsFit(workflow: string, states: readonly string[], decide: Readonly<Record<string, unknown>>, calls: readonly string[], forks: readonly string[]): void {
+function decisionsFit(
+  workflow: string,
+  shape: Shape,
+  decide: Readonly<Record<string, unknown>>,
+  calls: readonly string[],
+  forks: readonly string[],
+  steps: readonly string[],
+): void {
+  const states = shape.states;
   const names = Object.keys(decide);
-  const decided = states.filter((state) => !calls.includes(state) && !forks.includes(state));
+  // A step decides from the outcome its action reported, and a terminal state
+  // that declares no decision is one where the work ends and settles.
+  const decided = states.filter((state) =>
+    !calls.includes(state) && !forks.includes(state) && !steps.includes(state) && !shape.terminal.includes(state));
   const missing = decided.filter((state) => !Object.hasOwn(decide, state));
   const extra = names.filter((state) => !states.includes(state));
   // A call is its own decision: the callee decides, and its ends say where the caller goes.
@@ -1081,6 +1146,7 @@ function operationsOf(ctx: PluginContext): (id: string) => (MountedOperation & {
 function runtimeFromPieces<S extends ConfigSchema, P extends object, N extends Needs, R extends WorkRecord, O>(
   declaration: Declaration<S, P, N, R, O>,
   scope: WorkflowPieceContext<S, P, N>,
+  steps: Readonly<Record<string, ResolvedStep>>,
 ): WorkflowRuntimeParts<R, O> {
   const actions = Object.create(null) as Record<string, ActionImplementation<R, O>>;
   const declared = typeof declaration.actions === "function" ? declaration.actions(scope) : declaration.actions;
@@ -1096,14 +1162,33 @@ function runtimeFromPieces<S extends ConfigSchema, P extends object, N extends N
       : implementation;
   }
   const progress = typeof declaration.progress === "function" ? declaration.progress(scope) : declaration.progress;
+  stepActionsFit(declaration.name, steps, actions);
   return {
     ...(progress ? { progress } : {}),
     found: () => declaration.discover?.(scope) ?? Promise.resolve([]),
     observe: (record) => declaration.observe(scope, record),
     actions,
     apply: (record, decision, outcomes, observation, now, moved) =>
-      declaration.remember?.(scope, record, outcomes, observation, moved, decision, now) ?? record,
+      foldStep(
+        declaration.remember?.(scope, record, outcomes, observation, moved, decision, now) ?? record,
+        steps,
+        decision,
+        moved,
+        outcomes,
+      ),
   };
+}
+
+/** Every step's action is one the workflow declares, or the mount names the state and the action it is missing. */
+function stepActionsFit(
+  name: string,
+  steps: Readonly<Record<string, ResolvedStep>>,
+  actions: Readonly<Record<string, unknown>>,
+): void {
+  for (const [state, resolved] of Object.entries(steps)) {
+    if (Object.hasOwn(actions, resolved.action)) continue;
+    throw new Error(`${name}: \`${state}\` is a step running \`${resolved.action}\`, and its actions declare no such action`);
+  }
 }
 
 function portsFor(workflow: string, needs: Needs, ctx: PluginContext, path: readonly string[] = [workflow]): Record<string, unknown> {
