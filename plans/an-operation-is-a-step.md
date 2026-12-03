@@ -1,7 +1,7 @@
 ---
-base: 0cb4f8fb049e91d24d62320656a61f387a9b48ba
+base: 11f18a80d6ee6531c80bfa927393d9b721a8db0a
 sources:
-  - { id: "S1", kind: "reference", ref: "plans/an-edge-is-named-for-an-outcome.md", said: "A step runs an action and follows an outcome edge." }
+  - { id: "S1", kind: "reference", ref: "docs/design/an-edge-is-named-for-an-outcome.md", said: "A step runs an action and follows an outcome edge." }
   - { id: "S2", kind: "code", ref: "packages/core/src/operation.ts", said: "Operations already declare input, output or events, errors, examples, writes and handlers." }
   - { id: "S3", kind: "code", ref: "packages/core/src/action-ports.ts", said: "Actions can invoke mounted operations by id." }
   - { id: "S4", kind: "decision", said: "Proposed 2026-11-29: an operation value step is a binding to the existing contract, not a node class or a second handler. The editable subset is serializable data." }
