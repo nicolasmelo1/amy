@@ -72,23 +72,28 @@ export function operationStep(definition: OperationStepDefinition): OperationSte
 }
 
 /**
- * A workflow's steps, read from an explicitly imported JSON bindings file.
- *
- * The file is data, not a second graph: each state names an operation, the
- * arguments it maps and the outcomes the diagram already labels. A state the
- * workflow also writes by hand is refused here rather than silently replaced.
+ * The bindings as data: each state, the operation it runs, the input it maps,
+ * the predicates it names and the outcomes it leaves on, and never a
+ * destination. This is what a UI reads and what a transport carries; it is
+ * not an authoring path, so nothing here imports a file or parses TypeScript.
  */
-export function operationSteps(
-  bindings: unknown,
-  beside: Readonly<Record<string, StepDefinition>> = {},
-): Readonly<Record<string, StepDefinition>> {
-  const read = readBindings(bindings);
-  const merged: Record<string, StepDefinition> = { ...read };
-  for (const state of Object.keys(beside)) {
-    if (Object.hasOwn(read, state)) throw new Error(`the state \`${state}\` is bound twice: the bindings file and the workflow both own it`);
-    merged[state] = beside[state]!;
+export function bindingsDocument(steps: Readonly<Record<string, StepDefinition>>): Readonly<Record<string, JsonValue>> {
+  const document: Record<string, JsonValue> = {};
+  for (const [state, definition] of Object.entries(steps)) {
+    if ("operation" in definition) document[state] = bindingFields(definition);
   }
-  return merged;
+  return document;
+}
+
+function bindingFields(definition: OperationStepDefinition): JsonValue {
+  return {
+    operation: definition.operation,
+    ...(definition.contract === undefined ? {} : { contract: definition.contract }),
+    ...(definition.input === undefined ? {} : { input: definition.input as unknown as JsonValue }),
+    outcomes: [...definition.outcomes],
+    ...(definition.classify === undefined ? {} : { classify: definition.classify as unknown as JsonValue }),
+    ...(definition.writes === undefined ? {} : { writes: [...definition.writes] }),
+  };
 }
 
 /** One JSON pointer read: `found` is false for a path, or a parent, that is not there. */
@@ -144,7 +149,6 @@ export function operationStepFits(
   state: string,
   definition: OperationStepDefinition,
   offered: MountedOperation | undefined,
-  destinations: Readonly<Record<string, string>>,
   action: string,
 ): ResolvedOperation {
   const operation = offeredOperation(workflow, state, definition, offered);
@@ -153,8 +157,7 @@ export function operationStepFits(
   const schema = objectSchema(workflow, state, operation);
   const required = requiredFields(schema);
   const input = inputFits(workflow, state, definition, operation, schema, required);
-  errorsFit(workflow, state, definition, operation, destinations);
-  successFits(workflow, state, definition, operation);
+  outcomesMatch(workflow, state, definition, operation);
   const errorCodes = Object.keys(operation.errors ?? {});
   return { action, id: operation.id, input, required, errorCodes, ...(definition.classify ? { classify: definition.classify } : {}) };
 }
@@ -221,28 +224,39 @@ function inputFits(
   return input;
 }
 
-/** Every business error the operation declares leaves on an edge labelled with its exact code. */
-function errorsFit(
+/**
+ * The declared outcomes are exactly what the step can produce: `OK` or what
+ * the classifier names, plus each business error the operation declares. An
+ * error and a classified outcome that share a name would leave two meanings
+ * on one edge, so that is refused rather than resolved.
+ */
+function outcomesMatch(
   workflow: string,
   state: string,
   definition: OperationStepDefinition,
   operation: Operation,
-  destinations: Readonly<Record<string, string>>,
 ): void {
-  for (const code of Object.keys(operation.errors ?? {})) {
-    if (!definition.outcomes.includes(code)) {
-      throw new Error(`${workflow}: \`${state}\` binds \`${operation.id}\`, which declares the error \`${code}\`, and the step leaves on no such outcome`);
-    }
-    if (destinations[code] === undefined) {
-      throw new Error(`${workflow}: \`${state}\` binds \`${operation.id}\`, whose error \`${code}\` has no edge; draw \`${state} --> <state>: ${code}\``);
-    }
+  const errors = Object.keys(operation.errors ?? {});
+  const classified = definition.classify === undefined
+    ? [SUCCESS]
+    : [definition.classify.otherwise, ...definition.classify.rules.map((rule) => rule.outcome)];
+  const collided = errors.filter((code) => classified.includes(code));
+  if (collided.length > 0) {
+    throw new Error(`${workflow}: \`${state}\` leaves on \`${collided[0]}\`, which is both a business error and a classifier outcome; one edge cannot mean two things`);
   }
-}
-
-/** Without a classifier, a successful value leaves on `OK` and the step must draw that edge. */
-function successFits(workflow: string, state: string, definition: OperationStepDefinition, operation: Operation): void {
-  if (definition.classify !== undefined || definition.outcomes.includes(SUCCESS)) return;
-  throw new Error(`${workflow}: \`${state}\` binds \`${operation.id}\`, and its step declares no \`${SUCCESS}\` outcome; a successful value leaves on one`);
+  if (errors.includes(SUCCESS)) {
+    throw new Error(`${workflow}: \`${state}\` binds \`${operation.id}\`, which declares \`${SUCCESS}\` as an error; that name marks a successful value and is reserved`);
+  }
+  const possible = new Set([...classified, ...errors]);
+  const declared = new Set(definition.outcomes);
+  const extra = [...declared].filter((outcome) => !possible.has(outcome));
+  if (extra.length > 0) {
+    throw new Error(`${workflow}: \`${state}\` declares \`${extra[0]}\`, which nothing can produce: \`${operation.id}\` declares no such error and ${definition.classify ? "no classifier rule or default names it" : `a successful value leaves on \`${SUCCESS}\``}`);
+  }
+  const missing = [...possible].filter((outcome) => !declared.has(outcome));
+  if (missing.length > 0) {
+    throw new Error(`${workflow}: \`${state}\` leaves on no \`${missing[0]}\`, which \`${operation.id}\` can produce; every outcome the step can leave on needs an edge`);
+  }
 }
 
 /** The action one operation step registers: reads the bound input, runs the operation, reports the outcome. */
@@ -374,64 +388,4 @@ function stable(value: unknown): string {
     return `{${fields.map((field) => `${JSON.stringify(field)}:${stable((value as Record<string, unknown>)[field])}`).join(",")}}`;
   }
   return JSON.stringify(value) ?? "null";
-}
-
-const BINDING_KEYS = ["operation", "contract", "input", "outcomes", "classify", "writes"] as const;
-
-function readBindings(bindings: unknown): Readonly<Record<string, OperationStepDefinition>> {
-  if (bindings === null || typeof bindings !== "object" || Array.isArray(bindings)) {
-    throw new Error("an operation bindings file is an object keyed by state; this one is not");
-  }
-  const read: Record<string, OperationStepDefinition> = {};
-  for (const [state, entry] of Object.entries(bindings as Record<string, unknown>)) {
-    read[state] = readBinding(state, entry);
-  }
-  return read;
-}
-
-function readBinding(state: string, entry: unknown): OperationStepDefinition {
-  const binding = bindingObject(state, entry);
-  bindingKeysFit(state, binding);
-  return {
-    operation: operationIn(state, binding.operation),
-    outcomes: outcomesIn(state, binding.outcomes),
-    ...optionalBinding(binding),
-  };
-}
-
-function bindingObject(state: string, entry: unknown): Record<string, unknown> {
-  if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
-    throw new Error(`\`${state}\` is bound to something that is not a binding object`);
-  }
-  return entry as Record<string, unknown>;
-}
-
-/** A binding carries no destination: where an outcome goes is the diagram's. */
-function bindingKeysFit(state: string, binding: Record<string, unknown>): void {
-  for (const key of Object.keys(binding)) {
-    if (!(BINDING_KEYS as readonly string[]).includes(key)) {
-      throw new Error(`\`${state}\` carries \`${key}\`, which a binding does not; destinations belong to the diagram`);
-    }
-  }
-}
-
-function operationIn(state: string, value: unknown): string {
-  if (typeof value !== "string" || value === "") throw new Error(`\`${state}\` names no operation to bind`);
-  return value;
-}
-
-function outcomesIn(state: string, value: unknown): string[] {
-  if (!Array.isArray(value) || value.length === 0 || value.some((one) => typeof one !== "string" || one === "")) {
-    throw new Error(`\`${state}\` declares no finite outcomes; a step leaves on one`);
-  }
-  return [...value] as string[];
-}
-
-function optionalBinding(binding: Record<string, unknown>): Partial<OperationStepDefinition> {
-  return {
-    ...(typeof binding.contract === "string" ? { contract: binding.contract } : {}),
-    ...(binding.input === undefined ? {} : { input: binding.input as Readonly<Record<string, InputBinding>> }),
-    ...(binding.classify === undefined ? {} : { classify: binding.classify as Classifier }),
-    ...(Array.isArray(binding.writes) ? { writes: binding.writes as string[] } : {}),
-  };
 }

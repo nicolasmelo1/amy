@@ -5,22 +5,25 @@ import {
   Harness,
   HarnessReply,
   HostServices,
+  InputBinding,
   OperationStepDefinition,
   Plan,
   Plugin,
+  Predicate,
+  StepDefinition,
   WORKFLOW_RUNTIME,
   WorkRecord,
   Workflow,
   WorkflowRuntime,
   advance,
   applyPlan,
+  bindingsDocument,
   defineOperation,
   defineWorkflow,
   fail,
   mount,
   movedBy,
   operationStep,
-  operationSteps,
   port,
   runAction,
   step,
@@ -239,7 +242,26 @@ describe("an operation step binds a mounted operation", () => {
       },
     });
     const plugin: Plugin = { ...scores, operations: [throwing] };
-    const { workflow, runtime } = await mounted([plugin, grader({ steps: { GRADING: binding({ input: { score: { from: "record", pointer: "/score" } } }) } })]);
+    const thrown = withDiagram(defineWorkflow({
+      name: "grader",
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      decide: { FIXING: () => advance("DONE", "fixed") },
+      steps: { GRADING: binding({ outcomes: ["high", "low"], input: { score: { from: "record", pointer: "/score" } } }) },
+      record: () => ({ score: graded.score }),
+      observe: async () => ({}),
+      actions: {},
+    }), `stateDiagram-v2
+    [*] --> GRADING
+    GRADING --> DONE: high
+    GRADING --> FIXING: low
+    FIXING --> DONE
+    DONE --> [*]
+    class GRADING step
+`);
+    const { workflow, runtime } = await mounted([plugin, thrown]);
+    graded.score = 95;
 
     await expect(look(workflow, runtime, runtime.newRecord("W-5", HOST.now())))
       .rejects.toThrow(/`GRADING` binds `scores.grade`, and running it failed: `scores.grade` threw: the grader went away/);
@@ -347,31 +369,43 @@ describe("an operation step's mount refuses what it cannot prove", () => {
   });
 });
 
-describe("a bindings file is data, and a state is owned once", () => {
-  const FILE = {
-    GRADING: {
+describe("a binding is authored in TypeScript and written as data", () => {
+  it("accepts a binding the compiler can check, and refuses what a binding does not carry", () => {
+    const steps: Record<string, StepDefinition> = {
+      GRADING: operationStep({
+        operation: "scores.grade",
+        input: { score: { from: "record", pointer: "/score" }, scale: { value: "hundred" } },
+        outcomes: ["high", "low", "scores.missing"],
+        classify: CLASSIFIER,
+      }),
+    };
+
+    // @ts-expect-error a destination belongs to the diagram, and a binding carries none
+    const destinated = operationStep({ operation: "scores.grade", outcomes: ["OK"], next: "DONE" });
+    // @ts-expect-error a binding reads the record, the config or the observation
+    const elsewhere: InputBinding = { from: "ticket", pointer: "/score" };
+    // @ts-expect-error a predicate outside the closed set is not a predicate
+    const regex: Predicate = { pointer: "/band", matches: "^h" };
+
+    expect(steps.GRADING).toMatchObject({ operation: "scores.grade" });
+    expect([destinated, elsewhere, regex]).toHaveLength(3);
+  });
+
+  it("writes a bindings document a UI reads, keeping the state, the operation, the input, the predicates and the outcomes, and no destination", () => {
+    const document = bindingsDocument({
+      GRADING: binding(),
+      MANUAL: step({ action: "review", outcomes: ["OK"] }),
+    });
+    const round = JSON.parse(JSON.stringify(document)) as Record<string, Record<string, unknown>>;
+
+    expect(Object.keys(round)).toEqual(["GRADING"]);
+    expect(Object.keys(round.GRADING!)).toEqual(["operation", "input", "outcomes", "classify"]);
+    expect(round.GRADING).toEqual({
       operation: "scores.grade",
       input: { score: { from: "record", pointer: "/score" }, scale: { value: "hundred" } },
       outcomes: ["high", "low", "scores.missing"],
-      classify: CLASSIFIER,
-    },
-  };
-
-  it("reads an imported file beside a hand-written step, and refuses a state given twice", () => {
-    const beside = { MANUAL: step({ action: "review", outcomes: ["OK"] }) };
-    const merged = operationSteps(FILE, beside);
-
-    expect(Object.keys(merged)).toEqual(["GRADING", "MANUAL"]);
-    expect(merged.MANUAL).toBe(beside.MANUAL);
-    expect(() => operationSteps(FILE, { GRADING: step({ action: "review", outcomes: ["OK"] }) }))
-      .toThrow("the state `GRADING` is bound twice");
-  });
-
-  it("refuses a binding that carries a destination, and one that names no operation", () => {
-    expect(() => operationSteps({ GRADING: { ...FILE.GRADING, next: "DONE" } }))
-      .toThrow("carries `next`, which a binding does not; destinations belong to the diagram");
-    expect(() => operationSteps({ GRADING: { ...FILE.GRADING, operation: "" } }))
-      .toThrow("names no operation to bind");
+      classify: { rules: [{ when: [{ pointer: "/score", atLeast: 90 }], outcome: "high" }], otherwise: "low" },
+    });
   });
 
   it("mounts a classifier's step beside a hand-written one and walks both", async () => {
@@ -393,7 +427,7 @@ describe("a bindings file is data, and a state is owned once", () => {
       policy: {},
       needs: {},
       decide: {},
-      steps: { ...operationSteps(FILE), MANUAL: step({ action: "review", outcomes: ["OK", "failed"] }) },
+      steps: { GRADING: binding(), MANUAL: step({ action: "review", outcomes: ["OK", "failed"] }) },
       record: () => ({ score: graded.score }),
       observe: async () => ({}),
       actions: { review: async (_scope, work) => { work.outcomes.review = { outcome: "OK" }; } },
@@ -409,6 +443,94 @@ describe("a bindings file is data, and a state is owned once", () => {
     expect(second.plan).toMatchObject({ kind: "advance", to: "MANUAL" });
     expect(third.plan.kind).toBe("act");
     expect(fourth.plan).toMatchObject({ kind: "advance", to: "DONE" });
+  });
+});
+
+describe("the declared outcomes are exactly what the step can produce", () => {
+  it("refuses an outcome the diagram routes and nothing can produce", async () => {
+    const ROUTED = `stateDiagram-v2
+    [*] --> GRADING
+    GRADING --> DONE: high
+    GRADING --> FIXING: low
+    GRADING --> DECLINED: scores.missing
+    GRADING --> REFUNDED: refunded
+    FIXING --> DONE
+    DONE --> [*]
+    DECLINED --> [*]
+    REFUNDED --> [*]
+    class GRADING step
+`;
+    const workflow = withDiagram(defineWorkflow({
+      name: "grader",
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      decide: { FIXING: () => advance("DONE", "fixed") },
+      steps: { GRADING: binding({ outcomes: ["high", "low", "scores.missing", "refunded"] }) },
+      record: () => ({}),
+      observe: async () => ({}),
+      actions: {},
+    }), ROUTED);
+
+    await expect(refusal([scores, workflow])).resolves.toContain("which nothing can produce");
+  });
+
+  it("refuses a declared outcome the operation never returns and no classifier names", async () => {
+    const workflow = withDiagram(defineWorkflow({
+      name: "grader",
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      decide: {},
+      steps: { GRADING: binding({ outcomes: ["OK", "refunded"], classify: undefined }) },
+      record: () => ({}),
+      observe: async () => ({}),
+      actions: {},
+    }), `stateDiagram-v2
+    [*] --> GRADING
+    GRADING --> DONE: OK
+    GRADING --> REFUNDED: refunded
+    DONE --> [*]
+    REFUNDED --> [*]
+    class GRADING step
+`);
+
+    await expect(refusal([scores, workflow])).resolves.toContain("which nothing can produce");
+  });
+
+  it("refuses a classifier outcome that is also a business error, and a classifier that reuses the reserved marker", async () => {
+    const collided = withDiagram(defineWorkflow({
+      name: "grader",
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      decide: {},
+      steps: { GRADING: binding({ outcomes: ["low", "scores.missing"], classify: { rules: [], otherwise: "scores.missing" } }) },
+      record: () => ({}),
+      observe: async () => ({}),
+      actions: {},
+    }), `stateDiagram-v2
+    [*] --> GRADING
+    GRADING --> DONE: low
+    GRADING --> DECLINED: scores.missing
+    DONE --> [*]
+    DECLINED --> [*]
+    class GRADING step
+`);
+    await expect(refusal([scores, collided])).resolves.toContain("is both a business error and a classifier outcome");
+
+    const reserved = withDiagram(defineWorkflow({
+      name: "grader",
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      decide: {},
+      steps: { GRADING: binding({ outcomes: ["OK", "low", "scores.missing"] }) },
+      record: () => ({}),
+      observe: async () => ({}),
+      actions: {},
+    }), GRADED);
+    await expect(refusal([scores, reserved])).resolves.toContain("is reserved");
   });
 });
 

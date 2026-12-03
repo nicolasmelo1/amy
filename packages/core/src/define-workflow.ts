@@ -1199,7 +1199,7 @@ function bindOperations<S extends ConfigSchema, P extends object, N extends Need
       throw new Error(`${name}: \`${state}\` is a step bound to an operation, and the workflow also declares the action \`${step.action}\``);
     }
     const offered = operationsOf(scope.ctx)(step.operation.operation);
-    const bound = operationStepFits(name, state, step.operation, offered, step.outcomes, step.action);
+    const bound = operationStepFits(name, state, step.operation, offered, step.action);
     const run = operationStepRuns(name, state, bound);
     actions[step.action] = (async (_effect: Action, work: ActionContext<WorkRecord, unknown>) => {
       const duties = { ...scope, ...actionPorts(scope.ports, work, scope.ctx.log, scope.ctx.now, operationsOf(scope.ctx)) };

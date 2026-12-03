@@ -49,7 +49,7 @@ export type { Deferred } from "./deferred.js";
 export { act, advance, declaredCallee, declaredWorkflowsOnly, defineWorkflow, diagramBeside, notWritten, notWrittenIn, optional, planning, policyFor, port, settled, wait, withDiagram, withDiagramBeside, workflowActions } from "./define-workflow.js";
 export { step } from "./steps.js";
 export type { ActionStepDefinition, ResolvedStep, StepDefinition, StepResult } from "./steps.js";
-export { SUCCESS, classifyOutput, operationFingerprint, operationStep, operationSteps, readPointer } from "./operation-steps.js";
+export { SUCCESS, bindingsDocument, classifyOutput, operationFingerprint, operationStep, readPointer } from "./operation-steps.js";
 export type {
   Classifier,
   ClassifierRule,
