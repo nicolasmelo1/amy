@@ -51,7 +51,12 @@ export function readChange(root: string, env: NodeJS.ProcessEnv = process.env): 
     const files = (parents.length > 1
       ? git("diff-tree", "--cc", "--no-commit-id", "--name-only", "-r", sha!)
       : git("diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", sha!)).split("\n").filter(Boolean);
-    steps.push({ id: sha!.slice(0, 8), files, plans: new Map(files.filter(isPlan).map((file) => [file, show(sha!, file)])) });
+    steps.push({
+      id: sha!.slice(0, 8),
+      files,
+      plans: new Map(files.filter(isPlan).map((file) => [file, show(sha!, file)])),
+      text: (file) => show(sha!, file),
+    });
   }
 
   const status = git("status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames").split("\0").filter(Boolean);
@@ -72,7 +77,7 @@ export function readChange(root: string, env: NodeJS.ProcessEnv = process.env): 
   }
   if (pending.length > 0) {
     const read = (file: string) => (fs.existsSync(path.join(root, file)) ? fs.readFileSync(path.join(root, file), "utf8") : undefined);
-    steps.push({ id: "the working tree", files: pending, plans: new Map(pending.filter(isPlan).map((file) => [file, read(file)])) });
+    steps.push({ id: "the working tree", files: pending, plans: new Map(pending.filter(isPlan).map((file) => [file, read(file)])), text: read });
   }
 
   return {

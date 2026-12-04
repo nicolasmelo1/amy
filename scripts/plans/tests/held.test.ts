@@ -19,10 +19,16 @@ const groomed = plan("  - { id: A1, statement: \"it works\", proof: \"deferred:t
 const delivered = plan("  - { id: A1, statement: \"it works\", proof: \"test:tests/a.test.ts\", sources: [S1], done: true }");
 const widened = plan("  - { id: A1, statement: \"it works\", proof: \"deferred:test:tests/a.test.ts\", sources: [S1] }", "deviations:\n  - \"src/b.ts: the work outgrew the plan\"");
 
-const step = (id: string, files: string[], plans: Record<string, string | undefined> = {}): Step => ({
+const step = (
+  id: string,
+  files: string[],
+  plans: Record<string, string | undefined> = {},
+  text: (file: string) => string | undefined = () => undefined,
+): Step => ({
   id,
   files,
   plans: new Map(Object.entries(plans)),
+  text,
 });
 
 const judge = (steps: Step[], base: Record<string, string> = {}) => heldProblems({ steps, atBase: (file) => base[file] });
@@ -51,6 +57,34 @@ describe("a plan is held to what it said", () => {
       { "docs/design/x.md": delivered },
     );
     expect(problems).toEqual([expect.stringMatching(/^c1 changes the declaration of docs\/design\/x\.md together with src\/a\.ts/)]);
+  });
+
+  it("lets a delivered note move with the page that links it, when the path is the only thing that changed", () => {
+    const readme = (note: string) => `# Example\n\nSee [the decision](../../${note}).\n`;
+    const { problems } = judge(
+      [step(
+        "c1",
+        ["plans/x.md", "docs/design/x.md", "examples/e/README.md"],
+        { "plans/x.md": undefined, "docs/design/x.md": delivered, "examples/e/README.md": readme("docs/design/x.md") },
+        (file) => (file === "examples/e/README.md" ? readme("docs/design/x.md") : undefined),
+      )],
+      { "plans/x.md": groomed, "examples/e/README.md": readme("plans/x.md") },
+    );
+    expect(problems).toEqual([]);
+  });
+
+  it("still refuses a page edited past the link while the note moves", () => {
+    const readme = (note: string, extra = "") => `# Example\n\nSee [the decision](../../${note}).\n${extra}`;
+    const { problems } = judge(
+      [step(
+        "c1",
+        ["plans/x.md", "docs/design/x.md", "examples/e/README.md"],
+        { "plans/x.md": undefined, "docs/design/x.md": delivered, "examples/e/README.md": readme("docs/design/x.md", "An unrelated line.\n") },
+        (file) => (file === "examples/e/README.md" ? readme("docs/design/x.md", "An unrelated line.\n") : undefined),
+      )],
+      { "plans/x.md": groomed, "examples/e/README.md": readme("plans/x.md") },
+    );
+    expect(problems).toEqual([expect.stringMatching(/^c1 moves the note of x\.md together with examples\/e\/README\.md: only a page's link to the moved note may change beside it/)]);
   });
 
   it("refuses a commit that changes a plan's declaration together with code, naming the commit and the plan", () => {

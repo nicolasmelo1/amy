@@ -107,6 +107,18 @@ MIT
 
 <!-- amy:end reference -->
 
+## Regenerating the contract
+
+The binding names the fingerprint of the operation it was written for
+(`op1:32d6cb0dadd0bd2e` in `src/steps.ts`). It is a literal, so a plugin whose
+schema changes is refused at mount instead of followed by a binding that never
+saw the change. When the operation changes on purpose, read the new schema and
+then run the bindings test: it fails naming the fingerprint to paste in.
+
+```sh
+npx vitest run examples/workflow-look-check/tests/bindings.test.ts
+```
+
 ## How it is proven
 
 The decision this workflow is built on, and the contract each criterion holds to: [an operation is a step](../../plans/an-operation-is-a-step.md).

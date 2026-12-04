@@ -22,6 +22,8 @@ export interface Step {
   readonly files: readonly string[];
   /** The text of each plan file the step touched, as it stands after it; undefined when removed. */
   readonly plans: ReadonlyMap<string, string | undefined>;
+  /** The text of any file the step changed, as it stands after it; undefined when removed. */
+  readonly text?: (file: string) => string | undefined;
 }
 
 export interface HeldInput {
@@ -66,6 +68,10 @@ export function heldProblems(input: HeldInput): HeldReading {
       const before = known(name);
       const after = declarationOf(step.plans.get(`plans/${name}`) ?? step.plans.get(`docs/design/${name}`));
       if (before === after) {
+        // A delivered note moving to docs/design may go in the same commit as
+        // the pages that link it, and only those: the path is the change.
+        const moved = moving(step, name);
+        if (moved !== undefined) movedWithLinks(input, step, name, moved, problems);
         current.set(name, after);
         continue;
       }
@@ -83,6 +89,37 @@ export function heldProblems(input: HeldInput): HeldReading {
     if (!grooming && executing === undefined) executing = step.id;
   }
   return { problems, groomed: [...groomed].sort() };
+}
+
+/** A moved note shares its commit with the pages that link it, and with nothing else. */
+function movedWithLinks(
+  input: HeldInput,
+  step: Step,
+  name: string,
+  moved: { readonly from: string; readonly to: string },
+  problems: string[],
+): void {
+  const stray = step.files.filter((one) => !isGrooming(one) && !relinkedTo(input, step, one, moved));
+  if (stray.length > 0) {
+    problems.push(`${step.id} moves the note of ${name} together with ${stray.slice(0, 3).join(", ")}: only a page's link to the moved note may change beside it`);
+  }
+}
+
+/** The pair of paths when a step moves a plan to docs/design, and nothing when it does not. */
+function moving(step: Step, name: string): { readonly from: string; readonly to: string } | undefined {
+  const from = `plans/${name}`;
+  const to = `docs/design/${name}`;
+  const moved = step.files.includes(from) && step.files.includes(to)
+    && step.plans.get(from) === undefined && step.plans.get(to) !== undefined;
+  return moved ? { from, to } : undefined;
+}
+
+/** Whether a file's only change is its link to the note the step moved, compared with where it started. */
+function relinkedTo(input: HeldInput, step: Step, file: string, moved: { readonly from: string; readonly to: string }): boolean {
+  const before = input.atBase(file);
+  const after = step.text?.(file);
+  if (before === undefined || after === undefined) return false;
+  return before.includes(moved.from) && before.replaceAll(moved.from, moved.to) === after;
 }
 
 /** The declaration a plan's text opens with, or nothing when it opens with none. */
