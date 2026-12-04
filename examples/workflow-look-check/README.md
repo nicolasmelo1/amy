@@ -121,7 +121,7 @@ npx vitest run examples/workflow-look-check/tests/bindings.test.ts
 
 ## How it is proven
 
-The decision this workflow is built on, and the contract each criterion holds to: [an operation is a step](../../plans/an-operation-is-a-step.md).
+The decision this workflow is built on, and the contract each criterion holds to: [an operation is a step](../../docs/design/an-operation-is-a-step.md).
 
 `tests/conformance.test.ts` walks the workflow once per outcome with
 `@amykit/workflow-testkit`. The plugin's own operation runs over a scripted
