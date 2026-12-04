@@ -21,6 +21,7 @@ interface PackageManifest {
   private?: boolean;
   main?: string;
   dependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
   amy?: { about?: unknown };
 }
 
@@ -65,7 +66,7 @@ interface StandInContext {
   now(): Date;
   log: { append(): void; read(): never[] };
   paths: { workspace: string; state: string };
-  contributions(): Map<string, unknown>;
+  contributions(collection: string): Map<string, unknown>;
   port(): object;
   checkouts(): { git: object; layout: object };
   workflow(): undefined;
@@ -281,7 +282,7 @@ async function introspect(
   const plugin = withDiagramBeside(module.plugin as unknown as Plugin, entry) as unknown as IntrospectedPlugin;
   const runtimes = new Map<string, ContributedRuntime>();
   const machines: unknown[] = [];
-  const registered = await registers(plugin, environment, runtimes, machines);
+  const registered = await registers(plugin, environment, runtimes, machines, await offeredBy(manifest));
   const shape = workflowShape(module, runtimes, machines, calledIn(plugin));
   const brings = bringsOf(module.plugin);
 
@@ -320,6 +321,7 @@ async function registers(
   environment: string[],
   runtimes = new Map<string, ContributedRuntime>(),
   machines: unknown[] = [],
+  offered: ReadonlyMap<string, unknown> = new Map(),
 ): Promise<Registered & { registerProblem?: string }> {
   const seen: Registered = {
     mounts: [],
@@ -351,7 +353,7 @@ async function registers(
     },
   };
 
-  const context = contextFor(plugin);
+  const context = contextFor(plugin, offered);
   const restore = placeholders([...environment, ...referencedEnvironment(context.config)]);
   try {
     await plugin.register(registry, context);
@@ -426,7 +428,35 @@ function sorted(seen: Registered): Registered {
  * is filled with obvious placeholders so an adapter that refuses to mount
  * without a credential can still say what it mounts.
  */
-function contextFor(plugin: IntrospectedPlugin): StandInContext {
+/**
+ * The operations the packages this one depends on offer.
+ *
+ * A workflow may bind an operation another plugin owns, and a host mounts
+ * both. Registering the workflow alone would refuse that binding, and the
+ * package would vanish from the reference pages, so its declared
+ * dependencies are read the same way and offered as contributions. A
+ * dependency that will not load offers nothing rather than failing here.
+ */
+async function offeredBy(manifest: PackageManifest): Promise<Map<string, unknown>> {
+  const offered = new Map<string, unknown>();
+  // A workflow may name the plugin it binds as a peer: the host mounts it, so
+  // it is not a dependency of the package, and it still offers its operations.
+  const named = [...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.peerDependencies ?? {})];
+  for (const name of named) {
+    if (!name.startsWith("@amykit/")) continue;
+    try {
+      const module = await import(name) as { plugin?: { operations?: readonly { id: string }[] } };
+      for (const operation of module.plugin?.operations ?? []) {
+        offered.set(operation.id, { owner: name, operation, scope: { state: SCRATCH, home: SCRATCH, settings: {} } });
+      }
+    } catch {
+      continue;
+    }
+  }
+  return offered;
+}
+
+function contextFor(plugin: IntrospectedPlugin, offered: ReadonlyMap<string, unknown> = new Map()): StandInContext {
   const config: Record<string, unknown> = {};
   for (const [name, field] of Object.entries(plugin.configSchema ?? {})) {
     config[name] = field.default ?? field.example ?? sample(field.type);
@@ -453,7 +483,9 @@ function contextFor(plugin: IntrospectedPlugin): StandInContext {
     now: () => new Date(0),
     log: { append() {}, read: () => [] },
     paths: { workspace: SCRATCH, state: SCRATCH },
-    contributions: () => new Map(),
+    // `amy.operations` is the core's own collection name, spelled here so the
+    // stand-in does not widen the `Plugin` type this file compares against.
+    contributions: (collection: string) => (collection === "amy.operations" ? new Map(offered) : new Map()),
     // Every method a mounted port could offer, so a workflow that requires
     // one it only offers optionally still registers here and says what it is.
     port: () => new Proxy({}, { get: (_target, key) => (key === "then" ? undefined : () => undefined) }),

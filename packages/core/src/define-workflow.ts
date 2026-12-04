@@ -17,6 +17,7 @@ import { Plugin, PluginContext, PluginPieces, Registry, Workflow, ProjectPhases 
 import { WorkflowRuntime } from "./runtime.js";
 import { Action, Moved, Plan, WorkRecord } from "./work.js";
 import { ResolvedStep, StepDefinition, foldStep, stepPlan, stepsFit } from "./steps.js";
+import { operationStepFits, operationStepRuns } from "./operation-steps.js";
 import { ActionContext, ActionImplementation, FoundWork, ProgressPolicy } from "./runtime.js";
 import { WORKFLOW_RUNTIME } from "./runtime.js";
 import type { BriefRecord } from "./ports/Brief.js";
@@ -1162,6 +1163,7 @@ function runtimeFromPieces<S extends ConfigSchema, P extends object, N extends N
       : implementation;
   }
   const progress = typeof declaration.progress === "function" ? declaration.progress(scope) : declaration.progress;
+  bindOperations(declaration.name, steps, actions, scope);
   stepActionsFit(declaration.name, steps, actions);
   return {
     ...(progress ? { progress } : {}),
@@ -1177,6 +1179,33 @@ function runtimeFromPieces<S extends ConfigSchema, P extends object, N extends N
         outcomes,
       ),
   };
+}
+
+/**
+ * Every step bound to an operation gets the action that runs it, checked
+ * against the operation this profile actually mounted: a missing one, a
+ * contract the binding was not written for, or a write it does not claim is
+ * refused here, naming the state.
+ */
+function bindOperations<S extends ConfigSchema, P extends object, N extends Needs, R extends WorkRecord, O>(
+  name: string,
+  steps: Readonly<Record<string, ResolvedStep>>,
+  actions: Record<string, ActionImplementation<R, O>>,
+  scope: WorkflowPieceContext<S, P, N>,
+): void {
+  for (const [state, step] of Object.entries(steps)) {
+    if (!step.operation) continue;
+    if (Object.hasOwn(actions, step.action)) {
+      throw new Error(`${name}: \`${state}\` is a step bound to an operation, and the workflow also declares the action \`${step.action}\``);
+    }
+    const offered = operationsOf(scope.ctx)(step.operation.operation);
+    const bound = operationStepFits(name, state, step.operation, offered, step.action);
+    const run = operationStepRuns(name, state, bound);
+    actions[step.action] = (async (_effect: Action, work: ActionContext<WorkRecord, unknown>) => {
+      const duties = { ...scope, ...actionPorts(scope.ports, work, scope.ctx.log, scope.ctx.now, operationsOf(scope.ctx)) };
+      await run(duties, work);
+    }) as unknown as ActionImplementation<R, O>;
+  }
 }
 
 /** Every step's action is one the workflow declares, or the mount names the state and the action it is missing. */

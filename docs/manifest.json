@@ -550,6 +550,11 @@
           "description": ""
         },
         {
+          "title": "An operation is a step",
+          "path": "/design/an-operation-is-a-step",
+          "description": ""
+        },
+        {
           "title": "An update keeps the workflow current",
           "path": "/design/an-update-keeps-the-workflow-current",
           "description": ""
@@ -1091,6 +1096,11 @@
           "depth": 3,
           "title": "**An edge is named for an outcome: a state marked step runs one action, keeps what it said, and leaves on the edge that outcome labels.**",
           "slug": "an-edge-is-named-for-an-outcome-a-state-marked-step-runs-one-action-keeps-what-it-said-and-leaves-on-the-edge-that-outcome-labels"
+        },
+        {
+          "depth": 3,
+          "title": "**An operation is a step: a state marked step may bind a mounted operation in TypeScript, and a classifier turns its validated output into the outcome the diagram routes on.**",
+          "slug": "an-operation-is-a-step-a-state-marked-step-may-bind-a-mounted-operation-in-typescript-and-a-classifier-turns-its-validated-output-into-the-outcome-the-diagram-routes-on"
         },
         {
           "depth": 3,
@@ -1820,6 +1830,11 @@
           "depth": 3,
           "title": "@amykit/workflow-feature-grooming",
           "slug": "amykitworkflow-feature-grooming"
+        },
+        {
+          "depth": 3,
+          "title": "@amykit/workflow-look-check",
+          "slug": "amykitworkflow-look-check"
         },
         {
           "depth": 3,
@@ -3109,6 +3124,23 @@
       "order": 999,
       "generated": false,
       "headings": []
+    },
+    {
+      "path": "/design/an-operation-is-a-step",
+      "file": "docs/design/an-operation-is-a-step.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/an-operation-is-a-step.md",
+      "title": "An operation is a step",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": [
+        {
+          "depth": 2,
+          "title": "A guard is a decision",
+          "slug": "a-guard-is-a-decision"
+        }
+      ]
     },
     {
       "path": "/design/an-update-keeps-the-workflow-current",
@@ -5482,6 +5514,11 @@
           "depth": 3,
           "title": "@amykit/workflow-feature-grooming",
           "slug": "amykitworkflow-feature-grooming"
+        },
+        {
+          "depth": 3,
+          "title": "@amykit/workflow-look-check",
+          "slug": "amykitworkflow-look-check"
         },
         {
           "depth": 3,
@@ -8374,6 +8411,10 @@
             "package": "@amykit/workflow-feature-grooming"
           },
           {
+            "name": "look-check",
+            "package": "@amykit/workflow-look-check"
+          },
+          {
             "name": "note-to-plan",
             "package": "@amykit/workflow-note-to-plan"
           },
@@ -9907,6 +9948,33 @@
         "environment": []
       },
       {
+        "name": "@amykit/workflow-look-check",
+        "version": "0.9.0",
+        "kind": "workflow",
+        "description": "The look-check workflow: a page is compared with its design, and the pixel difference it reports is classified before the look ships.",
+        "directory": "examples/workflow-look-check",
+        "npm": "https://www.npmjs.com/package/@amykit/workflow-look-check",
+        "source": "https://github.com/nicolasmelo1/amy/tree/main/examples/workflow-look-check",
+        "readme": "examples/workflow-look-check/README.md",
+        "mounts": [],
+        "contributes": [
+          {
+            "collection": "workflow-runtime",
+            "name": "look-check"
+          }
+        ],
+        "settings": [
+          {
+            "name": "policy",
+            "type": "record",
+            "required": false,
+            "default": {},
+            "description": "workflow policy"
+          }
+        ],
+        "environment": []
+      },
+      {
         "name": "@amykit/workflow-note-to-plan",
         "version": "0.9.0",
         "kind": "workflow",
@@ -10443,6 +10511,27 @@
       ],
       "initialState": "GROOMING",
       "usesActions": []
+    },
+    {
+      "package": "@amykit/workflow-look-check",
+      "description": "The look-check workflow: a page is compared with its design, and the pixel difference it reports is classified before the look ships.",
+      "name": "look-check",
+      "states": [
+        "MEASURED",
+        "SHIPPED",
+        "REVIEW",
+        "FIXES",
+        "UNSUPPORTED"
+      ],
+      "waitingStates": [],
+      "terminalStates": [
+        "SHIPPED",
+        "UNSUPPORTED"
+      ],
+      "initialState": "MEASURED",
+      "usesActions": [
+        "step:MEASURED"
+      ]
     },
     {
       "package": "@amykit/workflow-note-to-plan",
@@ -12156,6 +12245,18 @@
         "id": "an-edge-is-named-for-an-outcome",
         "title": "**An edge is named for an outcome: a state marked `step` runs one action, keeps what it said, and leaves on the edge that outcome labels.**",
         "body": "A state drawn `class NAME step` declares one action and the finite outcomes that action may report; each outgoing edge carries an outcome as its label, so the diagram stays the only place a destination is written. The first look of a visit runs the action and saves its outcome on the record, keyed to that visit, and the following look advances on the labelled edge without asking the action again. Leaving the state forgets the result, so a later visit acts again, and an outcome the step does not declare fails the look and moves nothing.\n\nA workflow that declares a step is managed: every automatic advance it makes, one proposed by a hook or a custom decision included, must be an edge its diagram draws. The move is refused before any effect runs, naming the workflow, the record and both ends, and the record stays where it was for the operator to repair and requeue. A workflow without a step keeps its logged `workflow.undrawn_transition`. A terminal state that declares no decision now settles, and a record saved before steps existed reads as a state that has not answered in this visit.",
+        "bumps": [
+          {
+            "package": "@amykit/core",
+            "level": "minor"
+          }
+        ],
+        "level": "minor"
+      },
+      {
+        "id": "an-operation-is-a-step",
+        "title": "**An operation is a step: a state marked `step` may bind a mounted operation in TypeScript, and a classifier turns its validated output into the outcome the diagram routes on.**",
+        "body": "A binding names the operation, maps its input from the record, the config or the observation by JSON pointer or literal, and keeps the operation's own schema as the only contract: a mount refuses a missing operation, a streaming one, a fingerprint that does not match, a required field left unmapped, an unsupported schema construct and a write claim the binding does not carry. Bindings are declared in `defineWorkflow` beside actions and decisions, so the compiler refuses a property a binding does not carry, and `bindingsDocument` writes the same bindings as data for transport and a future UI without a destination. The validated output is saved with the visit whether or not a classifier is declared, and a classifier reads it on the next look by ordered first-match rules over equality, numeric comparison and presence, with one default; no expression language is evaluated. The declared outcomes must equal the union of what success can produce and the business errors the operation declares: an outcome the diagram routes that nothing can produce is refused, and so is a name shared by an error and a classifier outcome. A declared business error leaves on the edge labelled with its exact code, and an input or output the schema refuses, a throw, or an undeclared error fails the look without selecting one.",
         "bumps": [
           {
             "package": "@amykit/core",

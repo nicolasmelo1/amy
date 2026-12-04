@@ -9,7 +9,6 @@ The next foundation after An action acts is composable MAD: durable outcomes, op
 
 | # | Plan |
 | --- | --- |
-| 1 | [An operation is a step](an-operation-is-a-step.md) |
 | 2 | [A diagram is written as it is read](a-diagram-is-written-as-it-is-read.md) |
 | 3 | [A workflow is composed from what is mounted](a-workflow-is-composed-from-what-is-mounted.md) |
 | 4 | [Every setup step says what it is for](every-setup-step-says-what-it-is-for.md) |

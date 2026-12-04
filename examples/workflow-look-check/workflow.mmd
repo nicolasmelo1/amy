@@ -1,0 +1,19 @@
+stateDiagram-v2
+    %% A look is measured against its design before it ships. A difference
+    %% within the tolerance goes to a person, one past it is a regression, and
+    %% two rounds of fixing that change nothing hand it back. Only the pixel
+    %% comparison is bound to an operation: the two states left by hand are
+    %% decisions, never effects.
+
+    [*] --> MEASURED
+    MEASURED --> SHIPPED: identical
+    MEASURED --> REVIEW: tolerated
+    MEASURED --> FIXES: regression
+    MEASURED --> UNSUPPORTED: browser.failed
+    REVIEW --> SHIPPED: reviewed
+    FIXES --> MEASURED: fixed
+    FIXES --> UNSUPPORTED: gave up
+    SHIPPED --> [*]
+    UNSUPPORTED --> [*]
+
+    class MEASURED step

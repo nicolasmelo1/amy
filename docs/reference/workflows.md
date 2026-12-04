@@ -23,6 +23,7 @@ How one workflow calls another, as `PR_OPEN` calls `pull-request`:
 | `@amykit/plugin-prove` | `prove` | 7 | Proves a phase against the real system: one workflow walks the scenario each brief settled, through the operations the mounted plugins offer. |
 | `@amykit/workflow-errand` | `errand` | 5 | Something said in passing becomes work: capture it, do it, say what happened. |
 | `@amykit/workflow-feature-grooming` | `feature-grooming` | 2 | Feature grooming against read-only base-branch source snapshots. |
+| `@amykit/workflow-look-check` | `look-check` | 5 | The look-check workflow: a page is compared with its design, and the pixel difference it reports is classified before the look ships. |
 | `@amykit/workflow-note-to-plan` | `note-to-plan` | 6 | The note-to-plan workflow: friction becomes a plan in the repository it is about. |
 | `@amykit/workflow-pull-request` | `pull-request` | 3 | A workflow other workflows call: open a pull request for a branch, through whichever code host is mounted. |
 | `@amykit/workflow-setup` | `setup` | 10 | Onboarding as an amy workflow: amy setup walks a fresh machine through harness, workflow and channels, one ask at a time. |
@@ -95,6 +96,27 @@ Feature grooming against read-only base-branch source snapshots.
 | :-- | :-- | :-- |
 | 1 | `GROOMING` | initial, waiting |
 | 2 | `BRIEFED` | terminal |
+
+### `@amykit/workflow-look-check`
+
+The look-check workflow: a page is compared with its design, and the pixel difference it reports is classified before the look ships.
+
+|  |  |
+| :-- | :-- |
+| Profile name | `look-check` |
+| Source | `examples/workflow-look-check` |
+| Starts in | `MEASURED` |
+| Terminal | `SHIPPED`, `UNSUPPORTED` |
+| Waits in | _nowhere_ |
+| Actions it emits | `step:MEASURED` |
+
+| # | State | Kind |
+| :-- | :-- | :-- |
+| 1 | `MEASURED` | initial |
+| 2 | `SHIPPED` | terminal |
+| 3 | `REVIEW` | working |
+| 4 | `FIXES` | working |
+| 5 | `UNSUPPORTED` | terminal |
 
 ### `@amykit/workflow-note-to-plan`
 

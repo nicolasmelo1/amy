@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "gate": "plugin-github",
-  "implementation_sha256": "d5e233572547c14e417c61be5f421c3b2f30b537d5b72308f4458c696d781cc5",
+  "implementation_sha256": "a33051498cf99a23465dc2b0ff05774dfd0801ff6738c18a1b9828d1a5d0ba1a",
   "runs": [
     {
       "scenario": "plugin-github",

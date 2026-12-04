@@ -47,6 +47,7 @@ else is found by a keyword and a topic rather than by a list somebody curates.
 | `@amykit/plugin-terminal-conversation` | plugin | The person's terminal as an amy conversation: asks post to stdout, and answers come back as a line or a number. | [npm](https://www.npmjs.com/package/@amykit/plugin-terminal-conversation) |
 | `@amykit/workflow-errand` | workflow | Something said in passing becomes work: capture it, do it, say what happened. | [npm](https://www.npmjs.com/package/@amykit/workflow-errand) |
 | `@amykit/workflow-feature-grooming` | workflow | Feature grooming against read-only base-branch source snapshots. | [npm](https://www.npmjs.com/package/@amykit/workflow-feature-grooming) |
+| `@amykit/workflow-look-check` | workflow | The look-check workflow: a page is compared with its design, and the pixel difference it reports is classified before the look ships. | [npm](https://www.npmjs.com/package/@amykit/workflow-look-check) |
 | `@amykit/workflow-note-to-plan` | workflow | The note-to-plan workflow: friction becomes a plan in the repository it is about. | [npm](https://www.npmjs.com/package/@amykit/workflow-note-to-plan) |
 | `@amykit/workflow-pull-request` | workflow | A workflow other workflows call: open a pull request for a branch, through whichever code host is mounted. | [npm](https://www.npmjs.com/package/@amykit/workflow-pull-request) |
 | `@amykit/workflow-ticket-to-qa` | workflow | The ticket-to-QA workflow: its states, its typed port contracts, and a pure plan(). | [npm](https://www.npmjs.com/package/@amykit/workflow-ticket-to-qa) |

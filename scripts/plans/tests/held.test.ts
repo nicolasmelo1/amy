@@ -19,10 +19,16 @@ const groomed = plan("  - { id: A1, statement: \"it works\", proof: \"deferred:t
 const delivered = plan("  - { id: A1, statement: \"it works\", proof: \"test:tests/a.test.ts\", sources: [S1], done: true }");
 const widened = plan("  - { id: A1, statement: \"it works\", proof: \"deferred:test:tests/a.test.ts\", sources: [S1] }", "deviations:\n  - \"src/b.ts: the work outgrew the plan\"");
 
-const step = (id: string, files: string[], plans: Record<string, string | undefined> = {}): Step => ({
+const step = (
+  id: string,
+  files: string[],
+  plans: Record<string, string | undefined> = {},
+  text: (file: string) => string | undefined = () => undefined,
+): Step => ({
   id,
   files,
   plans: new Map(Object.entries(plans)),
+  text,
 });
 
 const judge = (steps: Step[], base: Record<string, string> = {}) => heldProblems({ steps, atBase: (file) => base[file] });
@@ -51,6 +57,85 @@ describe("a plan is held to what it said", () => {
       { "docs/design/x.md": delivered },
     );
     expect(problems).toEqual([expect.stringMatching(/^c1 changes the declaration of docs\/design\/x\.md together with src\/a\.ts/)]);
+  });
+
+  it("lets a delivered note move with the page that links it, when the path is the only thing that changed", () => {
+    const readme = (note: string) => `# Example\n\nSee [the decision](../../${note}).\n`;
+    const { problems } = judge(
+      [step(
+        "c1",
+        ["plans/x.md", "docs/design/x.md", "examples/e/README.md"],
+        { "plans/x.md": undefined, "docs/design/x.md": delivered, "examples/e/README.md": readme("docs/design/x.md") },
+        (file) => (file === "examples/e/README.md" ? readme("docs/design/x.md") : undefined),
+      )],
+      { "plans/x.md": groomed, "examples/e/README.md": readme("plans/x.md") },
+    );
+    expect(problems).toEqual([]);
+  });
+
+  it("lets the generated index follow the note, and nothing else", () => {
+    const { problems } = judge(
+      [step("c1", ["plans/x.md", "docs/design/x.md", "docs/manifest.json", "registry/x.json"])],
+      { "plans/x.md": groomed },
+    );
+    expect(problems).toEqual([]);
+  });
+
+  it("lets a note delivered in one commit move with its link and the files generated from it", () => {
+    const readme = (note: string) => `# Example\n\nSee [the decision](../../${note}).\n`;
+    const { problems } = judge(
+      [step(
+        "c1",
+        ["plans/x.md", "docs/design/x.md", "examples/workflow-e/README.md", "docs/manifest.json", "registry/workflow-e.json"],
+        { "plans/x.md": undefined, "docs/design/x.md": delivered, "examples/workflow-e/README.md": readme("docs/design/x.md") },
+        (file) => (file === "examples/workflow-e/README.md" ? readme("docs/design/x.md") : undefined),
+      )],
+      { "plans/x.md": groomed, "examples/workflow-e/README.md": readme("plans/x.md") },
+    );
+    expect(problems).toEqual([]);
+  });
+
+  it("refuses a note that moves with a rewritten acceptance criterion", () => {
+    const readme = (note: string) => `# Example\n\nSee [the decision](../../${note}).\n`;
+    const rewritten = delivered.replace("it works", "it works, probably");
+    const { problems } = judge(
+      [step(
+        "c1",
+        ["plans/x.md", "docs/design/x.md", "examples/e/README.md"],
+        { "plans/x.md": undefined, "docs/design/x.md": rewritten, "examples/e/README.md": readme("docs/design/x.md") },
+        (file) => (file === "examples/e/README.md" ? readme("docs/design/x.md") : undefined),
+      )],
+      { "plans/x.md": groomed, "examples/e/README.md": readme("plans/x.md") },
+    );
+    expect(problems).toEqual([expect.stringMatching(/^c1 moves the note of x\.md and rewrites its acceptance criteria: a plan in flight keeps the criteria it was groomed with/)]);
+  });
+
+  it("refuses a registry card edited beside the move when the step changes no file of that package", () => {
+    const readme = (note: string) => `# Example\n\nSee [the decision](../../${note}).\n`;
+    const { problems } = judge(
+      [step(
+        "c1",
+        ["plans/x.md", "docs/design/x.md", "examples/workflow-e/README.md", "registry/workflow-other.json"],
+        { "plans/x.md": undefined, "docs/design/x.md": delivered, "examples/workflow-e/README.md": readme("docs/design/x.md") },
+        (file) => (file === "examples/workflow-e/README.md" ? readme("docs/design/x.md") : undefined),
+      )],
+      { "plans/x.md": groomed, "examples/workflow-e/README.md": readme("plans/x.md") },
+    );
+    expect(problems).toEqual([expect.stringMatching(/^c1 moves the note of x\.md together with registry\/workflow-other\.json: only a page's link to the moved note may change beside it/)]);
+  });
+
+  it("still refuses a page edited past the link while the note moves", () => {
+    const readme = (note: string, extra = "") => `# Example\n\nSee [the decision](../../${note}).\n${extra}`;
+    const { problems } = judge(
+      [step(
+        "c1",
+        ["plans/x.md", "docs/design/x.md", "examples/e/README.md"],
+        { "plans/x.md": undefined, "docs/design/x.md": delivered, "examples/e/README.md": readme("docs/design/x.md", "An unrelated line.\n") },
+        (file) => (file === "examples/e/README.md" ? readme("docs/design/x.md", "An unrelated line.\n") : undefined),
+      )],
+      { "plans/x.md": groomed, "examples/e/README.md": readme("plans/x.md") },
+    );
+    expect(problems).toEqual([expect.stringMatching(/^c1 moves the note of x\.md together with examples\/e\/README\.md: only a page's link to the moved note may change beside it/)]);
   });
 
   it("refuses a commit that changes a plan's declaration together with code, naming the commit and the plan", () => {
