@@ -1,5 +1,43 @@
 # @amykit/cli
 
+## 0.10.0
+
+### Minor Changes
+
+- 82a0e7f: **An action acts: a turn starting with `/action` asks its harness to write, and is recorded as one `chat.action`.**
+  
+  Under `/action` the harness is now asked with `readOnly` false, so it can edit files and run its own tools under the writing mode the operator configured for it (claude's `permissionMode`, `acceptEdits` unless set), and the prompt says it may change things and must say what it changed. The answer names the place the turn ran in, the project root or amy's home when the profile has no project, and the files git reports changed there, or says the place is no repository. Every action turn writes one `chat.action` event with its harness, place and outcome, whether the run completed, failed or was refused, and the amy commands its answer names still run afterwards from the fixed list.
+  
+  A message without `/action` is unchanged: an ask, or a skill turn, is still asked read-only and still writes nothing, so only the message the person marked can change anything.
+
+### Patch Changes
+
+- 579483d: A step escalates by where its work came back from, with nothing left of the two ceilings it replaced. Rounds are counted per origin, and the round that spends a level's last allowance is the one that climbs: a gate, a review thread, the self-review, the owner and a failing run each spend their own ladder, and the work escalates only when one of them has nothing left below a person. `escalation.rungs` and every `*.findingsAt` are required with no default, the annotated config teaches the whole block, and a record saved before rounds were counted per origin reads every origin at zero rather than at an attempts ceiling that no longer exists.
+  
+  Around it: a reply is said where `repliesOn` names the ports (and the code host can answer on a review thread, `replyToReviewThread`); a failed run is a round its origin sent back, and one that changed nothing gives its round back; checks failing on a head the agent answered with "nothing to change" are not new work; the owner's word is new work whether the pull request is waiting on the bot, on a reviewer or on them; the second contradicting comment is a new question even after the first was settled; a `Stack base` line wins over `stackBases` and a parent in another repository cuts from base; a review verdict counts only where the review ends; and a record escalated with no resume point comes back to `HUMAN_REVIEW`, since `HUMAN_FIX` is a state this walk no longer draws.
+- a60165e: Check the Claude executable only when the selected profile mounts the Claude plugin.
+- 579483d: Where a reply is said, and where the owner's word is read from, is one setting named by ports (`repliesOn`) instead of a guess that preferred a chat and fell back to the ticket. It is required with no default; it refuses a product name like `slack` by naming the ports that exist; and an answer is said on every port it names and on no other. The code host gained `replyToReviewThread`, so the answer can be written on the review thread it belongs to instead of repeated where the reviewer is not looking, and `amy update` writes the setting into a machine that predates it.
+- Updated dependencies [579483d]
+- Updated dependencies [e22788f]
+- Updated dependencies [82a0e7f]
+- Updated dependencies [11f18a8]
+- Updated dependencies [8d51be2]
+- Updated dependencies [579483d]
+  - @amykit/core@0.10.0
+  - @amykit/agent-kit@0.10.0
+  - @amykit/model-specs@0.10.0
+  - @amykit/services@0.10.0
+  - @amykit/workflow-setup@0.10.0
+  - @amykit/plugin-file-log@0.10.0
+  - @amykit/plugin-file-notes@0.10.0
+  - @amykit/plugin-file-queue@0.10.0
+  - @amykit/plugin-file-store@0.10.0
+  - @amykit/plugin-file-tasks@0.10.0
+  - @amykit/plugin-notify-fanout@0.10.0
+  - @amykit/plugin-serial-engine@0.10.0
+  - @amykit/plugin-terminal-conversation@0.10.0
+  - @amykit/ui@0.10.0
+
 ## 0.9.0
 
 ### Patch Changes

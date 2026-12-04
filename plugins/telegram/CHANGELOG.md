@@ -1,5 +1,22 @@
 # @amykit/plugin-telegram
 
+## 0.10.0
+
+### Patch Changes
+
+- 4cc0970: **A Telegram press reaches its question**
+  
+  Telegram may deliver a button press with no message object. Amy resolves such a
+  press from the one live question its button names among the sender's topics,
+  saves the same answer, closes the keyboard drawn on that question, and refuses a
+  press that names none of them or more than one.
+- Updated dependencies [579483d]
+- Updated dependencies [82a0e7f]
+- Updated dependencies [11f18a8]
+- Updated dependencies [8d51be2]
+- Updated dependencies [579483d]
+  - @amykit/core@0.10.0
+
 ## 0.9.0
 
 ### Patch Changes

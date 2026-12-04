@@ -1,5 +1,31 @@
 # @amykit/plugin-claude
 
+## 0.10.0
+
+### Minor Changes
+
+- e22788f: **A run that goes in circles stops**
+  
+  Claude Code's stream is read while it prints, so a run that repeats the same
+  call with the same answer three times is ended at that step instead of spending
+  its whole turn. The run reads as failed, naming the sign and the call, and is
+  charged the tokens of the messages it got through. The detector is agent-kit's,
+  so another harness can use it. `stopInCircles` turns it off for a run waiting on
+  an answer that does not move.
+
+### Patch Changes
+
+- a60165e: Check the Claude executable only when the selected profile mounts the Claude plugin.
+- Updated dependencies [579483d]
+- Updated dependencies [e22788f]
+- Updated dependencies [82a0e7f]
+- Updated dependencies [11f18a8]
+- Updated dependencies [8d51be2]
+- Updated dependencies [579483d]
+  - @amykit/core@0.10.0
+  - @amykit/agent-kit@0.10.0
+  - @amykit/model-specs@0.10.0
+
 ## 0.9.0
 
 ### Minor Changes
