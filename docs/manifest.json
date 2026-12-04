@@ -1828,6 +1828,11 @@
         },
         {
           "depth": 3,
+          "title": "@amykit/workflow-look-check",
+          "slug": "amykitworkflow-look-check"
+        },
+        {
+          "depth": 3,
           "title": "@amykit/workflow-note-to-plan",
           "slug": "amykitworkflow-note-to-plan"
         },
@@ -5490,6 +5495,11 @@
         },
         {
           "depth": 3,
+          "title": "@amykit/workflow-look-check",
+          "slug": "amykitworkflow-look-check"
+        },
+        {
+          "depth": 3,
           "title": "@amykit/workflow-note-to-plan",
           "slug": "amykitworkflow-note-to-plan"
         },
@@ -8379,6 +8389,10 @@
             "package": "@amykit/workflow-feature-grooming"
           },
           {
+            "name": "look-check",
+            "package": "@amykit/workflow-look-check"
+          },
+          {
             "name": "note-to-plan",
             "package": "@amykit/workflow-note-to-plan"
           },
@@ -9912,6 +9926,33 @@
         "environment": []
       },
       {
+        "name": "@amykit/workflow-look-check",
+        "version": "0.9.0",
+        "kind": "workflow",
+        "description": "The look-check workflow: a page is compared with its design, and the pixel difference it reports is classified before the look ships.",
+        "directory": "examples/workflow-look-check",
+        "npm": "https://www.npmjs.com/package/@amykit/workflow-look-check",
+        "source": "https://github.com/nicolasmelo1/amy/tree/main/examples/workflow-look-check",
+        "readme": "examples/workflow-look-check/README.md",
+        "mounts": [],
+        "contributes": [
+          {
+            "collection": "workflow-runtime",
+            "name": "look-check"
+          }
+        ],
+        "settings": [
+          {
+            "name": "policy",
+            "type": "record",
+            "required": false,
+            "default": {},
+            "description": "workflow policy"
+          }
+        ],
+        "environment": []
+      },
+      {
         "name": "@amykit/workflow-note-to-plan",
         "version": "0.9.0",
         "kind": "workflow",
@@ -10448,6 +10489,27 @@
       ],
       "initialState": "GROOMING",
       "usesActions": []
+    },
+    {
+      "package": "@amykit/workflow-look-check",
+      "description": "The look-check workflow: a page is compared with its design, and the pixel difference it reports is classified before the look ships.",
+      "name": "look-check",
+      "states": [
+        "MEASURED",
+        "SHIPPED",
+        "REVIEW",
+        "FIXES",
+        "UNSUPPORTED"
+      ],
+      "waitingStates": [],
+      "terminalStates": [
+        "SHIPPED",
+        "UNSUPPORTED"
+      ],
+      "initialState": "MEASURED",
+      "usesActions": [
+        "step:MEASURED"
+      ]
     },
     {
       "package": "@amykit/workflow-note-to-plan",

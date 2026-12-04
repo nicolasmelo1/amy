@@ -13,6 +13,7 @@ import {
   defineWorkflow,
   fail,
   mount,
+  operationFingerprint,
   operationStep,
   withDiagram,
 } from "@amykit/core";
@@ -73,6 +74,7 @@ function grader(): Plugin {
     steps: {
       GRADING: operationStep({
         operation: "scores.grade",
+        contract: operationFingerprint(grade),
         input: { score: { from: "record", pointer: "/score" } },
         outcomes: ["high", "low", "scores.missing"],
         classify: { rules: [{ when: [{ pointer: "/score", atLeast: 90 }], outcome: "high" }], otherwise: "low" },

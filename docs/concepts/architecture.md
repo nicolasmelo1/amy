@@ -109,6 +109,7 @@ plugins/
 examples/
 ├── workflow-errand      Something said in passing becomes work: capture it, do it, say what happened.
 ├── workflow-feature-grooming Feature grooming against read-only base-branch source snapshots.
+├── workflow-look-check  The look-check workflow: a page is compared with its design, and the pixel difference it reports is classified before the look ships.
 ├── workflow-note-to-plan The note-to-plan workflow: friction becomes a plan in the repository it is about.
 ├── workflow-pull-request A workflow other workflows call: open a pull request for a branch, through whichever code host is mounted.
 └── workflow-ticket-to-qa The ticket-to-QA workflow: its states, its typed port contracts, and a pure plan().
@@ -166,6 +167,7 @@ anybody outside this repository.
 | `@amykit/plugin-ui-stub` | library | `@amykit/ui` |
 | `@amykit/workflow-errand` | workflow | `@amykit/core`, `@amykit/plugin-file-queue`, `@amykit/workflow-pull-request` |
 | `@amykit/workflow-feature-grooming` | workflow | `@amykit/core` |
+| `@amykit/workflow-look-check` | workflow | `@amykit/core`, `@amykit/plugin-agent-browser` |
 | `@amykit/workflow-note-to-plan` | workflow | `@amykit/core`, `@amykit/plugin-file-queue`, `@amykit/workflow-pull-request` |
 | `@amykit/workflow-pull-request` | workflow | `@amykit/core` |
 | `@amykit/workflow-ticket-to-qa` | workflow | `@amykit/agent-kit`, `@amykit/core` |

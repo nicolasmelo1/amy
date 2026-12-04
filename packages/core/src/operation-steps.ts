@@ -45,8 +45,8 @@ export interface Classifier {
 export interface OperationStepDefinition {
   /** The id a mounted plugin offers, e.g. `numbers.double`. */
   readonly operation: string;
-  /** The contract fingerprint the binding was written against; a mount refuses another one. */
-  readonly contract?: string;
+  /** The contract fingerprint the binding was written against. A mount refuses another one, and one that names nothing. */
+  readonly contract: string;
   readonly input?: Readonly<Record<string, InputBinding>>;
   /** Every edge the step may leave on: `OK`, each declared error code, each classified outcome. */
   readonly outcomes: readonly string[];
@@ -88,7 +88,7 @@ export function bindingsDocument(steps: Readonly<Record<string, StepDefinition>>
 function bindingFields(definition: OperationStepDefinition): JsonValue {
   return {
     operation: definition.operation,
-    ...(definition.contract === undefined ? {} : { contract: definition.contract }),
+    contract: definition.contract,
     ...(definition.input === undefined ? {} : { input: definition.input as unknown as JsonValue }),
     outcomes: [...definition.outcomes],
     ...(definition.classify === undefined ? {} : { classify: definition.classify as unknown as JsonValue }),
@@ -185,11 +185,20 @@ function valueOperationFits(workflow: string, state: string, operation: Operatio
   throw new Error(`${workflow}: \`${state}\` binds \`${operation.id}\`, a streaming operation; a step runs a value operation, whose one output its schema validates`);
 }
 
-/** The binding was written against one schema; another one is a refusal, not a guess. */
+/**
+ * The binding names the schema it was written against, and the mount compares
+ * that name with the operation it found. Nothing is derived here: a binding
+ * that names no fingerprint is refused rather than adopted, because adopting
+ * it would make every later schema change silent.
+ */
 function contractFits(workflow: string, state: string, definition: OperationStepDefinition, operation: Operation): void {
-  if (definition.contract === undefined || definition.contract === operationFingerprint(operation)) return;
+  const actual = operationFingerprint(operation);
+  if (definition.contract === actual) return;
+  if (typeof definition.contract !== "string" || definition.contract === "") {
+    throw new Error(`${workflow}: \`${state}\` declares no contract fingerprint for \`${operation.id}\`; write \`${actual}\` and keep it beside the operation it names`);
+  }
   throw new Error(
-    `${workflow}: \`${state}\` was written against \`${definition.contract}\`, and \`${operation.id}\` now has \`${operationFingerprint(operation)}\`; the binding and the operation disagree`,
+    `${workflow}: \`${state}\` was written against \`${definition.contract}\`, and \`${operation.id}\` now has \`${actual}\`; the binding and the operation disagree`,
   );
 }
 

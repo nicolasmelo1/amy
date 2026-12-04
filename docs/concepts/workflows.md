@@ -272,6 +272,27 @@ Feature grooming against read-only base-branch source snapshots.
 | 1 | `GROOMING` | initial, waiting |
 | 2 | `BRIEFED` | terminal |
 
+### `@amykit/workflow-look-check`
+
+The look-check workflow: a page is compared with its design, and the pixel difference it reports is classified before the look ships.
+
+|  |  |
+| :-- | :-- |
+| Profile name | `look-check` |
+| Source | `examples/workflow-look-check` |
+| Starts in | `MEASURED` |
+| Terminal | `SHIPPED`, `UNSUPPORTED` |
+| Waits in | _nowhere_ |
+| Actions it emits | `step:MEASURED` |
+
+| # | State | Kind |
+| :-- | :-- | :-- |
+| 1 | `MEASURED` | initial |
+| 2 | `SHIPPED` | terminal |
+| 3 | `REVIEW` | working |
+| 4 | `FIXES` | working |
+| 5 | `UNSUPPORTED` | terminal |
+
 ### `@amykit/workflow-note-to-plan`
 
 The note-to-plan workflow: friction becomes a plan in the repository it is about.

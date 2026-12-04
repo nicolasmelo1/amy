@@ -1,0 +1,39 @@
+{
+  "name": "@amykit/workflow-look-check",
+  "version": "0.9.0",
+  "description": "The look-check workflow: a page is compared with its design, and the pixel difference it reports is classified before the look ships.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Nicolas Melo",
+  "homepage": "https://github.com/nicolasmelo1/amy#readme",
+  "bugs": "https://github.com/nicolasmelo1/amy/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nicolasmelo1/amy.git",
+    "directory": "examples/workflow-look-check"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "workflow.mmd"
+  ],
+  "dependencies": {
+    "@amykit/core": "^0.9.0",
+    "@amykit/plugin-agent-browser": "^0.9.0"
+  },
+  "devDependencies": {
+    "@amykit/test-fixtures": "^0.1.0",
+    "@amykit/workflow-testkit": "^0.9.0"
+  }
+}

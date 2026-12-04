@@ -11,6 +11,7 @@
     "examples/a-whole-project/package.json": "85c74cd1670a0cc47b2136bc005ed0c4c9e95617a90bfcc887a8eefe5c81a631",
     "examples/workflow-errand/package.json": "7c9475becd06544df15e3ec1d614194a2c93a0f10c823110a3dc9cc0621e3f98",
     "examples/workflow-feature-grooming/package.json": "89ed12f52ebfb587b44beada405232be603b837a1039ccc669af34071bdde370",
+    "examples/workflow-look-check/package.json": "2c4e8e1f05b8269c6f7d51dd215313cf675fe37fa49626bd594fd3b57c44f67c",
     "examples/workflow-note-to-plan/package.json": "b689b07acbe161b54290d7a8ee6d5380b908a206d7958bb4d2fe3ac74ac95679",
     "examples/workflow-pull-request/package.json": "15bbc27df0e56a45f72e26581d0724660cc85a30e9d694b918fa3c0577e7a681",
     "examples/workflow-ticket-to-qa/package.json": "c90de510bf84a9bd9285406fb6e24b199011f82597246ecaf6462598da40de63",

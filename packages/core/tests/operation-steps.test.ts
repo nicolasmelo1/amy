@@ -23,6 +23,7 @@ import {
   fail,
   mount,
   movedBy,
+  operationFingerprint,
   operationStep,
   port,
   runAction,
@@ -86,7 +87,7 @@ const grade = defineOperation({
 });
 
 /** An operation that writes through a port, so a binding claiming none is refused. */
-const record = defineOperation({
+const recordOp = defineOperation({
   id: "scores.record",
   domain: "scores",
   summary: "Records one score",
@@ -136,7 +137,7 @@ const consult = defineOperation({
   },
 });
 
-const scores: Plugin = { name: "@acme/plugin-scores", configSchema: {}, operations: [grade, record, consult, ticks], register() {} };
+const scores: Plugin = { name: "@acme/plugin-scores", configSchema: {}, operations: [grade, recordOp, consult, ticks], register() {} };
 
 const GRADED = `stateDiagram-v2
     [*] --> GRADING
@@ -158,6 +159,7 @@ const CLASSIFIER = {
 function binding(overrides: Partial<OperationStepDefinition> = {}): OperationStepDefinition {
   return operationStep({
     operation: "scores.grade",
+    contract: operationFingerprint(grade),
     input: { score: { from: "record", pointer: "/score" }, scale: { value: "hundred" } },
     outcomes: ["high", "low", "scores.missing"],
     classify: CLASSIFIER,
@@ -230,7 +232,7 @@ describe("an operation step binds a mounted operation", () => {
       policy: {},
       needs: {},
       decide: {},
-      steps: { GRADING: operationStep({ operation: "scores.grade", input: { score: { from: "record", pointer: "/score" }, scale: { value: "hundred" } }, outcomes: ["OK", "scores.missing"] }) },
+      steps: { GRADING: operationStep({ operation: "scores.grade", contract: operationFingerprint(grade), input: { score: { from: "record", pointer: "/score" }, scale: { value: "hundred" } }, outcomes: ["OK", "scores.missing"] }) },
       record: () => ({ score: graded.score }),
       observe: async () => ({}),
       actions: {},
@@ -297,7 +299,7 @@ describe("an operation step binds a mounted operation", () => {
       policy: {},
       needs: {},
       decide: { FIXING: () => advance("DONE", "fixed") },
-      steps: { GRADING: binding({ outcomes: ["high", "low"], input: { score: { from: "record", pointer: "/score" } } }) },
+      steps: { GRADING: binding({ contract: operationFingerprint(throwing), outcomes: ["high", "low"], input: { score: { from: "record", pointer: "/score" } } }) },
       record: () => ({ score: graded.score }),
       observe: async () => ({}),
       actions: {},
@@ -335,7 +337,7 @@ describe("an operation step's mount refuses what it cannot prove", () => {
       policy: {},
       needs: {},
       decide: {},
-      steps: { GRADING: operationStep({ operation: "scores.ticks", input: { steps: { value: 1 } }, outcomes: ["OK"] }) },
+      steps: { GRADING: operationStep({ operation: "scores.ticks", contract: operationFingerprint(ticks), input: { steps: { value: 1 } }, outcomes: ["OK"] }) },
       record: () => ({}),
       observe: async () => ({}),
       actions: {},
@@ -360,8 +362,44 @@ describe("an operation step's mount refuses what it cannot prove", () => {
     await expect(refusal([grader()])).resolves.toContain("binds the operation `scores.grade`, and no plugin this profile mounts offers it");
   });
 
-  it("refuses a binding written against another contract", async () => {
-    await expect(refusal([scores, grader({ steps: { GRADING: binding({ contract: "op1:0000000000000000" }) } })]))
+  it("refuses a binding that names no contract fingerprint", async () => {
+    const unpinned = withDiagram(defineWorkflow({
+      name: "grader",
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      decide: { FIXING: () => advance("DONE", "fixed") },
+      steps: { GRADING: { ...binding(), contract: undefined } as never },
+      record: () => ({}),
+      observe: async () => ({}),
+      actions: {},
+    }), GRADED);
+
+    await expect(refusal([scores, unpinned])).resolves.toContain("declares no contract fingerprint");
+  });
+
+  it("refuses a binding whose contract changed after it was declared", async () => {
+    const later = defineOperation({
+      id: "scores.grade",
+      domain: "scores",
+      summary: "Grades one score",
+      description: "Answers the score and the band it falls in, and now a note. Changes nothing.",
+      input: z.object({ score: z.number().describe("the score"), scale: z.string().describe("the scale") }),
+      output: z.object({
+        score: z.number().describe("the score"),
+        band: z.string().describe("its band"),
+        note: z.string().describe("a note"),
+      }),
+      errors: { "scores.missing": { description: "there is no score to grade" } },
+      writes: [],
+      http: { method: "post", path: "/scores/grade" },
+      examples: [],
+      async handler({ score }) {
+        return { score, band: score >= 90 ? "high" : "low", note: "" };
+      },
+    });
+
+    await expect(refusal([scores, grader({ steps: { GRADING: binding({ contract: operationFingerprint(later) }) } })]))
       .resolves.toContain("the binding and the operation disagree");
   });
 
@@ -377,7 +415,7 @@ describe("an operation step's mount refuses what it cannot prove", () => {
       policy: {},
       needs: {},
       decide: {},
-      steps: { GRADING: operationStep({ operation: "scores.record", input: { score: { from: "record", pointer: "/score" } }, outcomes: ["OK"] }) },
+      steps: { GRADING: operationStep({ operation: "scores.record", contract: operationFingerprint(recordOp), input: { score: { from: "record", pointer: "/score" } }, outcomes: ["OK"] }) },
       record: () => ({}),
       observe: async () => ({}),
       actions: {},
@@ -451,6 +489,7 @@ describe("a binding is authored in TypeScript and written as data", () => {
     const steps: Record<string, StepDefinition> = {
       GRADING: operationStep({
         operation: "scores.grade",
+        contract: operationFingerprint(grade),
         input: { score: { from: "record", pointer: "/score" }, scale: { value: "hundred" } },
         outcomes: ["high", "low", "scores.missing"],
         classify: CLASSIFIER,
@@ -476,9 +515,10 @@ describe("a binding is authored in TypeScript and written as data", () => {
     const round = JSON.parse(JSON.stringify(document)) as Record<string, Record<string, unknown>>;
 
     expect(Object.keys(round)).toEqual(["GRADING"]);
-    expect(Object.keys(round.GRADING!)).toEqual(["operation", "input", "outcomes", "classify"]);
+    expect(Object.keys(round.GRADING!)).toEqual(["operation", "contract", "input", "outcomes", "classify"]);
     expect(round.GRADING).toEqual({
       operation: "scores.grade",
+      contract: operationFingerprint(grade),
       input: { score: { from: "record", pointer: "/score" }, scale: { value: "hundred" } },
       outcomes: ["high", "low", "scores.missing"],
       classify: { rules: [{ when: [{ pointer: "/score", atLeast: 90 }], outcome: "high" }], otherwise: "low" },
@@ -622,7 +662,7 @@ describe("an operation step runs through the path every door uses", () => {
       policy: {},
       needs: { agent: port<Harness>() },
       decide: {},
-      steps: { GRADING: operationStep({ operation: "scores.consult", input: {}, outcomes: ["OK"] }) },
+      steps: { GRADING: operationStep({ operation: "scores.consult", contract: operationFingerprint(consult), input: {}, outcomes: ["OK"] }) },
       record: () => ({}),
       observe: async () => ({}),
       actions: {},
