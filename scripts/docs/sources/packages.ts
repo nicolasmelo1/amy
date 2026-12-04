@@ -21,6 +21,7 @@ interface PackageManifest {
   private?: boolean;
   main?: string;
   dependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
   amy?: { about?: unknown };
 }
 
@@ -438,7 +439,10 @@ function sorted(seen: Registered): Registered {
  */
 async function offeredBy(manifest: PackageManifest): Promise<Map<string, unknown>> {
   const offered = new Map<string, unknown>();
-  for (const name of Object.keys(manifest.dependencies ?? {})) {
+  // A workflow may name the plugin it binds as a peer: the host mounts it, so
+  // it is not a dependency of the package, and it still offers its operations.
+  const named = [...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.peerDependencies ?? {})];
+  for (const name of named) {
     if (!name.startsWith("@amykit/")) continue;
     try {
       const module = await import(name) as { plugin?: { operations?: readonly { id: string }[] } };

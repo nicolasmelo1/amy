@@ -29,11 +29,14 @@
     "workflow.mmd"
   ],
   "dependencies": {
-    "@amykit/core": "^0.9.0",
-    "@amykit/plugin-agent-browser": "^0.9.0"
+    "@amykit/core": "^0.9.0"
   },
   "devDependencies": {
+    "@amykit/plugin-agent-browser": "^0.9.0",
     "@amykit/test-fixtures": "^0.1.0",
     "@amykit/workflow-testkit": "^0.9.0"
+  },
+  "peerDependencies": {
+    "@amykit/plugin-agent-browser": "^0.9.0"
   }
 }

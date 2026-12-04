@@ -167,7 +167,7 @@ anybody outside this repository.
 | `@amykit/plugin-ui-stub` | library | `@amykit/ui` |
 | `@amykit/workflow-errand` | workflow | `@amykit/core`, `@amykit/plugin-file-queue`, `@amykit/workflow-pull-request` |
 | `@amykit/workflow-feature-grooming` | workflow | `@amykit/core` |
-| `@amykit/workflow-look-check` | workflow | `@amykit/core`, `@amykit/plugin-agent-browser` |
+| `@amykit/workflow-look-check` | workflow | `@amykit/core` |
 | `@amykit/workflow-note-to-plan` | workflow | `@amykit/core`, `@amykit/plugin-file-queue`, `@amykit/workflow-pull-request` |
 | `@amykit/workflow-pull-request` | workflow | `@amykit/core` |
 | `@amykit/workflow-ticket-to-qa` | workflow | `@amykit/agent-kit`, `@amykit/core` |
