@@ -56,6 +56,7 @@ export function readChange(root: string, env: NodeJS.ProcessEnv = process.env): 
       files,
       plans: new Map(files.filter(isPlan).map((file) => [file, show(sha!, file)])),
       text: (file) => show(sha!, file),
+      before: (file) => show(`${sha!}^`, file),
     });
   }
 
@@ -77,7 +78,13 @@ export function readChange(root: string, env: NodeJS.ProcessEnv = process.env): 
   }
   if (pending.length > 0) {
     const read = (file: string) => (fs.existsSync(path.join(root, file)) ? fs.readFileSync(path.join(root, file), "utf8") : undefined);
-    steps.push({ id: "the working tree", files: pending, plans: new Map(pending.filter(isPlan).map((file) => [file, read(file)])), text: read });
+    steps.push({
+      id: "the working tree",
+      files: pending,
+      plans: new Map(pending.filter(isPlan).map((file) => [file, read(file)])),
+      text: read,
+      before: (file: string) => show("HEAD", file),
+    });
   }
 
   return {
