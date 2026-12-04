@@ -38,6 +38,7 @@ touches:
   - package-lock.json
   - registry/core.json
   - registry/workflow-look-check.json
+  - scripts/docs/sources/packages.ts
   - tsconfig.json
   - docs/guides/write-a-workflow.md
 criteria:
