@@ -101,6 +101,24 @@ const record = defineOperation({
   },
 });
 
+/** An operation that streams, so a step binding it is refused at mount. */
+const ticked = { runs: 0 };
+const ticks = defineOperation({
+  id: "scores.ticks",
+  domain: "scores",
+  summary: "Ticks as it goes",
+  description: "Yields one tick per step. Changes nothing.",
+  input: z.object({ steps: z.number().describe("how many ticks") }),
+  events: { tick: z.object({ n: z.number().describe("which tick") }) },
+  writes: [],
+  http: { method: "post", path: "/scores/ticks" },
+  examples: [{ summary: "one", input: { steps: 1 }, output: [{ event: "tick", data: { n: 1 } }] }],
+  async *handler({ steps }) {
+    ticked.runs += 1;
+    for (let n = 1; n <= steps; n += 1) yield { event: "tick" as const, data: { n } };
+  },
+});
+
 /** An operation that asks the agent, so the budget is owed a line. */
 const consult = defineOperation({
   id: "scores.consult",
@@ -118,7 +136,7 @@ const consult = defineOperation({
   },
 });
 
-const scores: Plugin = { name: "@acme/plugin-scores", configSchema: {}, operations: [grade, record, consult], register() {} };
+const scores: Plugin = { name: "@acme/plugin-scores", configSchema: {}, operations: [grade, record, consult, ticks], register() {} };
 
 const GRADED = `stateDiagram-v2
     [*] --> GRADING
@@ -203,6 +221,37 @@ describe("an operation step binds a mounted operation", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("saves the validated output without a classifier, and the next look leaves on OK without asking again", async () => {
+    graded.score = 95;
+    calls.length = 0;
+    const plain = withDiagram(defineWorkflow({
+      name: "grader",
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      decide: {},
+      steps: { GRADING: operationStep({ operation: "scores.grade", input: { score: { from: "record", pointer: "/score" }, scale: { value: "hundred" } }, outcomes: ["OK", "scores.missing"] }) },
+      record: () => ({ score: graded.score }),
+      observe: async () => ({}),
+      actions: {},
+    }), `stateDiagram-v2
+    [*] --> GRADING
+    GRADING --> DONE: OK
+    GRADING --> DECLINED: scores.missing
+    DONE --> [*]
+    DECLINED --> [*]
+    class GRADING step
+`);
+    const { workflow, runtime } = await mounted([scores, plain]);
+
+    const first = await look(workflow, runtime, runtime.newRecord("W-1", HOST.now()));
+    expect(first.record.step).toMatchObject({ outcome: "OK", output: { score: 95, band: "high" } });
+
+    const second = await look(workflow, runtime, first.record);
+    expect(second.plan).toMatchObject({ kind: "advance", to: "DONE", effects: [] });
+    expect(calls).toHaveLength(1);
+  });
+
   it("classifies a boundary as the predicate says, and never coerces a missing value to a number", async () => {
     const { workflow, runtime } = await mounted([scores, grader()]);
 
@@ -279,6 +328,34 @@ describe("an operation step binds a mounted operation", () => {
 });
 
 describe("an operation step's mount refuses what it cannot prove", () => {
+  it("refuses a streaming operation, naming the workflow, the state and the operation, before any handler runs", async () => {
+    const live = withDiagram(defineWorkflow({
+      name: "streamer",
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      decide: {},
+      steps: { GRADING: operationStep({ operation: "scores.ticks", input: { steps: { value: 1 } }, outcomes: ["OK"] }) },
+      record: () => ({}),
+      observe: async () => ({}),
+      actions: {},
+    }), `stateDiagram-v2
+    [*] --> GRADING
+    GRADING --> DONE: OK
+    DONE --> [*]
+    class GRADING step
+`);
+    ticked.runs = 0;
+
+    const said = await refusal([scores, live]);
+
+    expect(said).toContain("streamer: `GRADING`");
+    expect(said).toContain("`GRADING`");
+    expect(said).toContain("`scores.ticks`");
+    expect(said).toContain("streaming operation");
+    expect(ticked.runs).toBe(0);
+  });
+
   it("refuses an operation nothing mounts", async () => {
     await expect(refusal([grader()])).resolves.toContain("binds the operation `scores.grade`, and no plugin this profile mounts offers it");
   });

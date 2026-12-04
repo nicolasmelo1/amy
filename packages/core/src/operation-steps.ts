@@ -152,6 +152,7 @@ export function operationStepFits(
   action: string,
 ): ResolvedOperation {
   const operation = offeredOperation(workflow, state, definition, offered);
+  valueOperationFits(workflow, state, operation);
   contractFits(workflow, state, definition, operation);
   writesFit(workflow, state, definition, operation);
   const schema = objectSchema(workflow, state, operation);
@@ -172,6 +173,16 @@ function offeredOperation(
     throw new Error(`${workflow}: \`${state}\` binds the operation \`${definition.operation}\`, and no plugin this profile mounts offers it`);
   }
   return offered.operation as unknown as Operation;
+}
+
+/**
+ * A step binds a value operation: one call, one validated output. A streaming
+ * operation answers an iterable of events, which a step has no outcome to
+ * hold, so the composition is refused here rather than failing a look later.
+ */
+function valueOperationFits(workflow: string, state: string, operation: Operation): void {
+  if (!isStream(operation)) return;
+  throw new Error(`${workflow}: \`${state}\` binds \`${operation.id}\`, a streaming operation; a step runs a value operation, whose one output its schema validates`);
 }
 
 /** The binding was written against one schema; another one is a refusal, not a guess. */
@@ -278,9 +289,10 @@ export function operationStepRuns(
       }
       throw new Error(`${workflow}: \`${state}\` binds \`${resolved.id}\`, which answered \`${ran.error.code}\` and the step declares no such outcome: ${ran.error.message}`);
     }
-    work.outcomes[resolved.action] = resolved.classify === undefined
-      ? { outcome: SUCCESS }
-      : { outcome: SUCCESS, output: ran.output };
+    // The value is saved whatever decides next: the classifier runs on the
+    // next look over what the operation returned, and a step without one
+    // still keeps the validated output in its namespace.
+    work.outcomes[resolved.action] = { outcome: SUCCESS, output: ran.output };
   };
 }
 
