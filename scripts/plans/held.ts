@@ -78,23 +78,8 @@ export function heldProblems(input: HeldInput): HeldReading {
         continue;
       }
       const file = step.plans.has(`plans/${name}`) ? `plans/${name}` : `docs/design/${name}`;
-      if (!grooming) {
-        // A note delivered in one commit moves with the pages that link it and
-        // the files generated from them; a commit that changes the wording of a
-        // plan still may not carry code.
-        const moved = moving(step, name);
-        const code = step.files
-          .filter((one) => !isGrooming(one) && !(moved !== undefined && (followsTheNote(one) || relinkedTo(input, step, one, moved))))
-          .slice(0, 3)
-          .join(", ");
-        if (code !== "") {
-          problems.push(`${step.id} changes the declaration of ${file} together with ${code}: groom a plan in a commit that touches only plans/, docs/design/ and docs/mechanisms.yaml`);
-        }
-      } else if (executing) {
-        problems.push(`${step.id} changes the declaration of ${file} after ${executing} started executing it: a plan in flight moves only mechanically, so groom it again from main`);
-      } else {
-        groomed.add(name);
-      }
+      problems.push(...declarationProblems(input, step, name, file, before, after, grooming, executing));
+      if (grooming && executing === undefined) groomed.add(name);
       current.set(name, after);
     }
     if (!grooming && executing === undefined) executing = step.id;
@@ -102,12 +87,59 @@ export function heldProblems(input: HeldInput): HeldReading {
   return { problems, groomed: [...groomed].sort() };
 }
 
+/**
+ * What is wrong with a step that changed a plan's declaration: a grooming commit
+ * carries only the plan, and one in flight may move mechanically, with the pages
+ * that link it and the files generated from them — never with its wording
+ * rewritten, and never beside code.
+ */
+function declarationProblems(
+  input: HeldInput,
+  step: Step,
+  name: string,
+  file: string,
+  before: string | undefined,
+  after: string | undefined,
+  grooming: boolean,
+  executing: string | undefined,
+): string[] {
+  if (grooming) {
+    return executing === undefined
+      ? []
+      : [`${step.id} changes the declaration of ${file} after ${executing} started executing it: a plan in flight moves only mechanically, so groom it again from main`];
+  }
+  const moved = moving(step, name);
+  const problems: string[] = [];
+  if (moved !== undefined && held(before) !== held(after)) {
+    problems.push(`${step.id} moves the note of ${name} and rewrites its acceptance criteria: a plan in flight keeps the criteria it was groomed with`);
+  }
+  const code = step.files
+    .filter((one) => !isGrooming(one) && !(moved !== undefined && (followsTheNote(step, one) || relinkedTo(input, step, one, moved))))
+    .slice(0, 3)
+    .join(", ");
+  if (code !== "") {
+    problems.push(`${step.id} changes the declaration of ${file} together with ${code}: groom a plan in a commit that touches only plans/, docs/design/ and docs/mechanisms.yaml`);
+  }
+  return problems;
+}
+
 /** The generated files that follow a page wherever it lives: they index it, and say nothing of their own. */
 const FOLLOWS_THE_NOTE = new Set(["docs/manifest.json", "docs/changelog/index.md"]);
 
-/** A package's registry card is generated from its own files, the page that links the note included. */
-function followsTheNote(file: string): boolean {
-  return FOLLOWS_THE_NOTE.has(file) || /^registry\/[^/]+\.json$/.test(file);
+/** Where a registry item's own files live, by the name its card carries. */
+const PACKAGE_DIRS = ["examples", "plugins", "packages"];
+
+/**
+ * A package's registry card is generated from that package's own files, so it
+ * may follow a page of it when the step moves a note — and never otherwise: a
+ * card edited beside a move, for a package this step did not touch, is a claim
+ * about files nothing changed.
+ */
+function followsTheNote(step: Step, file: string): boolean {
+  if (FOLLOWS_THE_NOTE.has(file)) return true;
+  const card = /^registry\/([^/]+)\.json$/.exec(file);
+  if (card === null) return false;
+  return step.files.some((one) => PACKAGE_DIRS.some((dir) => one.startsWith(`${dir}/${card[1]}/`)));
 }
 
 /** A moved note shares its commit with the pages that link it, and with nothing else. */
@@ -118,7 +150,7 @@ function movedWithLinks(
   moved: { readonly from: string; readonly to: string },
   problems: string[],
 ): void {
-  const stray = step.files.filter((one) => !isGrooming(one) && !followsTheNote(one) && !relinkedTo(input, step, one, moved));
+  const stray = step.files.filter((one) => !isGrooming(one) && !followsTheNote(step, one) && !relinkedTo(input, step, one, moved));
   if (stray.length > 0) {
     problems.push(`${step.id} moves the note of ${name} together with ${stray.slice(0, 3).join(", ")}: only a page's link to the moved note may change beside it`);
   }
@@ -152,6 +184,29 @@ function declarationOf(text: string | undefined): string | undefined {
     return JSON.stringify(normalized(yaml.parse(match[1]!)));
   } catch {
     return match[1];
+  }
+}
+
+/**
+ * What a plan is held to whatever else moves: its criteria as written and its
+ * scope. Proofs are how a criterion is shown, not what it asks for, so delivery
+ * may tick them; the wording is the plan's word and may not change in flight.
+ */
+function held(declaration: string | undefined): string {
+  if (declaration === undefined) return "";
+  try {
+    const parsed = JSON.parse(declaration) as Record<string, unknown>;
+    const criteria = Array.isArray(parsed.criteria) ? parsed.criteria : [];
+    return JSON.stringify({
+      ...parsed,
+      criteria: criteria.map((one) => {
+        const criterion = one as Record<string, unknown>;
+        const { proof: _proof, ...rest } = criterion;
+        return rest;
+      }),
+    });
+  } catch {
+    return declaration;
   }
 }
 
