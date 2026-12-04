@@ -20,10 +20,28 @@ touches:
   - packages/core/tests/operation-steps.test.ts
   - packages/workflow-testkit/tests/operation-steps.test.ts
   - examples/workflow-errand/src/index.ts
+  - examples/workflow-look-check/package.json
+  - examples/workflow-look-check/tsconfig.json
+  - examples/workflow-look-check/workflow.mmd
+  - examples/workflow-look-check/README.md
+  - examples/workflow-look-check/src/index.ts
+  - examples/workflow-look-check/src/plugin.ts
+  - examples/workflow-look-check/src/steps.ts
+  - examples/workflow-look-check/src/decide.ts
+  - examples/workflow-look-check/src/record.ts
+  - examples/workflow-look-check/src/observation.ts
+  - examples/workflow-look-check/tests/drawn.ts
+  - examples/workflow-look-check/tests/mounted.ts
+  - examples/workflow-look-check/tests/conformance.test.ts
+  - examples/workflow-look-check/tests/bindings.test.ts
+  - examples/README.md
+  - package-lock.json
   - registry/core.json
+  - registry/workflow-look-check.json
+  - tsconfig.json
   - docs/guides/write-a-workflow.md
 criteria:
-  - { id: "A1", statement: "A value operation step binds a mounted operation id and its compatible contract fingerprint, maps input literals or JSON pointers from the scoped record/config/observation and persists validated output in the step namespace. No duplicate destinations in the binding.", proof: "deferred:test:packages/core/tests/operation-steps.test.ts", sources: [S1, S2, S3, S4] }
+  - { id: "A1", statement: "A value operation step binds a mounted operation id and a required contract fingerprint, maps input literals or JSON pointers from the scoped record/config/observation and persists validated output in the step namespace. No duplicate destinations in the binding.", proof: "deferred:test:packages/core/tests/operation-steps.test.ts", sources: [S1, S2, S3, S4] }
   - { id: "A2", statement: "The default success edge is OK unless a classifier is declared; each declared business error has its own edge labelled by exact code; malformed input or output, unexpected exceptions and unknown errors fail without selecting a business edge.", proof: "deferred:test:packages/core/tests/operation-steps.test.ts", sources: [S1, S2, S4] }
   - { id: "A3", statement: "Mount rejects missing operations, wrong versions/contracts, impossible required fields, unsupported schema constructs or undeclared write claims; runtime validates dynamic values and reports the exact state and pointer without executing on input refusal.", proof: "deferred:test:packages/core/tests/operation-steps.test.ts", sources: [S2, S3, S4] }
   - { id: "A4", statement: "The existing operation invocation path accounts for agent usage, budgets and write grants; a composed operation cannot bypass them, even from a called workflow.", proof: "deferred:test:packages/core/tests/operation-steps.test.ts", sources: [S2, S3] }
@@ -40,6 +58,8 @@ crosses:
   - { mechanism: "budget-and-evidence", answer: "works", proof: "deferred:test:packages/core/tests/operation-steps.test.ts" }
   - { mechanism: "workflow-tooling", answer: "works", proof: "deferred:test:packages/workflow-testkit/tests/operation-steps.test.ts" }
   - { mechanism: "attempts-and-waits", answer: "works", proof: "deferred:test:packages/core/tests/operation-steps.test.ts" }
+  - { mechanism: "diagram", answer: "works", proof: "deferred:test:examples/workflow-look-check/tests/conformance.test.ts" }
+  - { mechanism: "record-migration", answer: "works", proof: "deferred:test:examples/workflow-look-check/tests/conformance.test.ts" }
 guarantee:
   - { holds: "An accepted operation binding runs the same handler and schema as every other door, and outcome edges remain exhaustive.", not_against: "Business correctness or the truth of examples; BEP proves those separately." }
   - { holds: "Editable data contains no executable expressions or hidden code generation.", not_against: "A custom TypeScript decision is intentionally outside the editable subset." }
