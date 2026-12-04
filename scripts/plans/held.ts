@@ -79,8 +79,17 @@ export function heldProblems(input: HeldInput): HeldReading {
       }
       const file = step.plans.has(`plans/${name}`) ? `plans/${name}` : `docs/design/${name}`;
       if (!grooming) {
-        const code = step.files.filter((one) => !isGrooming(one)).slice(0, 3).join(", ");
-        problems.push(`${step.id} changes the declaration of ${file} together with ${code}: groom a plan in a commit that touches only plans/, docs/design/ and docs/mechanisms.yaml`);
+        // A note delivered in one commit moves with the pages that link it and
+        // the files generated from them; a commit that changes the wording of a
+        // plan still may not carry code.
+        const moved = moving(step, name);
+        const code = step.files
+          .filter((one) => !isGrooming(one) && !(moved !== undefined && (followsTheNote(one) || relinkedTo(input, step, one, moved))))
+          .slice(0, 3)
+          .join(", ");
+        if (code !== "") {
+          problems.push(`${step.id} changes the declaration of ${file} together with ${code}: groom a plan in a commit that touches only plans/, docs/design/ and docs/mechanisms.yaml`);
+        }
       } else if (executing) {
         problems.push(`${step.id} changes the declaration of ${file} after ${executing} started executing it: a plan in flight moves only mechanically, so groom it again from main`);
       } else {

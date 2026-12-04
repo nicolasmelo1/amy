@@ -81,6 +81,20 @@ describe("a plan is held to what it said", () => {
     expect(problems).toEqual([]);
   });
 
+  it("lets a note delivered in one commit move with its link and the files generated from it", () => {
+    const readme = (note: string) => `# Example\n\nSee [the decision](../../${note}).\n`;
+    const { problems } = judge(
+      [step(
+        "c1",
+        ["plans/x.md", "docs/design/x.md", "examples/e/README.md", "docs/manifest.json", "registry/workflow-e.json"],
+        { "plans/x.md": undefined, "docs/design/x.md": delivered, "examples/e/README.md": readme("docs/design/x.md") },
+        (file) => (file === "examples/e/README.md" ? readme("docs/design/x.md") : undefined),
+      )],
+      { "plans/x.md": groomed, "examples/e/README.md": readme("plans/x.md") },
+    );
+    expect(problems).toEqual([]);
+  });
+
   it("still refuses a page edited past the link while the note moves", () => {
     const readme = (note: string, extra = "") => `# Example\n\nSee [the decision](../../${note}).\n${extra}`;
     const { problems } = judge(
