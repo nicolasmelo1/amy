@@ -39,6 +39,8 @@ touches:
   - registry/core.json
   - registry/workflow-look-check.json
   - scripts/docs/sources/packages.ts
+  - scripts/plans/held.ts
+  - scripts/plans/tests/held.test.ts
   - tsconfig.json
   - docs/guides/write-a-workflow.md
 criteria:
@@ -72,6 +74,14 @@ cut:
   - "Parsing TypeScript for visual round-trip"
   - "General expression language, streaming operations, implicit plugin installs"
   - "Making every port method an operation automatically"
+deviations:
+  - "docs/catalog/index.md: generated from the workspace, and the new example package moves the table it renders"
+  - "docs/concepts/architecture.md: generated from the workspace, and the new example package moves the table it renders"
+  - "docs/concepts/plugins.md: generated from the workspace, and the new example package moves the table it renders"
+  - "docs/concepts/workflows.md: generated from the workspace, and the new example package moves the table it renders"
+  - "docs/reference/plugins.md: generated from the workspace, and the new example package moves the table it renders"
+  - "docs/reference/workflows.md: generated from the workspace, and the new example package moves the table it renders"
+  - "docs/start/workflows-and-profiles.md: generated from the workspace, and the new example package moves the table it renders"
 exit: "An example composes an existing value operation from data, classifies a numeric output into named outcomes, checks every outcome with zero model calls and runs beside a handwritten MAD state."
 ---
 # An operation is a step
