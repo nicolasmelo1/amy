@@ -40,6 +40,7 @@ touches:
   - registry/workflow-look-check.json
   - scripts/docs/sources/packages.ts
   - scripts/plans/held.ts
+  - scripts/plans/history.ts
   - scripts/plans/tests/held.test.ts
   - tsconfig.json
   - docs/guides/write-a-workflow.md
