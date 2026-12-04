@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "gate": "nothing-is-lost",
-  "implementation_sha256": "3c6fe5bbe3827d37506d40a5a02121fd40629d87040a2c1c137c214a7d272017",
+  "implementation_sha256": "252d95783caec06e071cb5783161eba207f4fbffa75c6193aff2424a96688a28",
   "runs": [
     {
       "scenario": "nothing-is-lost",
       "status": "passed",
       "actor": "Claude (agent), driving the installed executable and the built packages in separate processes on macOS, for Nicolas Melo",
       "report": ".software-factory/evidence/nothing-is-lost-run.json",
-      "report_sha256": "520ef5c4c6cdff61ecc39e038de156e5834ac1da105ff02cc6b27ab102df76e4",
+      "report_sha256": "84fca34f7fe85657439116579f61584e91a7e1ed39e5deb273cf1bafcf245c04",
       "required_assertions": []
     }
   ]

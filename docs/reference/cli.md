@@ -70,7 +70,7 @@ See [Workflows and profiles](../start/workflows-and-profiles.md).
 | [`amy workflow`](#amy-workflow) | What this install can drive, and what it keeps |
 | [`amy workflow add`](#amy-workflow-add) | Copy a workflow into one of your own, to call it there as code you own |
 | [`amy workflow check`](#amy-workflow-check) | Drive a workflow's lifecycle against its stub world |
-| [`amy workflow export`](#amy-workflow-export) | Print a workflow's diagram, which renders wherever Mermaid does |
+| [`amy workflow export`](#amy-workflow-export) | Print a workflow's shape, which renders wherever Mermaid does; the shape itself is edited in workflow.mmd |
 | [`amy workflow list`](#amy-workflow-list) | Every workflow this install can drive |
 | [`amy workflow new`](#amy-workflow-new) | Write an editable workflow under ~/.amy/workflows |
 
@@ -429,7 +429,7 @@ amy workflow check <name>
 
 ### `amy workflow export`
 
-Print a workflow's diagram, which renders wherever Mermaid does
+Print a workflow's shape, which renders wherever Mermaid does; the shape itself is edited in workflow.mmd
 
 ```sh
 amy workflow export [options] <name>
@@ -443,6 +443,7 @@ amy workflow export [options] <name>
 | :-- | :-- | :-- |
 | `--work <id>` |  | mark the state this piece of work is in |
 | `--expand` |  | draw each call as the workflow it calls, for reading; with --work, mark the work at every depth |
+| `--yaml` |  | print the shape as data, read-only, beside the ports it binds |
 
 ### `amy workflow list`
 
