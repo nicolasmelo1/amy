@@ -1,5 +1,5 @@
 ---
-base: 96fbf25a6079f443a4c17d7aabc12d44bf97fc34
+base: c01a848f82485ffe79ab0630ae55d26f8a1c9ab9
 sources:
   - { id: S1, kind: decision, said: "workflow.mmd stays the only source of truth: a person understands a drawing, not YAML, as canvas tools and system-design interviews show. Decided 2026-11-05" }
   - { id: S2, kind: decision, said: "the accepted subset is six flat line forms an agent edits as well as YAML, so an agent edits workflow.mmd directly and there is no import of YAML. Decided 2026-11-05" }
@@ -24,6 +24,7 @@ touches:
   - packages/cli/tests/workflow-export.test.ts
   - docs/reference/cli.md
   - docs/manifest.json
+  - docs/concepts/workflows.md
   - packages/cli/src/workflow.ts
   - packages/cli/src/index.ts
   - registry/core.json
