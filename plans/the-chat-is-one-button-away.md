@@ -18,8 +18,8 @@ sources:
   - { id: S15, kind: decision, said: "an action about a selected record runs in its worktree holding that record's lease, so it never races a step. Proposed 2026-11-12" }
   - { id: S16, kind: decision, said: "the searchable palette and help are derived from the frame's actions and resolved keys, server-provided applicable mounted operations and chat commands, never written by hand. Decided 2026-12-04" }
   - { id: S17, kind: decision, said: "the create tabs are action turns with amy-workflow or a new amy-plugin skill lent; each ends on amy workflow check or the plugin's own tests. Proposed 2026-11-12" }
-  - { id: S18, kind: decision, said: "Decided 2026-12-04: a Raycast-like palette opens with mod+k or the floating dock. Search shows global actions and actions applicable to the active server/profile/workflow/state/record/visit, more specific first, with titles, shortcuts and plugin origin when available. Choosing a command runs the existing intent; choosing Ask opens the existing chat with the same selected context. The chat remains directly reachable from the dock; no second conversation or action registry." }
-  - { id: S19, kind: decision, said: "Decided 2026-12-04: use the existing ui.keys and resolved server keymap, not another configuration block. A shortcut names a stable action, uses the same context/permission checks as a palette invocation, and is only offered where its renderer supports it. Unresolvable or ambiguous bindings produce a doctor diagnostic or a named unavailable action, not an arbitrary dispatch." }
+  - { id: S18, kind: decision, said: "Decided 2026-12-04: a Raycast-like palette opens with mod+k or the floating dock. Search lists global actions and those for the active server/profile/workflow/state/record, more specific first. A command runs the existing intent; Ask opens the existing chat." }
+  - { id: S19, kind: decision, said: "Decided 2026-12-04: use the existing ui.keys and resolved keymap, not another configuration block. A shortcut names a stable action and uses the palette's context and permission checks; an unresolvable binding is a doctor diagnostic, never an arbitrary dispatch." }
 touches:
   - packages/ui/frame.yaml
   - packages/ui/conformance/golden.json
@@ -49,7 +49,7 @@ criteria:
   - { id: A8, statement: "on the fakes, a plan turn asking to edit changes nothing; switched to action, it edits and records chat.action; the next plan turn reads the edit", proof: "deferred:assertion:window.plan_then_action", sources: [S2, S9] }
   - { id: A9, statement: "the create-workflow tab lends amy-workflow and ends with amy workflow check green on the fakes; create-plugin lends amy-plugin and ends with the plugin's tests green", proof: "deferred:assertion:window.a_tab_builds_what_it_names", sources: [S6, S12, S13, S17] }
   - { id: A10, statement: "with no workflow mounted, the window opens on the chat in the middle, on the create-workflow tab", proof: "deferred:assertion:window.an_empty_project_opens_on_the_chat", sources: [S7] }
-  - { id: A11, statement: "With a workflow selected the palette offers its applicable operations; selecting PROVE changes the list, switching profile clears the old context, and a global command stays available. Search and shortcuts invoke the same action as the corresponding button, with the same server target; a stale or unavailable action never runs.", proof: "deferred:assertion:window.a_palette_follows_the_selection", sources: [S18, S19] }
+  - { id: A11, statement: "With a workflow selected the palette offers its operations; PROVE changes the list, switching profile clears the context, and a global command stays available. Search and shortcuts run the same action as the button; a stale action never runs.", proof: "deferred:assertion:window.a_palette_follows_the_selection", sources: [S18, S19] }
   - { id: A12, statement: "A configured key resolves through the existing keymap to the same action id as the palette; a conflicting binding or unknown action is diagnosed, and a local-only action is absent on a remote renderer.", proof: "deferred:test:packages/ui/tests/frame.test.ts", sources: [S19] }
 crosses:
   - { mechanism: rendering, answer: works, proof: "deferred:A1, A2" }
@@ -64,7 +64,7 @@ failures:
 cut:
   - "holding the action button as the only way to save the mode (S4)"
   - "where the dock and the empty state sit beside the rest of the new frame: the window's own rows"
-exit: "a person opens the contextual palette, selects a workflow then PROVE and sees different actions, opens the same chat from Ask or its button, asks in plan mode, switches to action and the file changes, saves action as the mode, reopens in action, and types '/' to pick amy-groom"
+exit: "a person opens the palette, picks a workflow and PROVE, sees other actions, opens the chat from Ask or its button, asks in plan mode, switches to action and the file changes, saves action as the mode, reopens in action"
 ---
 # The chat is one button away
 

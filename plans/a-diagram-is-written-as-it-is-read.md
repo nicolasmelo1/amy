@@ -1,5 +1,5 @@
 ---
-base: 0cb4f8fb049e91d24d62320656a61f387a9b48ba
+base: 96fbf25a6079f443a4c17d7aabc12d44bf97fc34
 sources:
   - { id: S1, kind: decision, said: "workflow.mmd stays the only source of truth: a person understands a drawing, not YAML, as canvas tools and system-design interviews show. Decided 2026-11-05" }
   - { id: S2, kind: decision, said: "the accepted subset is six flat line forms an agent edits as well as YAML, so an agent edits workflow.mmd directly and there is no import of YAML. Decided 2026-11-05" }
@@ -23,8 +23,12 @@ touches:
   - packages/core/tests/diagram-writer.property.test.ts
   - packages/cli/tests/workflow-export.test.ts
   - docs/reference/cli.md
+  - docs/manifest.json
   - packages/cli/src/workflow.ts
   - packages/cli/src/index.ts
+  - registry/core.json
+  - registry/cli.json
+  - .changeset/a-diagram-is-written-as-it-is-read.md
 criteria:
   - { id: "A1", statement: "for every diagram the reader accepts, writing it and reading it back gives the same states, classes, calls, forks, labels and transitions", proof: "deferred:property:packages/core/tests/diagram-writer.property.test.ts#a_label_is_dropped", sources: [S1, S5, S6, S7, S9] }
   - { id: "A2", statement: "for every accepted diagram, writing it keeps every line amy does not read, in its place, except one naming a state the edit removed", proof: "deferred:property:packages/core/tests/diagram-writer.property.test.ts#an_unread_line_is_lost", sources: [S9, S14] }
