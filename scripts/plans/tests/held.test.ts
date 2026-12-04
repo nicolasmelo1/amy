@@ -73,6 +73,14 @@ describe("a plan is held to what it said", () => {
     expect(problems).toEqual([]);
   });
 
+  it("lets the generated index follow the note, and nothing else", () => {
+    const { problems } = judge(
+      [step("c1", ["plans/x.md", "docs/design/x.md", "docs/manifest.json"])],
+      { "plans/x.md": groomed },
+    );
+    expect(problems).toEqual([]);
+  });
+
   it("still refuses a page edited past the link while the note moves", () => {
     const readme = (note: string, extra = "") => `# Example\n\nSee [the decision](../../${note}).\n${extra}`;
     const { problems } = judge(

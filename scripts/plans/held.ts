@@ -91,6 +91,9 @@ export function heldProblems(input: HeldInput): HeldReading {
   return { problems, groomed: [...groomed].sort() };
 }
 
+/** The generated pages that follow a note wherever it lives: they are the index of it, not a claim about it. */
+const FOLLOWS_THE_NOTE = new Set(["docs/manifest.json", "docs/changelog/index.md"]);
+
 /** A moved note shares its commit with the pages that link it, and with nothing else. */
 function movedWithLinks(
   input: HeldInput,
@@ -99,7 +102,7 @@ function movedWithLinks(
   moved: { readonly from: string; readonly to: string },
   problems: string[],
 ): void {
-  const stray = step.files.filter((one) => !isGrooming(one) && !relinkedTo(input, step, one, moved));
+  const stray = step.files.filter((one) => !isGrooming(one) && !FOLLOWS_THE_NOTE.has(one) && !relinkedTo(input, step, one, moved));
   if (stray.length > 0) {
     problems.push(`${step.id} moves the note of ${name} together with ${stray.slice(0, 3).join(", ")}: only a page's link to the moved note may change beside it`);
   }
