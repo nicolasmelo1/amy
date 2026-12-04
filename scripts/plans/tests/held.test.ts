@@ -75,7 +75,7 @@ describe("a plan is held to what it said", () => {
 
   it("lets the generated index follow the note, and nothing else", () => {
     const { problems } = judge(
-      [step("c1", ["plans/x.md", "docs/design/x.md", "docs/manifest.json"])],
+      [step("c1", ["plans/x.md", "docs/design/x.md", "docs/manifest.json", "registry/x.json"])],
       { "plans/x.md": groomed },
     );
     expect(problems).toEqual([]);
