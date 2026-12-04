@@ -1,5 +1,18 @@
 # @amykit/plugin-file-notes
 
+## 0.10.0
+
+### Patch Changes
+
+- Updated dependencies [579483d]
+- Updated dependencies [82a0e7f]
+- Updated dependencies [11f18a8]
+- Updated dependencies [8d51be2]
+- Updated dependencies [579483d]
+  - @amykit/core@0.10.0
+  - @amykit/workflow-note-to-plan@0.10.0
+  - @amykit/plugin-notify-fanout@0.10.0
+
 ## 0.9.0
 
 ### Patch Changes
