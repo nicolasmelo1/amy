@@ -42,7 +42,7 @@ diagram](../design/a-workflow-is-a-mermaid-diagram.md).
 The shape is written the way it is read: `writeDiagram` turns an edited diagram
 back into that subset, keeping the lines amy does not read, and `amy workflow
 export --yaml` prints the shape as data beside the ports it binds. Why: [a
-diagram is written as it is read](../../plans/a-diagram-is-written-as-it-is-read.md).
+diagram is written as it is read](../../docs/design/a-diagram-is-written-as-it-is-read.md).
 
 ## One declaration
 

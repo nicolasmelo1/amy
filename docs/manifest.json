@@ -295,6 +295,11 @@
           "description": ""
         },
         {
+          "title": "A diagram is written as it is read",
+          "path": "/design/a-diagram-is-written-as-it-is-read",
+          "description": ""
+        },
+        {
           "title": "A harness shows what is left",
           "path": "/design/a-harness-shows-what-is-left",
           "description": ""
@@ -1990,6 +1995,23 @@
           "depth": 2,
           "title": "Acceptance criteria",
           "slug": "acceptance-criteria"
+        }
+      ]
+    },
+    {
+      "path": "/design/a-diagram-is-written-as-it-is-read",
+      "file": "docs/design/a-diagram-is-written-as-it-is-read.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-diagram-is-written-as-it-is-read.md",
+      "title": "A diagram is written as it is read",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": [
+        {
+          "depth": 2,
+          "title": "Portability is the constraint",
+          "slug": "portability-is-the-constraint"
         }
       ]
     },
