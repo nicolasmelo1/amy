@@ -438,3 +438,219 @@ export function markState(diagram: Diagram, state: string): string {
   const text = diagram.text.replace(/\s*$/, "");
   return `${text}\n\n    classDef current stroke-width:3px,font-weight:bold\n    class ${state} current\n`;
 }
+
+/** A run of lines amy does not read, and how many read lines came before it. */
+interface KeptLines {
+  readonly after: number;
+  /** One entry per line, or per block (`note … end note`), so a block leaves whole or not at all. */
+  readonly units: string[][];
+}
+
+/**
+ * Writes a diagram back as Mermaid, or refuses one the reader could not have
+ * produced.
+ *
+ * The shape is the structured fields. Every line amy does not read — front
+ * matter, a comment, a `classDef`, a class of somebody else's, a note — is
+ * carried from `diagram.text` and put back where it stood among the lines amy
+ * reads, so an edit keeps the prose and the styling a person put there. A
+ * kept line naming a state the edit removed goes with the state, and a state
+ * no transition draws is written after the last transition. Nothing here
+ * writes a file: a refused diagram is an error, and the caller's file is its
+ * own business.
+ */
+export function writeDiagram(diagram: Diagram): string {
+  refuseIllDrawn(diagram);
+  const drawn = drawnLines(diagram);
+  const { front, before, kept } = unreadLines(diagram.text);
+  const keptAt = new Map<number, string[]>();
+  for (const group of kept) {
+    const units = group.units
+      .filter((unit) => unit.every((line) => namedBy(line.trim()).every((state) => diagram.states.includes(state))))
+      .flat();
+    if (units.length === 0) continue;
+    keptAt.set(group.after, [...(keptAt.get(group.after) ?? []), ...units]);
+  }
+  const anchors = [...keptAt.keys()].sort((left, right) => left - right);
+  const lines = [...front, ...before, "stateDiagram-v2"];
+  let next = 0;
+  const flush = (through: number): void => {
+    while (next < anchors.length && anchors[next]! <= through) {
+      lines.push(...(keptAt.get(anchors[next]!) ?? []));
+      next += 1;
+    }
+  };
+  flush(0);
+  drawn.forEach((line, index) => {
+    lines.push(line);
+    flush(index + 1);
+  });
+  flush(Number.MAX_SAFE_INTEGER);
+  return `${lines.join("\n").trimEnd()}\n`;
+}
+
+/** Every line the writer produces that amy reads back: the shape, canonical, in the order a reader sees it. */
+function drawnLines(diagram: Diagram): string[] {
+  const lines: string[] = [];
+  const mentioned = new Set<string>();
+  const said = (line: string, ...states: string[]): void => {
+    lines.push(`    ${line}`);
+    for (const state of states) mentioned.add(state);
+  };
+
+  said(`[*] --> ${diagram.initial}`, diagram.initial);
+  for (const edge of diagram.transitions) {
+    said(`${edge.from} --> ${edge.to}${edge.label === undefined ? "" : `: ${edge.label}`}`, edge.from, edge.to);
+  }
+  const pseudo = pseudoOf(diagram);
+  for (const state of diagram.states) {
+    const kind = pseudo.get(state);
+    if (kind !== undefined) said(`state ${state} <<${kind}>>`);
+  }
+  const ended = new Set<string>();
+  for (const state of diagram.states) {
+    if (mentioned.has(state) || pseudo.has(state)) continue;
+    said(endLine(diagram, state), state);
+    ended.add(state);
+  }
+  for (const state of diagram.terminal) {
+    if (!ended.has(state)) said(`${state} --> [*]`);
+  }
+  lines.push(...classLines(diagram));
+  return lines;
+}
+
+/** The line that draws a state no transition reaches, or the refusal of one nothing can draw. */
+function endLine(diagram: Diagram, state: string): string {
+  if (!diagram.terminal.includes(state)) {
+    refuse(`nothing draws the state \`${state}\`: the subset names one on a transition, a fork, a join or a description`);
+  }
+  return `${state} --> [*]`;
+}
+
+/** The descriptions and classes, which say what a state means without drawing an edge. */
+function classLines(diagram: Diagram): string[] {
+  const lines: string[] = [];
+  for (const state of diagram.states) {
+    const label = diagram.labels[state];
+    if (label !== undefined) lines.push(`    state "${label}" as ${state}`);
+  }
+  for (const [name, states] of classesOf(diagram)) {
+    if (states.length > 0) lines.push(`    class ${states.join(",")} ${name}`);
+  }
+  return lines;
+}
+
+/** Every fork and join the diagram draws, by the name it is drawn under. */
+function pseudoOf(diagram: Diagram): Map<string, "fork" | "join"> {
+  const pseudo = new Map<string, "fork" | "join">();
+  for (const [fork, drawn] of Object.entries(diagram.forks)) {
+    pseudo.set(fork, "fork");
+    pseudo.set(drawn.join, "join");
+  }
+  return pseudo;
+}
+
+/** The classes in the order the reader keeps them, each with the states it names. */
+function classesOf(diagram: Diagram): readonly (readonly [DiagramClass, readonly string[]])[] {
+  return [
+    ["waiting", diagram.waiting],
+    ["attention", diagram.attention],
+    ["anywhere", diagram.anywhere],
+    ["returns", diagram.returns],
+    ["call", diagram.calls],
+    ["verified", diagram.verified],
+    ["sendsBack", diagram.sendsBack],
+    ["step", diagram.step],
+  ];
+}
+
+/** The text split into what is kept verbatim and the lines amy reads, which the writer regenerates. */
+function unreadLines(text: string): { front: string[]; before: string[]; kept: KeptLines[] } {
+  const lines = text.split(/\r?\n/);
+  const start = frontMatterEnd(lines);
+  const front = lines.slice(0, start);
+  const before: string[] = [];
+  const kept: KeptLines[] = [];
+  let header = false;
+  let read = 0;
+  let group: { after: number; units: string[][] } | undefined;
+  const keep = (unit: string[]): void => {
+    if (group === undefined || group.after !== read) {
+      group = { after: read, units: [] };
+      kept.push(group);
+    }
+    group.units.push(unit);
+  };
+  for (let index = start; index < lines.length; index += 1) {
+    const trimmed = lines[index]!.trim();
+    if (!header) {
+      if (trimmed === "stateDiagram-v2") header = true;
+      else before.push(lines[index]!);
+      continue;
+    }
+    const end = keptTo(lines, index, trimmed, keep);
+    if (end === undefined) read += 1;
+    else index = end;
+  }
+  if (!header) before.length = 0;
+  return { front, before, kept };
+}
+
+/** Keeps a blank, a comment or a block the renderer reads, and answers the line it ends on; `undefined` for a line amy reads. */
+function keptTo(lines: readonly string[], index: number, trimmed: string, keep: (unit: string[]) => void): number | undefined {
+  if (trimmed === "" || LEFT_FOR_THE_RENDERER.some((pattern) => pattern.test(trimmed))) {
+    keep([lines[index]!]);
+    return index;
+  }
+  const end = blockEnd(lines, index, trimmed, DIAGRAM_FILE);
+  if (end === undefined) return undefined;
+  keep(lines.slice(index, end + 1));
+  return end;
+}
+
+/** Refuses a Diagram holding a name, a description or a label the reader could not have produced. */
+function refuseIllDrawn(diagram: Diagram): void {
+  refuseNames(diagram);
+  refuseEdges(diagram);
+  refuseDescriptions(diagram);
+}
+
+/** A state name the subset writes, or the reason Mermaid would not read it. */
+function refuseNames(diagram: Diagram): void {
+  for (const state of diagram.states) {
+    if (!NAME.test(state)) refuse(`\`${state}\` is not a state name the subset writes: letters, digits and underscores`);
+    if (RESERVED.has(state.toLowerCase())) refuse(`\`${state}\` is a word Mermaid reads as a keyword; name the state something else`);
+  }
+  if (!diagram.states.includes(diagram.initial)) refuse(`it starts at \`${diagram.initial}\`, which it does not draw`);
+  for (const state of diagram.terminal) {
+    if (!diagram.states.includes(state)) refuse(`\`${state}\` is drawn as where work ends, and no line draws it`);
+  }
+}
+
+/** Every edge between the states it draws, labelled on one line with no space at either edge. */
+function refuseEdges(diagram: Diagram): void {
+  for (const edge of diagram.transitions) {
+    if (!diagram.states.includes(edge.from) || !diagram.states.includes(edge.to)) {
+      refuse(`the transition \`${edge.from} --> ${edge.to}\` names a state no line draws`);
+    }
+    if (edge.label === undefined) continue;
+    if (edge.label.trim() !== edge.label || /[\r\n]/.test(edge.label)) {
+      refuse(`the transition \`${edge.from} --> ${edge.to}\` is labelled \`${edge.label}\`; the subset keeps a label on one line, with no space at either edge`);
+    }
+  }
+}
+
+/** A description of a state the diagram draws, on one line and without a double quote. */
+function refuseDescriptions(diagram: Diagram): void {
+  for (const [state, label] of Object.entries(diagram.labels)) {
+    if (!diagram.states.includes(state)) refuse(`\`${state}\` has a description, and no line draws it`);
+    if (label.includes("\"") || /[\r\n]/.test(label)) {
+      refuse(`the description of \`${state}\` is \`${label}\`; the subset keeps one line, with no double quote`);
+    }
+  }
+}
+
+function refuse(reason: string): never {
+  throw new Error(`cannot write the diagram: ${reason}`);
+}
