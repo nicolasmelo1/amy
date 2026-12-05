@@ -8,7 +8,7 @@
       "status": "passed",
       "actor": "Claude (agent), driving the installed executable through one ticket against stand-in services on macOS, for Nicolas Melo",
       "report": ".software-factory/evidence/ticket-to-qa-run.json",
-      "report_sha256": "5a87334978a10a4ffab5e14825610669bb33dc2d0af9effc7d63f3d74eca9660",
+      "report_sha256": "2a225693658d7808440a9d7f8f632a5df2bd9544fd5ef233e952ab5c717ad03b",
       "required_assertions": []
     }
   ]

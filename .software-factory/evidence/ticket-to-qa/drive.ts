@@ -502,6 +502,8 @@ interface Morning {
   init: Said;
   initWrote: boolean;
   doctorStale: Said;
+  /** The day that answer was given on, sampled around the command itself. */
+  doctorStaleWorkday: boolean;
   confirm: Said;
   doctor: Said;
   discover: Said;
@@ -628,7 +630,11 @@ function morning(root: string, endpoint: string, engine: EngineChoice, trail: Lo
   );
 
   const help = amy(root, ["--help"]);
-  const doctorStale = amy(root, ["doctor"]);
+  // The day is read around the doctor, not at assertion time: the walk below
+  // takes minutes, and a run crossing midnight UTC would otherwise judge the
+  // answer given on Friday by the date of Saturday. A run that straddles
+  // midnight is repeated, so the sample and the answer describe one day.
+  const { said: doctorStale, workday: doctorStaleWorkday } = dayBracketed(() => amy(root, ["doctor"]));
   const confirm = amy(root, ["roster", "confirm"]);
   const doctor = amy(root, ["doctor"]);
   // The engine's own list of settings, read before anything later changes the
@@ -650,7 +656,20 @@ function morning(root: string, endpoint: string, engine: EngineChoice, trail: Lo
   const rosterFile = fs.existsSync(rosterPath) ? fs.readFileSync(rosterPath, "utf-8") : null;
   const rosterAtRoot = fs.existsSync(path.join(root, "home", ".amy", "roster.yaml"));
 
-  return { version, init, initWrote, doctorStale, confirm, doctor, discover, explainEngine, help, rosterFile, rosterAtRoot };
+  return {
+    version,
+    init,
+    initWrote,
+    doctorStale,
+    doctorStaleWorkday,
+    confirm,
+    doctor,
+    discover,
+    explainEngine,
+    help,
+    rosterFile,
+    rosterAtRoot,
+  };
 }
 
 /** Ticks the first ticket until it settles, letting the world move whenever amy waits. */
@@ -1046,6 +1065,24 @@ const isWorkday = (): boolean => {
   const day = new Date().getUTCDay();
   return day >= 1 && day <= 5;
 };
+
+/**
+ * A command answer with the day it was given on, sampled on both sides of
+ * the run.
+ *
+ * A run that starts before midnight UTC and ends after it has answered on no
+ * single day, so an assertion made minutes later would compare that answer
+ * against a different date. That run is repeated; three straddles in a row
+ * would not be a clock but a broken harness.
+ */
+function dayBracketed(command: () => Said): { said: Said; workday: boolean } {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const workday = isWorkday();
+    const said = command();
+    if (isWorkday() === workday) return { said, workday };
+  }
+  throw new Error("three doctor runs in a row crossed midnight UTC: the answer has no single day");
+}
 
 /** One assertion, before it is reported: its name, and whether it held. */
 type Check = [type: string, ok: boolean | undefined];
@@ -1609,7 +1646,7 @@ function extraChecks(first: World): Check[] {
     ],
     [
       "lifecycle.the_roster_is_only_questioned_on_a_workday",
-      isWorkday()
+      first.doctorStaleWorkday
         ? first.doctorStale.code !== 0 && first.doctorStale.out.includes("roster confirmed for today")
         : first.doctorStale.code === 0,
     ],
