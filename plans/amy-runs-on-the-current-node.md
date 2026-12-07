@@ -16,12 +16,14 @@ touches:
   - packages/cli/tests/supervisor.test.ts
   - plugins/file-brief-store/package.json
   - package.json
-  - docs/start/install.md
+  - docs/start/installation.md
+  - packages/cli/tests/fork-update.property.test.ts
+  - plugins/file-worktree/tests/manager.test.ts
 criteria:
   - { id: A1, statement: "the gate runs on Node 22.18, 24 and 26, and is green on all three", proof: "deferred:unspecified:the software-factory workflow's matrix, read on the pull request", sources: [S1, S2, S3, S4, S8] }
   - { id: A2, statement: "a supervised loop started under one node and restarted after the person moved to another node runs on the node amy now runs under, or amy doctor names the stale path", proof: "deferred:test:packages/cli/tests/supervisor.test.ts", sources: [S5] }
   - { id: A3, statement: "a clean npm install of @amykit/cli and of the brief store on Node 26 with npm's install scripts gated still mounts the brief store, or the native addon is gone", proof: "deferred:unspecified:the bare-install scenario run on Node 26", sources: [S6, S7] }
-  - { id: A4, statement: "the install guide names the Node versions amy is gated on", proof: "deferred:unspecified:docs/start/install.md read on the pull request", sources: [S3, S8] }
+  - { id: A4, statement: "the install guide names the Node versions amy is gated on", proof: "deferred:unspecified:docs/start/installation.md read on the pull request", sources: [S3, S8] }
 crosses:
   - { mechanism: install-and-update, answer: works, proof: "deferred:unspecified:the bare-install scenario run on Node 26" }
   - { mechanism: engines, answer: works, proof: "deferred:test:packages/cli/tests/supervisor.test.ts" }

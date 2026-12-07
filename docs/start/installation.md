@@ -17,7 +17,7 @@ Node 22.18 or later runs the command.
 
 | | |
 | :-- | :-- |
-| **Node** | 22.18 or newer, as above |
+| **Node** | 22.18 or newer, as above. amy's own checks run on 22.18, 24 and 26 |
 | **git** | any recent version, on the `PATH`, for a workflow that works in repositories |
 | **A code host CLI** | `gh`, for the shipped GitHub plugin |
 | **A coding agent** | `claude`, `codex` or Hermes: at least one, for the shipped harnesses |

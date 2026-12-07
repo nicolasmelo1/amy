@@ -81,6 +81,7 @@ function sides([base, edits, owners]: [string[], Edit[], string[]]) {
 }
 
 describe("amy update merging a fork", () => {
+  // Each property spawns `git merge-file` many times: about 6 s on Node 22.18 against the 5 s default.
   it("keeps every edit a person made and takes every upstream change that touches other lines", () => {
     fc.assert(fc.property(scenario(distinct), (drawn) => {
       const { base, ours, theirs, both } = sides(drawn);
@@ -90,7 +91,7 @@ describe("amy update merging a fork", () => {
       expect(merged.conflicted).toBe(false);
       expect(merged.text).toBe(both);
     }));
-  });
+  }, 60_000);
 
   it("never loses a line either side wrote, even among repeated lines: it merges exactly, or it stops", () => {
     fc.assert(fc.property(scenario(fc.array(line, { minLength: 3, maxLength: 40 })), (drawn) => {
@@ -100,5 +101,5 @@ describe("amy update merging a fork", () => {
 
       if (!merged.conflicted) expect(merged.text).toBe(both);
     }));
-  });
+  }, 60_000);
 });
