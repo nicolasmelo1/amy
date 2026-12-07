@@ -321,6 +321,7 @@ describe("the type checker refuses code nothing reaches", () => {
     expect(base.compilerOptions.noUnusedParameters).toBe(true);
   });
 
+  // Compiling a file spawns tsc: over the 5 s default on a loaded CI runner.
   it("reports an unread private field as an error", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "amy-unread-"));
     const file = path.join(dir, "unread.ts");
@@ -335,7 +336,7 @@ describe("the type checker refuses code nothing reaches", () => {
 
     expect(result.status).not.toBe(0);
     expect(result.stdout).toContain("TS6133");
-  });
+  }, 60_000);
 
   it("leaves the manager with no private field nobody reads", () => {
     const source = fs.readFileSync(path.join(repo, "plugins", "file-worktree", "src", "manager.ts"), "utf8");
