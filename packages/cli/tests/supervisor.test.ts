@@ -121,6 +121,17 @@ describe("what each supervisor is handed", () => {
     expect(plist).toContain("<key>NOTE</key><string>a &amp; b</string>");
   });
 
+  it("hands a refused bootstrap back with the label launchd refused (A7)", async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-launchd-refused-"));
+    const supervisor = launchd(machineWith("darwin", {
+      "launchctl bootstrap": { ok: false, exitCode: 1, stderr: "Bootstrap failed: 5: Input/output error" },
+    }, { home }));
+
+    await expect(supervisor.start(SPEC))
+      .rejects.toThrow(/launchctl bootstrap gui\/1000 refused amy\.billing\.0a1b2c3d: Bootstrap failed: 5: Input\/output error/);
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+
   it("hands the process type to launchd alone, leaving the systemd unit and the Windows task as they were (A5)", () => {
     const standard: LoopSpec = { ...SPEC, macOSProcessType: "Standard" };
     expect(plistOf(SPEC)).toContain("<key>ProcessType</key><string>Background</string>");
@@ -462,4 +473,43 @@ describe.runIf(REAL && process.platform === "darwin")("a macOS profile chooses i
       fs.rmSync(bad, { recursive: true, force: true });
     }
   }, 120_000);
+
+  it("exits nonzero when launchd refuses the bootstrap, and a later start for that profile recovers (A7)", () => {
+    const once = fs.mkdtempSync(path.join(os.tmpdir(), "amy-macos-bootstrap-"));
+    const bin = path.join(once, "bin");
+    const marker = path.join(once, "refused-once");
+    fs.mkdirSync(bin, { recursive: true });
+    // Refused the first time only, then the real launchctl: the recovery is the second call.
+    fs.writeFileSync(path.join(bin, "launchctl"), [
+      "#!/bin/sh",
+      `if [ "$1" = bootstrap ] && [ ! -f "${marker}" ]; then`,
+      "  touch " + `"${marker}"`,
+      '  echo "Bootstrap failed: 5: Input/output error" >&2',
+      "  exit 5",
+      "fi",
+      'exec /bin/launchctl "$@"',
+      "",
+    ].join("\n"), { mode: 0o755 });
+    fs.writeFileSync(path.join(once, "config.yaml"), `workflows:\n  probe:\n    workflow: ${JSON.stringify(path.join(once, "proj", "workflow"))}\ndefaultWorkflow: probe\n`);
+    const onceEnv = { ...process.env, AMY_HOME: once, PATH: `${bin}:${process.env.PATH ?? ""}` } as Record<string, string>;
+    delete onceEnv.AMY_SUPERVISOR;
+    const start = () => spawnSync(process.execPath, [CLI, "start", "--every", "1"], { env: onceEnv, encoding: "utf-8", timeout: 120_000 });
+
+    try {
+      const refused = start();
+      expect(refused.status).not.toBe(0);
+      expect(refused.stderr).toMatch(new RegExp(`launchctl bootstrap .*amy\\.probe\\.[0-9a-f]{8}: Bootstrap failed: 5`));
+      // Nothing was published: the loop never said a pid, so no daemon record was left behind.
+      expect(fs.existsSync(path.join(once, "profiles", "probe", "daemon.pid"))).toBe(false);
+
+      const recovered = start();
+      expect(recovered.status).toBe(0);
+      expect(recovered.stdout).toMatch(/under launchd: pid \d+/);
+      const pid = Number(/pid (\d+)/.exec(recovered.stdout)?.[1]);
+      expect(alive(pid)).toBe(true);
+    } finally {
+      spawnSync(process.execPath, [CLI, "stop"], { env: onceEnv, encoding: "utf-8", timeout: 120_000 });
+      fs.rmSync(once, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
+    }
+  }, 240_000);
 });
