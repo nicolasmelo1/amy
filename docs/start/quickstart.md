@@ -70,7 +70,9 @@ amy stop                  # ends it
 `amy start` is enough on its own. Its loop discovers new work on every pass, so
 there is nothing to run before it. Where the machine has a supervisor (launchd,
 systemd or Task Scheduler), the loop runs under it and is started again if it
-dies; `--detached` runs it without one.
+dies; `--detached` runs it without one. On macOS a profile may also ask launchd
+to treat its loop as foreground work rather than background:
+[a macOS profile chooses its process type](../../plans/a-macos-profile-chooses-its-process-type.md).
 
 `amy stop --all` is the handbrake: it ends every loop and run in flight, and
 nothing starts until the next `amy start`. See [Running it](running.md).
