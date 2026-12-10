@@ -274,7 +274,6 @@ let acknowledged = false; // what the stand-in pager answers
 conforms(drawn.workflow, {
   runner: { describe, it },
   runtime: () => runtime,
-  everyEdge: true,
   worlds: [
     { name: "somebody acknowledges", meanwhile: [() => { acknowledged = true; }] },
     { name: "nobody acknowledges" },
@@ -283,8 +282,9 @@ conforms(drawn.workflow, {
 ```
 
 Mount a stand-in pager beside `drawn`. `meanwhile` runs while work waits.
-Cover each outcome with a world and assert the action is not repeated on
-advance. For a loop, test a fresh visit too. See
+Add `everyEdge: true` once every outcome has a world: it refuses a drawn
+arrow no world walks. Cover each outcome with a world and assert the action
+is not repeated on advance. For a loop, test a fresh visit too. See
 [a testkit proves the machine](../design/a-testkit-proves-the-machine.md)
 and [Testing](../build/testing.md#the-conformance-suite).
 
