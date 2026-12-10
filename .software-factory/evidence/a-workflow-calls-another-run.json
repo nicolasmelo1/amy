@@ -30,14 +30,14 @@
         "record": {
           "id": "page-1",
           "state": "REVIEW",
-          "updatedAt": "2026-12-03T22:42:35.054Z",
+          "updatedAt": "2026-12-10T03:12:57.763Z",
           "attempts": {},
           "looks": {
             "REVIEW": 2
           },
           "history": [
             {
-              "at": "2026-12-03T22:42:34.648Z",
+              "at": "2026-12-10T03:12:57.363Z",
               "from": "PAGED",
               "to": "REVIEW",
               "why": "a fix is up for review"
@@ -50,14 +50,14 @@
               },
               "id": "page-1/REVIEW#1",
               "state": "ESCALATED",
-              "updatedAt": "2026-12-03T22:42:35.054Z",
+              "updatedAt": "2026-12-10T03:12:57.763Z",
               "attempts": {},
               "looks": {
                 "ESCALATED": 1
               },
               "history": [
                 {
-                  "at": "2026-12-03T22:42:34.850Z",
+                  "at": "2026-12-10T03:12:57.568Z",
                   "from": "READING",
                   "to": "ESCALATED",
                   "why": "nobody can review a change this large without its owner"

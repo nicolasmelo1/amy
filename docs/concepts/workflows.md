@@ -39,6 +39,13 @@ the origins that state can raise in `origins`. A mount refuses a diagram whose
 state. Why, and the exact subset amy reads: [a workflow is a Mermaid
 diagram](../design/a-workflow-is-a-mermaid-diagram.md).
 
+The shape is written the way it is read: `writeDiagram` turns an edited diagram
+back into that subset, drawing each line where it stood, keeping the lines amy
+does not read (a note whole, body and all), and refusing a diagram the reader
+could not have produced rather than writing a different one. `amy workflow
+export --yaml` prints the shape as data beside the ports its declaration needs.
+Why: [a diagram is written as it is read](../../plans/a-diagram-is-written-as-it-is-read.md).
+
 ## One declaration
 
 ```ts

@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { applyPlan, BRANCH_SETTINGS, Builds, callPath, cameFrom, CommandRunner, connects, DIAGRAM_FILE, DrawnTransition, expandDiagram, lendCheckouts, isDeferred, isPortBinding, markState, movedBy, notWrittenIn, Plan, Plugin, PluginContext, readDiagram, Registry, undeclaredIn, Workflow, WorkflowRuntime, WorkRecord } from "@amykit/core";
+import { applyPlan, BRANCH_SETTINGS, Builds, callPath, cameFrom, CommandRunner, connects, DIAGRAM_FILE, DrawnTransition, expandDiagram, isDeferred, isEventKind, isPortBinding, lendCheckouts, markState, movedBy, notWrittenIn, Plan, Plugin, PluginContext, ProjectPhases, readDiagram, Registry, undeclaredIn, Workflow, WorkflowRuntime, WorkRecord } from "@amykit/core";
+import { stringify } from "yaml";
 import { AmyConfig, writeWorkflowProfile } from "./config.js";
 import { drawn } from "./drawn.js";
 
@@ -178,17 +179,106 @@ export async function exportWorkflow(
     readonly state?: string;
     readonly record?: WorkRecord;
     readonly expand?: boolean;
+    readonly yaml?: boolean;
     readonly resolve?: (spec: string) => string;
   } = {},
 ): Promise<string> {
   const profile = config.workflows[name];
   if (!profile) throw new Error(`there is no \`${name}\` workflow in the config`);
-  const workflow = await shapeOf(home, homeRelative(home, profile.workflow), options.resolve ?? ((spec) => workflowSpecifier(home, spec)));
+  const { workflow, brief } = await shapeOf(home, homeRelative(home, profile.workflow), options.resolve ?? ((spec) => workflowSpecifier(home, spec)));
   const diagram = workflow.diagram;
   if (!diagram) throw new Error(`${name} has no ${DIAGRAM_FILE}, so there is no diagram to export`);
+  if (options.yaml) {
+    if (options.expand) throw new Error("`--yaml` prints one workflow's own shape; `--expand` draws the ones it calls");
+    return asYaml(workflow, brief);
+  }
   if (options.expand) return expandDiagram(workflow, options.record ?? (options.state === undefined ? undefined : { id: name, state: options.state, updatedAt: "", attempts: {}, history: [] }));
   const state = options.state ?? options.record?.state;
   return state === undefined ? diagram.text : markState(diagram, state);
+}
+
+/** One class a state wears, as the printed shape carries it. */
+interface ExportedState {
+  readonly name: string;
+  readonly label?: string;
+  readonly classes: readonly string[];
+}
+
+/** One edge of the shape: `label` is prose a person reads, `event` names a published event that wakes its work. */
+interface ExportedTransition {
+  readonly from: string;
+  readonly to: string;
+  readonly label?: string;
+  readonly event?: string;
+}
+
+/**
+ * A workflow's shape as data: the printed view, never a source.
+ *
+ * `workflow.mmd` stays the only authored topology. This is what a tool or a
+ * later importer reads, and what `amy workflow export --yaml` prints, from the
+ * same function so the migration to the services contract has no second
+ * exporter to keep in step.
+ */
+interface ExportedWorkflow {
+  readonly about: {
+    readonly name: string;
+    readonly ports: readonly string[];
+    readonly phases?: ProjectPhases;
+    readonly brief?: readonly string[];
+  };
+  readonly initial: string;
+  readonly terminal: readonly string[];
+  readonly states: readonly ExportedState[];
+  readonly transitions: readonly ExportedTransition[];
+  readonly calls: readonly { readonly state: string; readonly workflow: string }[];
+  readonly forks: readonly { readonly name: string; readonly lanes: readonly string[]; readonly join: string }[];
+}
+
+/** The shape of one workflow, structured: the implementation `export --yaml` prints and a later importer reads. */
+function shapeAsData(workflow: Workflow, brief?: readonly string[]): ExportedWorkflow {
+  const diagram = workflow.diagram;
+  if (!diagram) throw new Error(`${workflow.name} has no ${DIAGRAM_FILE}, so there is no shape to print`);
+  const classesOf = (state: string): readonly string[] => [
+    ...(diagram.waiting.includes(state) ? ["waiting"] : []),
+    ...(diagram.attention.includes(state) ? ["attention"] : []),
+    ...(diagram.anywhere.includes(state) ? ["anywhere"] : []),
+    ...(diagram.returns.includes(state) ? ["returns"] : []),
+    ...(diagram.calls.includes(state) ? ["call"] : []),
+    ...(diagram.verified.includes(state) ? ["verified"] : []),
+    ...(diagram.sendsBack.includes(state) ? ["sendsBack"] : []),
+    ...(diagram.step.includes(state) ? ["step"] : []),
+  ];
+  return {
+    about: {
+      name: workflow.name,
+      // What the declaration says it needs, and every port a catalogued action
+      // runs on: a workflow that only reads through a port declares it all the
+      // same, and no catalogue can name it.
+      ports: [...new Set([...(workflow.ports ?? []), ...Object.values(workflow.catalogue ?? {}).map((spec) => spec.port)])].sort(),
+      ...(workflow.phases ? { phases: workflow.phases } : {}),
+      ...(brief && brief.length > 0 ? { brief } : {}),
+    },
+    initial: diagram.initial,
+    terminal: diagram.terminal,
+    states: diagram.states.map((state) => ({
+      name: state,
+      ...(diagram.labels[state] === undefined ? {} : { label: diagram.labels[state] }),
+      classes: classesOf(state),
+    })),
+    transitions: diagram.transitions.map((edge) => {
+      const label = edge.label;
+      if (label !== undefined && isEventKind(label)) return { from: edge.from, to: edge.to, event: label };
+      return { from: edge.from, to: edge.to, ...(label === undefined ? {} : { label }) };
+    }),
+    calls: diagram.calls.map((state) => ({ state, workflow: workflow.calls?.[state]?.name ?? state })),
+    forks: Object.entries(diagram.forks).map(([fork, drawn]) => ({ name: fork, lanes: drawn.lanes, join: drawn.join })),
+  };
+}
+
+/** That shape printed as YAML, which is what `amy workflow export --yaml` writes. */
+function asYaml(workflow: Workflow, brief?: readonly string[]): string {
+  return stringify(shapeAsData(workflow, brief), { lineWidth: 0 });
 }
 
 /**
@@ -198,14 +288,22 @@ export async function exportWorkflow(
  * says so when it is read, and a plugin that registers its workflow by hand
  * is registered to be refused.
  */
-async function shapeOf(home: string, spec: string, resolve: (spec: string) => string): Promise<Workflow> {
+async function shapeOf(home: string, spec: string, resolve: (spec: string) => string): Promise<ShapedWorkflow> {
   const plugin = await importedPlugin(spec, resolve);
   if (typeof plugin === "string") throw new Error(plugin);
+  const brief = (plugin as { brief?: { sections?: readonly string[] } }).brief?.sections;
+  const of = (workflow: Workflow): ShapedWorkflow => ({ workflow, ...(brief === undefined ? {} : { brief }) });
   const declared = (plugin as { workflow?: Workflow }).workflow;
-  if (declared) return declared;
+  if (declared) return of(declared);
   const registered = await registration(home, spec, resolve);
   if (typeof registered === "string") throw new Error(registered);
-  return registered.workflow;
+  return of(registered.workflow);
+}
+
+/** A workflow and what its plugin declared beside it: the shape, and the brief sections only the declaration names. */
+interface ShapedWorkflow {
+  readonly workflow: Workflow;
+  readonly brief?: readonly string[];
 }
 
 /** A configured path is relative to amy's home, as the mount resolves it, not to wherever the command runs. */

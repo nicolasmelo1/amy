@@ -133,21 +133,9 @@ export function readDiagram(text: string, source = DIAGRAM_FILE): Diagram {
     forks: new Set(),
     joins: new Set(),
   };
-  const lines = text.split(/\r?\n/);
-  let index = frontMatterEnd(lines);
-  index = header(lines, index, source);
-
-  for (; index < lines.length; index += 1) {
-    const line = lines[index]!.trim();
-    const number = index + 1;
-    if (line === "") continue;
-    for (const state of namedBy(line)) if (!reading.named.has(state)) reading.named.set(state, number);
-    const block = blockEnd(lines, index, line, source);
-    if (block !== undefined) {
-      index = block;
-      continue;
-    }
-    readLine(line, number, reading, source);
+  for (const unit of unitsOf(text, source).units) {
+    for (const state of namedIn(unit)) if (!reading.named.has(state)) reading.named.set(state, unit.at);
+    fold(unit, reading);
   }
 
   return settle(reading, text, source);
@@ -192,33 +180,141 @@ function closingLine(lines: readonly string[], index: number, closes: (line: str
   throw new DiagramError(index + 1, unclosed, source);
 }
 
-function readLine(line: string, number: number, reading: Reading, source: string): void {
+/**
+ * One unit of the file: a line amy reads, or the lines it leaves to whoever
+ * renders it — a comment, a style, a note and its body — carried as they
+ * stood.
+ *
+ * `at` is the line the unit starts on, so a refusal names the file's own line.
+ */
+type Unit =
+  | { readonly kind: "prose"; readonly at: number; readonly lines: readonly string[]; readonly names: readonly string[] }
+  | { readonly kind: "start"; readonly at: number; readonly to: string; readonly label?: string }
+  | { readonly kind: "end"; readonly at: number; readonly state: string }
+  | { readonly kind: "edge"; readonly at: number; readonly from: string; readonly to: string; readonly label?: string }
+  | { readonly kind: "described"; readonly at: number; readonly state: string; readonly label: string }
+  | { readonly kind: "pseudo"; readonly at: number; readonly state: string; readonly which: "fork" | "join" }
+  | { readonly kind: "class"; readonly at: number; readonly states: readonly string[]; readonly name: string };
+
+interface Text {
+  /** A front-matter block, which is configuration for the renderer. */
+  readonly front: readonly string[];
+  /** What stands ahead of the header: a comment, a blank. */
+  readonly before: readonly string[];
+  readonly units: readonly Unit[];
+}
+
+/** The text split into the units the reader folds and the writer puts back. */
+function unitsOf(text: string, source: string): Text {
+  const lines = text.split(/\r?\n/);
+  const start = frontMatterEnd(lines);
+  const index = header(lines, start, source);
+  const units: Unit[] = [];
+  for (let at = index; at < lines.length; at += 1) {
+    const line = lines[at]!.trim();
+    const number = at + 1;
+    if (line === "") {
+      units.push({ kind: "prose", at: number, lines: [lines[at]!], names: [] });
+      continue;
+    }
+    // A block is prose whole: a note's body says nothing about where work can
+    // go, whatever Mermaid syntax it quotes.
+    const end = blockEnd(lines, at, line, source);
+    if (end !== undefined) {
+      units.push({ kind: "prose", at: number, lines: lines.slice(at, end + 1), names: namedBy(line) });
+      at = end;
+      continue;
+    }
+    units.push(unitOf(line, lines[at]!, number, source));
+  }
+  return { front: lines.slice(0, start), before: lines.slice(start, index - 1), units };
+}
+
+/** One line, read as what it draws or as prose, or the refusal of a line outside the subset. */
+function unitOf(line: string, raw: string, at: number, source: string): Unit {
   // Prose first: a comment, a note or a label may mention `<<choice>>` or
   // `:::` without drawing either.
-  if (LEFT_FOR_THE_RENDERER.some((pattern) => pattern.test(line))) return;
+  if (LEFT_FOR_THE_RENDERER.some((pattern) => pattern.test(line))) {
+    return { kind: "prose", at, lines: [raw], names: namedBy(line) };
+  }
   // A description is prose too, whatever it mentions.
   const described = DESCRIBED.exec(line);
-  if (described) {
-    reading.labels[described[2]!] = described[1]!;
-    return;
-  }
+  if (described) return { kind: "described", at, state: described[2]!, label: described[1]! };
   const pseudo = PSEUDO.exec(line);
-  if (pseudo) {
-    (pseudo[2] === "fork" ? reading.forks : reading.joins).add(pseudo[1]!);
-    return;
-  }
+  if (pseudo) return { kind: "pseudo", at, state: pseudo[1]!, which: pseudo[2] as "fork" | "join" };
   const drawn = withoutLabel(line);
   for (const [pattern, reason] of REFUSED) {
-    if (pattern.test(drawn)) throw new DiagramError(number, reason, source);
+    if (pattern.test(drawn)) throw new DiagramError(at, reason, source);
   }
 
   const arrow = arrowIn(line);
-  if (arrow) return readTransition(arrow.from, arrow.to, arrow.label, number, reading, source);
+  if (arrow) return arrowUnit(arrow, at, source);
 
   const marked = classIn(line);
-  if (marked) return readClass(marked.states, marked.name, reading);
+  if (marked) {
+    // A class amy does not read is somebody else's: kept as it stood, naming
+    // the states it decorates so a state the edit removed takes it with it.
+    return (DIAGRAM_CLASSES as readonly string[]).includes(marked.name)
+      ? { kind: "class", at, states: marked.states, name: marked.name }
+      : { kind: "prose", at, lines: [raw], names: marked.states };
+  }
 
-  throw new DiagramError(number, `\`${line}\` is not a line amy reads; it reads \`A --> B\`, \`[*] --> A\`, \`A --> [*]\`, \`class A name\` and \`state "description" as A\``, source);
+  throw new DiagramError(at, `\`${line}\` is not a line amy reads; it reads \`A --> B\`, \`[*] --> A\`, \`A --> [*]\`, \`class A name\` and \`state "description" as A\``, source);
+}
+
+/** An arrow, as the one line form it is: where work starts, where it ends, or a step between two states. */
+function arrowUnit(arrow: { readonly from: string; readonly to: string; readonly label?: string }, at: number, source: string): Unit {
+  if (arrow.from === START && arrow.to === START) throw new DiagramError(at, "`[*] --> [*]` draws no state", source);
+  for (const end of [arrow.from, arrow.to]) {
+    if (RESERVED.has(end.toLowerCase())) {
+      throw new DiagramError(at, `\`${end}\` is a word Mermaid reads as a keyword, in any case, not as a state; name the state something else`, source);
+    }
+  }
+  if (arrow.from === START) return { kind: "start", at, to: arrow.to, ...(arrow.label === undefined ? {} : { label: arrow.label }) };
+  if (arrow.to === START) return { kind: "end", at, state: arrow.from };
+  return { kind: "edge", at, from: arrow.from, to: arrow.to, ...(arrow.label === undefined ? {} : { label: arrow.label }) };
+}
+
+/** Every state a unit names outside an arrow: what has to be a state the diagram draws. */
+function namedIn(unit: Unit): readonly string[] {
+  switch (unit.kind) {
+    case "prose": return unit.names;
+    case "described": return [unit.state];
+    case "pseudo": return [unit.state];
+    case "class": return unit.states;
+    default: return [];
+  }
+}
+
+/** What one unit says about where work can go. */
+function fold(unit: Unit, reading: Reading): void {
+  switch (unit.kind) {
+    case "prose": return;
+    case "described":
+      reading.labels[unit.state] = unit.label;
+      return;
+    case "pseudo":
+      (unit.which === "fork" ? reading.forks : reading.joins).add(unit.state);
+      return;
+    case "class":
+      readClass(unit.states, unit.name, reading);
+      return;
+    case "start":
+      reading.initial.push(unit.to);
+      see(reading, unit.to);
+      return;
+    case "end":
+      see(reading, unit.state);
+      reading.terminal.add(unit.state);
+      return;
+    case "edge": {
+      see(reading, unit.from);
+      see(reading, unit.to);
+      const said = unit.label?.trim();
+      reading.transitions.push(said ? { from: unit.from, to: unit.to, label: said } : { from: unit.from, to: unit.to });
+      return;
+    }
+  }
 }
 
 /** An arrow's line up to its label: the label's first colon is one with no colon beside it. */
@@ -268,28 +364,6 @@ function classIn(line: string): { states: string[]; name: string } | undefined {
   return states.every((state) => NAME.test(state)) && NAME.test(name) ? { states, name } : undefined;
 }
 
-function readTransition(from: string, to: string, label: string | undefined, number: number, reading: Reading, source: string): void {
-  if (from === START && to === START) throw new DiagramError(number, "`[*] --> [*]` draws no state", source);
-  for (const end of [from, to]) {
-    if (RESERVED.has(end.toLowerCase())) {
-      throw new DiagramError(number, `\`${end}\` is a word Mermaid reads as a keyword, in any case, not as a state; name the state something else`, source);
-    }
-  }
-  if (from === START) {
-    reading.initial.push(to);
-    see(reading, to);
-    return;
-  }
-  see(reading, from);
-  if (to === START) {
-    reading.terminal.add(from);
-    return;
-  }
-  see(reading, to);
-  const said = label?.trim();
-  reading.transitions.push(said ? { from, to, label: said } : { from, to });
-}
-
 function readClass(states: readonly string[], name: string, reading: Reading): void {
   if (!(DIAGRAM_CLASSES as readonly string[]).includes(name)) return;
   for (const state of states) {
@@ -312,11 +386,15 @@ function settle(reading: Reading, text: string, source: string): Diagram {
   if (reading.terminal.size === 0) throw new DiagramError(0, "no `STATE --> [*]` names a state where the work ends", source);
 
   const initial = reading.initial[0]!;
-  const of = (name: DiagramClass) => reading.states.filter((state) => reading.classes.get(name)!.has(state));
+  // The states in one order — where work starts, then where each is first
+  // named — and every list the reader keeps in that order, so a diagram's
+  // fields agree with each other.
+  const states = [initial, ...reading.states.filter((state) => state !== initial)];
+  const of = (name: DiagramClass) => states.filter((state) => reading.classes.get(name)!.has(state));
   return {
-    states: [initial, ...reading.states.filter((state) => state !== initial)],
+    states,
     initial,
-    terminal: reading.states.filter((state) => reading.terminal.has(state)),
+    terminal: states.filter((state) => reading.terminal.has(state)),
     waiting: of("waiting"),
     attention: of("attention"),
     anywhere: of("anywhere"),
@@ -437,4 +515,436 @@ export function markState(diagram: Diagram, state: string): string {
   if (!diagram.states.includes(state)) throw new Error(`the diagram draws no \`${state}\``);
   const text = diagram.text.replace(/\s*$/, "");
   return `${text}\n\n    classDef current stroke-width:3px,font-weight:bold\n    class ${state} current\n`;
+}
+
+/** What the writer has drawn so far, so what it has not is written after the last transition. */
+interface Drawing {
+  readonly lines: string[];
+  /** The transitions it has drawn, by their place in the diagram. */
+  readonly edges: Set<number>;
+  /** The states whose `--> [*]` it has drawn. */
+  readonly ends: Set<string>;
+  readonly described: Set<string>;
+  /** Every fork and join it has drawn. */
+  readonly pseudo: Set<string>;
+  /** The class memberships it has drawn, by class. */
+  readonly classes: Map<string, Set<string>>;
+  /** Every state a read line it drew names, so a state nothing draws gets a line of its own. */
+  readonly drawn: Set<string>;
+}
+
+function newDrawing(): Drawing {
+  return { lines: [], edges: new Set(), ends: new Set(), described: new Set(), pseudo: new Set(), classes: new Map(), drawn: new Set() };
+}
+
+/**
+ * Writes a diagram back as Mermaid, or refuses one the reader could not have
+ * produced.
+ *
+ * The shape is the structured fields and the text is the order. Every unit the
+ * reader took from `diagram.text` is drawn where it stood, so a state keeps
+ * the place the first line naming it gave it, and a comment stays between the
+ * two arrows it was written between. A line amy does not read is carried as it
+ * was — a note whole, body and all, and a class of somebody else's — unless it
+ * names a state the edit removed, which drops it. Whatever the shape holds and
+ * the text never drew — a new state, an arrow the edit added — is written
+ * after the last transition, and what comes out is read back: a diagram the
+ * reader would read differently is refused rather than silently changed.
+ * Nothing here writes a file: a refused diagram is an error, and the caller's
+ * file is its own business.
+ */
+export function writeDiagram(diagram: Diagram): string {
+  refuseIllDrawn(diagram);
+  const text = carried(diagram.text);
+  const drawing = newDrawing();
+  for (const unit of text.units) place(unit, diagram, drawing);
+  append(diagram, drawing);
+  const written = `${[...text.front, ...text.before, "stateDiagram-v2", ...drawing.lines].join("\n").trimEnd()}\n`;
+  refuseWhatItWouldReadBack(diagram, written);
+  return written;
+}
+
+/** The text the diagram was read from, split into units; nothing when it is a text no reader knows. */
+function carried(text: string): Text {
+  try {
+    return unitsOf(text, DIAGRAM_FILE);
+  } catch {
+    // A Diagram built by hand may carry no text, or a text from nobody's
+    // file. There is then nothing to carry, and what is drawn is judged on
+    // its own.
+    return { front: [], before: [], units: [] };
+  }
+}
+
+/** Draws one unit where it stood, or drops it because the edit took what it drew. */
+function place(unit: Unit, diagram: Diagram, drawing: Drawing): void {
+  switch (unit.kind) {
+    case "prose": return keepProse(unit, diagram, drawing);
+    case "start": return placeStart(unit, diagram, drawing);
+    case "end": return placeEnd(unit, diagram, drawing);
+    case "edge": return placeEdge(unit, diagram, drawing);
+    case "described": return placeDescribed(unit, diagram, drawing);
+    case "pseudo": return placePseudo(unit, diagram, drawing);
+    case "class": return placeClass(unit, diagram, drawing);
+  }
+}
+
+/** Carries a line amy does not read, unless it names a state the edit removed (S14). */
+function keepProse(unit: Extract<Unit, { kind: "prose" }>, diagram: Diagram, drawing: Drawing): void {
+  if (unit.names.some((state) => !diagram.states.includes(state))) return;
+  drawing.lines.push(...unit.lines);
+}
+
+/** Where work starts, which a start line draws once. */
+function placeStart(unit: Extract<Unit, { kind: "start" }>, diagram: Diagram, drawing: Drawing): void {
+  const label = unit.to === diagram.initial ? unit.label?.trim() : undefined;
+  drawing.lines.push(`    [*] --> ${diagram.initial}${label === undefined ? "" : `: ${label}`}`);
+  drawing.drawn.add(diagram.initial);
+}
+
+/** Where work ends, unless the edit took that end or the state. */
+function placeEnd(unit: Extract<Unit, { kind: "end" }>, diagram: Diagram, drawing: Drawing): void {
+  if (!diagram.terminal.includes(unit.state) || !diagram.states.includes(unit.state)) return;
+  drawing.lines.push(`    ${unit.state} --> [*]`);
+  drawing.ends.add(unit.state);
+  drawing.drawn.add(unit.state);
+}
+
+/** One arrow, drawn from the shape's own transition so an edited label is the one written. */
+function placeEdge(unit: Extract<Unit, { kind: "edge" }>, diagram: Diagram, drawing: Drawing): void {
+  const at = edgeIn(diagram, unit, drawing.edges);
+  if (at === undefined) return;
+  const edge = diagram.transitions[at]!;
+  drawing.lines.push(`    ${edgeLine(edge)}`);
+  drawing.edges.add(at);
+  drawing.drawn.add(edge.from);
+  drawing.drawn.add(edge.to);
+}
+
+/** A description, from the shape, which holds one per state. */
+function placeDescribed(unit: Extract<Unit, { kind: "described" }>, diagram: Diagram, drawing: Drawing): void {
+  const label = diagram.labels[unit.state];
+  if (label === undefined || !diagram.states.includes(unit.state)) return;
+  drawing.lines.push(`    state "${label}" as ${unit.state}`);
+  drawing.described.add(unit.state);
+}
+
+/** A fork or a join, while the shape still draws it as the one it was. */
+function placePseudo(unit: Extract<Unit, { kind: "pseudo" }>, diagram: Diagram, drawing: Drawing): void {
+  if (pseudoOf(diagram).get(unit.state) !== unit.which) return;
+  drawing.lines.push(`    state ${unit.state} <<${unit.which}>>`);
+  drawing.pseudo.add(unit.state);
+  drawing.drawn.add(unit.state);
+}
+
+/** A class line, naming the states of it that still wear it. */
+function placeClass(unit: Extract<Unit, { kind: "class" }>, diagram: Diagram, drawing: Drawing): void {
+  // A line naming a state that still wears the class is carried as it stood,
+  // even where another line already gave it the same class.
+  const worn = statesOfClass(diagram, unit.name as DiagramClass);
+  const members = unit.states.filter((state) => worn.includes(state));
+  if (members.length === 0) return;
+  for (const state of members) wear(drawing, unit.name, state);
+  drawing.lines.push(`    class ${members.join(",")} ${unit.name}`);
+}
+
+/** The transition a drawn arrow stands for, or nothing when the edit took it, preferring the one with the same label. */
+function edgeIn(diagram: Diagram, unit: { readonly from: string; readonly to: string; readonly label?: string }, drawn: ReadonlySet<number>): number | undefined {
+  const free = diagram.transitions
+    .map((edge, at) => ({ edge, at }))
+    .filter(({ at }) => !drawn.has(at))
+    .filter(({ edge }) => edge.from === unit.from && edge.to === unit.to);
+  const said = unit.label?.trim() ?? "";
+  return (free.find(({ edge }) => (edge.label ?? "") === said) ?? free[0])?.at;
+}
+
+/** Everything the shape holds that the text did not draw: a new state, an arrow the edit added. */
+function append(diagram: Diagram, drawing: Drawing): void {
+  appendEdges(diagram, drawing);
+  appendPseudo(diagram, drawing);
+  appendUndrawn(diagram, drawing);
+  appendEnds(diagram, drawing);
+  appendDescriptions(diagram, drawing);
+  appendClasses(diagram, drawing);
+}
+
+/** The transitions the text never drew, in the order the shape keeps them. */
+function appendEdges(diagram: Diagram, drawing: Drawing): void {
+  diagram.transitions.forEach((edge, at) => {
+    if (drawing.edges.has(at)) return;
+    draw(drawing, edgeLine(edge), edge.from, edge.to);
+    drawing.edges.add(at);
+  });
+}
+
+/** The forks and joins the text never drew. */
+function appendPseudo(diagram: Diagram, drawing: Drawing): void {
+  for (const [state, kind] of pseudoOf(diagram)) {
+    if (drawing.pseudo.has(state)) continue;
+    draw(drawing, `state ${state} <<${kind}>>`, state);
+    drawing.pseudo.add(state);
+  }
+}
+
+/** A state no transition draws is written after the last transition. */
+function appendUndrawn(diagram: Diagram, drawing: Drawing): void {
+  for (const state of diagram.states) {
+    if (drawing.drawn.has(state)) continue;
+    draw(drawing, endLine(diagram, state), state);
+    drawing.ends.add(state);
+  }
+}
+
+/** The ends the text never drew. */
+function appendEnds(diagram: Diagram, drawing: Drawing): void {
+  for (const state of diagram.terminal) {
+    if (drawing.ends.has(state)) continue;
+    draw(drawing, `${state} --> [*]`, state);
+    drawing.ends.add(state);
+  }
+}
+
+/** The descriptions the text never drew. */
+function appendDescriptions(diagram: Diagram, drawing: Drawing): void {
+  for (const state of diagram.states) {
+    const label = diagram.labels[state];
+    if (label === undefined || drawing.described.has(state)) continue;
+    draw(drawing, `state "${label}" as ${state}`);
+    drawing.described.add(state);
+  }
+}
+
+/** The class memberships the text never drew, one line per class. */
+function appendClasses(diagram: Diagram, drawing: Drawing): void {
+  for (const [name, states] of classesOf(diagram)) {
+    const missing = states.filter((state) => !wears(drawing, name, state));
+    if (missing.length === 0) continue;
+    for (const state of missing) wear(drawing, name, state);
+    draw(drawing, `class ${missing.join(",")} ${name}`);
+  }
+}
+
+function draw(drawing: Drawing, line: string, ...states: string[]): void {
+  drawing.lines.push(`    ${line}`);
+  for (const state of states) drawing.drawn.add(state);
+}
+
+/** Marks one state as wearing a class, so a second line naming it writes nothing. */
+function wear(drawing: Drawing, name: string, state: string): void {
+  const worn = drawing.classes.get(name) ?? new Set<string>();
+  worn.add(state);
+  drawing.classes.set(name, worn);
+}
+
+function wears(drawing: Drawing, name: string, state: string): boolean {
+  return drawing.classes.get(name)?.has(state) ?? false;
+}
+
+const edgeLine = (edge: DrawnTransition): string => `${edge.from} --> ${edge.to}${edge.label === undefined ? "" : `: ${edge.label}`}`;
+
+/** The line that draws a state no transition reaches, or the refusal of one nothing can draw. */
+function endLine(diagram: Diagram, state: string): string {
+  if (!diagram.terminal.includes(state)) {
+    refuse(`nothing draws the state \`${state}\`: the subset names one on a transition, a fork, a join or a description`);
+  }
+  return `${state} --> [*]`;
+}
+
+/** Every fork and join the diagram draws, by the name it is drawn under. */
+function pseudoOf(diagram: Diagram): Map<string, "fork" | "join"> {
+  const pseudo = new Map<string, "fork" | "join">();
+  for (const [fork, drawn] of Object.entries(diagram.forks)) {
+    pseudo.set(fork, "fork");
+    pseudo.set(drawn.join, "join");
+  }
+  return pseudo;
+}
+
+/** The classes in the order the reader keeps them, each with the states it names. */
+function classesOf(diagram: Diagram): readonly (readonly [DiagramClass, readonly string[]])[] {
+  return [
+    ["waiting", diagram.waiting],
+    ["attention", diagram.attention],
+    ["anywhere", diagram.anywhere],
+    ["returns", diagram.returns],
+    ["call", diagram.calls],
+    ["verified", diagram.verified],
+    ["sendsBack", diagram.sendsBack],
+    ["step", diagram.step],
+  ];
+}
+
+/** The states one class names, in the order the reader keeps them. */
+function statesOfClass(diagram: Diagram, name: DiagramClass): readonly string[] {
+  return classesOf(diagram).find(([worn]) => worn === name)?.[1] ?? [];
+}
+
+/** Refuses a Diagram holding a name, a description, a label or a fork the reader could not have produced. */
+function refuseIllDrawn(diagram: Diagram): void {
+  refuseNames(diagram);
+  refuseEdges(diagram);
+  refuseDescriptions(diagram);
+}
+
+/** A state name the subset writes, drawn once, in a class it can wear, or the reason Mermaid would not read it. */
+function refuseNames(diagram: Diagram): void {
+  const seen = new Set<string>();
+  for (const state of diagram.states) {
+    if (seen.has(state)) refuse(`\`${state}\` is drawn twice; a diagram draws each state once`);
+    seen.add(state);
+    if (!NAME.test(state)) refuse(`\`${state}\` is not a state name the subset writes: letters, digits and underscores`);
+    if (RESERVED.has(state.toLowerCase())) refuse(`\`${state}\` is a word Mermaid reads as a keyword; name the state something else`);
+  }
+  if (!diagram.states.includes(diagram.initial)) refuse(`it starts at \`${diagram.initial}\`, which it does not draw`);
+  if (diagram.terminal.length === 0) refuse("no `STATE --> [*]` names a state where the work ends, and the reader refuses a diagram without one");
+  for (const state of diagram.terminal) {
+    if (!diagram.states.includes(state)) refuse(`\`${state}\` is drawn as where work ends, and no line draws it`);
+  }
+  for (const [name, states] of classesOf(diagram)) {
+    for (const state of states) {
+      if (!diagram.states.includes(state)) refuse(`\`${state}\` is in the \`${name}\` class, and no line draws it`);
+    }
+  }
+}
+
+/** Every edge between the states it draws, labelled on one line with something on it and no space at either edge. */
+function refuseEdges(diagram: Diagram): void {
+  for (const edge of diagram.transitions) {
+    if (!diagram.states.includes(edge.from) || !diagram.states.includes(edge.to)) {
+      refuse(`the transition \`${edge.from} --> ${edge.to}\` names a state no line draws`);
+    }
+    if (edge.label === undefined) continue;
+    if (edge.label.trim() === "") {
+      refuse(`the transition \`${edge.from} --> ${edge.to}\` is labelled empty; the reader keeps no label it cannot read, so the arrow would come back unlabelled`);
+    }
+    if (edge.label.trim() !== edge.label || /[\r\n]/.test(edge.label)) {
+      refuse(`the transition \`${edge.from} --> ${edge.to}\` is labelled \`${edge.label}\`; the subset keeps a label on one line, with no space at either edge`);
+    }
+  }
+}
+
+/** A description of a state the diagram draws, on one line and without a double quote. */
+function refuseDescriptions(diagram: Diagram): void {
+  for (const [state, label] of Object.entries(diagram.labels)) {
+    if (!diagram.states.includes(state)) refuse(`\`${state}\` has a description, and no line draws it`);
+    if (label.includes("\"") || /[\r\n]/.test(label)) {
+      refuse(`the description of \`${state}\` is \`${label}\`; the subset keeps one line, with no double quote`);
+    }
+  }
+}
+
+/**
+ * Reads back what it drew, and refuses a Diagram that would come back as a
+ * different one.
+ *
+ * The reader is the only judge of what a text means, so the writer holds its
+ * own output to it instead of keeping a second set of rules: forks, order and
+ * every list are the reader's answer, and a difference is named by the state,
+ * the transition or the fork that differs.
+ *
+ * The reader orders a state by the line that names it first, so an edit that
+ * takes the line a state was first named on moves it later. What it drew is
+ * held to the states themselves, not to an order only the text can carry.
+ */
+function refuseWhatItWouldReadBack(diagram: Diagram, text: string): void {
+  const read = readBack(text);
+  refuseStatesReadBack(read, diagram);
+  refuseInitialReadBack(read, diagram);
+  refuseEndsReadBack(read, diagram);
+  refuseTransitionsReadBack(read, diagram);
+  refuseClassesReadBack(read, diagram);
+  refuseDescriptionsReadBack(read, diagram);
+  refuseForksReadBack(read, diagram);
+}
+
+/** What the writer drew, read back as the diagram it is. */
+function readBack(text: string): Diagram {
+  try {
+    return readDiagram(text);
+  } catch (error) {
+    return refuse(`what it drew is not a diagram amy reads — ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+function refuseStatesReadBack(read: Diagram, diagram: Diagram): void {
+  if (same(sorted(read.states), sorted(diagram.states))) return;
+  const missing = diagram.states.find((state) => !read.states.includes(state));
+  if (missing !== undefined) refuse(`the state \`${missing}\` is drawn, and no line of what the writer drew names it`);
+  const extra = read.states.find((state) => !diagram.states.includes(state));
+  refuse(`what the writer drew names \`${extra}\`, which the diagram does not draw`);
+}
+
+function refuseInitialReadBack(read: Diagram, diagram: Diagram): void {
+  if (read.initial === diagram.initial) return;
+  refuse(`it starts at \`${diagram.initial}\`, and what the writer drew reads back starting at \`${read.initial}\``);
+}
+
+function refuseEndsReadBack(read: Diagram, diagram: Diagram): void {
+  if (same(sorted(read.terminal), sorted(diagram.terminal))) return;
+  const missing = diagram.terminal.find((state) => !read.terminal.includes(state));
+  if (missing !== undefined) refuse(`\`${missing}\` is where work ends, and what the writer drew does not end it there`);
+  const extra = read.terminal.find((state) => !diagram.terminal.includes(state));
+  refuse(`what the writer drew ends the work at \`${extra}\`, and the diagram does not`);
+}
+
+function refuseTransitionsReadBack(read: Diagram, diagram: Diagram): void {
+  if (same(read.transitions.map(edgeLine), diagram.transitions.map(edgeLine))) return;
+  const missing = diagram.transitions.find((edge) => !read.transitions.some((other) => edgeLine(other) === edgeLine(edge)));
+  if (missing !== undefined) refuse(`the transition \`${edgeLine(missing)}\` is not drawn in what the writer drew`);
+  const extra = read.transitions.find((edge) => !diagram.transitions.some((other) => edgeLine(other) === edgeLine(edge)));
+  if (extra !== undefined) refuse(`what the writer drew makes the transition \`${edgeLine(extra)}\`, and the diagram does not`);
+  refuse("the transitions would be read back in another order; a transition keeps the place its line had");
+}
+
+function refuseClassesReadBack(read: Diagram, diagram: Diagram): void {
+  for (const [name, states] of classesOf(diagram)) {
+    const readStates = statesOfClass(read, name);
+    if (same(sorted(readStates), sorted(states))) continue;
+    const missing = states.find((state) => !readStates.includes(state));
+    if (missing !== undefined) refuse(`\`${missing}\` wears the \`${name}\` class, and what the writer drew does not give it one`);
+    const extra = readStates.find((state) => !states.includes(state));
+    refuse(`what the writer drew gives \`${extra}\` the \`${name}\` class, and the diagram does not`);
+  }
+}
+
+function refuseDescriptionsReadBack(read: Diagram, diagram: Diagram): void {
+  if (same(described(read), described(diagram))) return;
+  const changed = Object.entries(diagram.labels).find(([state, label]) => read.labels[state] !== label);
+  if (changed !== undefined) refuse(`the description of \`${changed[0]}\` would read back as \`${read.labels[changed[0]] ?? ""}\`, not \`${changed[1]}\``);
+  refuse("what the writer drew describes a state the diagram does not");
+}
+
+function refuseForksReadBack(read: Diagram, diagram: Diagram): void {
+  if (same(forks(read), forks(diagram))) return;
+  const fork = Object.keys(diagram.forks).find((name) => !same(read.forks[name], diagram.forks[name]));
+  if (fork !== undefined) {
+    const drawnFork = read.forks[fork];
+    if (drawnFork === undefined) refuse(`\`${fork}\` is drawn as a fork, and what the writer drew does not make it one`);
+    refuse(`the fork \`${fork}\` is drawn with lanes ${listed(diagram.forks[fork]!.lanes)} meeting at \`${diagram.forks[fork]!.join}\`, and what the writer drew reads back as lanes ${listed(drawnFork.lanes)} meeting at \`${drawnFork.join}\``);
+  }
+  const extra = Object.keys(read.forks).find((name) => diagram.forks[name] === undefined);
+  refuse(`what the writer drew makes \`${extra}\` a fork, and the diagram does not`);
+}
+
+/** A state's description, by state, in one order, so two drawings compare as one. */
+function described(diagram: Diagram): readonly (readonly [string, string])[] {
+  return Object.entries(diagram.labels).sort(([left], [right]) => left.localeCompare(right));
+}
+
+const sorted = (states: readonly string[]): readonly string[] => [...states].sort();
+
+/** Every fork, by name, in one order, so two drawings compare as one. */
+function forks(diagram: Diagram): readonly (readonly [string, Fork])[] {
+  return Object.entries(diagram.forks).sort(([left], [right]) => left.localeCompare(right));
+}
+
+const same = (left: unknown, right: unknown): boolean => JSON.stringify(left) === JSON.stringify(right);
+
+/** A list of names as a refusal says it. */
+function listed(states: readonly string[]): string {
+  return states.length === 0 ? "none" : states.map((state) => `\`${state}\``).join(", ");
+}
+
+function refuse(reason: string): never {
+  throw new Error(`cannot write the diagram: ${reason}`);
 }

@@ -80,6 +80,14 @@ export interface Workflow<Observation = unknown, Policy = unknown> {
    */
   readonly catalogue?: Readonly<Record<string, ActionSpec>>;
   /**
+   * The port names this workflow declares it needs, in the order it declares
+   * them: what a workflow reads beside its shape, whether or not an action of
+   * its own runs on that port.
+   *
+   * Absent for a workflow registered by hand, which declares no needs.
+   */
+  readonly ports?: readonly string[];
+  /**
    * The forge writes this workflow claims, by capability name.
    *
    * Like tracker writes, this is a hand-written permission boundary: the host
