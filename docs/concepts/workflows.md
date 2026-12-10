@@ -44,7 +44,7 @@ back into that subset, drawing each line where it stood, keeping the lines amy
 does not read (a note whole, body and all), and refusing a diagram the reader
 could not have produced rather than writing a different one. `amy workflow
 export --yaml` prints the shape as data beside the ports its declaration needs.
-Why: [a diagram is written as it is read](../../plans/a-diagram-is-written-as-it-is-read.md).
+Why: [a diagram is written as it is read](../../docs/design/a-diagram-is-written-as-it-is-read.md).
 
 ## One declaration
 
