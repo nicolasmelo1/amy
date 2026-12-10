@@ -235,7 +235,7 @@ installs them into each harness it finds.
 | `/amy-init` | Set amy up on this machine end to end — the state directory, the config, the roster, the plugins it needs installed, the credentials, the notification channel — by reading what is already here and asking only what the machine cannot answer. |
 | `/amy-show-me` | Show what an amy workflow is and where its work has got to, visually — the state machine, the path one piece of work took, what is waiting on what. |
 | `/amy-status` | Answer "where is my work" from the project's side rather than the machine's — what is open, what amy is working on right now, what is waiting on you, what is stuck — across every workflow at once, as a page you can keep open. |
-| `/amy-workflow` | Design a new amy workflow, or change one that exists, by being interrogated one question at a time until the shape is settled — then write it as its own package. |
+| `/amy-workflow` | Design a new amy workflow, or change one that exists, by being interrogated one question at a time until the shape is settled, then write it as its own package. |
 
 <!-- amy:end skills-index -->
 

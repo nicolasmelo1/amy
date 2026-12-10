@@ -46,10 +46,11 @@ Next: [Install a plugin](install-a-plugin.md), or
 
 A workflow is what amy does with a piece of work, step by step. It has a
 [diagram](../concepts/glossary.md#diagram) in `workflow.mmd` that draws every
-[state](../concepts/glossary.md#state) the work can be in, a decision per state
-that says where it goes next, and the actions that run on the way.
-`defineWorkflow` joins them, and what it returns is a plugin, so a workflow is
-installed and configured the way any plugin is.
+[state](../concepts/glossary.md#state) the work can be in, the steps and calls
+that take it from one state to the next, and the custom decisions and actions
+for what those forms cannot express. `defineWorkflow` joins them, and what it
+returns is a plugin, so a workflow is installed and configured the way any
+plugin is.
 
 You need one when there is a routine you want amy to keep moving: a ticket
 walked to a QA handoff, a note turned into a plan, an errand done and reported.

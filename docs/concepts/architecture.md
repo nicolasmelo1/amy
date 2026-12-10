@@ -37,7 +37,7 @@ Its mutation fixture is a core file that imports a workflow's type, and
       │ declares a workflow                   │ fills a port, contributes
       │                                       │
 workflows                                plugins
-  workflow.mmd, decide, actions            @amykit/plugin-linear       tracker
+  workflow.mmd, steps, actions             @amykit/plugin-linear       tracker
   e.g. examples/workflow-ticket-to-qa      @amykit/plugin-github       code-host
        examples/workflow-errand            @amykit/plugin-agent-relay  agent
                                            @amykit/plugin-file-queue   queue

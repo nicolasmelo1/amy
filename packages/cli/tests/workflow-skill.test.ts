@@ -13,4 +13,17 @@ describe("/amy-workflow", () => {
     expect(publishing).toBeGreaterThan(directory);
     expect(skill).toMatch(/Publishing it as a package is a later choice/);
   });
+
+  it("prefers an operation binding, then an action step, then handwritten decisions", () => {
+    const operation = skill.indexOf("**`operationStep` first.**");
+    const action = skill.indexOf("**`step` with a custom action.**");
+    const decide = skill.indexOf("**`decide` and `actions` by hand.**");
+
+    expect(operation).toBeGreaterThan(-1);
+    expect(action).toBeGreaterThan(operation);
+    expect(decide).toBeGreaterThan(action);
+    expect(skill).toContain("class BUILD step");
+    expect(skill).toContain("decide: {}");
+    expect(skill).toContain("everyEdge: true");
+  });
 });
