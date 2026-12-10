@@ -3297,11 +3297,12 @@ workflowCommand
 
 workflowCommand
   .command("export")
-  .description("Print a workflow's diagram, which renders wherever Mermaid does")
+  .description("Print a workflow's shape, which renders wherever Mermaid does; the shape itself is edited in workflow.mmd")
   .argument("<name>", "the configured workflow to export")
   .option("--work <id>", "mark the state this piece of work is in")
   .option("--expand", "draw each call as the workflow it calls, for reading; with --work, mark the work at every depth")
-  .action(async (name: string, options: { work?: string; expand?: boolean }) => {
+  .option("--yaml", "print the shape as data, read-only, beside the ports its declaration needs")
+  .action(async (name: string, options: { work?: string; expand?: boolean; yaml?: boolean }) => {
     try {
       const config = loadConfig(home);
       const profile = profiles(config, home)[name];
@@ -3310,6 +3311,7 @@ workflowCommand
       process.stdout.write(await exportWorkflow(home, name, config, {
         ...(record ? { record: record as WorkRecord } : {}),
         ...(options.expand ? { expand: true } : {}),
+        ...(options.yaml ? { yaml: true } : {}),
         resolve: pluginResolver(home, profiles(config, home)[name] ? name : selected(config).name),
       }));
     } catch (error) {

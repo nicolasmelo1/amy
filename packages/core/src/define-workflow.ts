@@ -985,6 +985,7 @@ function workflowFor<S extends ConfigSchema, P extends object, R extends WorkRec
     readonly trackerWrites?: Claims<S, P>;
     readonly codeHostWrites?: Claims<S, P>;
     readonly catalogue?: Readonly<Record<string, ActionSpec>>;
+    readonly needs: Needs;
     readonly decide: Readonly<Record<string, WorkflowDecision<R, O, P>>>;
     before?(record: R, observation: O, policy: P): Plan | undefined;
     after?(decision: Plan, record: R, observation: O, policy: P): Plan;
@@ -1018,6 +1019,9 @@ function workflowFor<S extends ConfigSchema, P extends object, R extends WorkRec
     trackerWrites: claims(declaration.trackerWrites),
     codeHostWrites: claims(declaration.codeHostWrites),
     ...(declaration.catalogue ? { catalogue: declaration.catalogue } : {}),
+    // What it says it needs, whether or not an action of its own runs on that
+    // port: a workflow that only reads through a port declares it all the same.
+    ports: Object.keys(declaration.needs),
     // What it says before any decision passes through `after` like any plan,
     // so a write it makes in a fork is handed over as one anywhere else is.
     ...(declaration.before ? {

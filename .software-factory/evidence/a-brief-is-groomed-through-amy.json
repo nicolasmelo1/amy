@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "gate": "a-brief-is-groomed-through-amy",
-  "implementation_sha256": "9b1727b4a783e954e7f39c5d6ad680b867677235589d9cd6d248258f37cbb969",
+  "implementation_sha256": "138b776d66e06dc56a72ce09c19e637db09798d8a4c9af3d3e5b6e345ac3649a",
   "runs": [
     {
       "scenario": "a-brief-is-groomed-through-amy",
