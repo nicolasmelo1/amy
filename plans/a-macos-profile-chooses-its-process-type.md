@@ -6,7 +6,7 @@ sources:
   - { id: S3, kind: code, ref: packages/cli/src/config.ts, symbol: loadConfig, said: "A selected profile's config overlays the machine config." }
   - { id: S4, kind: reference, ref: docs/design/amy-answers-in-the-chat.md, said: "The supervisor contract covers start, crash restart and stop through the real macOS, Linux and Windows supervisors in CI." }
   - { id: S5, kind: friction, said: "On 2026-12-09, with the same worktree, Node 24 and two Vitest workers, launchd Standard took 7 seconds for typecheck and 21 seconds for 36 tests. Background took 48 and 84 seconds. Both short runs passed." }
-  - { id: S6, kind: friction, said: "The complete Standard fast check passed in 171 seconds with 4,150 tests passing and three skipped. Two complete Amy daemon runs in Background reported 51 and 33 failures after about 16 and 15 minutes of Vitest respectively. Tests and hooks hit timeouts." }
+  - { id: S6, kind: friction, said: "Standard passed the complete fast check in 171 seconds. In Background, two Amy daemon runs hit timeouts and reported 51 and 33 failures after 16 and 15 minutes of Vitest." }
   - { id: S7, kind: decision, said: "Expose a macOS-only config option through Amy after the diagram writer. Preserve Background by default and let an operator select Standard for one profile." }
   - { id: S8, kind: friction, said: "A manual bootout followed by an immediate bootstrap returned launchctl error 5. A later bootstrap restored the original service. A restart report must distinguish a loaded service from a plist written to disk." }
 touches:
@@ -38,15 +38,16 @@ touches:
   - .software-factory/evidence/ticket-to-qa.json
   - .software-factory/evidence/workflow-new.json
 criteria:
-  - { id: A1, statement: "The selected profile resolves macos.processType from the existing config layers. An omitted setting resolves to Background, Standard can be inherited from machine config or set in one profile, and an explicit Background profile override wins over a Standard machine setting. A sibling still sees its own effective value.", proof: "deferred:test:packages/cli/tests/config.test.ts", sources: [S3, S7] }
+  - { id: A1, statement: "macos.processType resolves to Background when omitted. Standard can be inherited from machine config or set by one profile. An explicit profile override wins over the machine value and leaves sibling profile values intact.", proof: "deferred:test:packages/cli/tests/config.test.ts", sources: [S3, S7] }
   - { id: A2, statement: "A supervised macOS start refuses a non-mapping macos block, null or unsupported processType, and non-string processType with a diagnostic naming the bad key. It does so before writing the plist, invoking bootout or bootstrap, or touching another profile.", proof: "deferred:test:packages/cli/tests/config.test.ts; deferred:test:packages/cli/tests/supervisor.test.ts", sources: [S1, S2, S7, S8] }
-  - { id: A3, statement: "A real macOS supervisor CI test writes Standard in an isolated profile config, starts the built Amy CLI and verifies the generated plist, the loaded launchd service and Amy's live PID. The same test checks that a config with no processType generates Background and that stopping the probe removes its service.", proof: "deferred:test:packages/cli/tests/supervisor.test.ts", sources: [S1, S2, S4, S7] }
-  - { id: A4, statement: "On macOS, a config change followed by amy stop and amy start loads the new ProcessType for the same profile without duplicating its daemon or modifying a sibling. A failed bootstrap exits nonzero with the profile and launchctl error, and a later start can recover.", proof: "deferred:test:packages/cli/tests/supervisor.test.ts", sources: [S2, S4, S7, S8] }
+  - { id: A3, statement: "A real macOS CI test starts built Amy with an isolated profile set to Standard and verifies the generated plist, loaded launchd service and live PID. Omitting the setting generates Background.", proof: "deferred:test:packages/cli/tests/supervisor.test.ts", sources: [S1, S2, S4, S5, S6, S7] }
+  - { id: A4, statement: "After a config change, amy stop removes the service and amy start loads the new ProcessType for that profile. The test proves there is one live daemon and the sibling service is untouched.", proof: "deferred:test:packages/cli/tests/supervisor.test.ts", sources: [S2, S4, S7, S8] }
   - { id: A5, statement: "Linux systemd and Windows Task Scheduler keep their existing service specs and detached starts keep their existing behavior when macos.processType is present. The existing real-supervisor jobs remain green on all three platforms, including crash restart and clean stop.", proof: "deferred:test:packages/cli/tests/supervisor.test.ts", sources: [S2, S4, S7] }
   - { id: A6, statement: "The config schema, annotated template and generated docs show the default, allowed values, macOS scope, per-profile location and stop/start procedure. The packaged CLI registry and all activated factory evidence rebuild and validate from the implementation head.", proof: "deferred:test:packages/cli/tests/config-template.test.ts; deferred:test:packages/cli/tests/registry-item.test.ts", sources: [S3, S7] }
+  - { id: A7, statement: "A failed bootstrap exits nonzero with the profile and launchctl error. A later start for that profile recovers.", proof: "deferred:test:packages/cli/tests/supervisor.test.ts", sources: [S2, S8] }
 crosses:
   - { mechanism: config, answer: works, proof: "deferred:A1; deferred:A2; deferred:A6" }
-  - { mechanism: profiles-and-state, answer: works, proof: "deferred:A3; deferred:A4; deferred:A5" }
+  - { mechanism: profiles-and-state, answer: works, proof: "deferred:A3; deferred:A4; deferred:A5; deferred:A7" }
 guarantee:
   - { holds: "Amy installs the selected profile's explicit launchd process type and preserves the existing default on macOS.", not_against: "A host under arbitrary load or a new unrelated test failure." }
 failures:
@@ -63,20 +64,12 @@ exit: "The macOS CI job proves config-to-launchd behavior and rejects a reintrod
 
 # A macOS profile chooses its process type
 
-Implement after the diagram writer in PR #263. The config belongs to the host because Amy owns the LaunchAgent. Load it through the existing machine and profile layers and apply it when the macOS supervisor installs a job. Keep `Background` for existing profiles. An operator can apply `Standard` to one profile through `$AMY_HOME/profiles/<profile>/config.yaml`.
+Schedule this after the diagram writer in #263. Put `macos: { processType: Standard }` in `$AMY_HOME/profiles/<profile>/config.yaml` to opt in.
 
-```yaml
-macos:
-  processType: Standard
-```
+Keep the setting and schema in `config.ts`. Pass the selected profile's value through `index.ts` and the supervisor contract to the plist writer in `launchd.ts`.
 
-## Implementation surface
+Run the real supervisor test in the existing CI matrix with `AMY_SUPERVISOR_TEST=1`. Reverting the plist writer to a literal Background must fail the macOS assertion.
 
-- `packages/cli/src/config.ts` owns the config shape, allowed values, defaults and annotated template. Use the existing profile overlay. Register the setting so `amy config explain` can describe it.
-- `packages/cli/src/index.ts` passes the selected profile's effective value through the supervised macOS start path. Validate before supervisor side effects. `packages/cli/src/supervisor/index.ts` types the launch setting, and `packages/cli/src/supervisor/launchd.ts` writes it into the plist.
-- Extend `config.test.ts`, `config-template.test.ts` and `supervisor.test.ts`. Run the real supervisor tests with `AMY_SUPERVISOR_TEST=1` in the existing macOS, Linux and Windows matrix. The Standard integration assertion must fail if the plist writer is reverted to a literal Background.
-- Regenerate configuration docs and the CLI package registry. Add the CLI patch changeset and regenerate the changelog and manifest. Rerun and seal the factory gates activated by the source changes, including `amy-answers-in-the-chat` and `every-claim-and-path-agrees`. Use `sf check` to discover any additional gate evidence the implementation activates, and declare the exact paths when grooming before execution.
+Regenerate the docs and CLI registry. Use `sf check` to discover activated factory gates, then rerun and seal them.
 
-## Operational proof
-
-Use a disposable profile for the real supervisor tests. For the installation that exhibited the failure, capture the recorded Background result and run the same fast check through Amy after applying Standard with a profile stop/start. Inspect the loaded service with `launchctl`, measure the typecheck and Vitest stages, and save the full output and state transition. Keep the timeout and worker settings fixed. Record the tested head, runtime and command exit status. The full check must pass and the item must leave CHECKING by its green path before delivery. Treat runtimes as observations.
+For operational proof, compare the recorded Background run with Amy running the same full check in Standard. Keep workers and timeouts fixed. Record the head, loaded launchd mode, runtimes, exit status and green transition out of CHECKING.
