@@ -34,7 +34,9 @@ amy setup
 
 `amy setup` asks which harness, workflow and channels you want, installs only
 those ([setup is a workflow](docs/design/setup-is-a-workflow.md) itself, so amy runs on amy itself), and
-checks them. `amy start` then runs the loop in the background.
+checks them. `amy start` then runs the loop in the background. On macOS a profile
+can ask launchd to treat its loop as foreground work rather than background:
+[a macOS profile chooses its process type](plans/a-macos-profile-chooses-its-process-type.md).
 More in [Installation](docs/start/installation.md) and the [Quickstart](docs/start/quickstart.md).
 
 ## For agents
