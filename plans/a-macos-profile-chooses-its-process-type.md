@@ -1,5 +1,5 @@
 ---
-base: 1213de25142b13bcbf6716789b55619bba2cf8c7
+base: ba8b725a38f29ff1058cb25bad790206d15d757b
 sources:
   - { id: S1, kind: code, ref: packages/cli/src/supervisor/launchd.ts, symbol: plistOf, said: "The generated LaunchAgent always writes Background as ProcessType." }
   - { id: S2, kind: code, ref: packages/cli/src/index.ts, symbol: startedUnderSupervisor, said: "Amy start loads the selected profile and installs a LoopSpec through the host supervisor." }
