@@ -2,7 +2,7 @@
 name: amy-workflow
 description: >-
   Design a new amy workflow, or change one that exists, by being interrogated
-  one question at a time until the shape is settled: then write it as its own
+  one question at a time until the shape is settled, then write it as its own
   package. Use when somebody describes a routine they want amy to drive (an
   on-call week, a review rotation, a private process at work), asks to add or
   edit a workflow, or when an existing workflow keeps doing the wrong thing at
@@ -31,7 +31,8 @@ The new command writes `~/.amy/workflows/oncall`: a complete TypeScript npm
 package with `workflow.mmd`, `decide.ts`, `actions.ts` and an `index.ts` that
 joins them in one `defineWorkflow` call. This is a starting scaffold, not a
 requirement to write a decision and an action for every state. Prefer `steps`
-when editing it into the person's workflow. Node runs `index.ts` from there unbuilt (22.18 or later), and
+when editing it into the person's workflow. Node runs `index.ts` from there
+unbuilt (22.18 or later), and
 `npm run build` compiles `dist/` for anything that installs it into
 `node_modules`, where Node will not run TypeScript.
 `check` drives that lifecycle against its stub world before it touches real
@@ -39,7 +40,7 @@ work.
 
 **The shape is a diagram the person owns.** `workflow.mmd` beside the
 workflow is an ordinary Mermaid `stateDiagram-v2`: it renders on GitHub and
-in Obsidian with nothing installed: and amy reads the states, where work
+in Obsidian with nothing installed, and amy reads the states, where work
 starts, waits and ends from it when the workflow mounts. It is not optional:
 a workflow with no `workflow.mmd` beside it is refused at mount, and no
 workflow declares its states in code. One drawn somewhere else becomes a
@@ -57,8 +58,8 @@ the person whose work it is), `anywhere` (reachable from a nonterminal state),
 `returns` (leaves to where the record came from), `verified` and `sendsBack`.
 Draw parallel calls as lanes between `state NAME <<fork>>` and
 `state NAME <<join>>`; composite states, `<<choice>>` and Mermaid concurrent
-regions are refused. When the process becomes useful to more than one machine, give it a
-scoped name, drop the `private` flag the scaffold wrote, and `npm publish` in
+regions are refused. When the process becomes useful to more than one
+machine, give it a scoped name, drop the `private` flag the scaffold wrote, and `npm publish` in
 that directory; nothing needs to move.
 
 ## How this skill runs
@@ -68,10 +69,10 @@ answer I would give and why, so the cheap move is agreeing and the expensive
 move is the one you think about.
 
 **Each round ends by editing the diagram.** After every answer, change
-`workflow.mmd`: or, before any file is written, the diagram you are holding
+`workflow.mmd` (or the draft diagram before any file is written)
 and show it as a diff against the round before, so the cost of an answer is
-visible at the moment it is given, not at the end. Then choose how each state runs, starting with steps and calls before writing
-custom decisions. Draw every automatic move in the diagram. A move it does
+visible at the moment it is given, not at the end. Then choose how each
+state runs, starting with steps and calls before writing custom decisions. Draw every automatic move in the diagram. A move it does
 not authorize fails the check, naming both ends.
 
 **Stop when nothing is left assumed**, not after N questions. If a question
@@ -105,7 +106,7 @@ Write no files until the shape is settled and the person says go.
 ```
 
 Then the next question, which is now *"what does `stuck` do: comment on the
-incident, or page a human?"*: because the answer created it.
+incident, or page a human?"*, because the answer created it.
 
 ## What to ask about, in this order
 
@@ -114,7 +115,7 @@ the frontier, not a checklist.
 
 1. **What starts a piece of work?** Something in a tracker, a file dropped in
    a directory, a schedule, a webhook already writing to disk. This is
-   `found()`, and it decides whether the workflow needs a tracker at all.
+   `discover`, and it decides whether the workflow needs a tracker at all.
 2. **What is the last state, and how do you know it happened?** Working
    backwards from *done* stops a machine that never finishes.
 3. **What are the steps between?** Name them as states. Five is usually
@@ -141,9 +142,9 @@ amy workflow list                          # what is configured, and what it hol
 amy --workflow oncall status               # where its work stands right now
 ```
 
-Then find its directory: `workflows.<name>.workflow` in `.amy/config.yaml`
-names it: and read its `workflow.mmd` (`amy workflow export <name>` prints
-it), `steps`, `calls`, `decide` and `actions` before asking anything. Two rules for an edit:
+Then find its directory (`workflows.<name>.workflow` in `~/.amy/config.yaml`)
+and read its `workflow.mmd` (`amy workflow export <name>` prints it), `steps`,
+`calls`, `decide` and `actions` before asking anything. Two rules for an edit:
 
 - **A state that has records in it cannot simply disappear.** Ask what happens
   to the work sitting in it: migrate it to the nearest state, or drain it
@@ -304,8 +305,8 @@ port lacks, or one its port did not mark with `acceptsAction`: at boot, by
 name. A decision that emits a name `actions` lacks is refused before any of
 its actions run.
 
-`extend` registers what is not a workflow: a queue, a port of its own, a
-harness switched on by config: in the same call.
+`extend` registers other capabilities in the same call: a queue, a port of
+its own, or a harness switched on by config.
 
 ## Making it drivable
 
@@ -318,8 +319,8 @@ workflows:
     workflow: oncall               # a bare name is ~/.amy/workflows/oncall
 ```
 
-No `plugins:` key, which is what selects the recommended set for the workflow 
-the workflow itself first, then a queue, a store, an engine and the rest.
+Omitting `plugins:` selects the recommended set: the workflow itself first,
+then a queue, a store, an engine and the rest.
 Naming the key replaces that set rather than adding to it, so an explicit list
 has to carry the workflow too:
 
@@ -380,7 +381,7 @@ examples rather than a live service or model. Test a stale fingerprint and
 invalid input or output as refusals, not business outcomes.
 
 The scaffold also wrote `.software-factory/`: three rules `sf check` in that
-directory enforces, each a defect that reached a real board from a workflow 
+directory enforces, each a defect that reached a real board from a workflow:
 `checkout -B` losing a commit that was never pushed, a fold reading `.state` off
 a record the engine already moved, and a `.every(` that never said what empty
 means. They are ordinary repo-local rules, and `sf verify` proves each fires.
@@ -390,7 +391,7 @@ Unit-test each decision directly for the branches: it is pure, so a table of
 
 ## What not to do
 
-- **Do not write a manual Decide for a step.** Use a bound operation or a
+- **Do not write a manual decision for a step.** Use a bound operation or a
   custom action with finite outcomes when either expresses the state.
 - **Do not put I/O in `decide`.** The moment it awaits anything, the lifecycle
   stops being testable in milliseconds.
