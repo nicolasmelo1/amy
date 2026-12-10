@@ -310,6 +310,11 @@
           "description": ""
         },
         {
+          "title": "A macOS profile chooses its process type",
+          "path": "/design/a-macos-profile-chooses-its-process-type",
+          "description": ""
+        },
+        {
           "title": "A mount builds once",
           "path": "/design/a-mount-builds-once",
           "description": ""
@@ -1996,6 +2001,17 @@
       "file": "docs/design/a-lock-is-taken-one-way.md",
       "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-lock-is-taken-one-way.md",
       "title": "A lock is taken one way",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
+    },
+    {
+      "path": "/design/a-macos-profile-chooses-its-process-type",
+      "file": "docs/design/a-macos-profile-chooses-its-process-type.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-macos-profile-chooses-its-process-type.md",
+      "title": "A macOS profile chooses its process type",
       "description": "",
       "group": "",
       "order": 999,
