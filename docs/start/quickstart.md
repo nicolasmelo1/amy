@@ -88,7 +88,7 @@ Slack or Telegram instead, see [the chat](../guides/the-chat.md).
 
 ## What to read next
 
-- **It should do *my* process.** → [Write a workflow](../guides/write-a-workflow.md), then [steps and operation bindings](../concepts/workflows.md#the-decision-half).
+- **It should do *my* process.** → [Write a workflow](../guides/write-a-workflow.md): bind operations and steps first, then write custom decisions where needed.
 - **I want to groom, build and prove a change.** → [What a project is](../guides/what-a-project-is.md).
 - **It should talk to *my* tools.** → [Write a plugin](../guides/write-a-plugin.md)
 - **It did something I did not expect.** → [Status and doctor](status-and-doctor.md), then [Events](../concepts/events.md)

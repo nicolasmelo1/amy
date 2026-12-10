@@ -7,7 +7,11 @@ order: 6
 
 # Actions
 
-An **action** is something a decision asks for and the world does: run the
+Before writing an action, check whether a mounted operation already does the
+job. [Bind it as a step](../guides/write-a-workflow.md#start-with-an-operation)
+when the state only needs its result.
+
+An **action** is something a step or handwritten decision asks for and the world does: run the
 gate, ask the agent, open a pull request. A plan carries it by name, with a
 payload. The core's catalogue says which port each name runs on:
 

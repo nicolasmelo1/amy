@@ -16,28 +16,23 @@ The rest of this documentation answers what counts as a move, and who makes it.
 
 ## The idea the rest follows from
 
-**The decision is pure, and it is the only thing that decides.**
+**Draw the process, then bind its steps.**
 
-Each state a workflow draws has a decision, written by you or supplied by a
-step, a call or the machine itself. A handwritten decision reads the persisted
-record, a snapshot of the outside world and the workflow's policy, and returns one of:
-`act` (do work, stay, look again straight away), `advance` (move to another
-state, with its actions), `wait` (look again later) or `settled` (done).
+For a new workflow, prefer an `operationStep` when a mounted plugin already
+does the job. Map its inputs, classify its output if necessary and label
+the outgoing Mermaid arrows with its outcomes. When no operation fits,
+use a `step` with a custom action. A call reuses another workflow.
 
-```ts
-decide[record.state](record, observation, policy) // → act | advance | wait | settled
-```
+A step runs its action on the first look and saves the result. The next
+look follows the labelled arrow without running the action again. The
+diagram owns the route; the action owns the effect.
 
-It touches no tracker, no code host, no repository and no agent. The machine
-describes what should happen and something else does it, so what it decided and
-what the world did stay apart. That is why the whole ticket-to-qa lifecycle,
-including a review that requests changes, can be walked in a test with no I/O.
-
-When an action already knows its outcome, mark the state as a step and
-label its outgoing arrows with those outcomes. If a plugin already offers
-the operation, a binding can map inputs and classify its output without
-a custom action. [MAD and BEP](../concepts/mad-and-bep.md) explains how these
-fit the handwritten model and the lifecycle of a project.
+When a step or call cannot express the behavior, write a pure decision
+over the record, observation and policy. It returns `act`, `advance`,
+`wait` or `settled` without touching the tracker, code host or agent.
+The engine runs its effects separately. That separation lets the lifecycle
+be walked in a test with no I/O. [MAD and BEP](../concepts/mad-and-bep.md)
+explains why; [Write a workflow](../guides/write-a-workflow.md) shows how.
 
 ## The pieces
 
@@ -60,7 +55,7 @@ fit the handwritten model and the lifecycle of a project.
 | Piece | What it owns | Documented in |
 | :-- | :-- | :-- |
 | **The core** | The port contracts, the generic work record, the plan, and the registry that mounts everything. It owns no domain. | [Architecture](../concepts/architecture.md) |
-| **A workflow** | A `workflow.mmd` diagram of where work can go, a decision per state, and the actions, joined by one `defineWorkflow` call. | [Workflows](../concepts/workflows.md) |
+| **A workflow** | A `workflow.mmd` diagram, steps and calls, with handwritten decisions and actions where needed, joined by one `defineWorkflow` call. | [Workflows](../concepts/workflows.md) |
 | **An engine** | Claiming from the queue, counting attempts, asking the budget, obeying the handbrake. It knows nothing about tickets. | [The engine](../concepts/the-engine.md) |
 | **A plugin** | Everything else: the tracker, the forge, the agents, the queue on disk, the chat, the notification channels. | [Plugins](../concepts/plugins.md) |
 

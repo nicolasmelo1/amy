@@ -85,16 +85,17 @@ More: [The engine](the-engine.md).
 
 ## State
 
-A place in a workflow's diagram where a record can be. The workflow's decision
-for that state reads the record and what was observed, and returns where the
-work goes next and which actions run on the way. A waiting state spends no
+A place in a workflow's diagram where a record can be. A step runs an action
+and takes the edge named by its outcome. A call runs another workflow. A
+handwritten decision reads the record and observation when those forms do
+not express the next move. A waiting state spends no
 attempt while it waits, and a terminal state ends the work.
 More: [Workflows](workflows.md).
 
 ## Workflow
 
-The order work moves in: a diagram, a decision per state, and the actions,
-joined by one `defineWorkflow` call. What `defineWorkflow` returns is a plugin
+The order work moves in: a diagram, steps and calls, with handwritten
+decisions and actions where needed, joined by one `defineWorkflow` call. What `defineWorkflow` returns is a plugin
 that registers the workflow when amy mounts it, so a workflow is installed and
 configured like any other plugin.
 More: [Workflows](workflows.md).

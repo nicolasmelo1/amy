@@ -7,16 +7,16 @@ order: 3
 
 # Workflows
 
-A workflow is **the order in which actions happen, plus how each one runs**.
-It has a diagram, a decision per state and the actions, always in the same
-place, and one `defineWorkflow` call joins them. Keeping the decision apart from
-the world is the most important thing about this codebase.
+A workflow draws where work can go and binds what happens in each state.
+Start with operation steps, then action steps. Write decisions by hand only
+where an outcome cannot express the next move. Calls reuse a workflow's
+lifecycle. One `defineWorkflow` call joins the pieces; effects and decisions
+remain separate.
 
 ```text
-   workflow.mmd          decide                         actions
-   ────────────          ──────                         ───────
-   where work can go     where this work goes next      what happens in the world
-   a Mermaid diagram     pure, synchronous, per state   async, through the ports
+   workflow.mmd              steps / calls               custom decide / actions
+   ────────────              ─────────────               ───────────────────────
+   where work can go         bind work and its outcome   when a binding is insufficient
 ```
 
 ## The diagram
@@ -52,46 +52,6 @@ the caller saves the returned Mermaid text.
 
 ## One declaration
 
-```ts
-import { act, advance, defineWorkflow, port, settled, wait, type Harness, type WorkRecord } from "@amykit/core";
-
-/** The workflow's own port: the core has never heard of a task. */
-interface Tasks {
-  all(): string[];
-  read(id: string): string | undefined;
-}
-
-type Run = { type: "run-errand"; prompt: string };
-interface ErrandRecord extends WorkRecord {
-  answer: string;
-}
-
-export const plugin = defineWorkflow({
-  name: "errand",
-  configSchema: {},
-  policy: { maxAttempts: 2 },
-  needs: { tasks: port<Tasks>(), agent: port<Harness>() },
-  record: () => ({ answer: "" }),
-  discover: async ({ ports }) => ports.tasks.all(),
-  observe: async ({ ports }, record: ErrandRecord) => ({ task: ports.tasks.read(record.id) }),
-  decide: {
-    QUEUED: (_record, world) =>
-      world.task === undefined ? wait(60_000, "the task is not written yet") : advance("WORKING", "a task is there"),
-    WORKING: (record: ErrandRecord, world, policy) =>
-      record.answer !== "" ? advance("DONE", "the agent answered")
-        : (record.attempts.WORKING ?? 0) >= policy.maxAttempts ? advance("DONE", "out of attempts")
-          : act<Run>("ask the agent", { type: "run-errand", prompt: world.task ?? "" }),
-    DONE: () => settled("the errand is done"),
-  },
-  actions: {
-    "run-errand": async ({ ports, checkouts }, _work, effect) => {
-      await ports.agent.ask(String(effect.prompt), checkouts.git.pathFor("errand", "app"));
-    },
-  },
-  remember: (_scope, record: ErrandRecord, outcomes) => ({ ...record, answer: String(outcomes["run-errand"] ?? record.answer) }),
-});
-```
-
 `defineWorkflow` registers the workflow and contributes its runtime under the
 same name, so the pair cannot be half mounted. The runtime is built once every
 plugin has registered ([a mount builds once](../design/a-mount-builds-once.md)),
@@ -118,6 +78,71 @@ declaration](../design/a-workflow-is-one-declaration.md) and [the note on decide
 actions](../design/a-workflow-is-three-pieces.md).
 
 ## The decision half
+
+**Prefer operation steps.** Bind an existing value operation with
+`operationStep`: its contract fingerprint, input mapping, outcomes and
+optional classifier. The operation owns validation, errors and writes.
+Input values are literals or JSON Pointers into the record, config or
+observation. A classifier reads validated output in order and uses the
+first match or its default. Without a classifier, success is `OK`; a
+declared business error uses its exact code. Unexpected failures do not
+select a business edge.
+
+[Write a workflow](../guides/write-a-workflow.md#start-with-an-operation)
+walks through the screenshot comparison binding from
+[look-check](../../examples/workflow-look-check). Review a changed
+operation schema before updating its pinned fingerprint.
+`bindingsDocument(steps)` exposes bindings without destinations.
+See [an operation is a step](../design/an-operation-is-a-step.md).
+
+**Action steps.** If no operation fits, report a finite outcome from a
+custom action. For example, a workflow whose only job is recording a
+receipt can declare its entire behavior this way:
+
+```mermaid
+stateDiagram-v2
+    [*] --> RECEIVED
+    RECEIVED --> DONE: recorded
+    DONE --> [*]
+    class RECEIVED step
+```
+
+```ts
+import { defineWorkflow, step } from "@amykit/core";
+
+export const plugin = defineWorkflow({
+  name: "receipt",
+  configSchema: {},
+  policy: {},
+  needs: {},
+  record: () => ({}),
+  observe: async () => ({}),
+  steps: {
+    RECEIVED: step({ action: "record-receipt", outcomes: ["recorded"] }),
+  },
+  decide: {},
+  actions: {
+    "record-receipt": async (_scope, work) => {
+      work.outcomes["record-receipt"] = { outcome: "recorded" };
+    },
+  },
+});
+```
+
+A `step({ action, outcomes })` supplies its own decision.
+Mark the state with `class NAME step` and label its outgoing arrows with
+the declared outcomes. The acting look saves its answer for the visit;
+the next look takes its edge without asking the action again. A new visit
+acts again. A crash between an external effect and the saved fold can
+still repeat that effect.
+
+A workflow declaring a step is managed: automatic moves, including those
+from hooks, must follow the diagram (`anywhere` and `returns` included).
+A forbidden move is refused before effects. See [MAD and BEP](mad-and-bep.md).
+
+**Handwritten decisions.** Use them for waiting, observing external facts,
+policy, joining calls or routing that a classifier cannot express.
+Do not write a decision for a state already supplied by a step or call.
 
 `decide` has a key for each drawn state except a call, fork, step or
 terminal with no explicit decision. A terminal with no decision settles. Each is a pure function of the
@@ -151,72 +176,6 @@ test in milliseconds with no I/O.
 whose action answered `notATry`. An `advance` adds neither: its actions are
 one-shot. So a ceiling on attempts counts real tries, and waiting for a checkout
 never spends one ([waiting is not trying](../design/waiting-is-not-trying.md)).
-
-**Steps.** A `step({ action, outcomes })` supplies its own decision.
-Mark the state with `class NAME step` and label its outgoing arrows with
-the declared outcomes. The acting look saves its answer for the visit;
-the next look takes its edge without asking the action again. A new visit
-acts again. A crash between an external effect and the saved fold can
-still repeat that effect.
-
-A workflow declaring a step is managed: automatic moves, including those
-from hooks, must follow the diagram (`anywhere` and `returns` included).
-A forbidden move is refused before effects. See [MAD and BEP](mad-and-bep.md).
-
-**Operation steps.** If a mounted plugin already does the job, bind its
-value operation instead of writing a handler. In
-[look-check](../../examples/workflow-look-check), the screenshot comparison
-returns a percentage:
-
-```ts
-import { operationStep } from "@amykit/core";
-
-export const measured = operationStep({
-  operation: "browser.diff-screenshot",
-  contract: "op1:32d6cb0dadd0bd2e",
-  input: {
-    baseline: { from: "record", pointer: "/baseline" },
-    threshold: { from: "record", pointer: "/threshold" },
-  },
-  outcomes: ["identical", "tolerated", "regression", "browser.failed"],
-  classify: {
-    rules: [
-      { when: [{ pointer: "/mismatchPercent", equals: 0 }], outcome: "identical" },
-      { when: [{ pointer: "/mismatchPercent", atMost: 2 }], outcome: "tolerated" },
-    ],
-    otherwise: "regression",
-  },
-});
-```
-
-```mermaid
-stateDiagram-v2
-    [*] --> MEASURED
-    MEASURED --> SHIPPED: identical
-    MEASURED --> REVIEW: tolerated
-    MEASURED --> FIXES: regression
-    MEASURED --> UNSUPPORTED: browser.failed
-    REVIEW --> SHIPPED
-    FIXES --> MEASURED
-    FIXES --> UNSUPPORTED
-    SHIPPED --> [*]
-    UNSUPPORTED --> [*]
-    class MEASURED step
-```
-
-Pass `steps: { MEASURED: measured }` to `defineWorkflow`. No custom action
-or Decide is needed for `MEASURED`. Keep handwritten decisions for `REVIEW`
-and `FIXES`. Inputs are literals (`{ value: ... }`) or JSON Pointers into
-the record, config or observation. Classifier rules run in order on
-validated output; the first match wins. Without a classifier, success is
-`OK`. Declared business errors select their exact code; invalid input or
-output and unexpected failures do not select a business edge.
-
-Pin the operation's fingerprint; review and test before changing it.
-`bindingsDocument(steps)` exports bindings without destinations. Mermaid
-owns the arrows. [An operation is a step](../design/an-operation-is-a-step.md)
-and [its binding test](../../examples/workflow-look-check/tests/bindings.test.ts)
-show the contract.
 
 ## The world half
 
@@ -477,7 +436,8 @@ The ticket-to-QA workflow: its states, its typed port contracts, and a pure plan
 A workflow of yours is a directory under `~/.amy/workflows`, and a package only
 if you decide to share it. `amy workflow new <name>` writes `workflow.mmd`,
 `decide.ts` and `actions.ts`, joined by the call in `index.ts`, and it moves a
-piece of work before you edit it. `amy workflow check <name>` drives it against
+piece of work before you edit it. Replace the scaffold's manual decision
+with steps where possible. `amy workflow check <name>` drives it against
 a stub world and reports what it got wrong.
 
 [Write a workflow](../guides/write-a-workflow.md) is the walkthrough, and

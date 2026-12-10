@@ -158,7 +158,7 @@ Why: [a plugin brings operations, not commands](../design/a-plugin-brings-operat
 A value operation can also be bound to a workflow with `operationStep`.
 Its id, input and output schemas, and declared error codes form the
 contract the workflow pins with `operationFingerprint`. Keep destinations
-out of the handler: [the binding example](../concepts/workflows.md#the-decision-half)
+out of the handler: [the binding example](write-a-workflow.md#start-with-an-operation)
 shows where routing belongs.
 
 Use `fail(code, message)` for a declared business error such as `pager.empty`.

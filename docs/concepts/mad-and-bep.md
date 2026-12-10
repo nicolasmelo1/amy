@@ -19,27 +19,30 @@ derives.
 
 ## MAD: Mermaid, Act, Decide
 
-A workflow is a diagram and one `defineWorkflow` call:
+Start with the diagram and bind states as steps wherever possible. Use an
+operation binding first, an action step when no operation fits, and
+handwritten Decide and Act only when a binding cannot express the behavior.
+MAD separates responsibilities; it does not require you to implement each
+responsibility yourself. One `defineWorkflow` call joins them:
 
 | Piece | Where | What it says |
 | --- | --- | --- |
 | **Mermaid** | `workflow.mmd` | where work *can* go: the states, where it starts, waits and ends, and every arrow between them |
-| **Decide** | `decide` in `defineWorkflow` | where *this* piece of work goes next, given what the world says. Pure: no I/O, no clock |
-| **Act** | `actions` in `defineWorkflow` | what happens in the world: an agent run, a branch, a message. Reached only through the ports the workflow `needs` |
 | **Step** | `steps` in `defineWorkflow` | a state that runs one action and leaves on the arrow its outcome labels: the action's answer is saved with the visit that ran it, and the following look reads it |
+| **Act** | `actions` in `defineWorkflow` | what happens in the world: an agent run, a branch, a message. Reached only through the ports the workflow `needs` |
+| **Decide** | `decide` in `defineWorkflow` | where *this* piece of work goes next, given what the world says. Pure: no I/O, no clock |
 
 A step is a decide whose input the action itself produced, kept apart because
-the action's answer does not exist when the look plans. It is optional, and a
-workflow that declares none reads exactly as before. Why:
+the action's answer does not exist when the look plans. A step is the default authoring choice. A workflow that declares none still
+mounts with its handwritten decisions. Why:
 [a step acts once per visit](../design/an-edge-is-named-for-an-outcome.md).
 
-Choose the form by where the answer comes from. A handwritten Decide reads
-the world and policy, and can wait or combine facts. A `step` routes the
-finite outcome of your action. An `operationStep` binds an operation that
-already exists, with input mapping and an optional classifier over its
-validated output. A call delegates to a workflow and routes its terminal
-outcome. These can live in the same drawing. [Workflows](workflows.md#the-decision-half)
-shows the binding and the diagram together.
+An `operationStep` binds a mounted operation and optionally classifies its
+validated output. A `step` routes a finite outcome of a custom action.
+A call delegates to a workflow and routes its terminal outcome. A handwritten
+Decide reads the world and policy when these forms are insufficient.
+They can live in the same drawing. [Write a workflow](../guides/write-a-workflow.md)
+shows how to choose and implement each.
 
 The name reads in that order and a look runs in another: it reads the
 diagram, decides, then acts.
@@ -50,10 +53,10 @@ What amy holds you to:
   beside it. Its states are read from that file and declared nowhere else.
   Why: [a workflow is a Mermaid diagram](../design/a-workflow-is-a-mermaid-diagram.md),
   [a workflow is drawn, or it does not mount](../design/a-workflow-is-drawn-or-it-does-not-mount.md).
-- **One decision per drawn state.** A drawn state with no key in `decide`, or
-  a key for a state the diagram does not draw, is refused at boot by name. A
-  decision may start as the core's `notWritten()` stub, which settles the
-  record and says so instead of guessing a move. Why:
+- **Each state has one way to decide.** Steps, calls, forks and implicit
+  terminal states need no key in `decide`. A missing handwritten decision
+  where one is needed, or a key for an undrawn state, is refused at boot.
+  `notWritten()` is a scaffold placeholder, not an implementation. Why:
   [the pieces of a workflow](../design/a-workflow-is-three-pieces.md).
 - **A move is one the diagram draws.** The walkthrough fails an `advance` the
   diagram does not connect, naming both ends. A workflow that declares a step

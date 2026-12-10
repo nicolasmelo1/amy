@@ -18,9 +18,9 @@ they are here for.
 
 | Example | What it does | Read it if |
 | :-- | :-- | :-- |
+| [workflow-look-check](workflow-look-check) | A page's pixels are compared with its design, and the difference is classified. | you want a step that is a declared binding, with no handwritten action |
 | [workflow-pull-request](workflow-pull-request) | Opens a pull request for a branch. Other workflows call it. | you want the smallest workflow there is, and to see one workflow call another |
 | [workflow-errand](workflow-errand) | `amy btw "..."` becomes a draft pull request or an answer. | you want a short workflow that does real work with an agent |
-| [workflow-look-check](workflow-look-check) | A page's pixels are compared with its design, and the difference is classified. | you want a step that is a declared binding, with no handwritten action |
 | [workflow-note-to-plan](workflow-note-to-plan) | `amy note "..."` becomes a plan, checked and opened as a pull request. | you want to see a step that loops until a check is green |
 | [workflow-feature-grooming](workflow-feature-grooming) | Waits until a feature's brief is complete, then hands on its criteria. | you want to see a workflow that waits on a person |
 | [workflow-ticket-to-qa](workflow-ticket-to-qa) | Walks a ticket from "in progress" to "ready for QA". | you want the whole thing: tracker, agent, checks, review, escalation |
@@ -28,9 +28,10 @@ they are here for.
 
 ## What a workflow is made of
 
-A workflow is a diagram, the decisions, the actions, and one `defineWorkflow`
-call joining them. `amy workflow new <name>` writes exactly that into
-`~/.amy/workflows/<name>`, and it runs before you edit it:
+Draw the workflow, then bind operations or action steps to its states.
+Reuse a lifecycle with a call; write decisions by hand where needed.
+`amy workflow new <name>` writes a scaffold into `~/.amy/workflows/<name>`.
+It runs before you edit it:
 
 ```text
 <name>/
