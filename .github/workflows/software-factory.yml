@@ -188,6 +188,21 @@ jobs:
       - run: npm run build
       - run: npm test
 
+  # Keep a single check for Node support while the version jobs run in parallel.
+  node-compatibility:
+    name: Node compatibility
+    needs: [build, node]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all supported Node versions to pass
+        env:
+          NODE_24_RESULT: ${{ needs.build.result }}
+          NODE_MATRIX_RESULT: ${{ needs.node.result }}
+        run: |
+          printf 'Node 24 build: %s\nNode 22.18 and 26 matrix: %s\n' "$NODE_24_RESULT" "$NODE_MATRIX_RESULT"
+          test "$NODE_24_RESULT" = success && test "$NODE_MATRIX_RESULT" = success
+
   # The one native module in the recommended set, on the platform it is most
   # likely to break on. The shared-brief lock is fs-ext's `flock`, which is
   # LockFileEx on Windows, and the installation guide promises Windows: this
