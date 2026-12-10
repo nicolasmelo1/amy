@@ -80,7 +80,7 @@
         {
           "title": "Write a workflow",
           "path": "/guides/write-a-workflow",
-          "description": "Draw where work can go, decide where it goes next, say what happens in the world, and prove it with the walkthrough test."
+          "description": "Draw a workflow, bind operations and steps, write custom decisions where needed, and test its outcomes."
         },
         {
           "title": "Write a plugin",
@@ -117,7 +117,7 @@
         {
           "title": "Workflows",
           "path": "/concepts/workflows",
-          "description": "A diagram of where work can go, a pure decision per state, and the actions that touch the world, joined by one declaration."
+          "description": "A Mermaid diagram with operation steps, action steps, calls and custom decisions in one declaration."
         },
         {
           "title": "Plugins and the registry",
@@ -1088,6 +1088,11 @@
           "slug": "a-diagram-is-written-as-it-is-read-the-core-gains-writediagram-and-amy-workflow-export---yaml-prints-the-shape-as-data"
         },
         {
+          "depth": 3,
+          "title": "Teach the workflow skill to prefer operation bindings and action steps before handwritten decisions, and to test each outcome against the Mermaid diagram.",
+          "slug": "teach-the-workflow-skill-to-prefer-operation-bindings-and-action-steps-before-handwritten-decisions-and-to-test-each-outcome-against-the-mermaid-diagram"
+        },
+        {
           "depth": 2,
           "title": "Released",
           "slug": "released"
@@ -1746,7 +1751,7 @@
       "file": "docs/concepts/workflows.md",
       "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/concepts/workflows.md",
       "title": "Workflows",
-      "description": "A diagram of where work can go, a pure decision per state, and the actions that touch the world, joined by one declaration.",
+      "description": "A Mermaid diagram with operation steps, action steps, calls and custom decisions in one declaration.",
       "group": "How it works",
       "order": 3,
       "generated": true,
@@ -4865,11 +4870,16 @@
       "file": "docs/guides/write-a-workflow.md",
       "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/guides/write-a-workflow.md",
       "title": "Write a workflow",
-      "description": "Draw where work can go, decide where it goes next, say what happens in the world, and prove it with the walkthrough test.",
+      "description": "Draw a workflow, bind operations and steps, write custom decisions where needed, and test its outcomes.",
       "group": "Guides",
       "order": 4,
       "generated": false,
       "headings": [
+        {
+          "depth": 2,
+          "title": "Start with an operation",
+          "slug": "start-with-an-operation"
+        },
         {
           "depth": 2,
           "title": "The diagram: where work can go",
@@ -4877,8 +4887,8 @@
         },
         {
           "depth": 2,
-          "title": "decide: where it goes next",
-          "slug": "decide-where-it-goes-next"
+          "title": "steps: one action, one outcome",
+          "slug": "steps-one-action-one-outcome"
         },
         {
           "depth": 2,
@@ -4887,8 +4897,8 @@
         },
         {
           "depth": 2,
-          "title": "steps: one action, one outcome",
-          "slug": "steps-one-action-one-outcome"
+          "title": "decide: where it goes next",
+          "slug": "decide-where-it-goes-next"
         },
         {
           "depth": 2,
@@ -4904,6 +4914,11 @@
           "depth": 2,
           "title": "When to split it into more files",
           "slug": "when-to-split-it-into-more-files"
+        },
+        {
+          "depth": 2,
+          "title": "What the shortcut writes",
+          "slug": "what-the-shortcut-writes"
         },
         {
           "depth": 2,
@@ -8181,7 +8196,7 @@
       {
         "name": "amy-workflow",
         "version": "3.0.0",
-        "description": "Design a new amy workflow, or change one that exists, by being interrogated one question at a time until the shape is settled — then write it as its own package.",
+        "description": "Design a new amy workflow, or change one that exists, by being interrogated one question at a time until the shape is settled, then write it as its own package.",
         "directory": "packages/cli/skills/amy-workflow"
       }
     ],
@@ -12178,6 +12193,18 @@
           }
         ],
         "level": "minor"
+      },
+      {
+        "id": "workflow-skill-steps-first",
+        "title": "Teach the workflow skill to prefer operation bindings and action steps before handwritten decisions, and to test each outcome against the Mermaid diagram.",
+        "body": "",
+        "bumps": [
+          {
+            "package": "@amykit/cli",
+            "level": "patch"
+          }
+        ],
+        "level": "patch"
       }
     ],
     "changelogs": [
