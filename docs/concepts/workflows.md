@@ -1,6 +1,6 @@
 ---
 title: Workflows
-description: A diagram of where work can go, a pure decision per state, and the actions that touch the world, joined by one declaration.
+description: A Mermaid diagram with operation steps, action steps, calls and custom decisions in one declaration.
 group: How it works
 order: 3
 ---
@@ -39,16 +39,11 @@ the origins that state can raise in `origins`. A mount refuses a diagram whose
 state. Why, and the exact subset amy reads: [a workflow is a Mermaid
 diagram](../design/a-workflow-is-a-mermaid-diagram.md).
 
-The shape is written the way it is read: `writeDiagram` turns an edited diagram
-back into that subset, drawing each line where it stood, keeping the lines amy
-does not read (a note whole, body and all), and refusing a diagram the reader
-could not have produced rather than writing a different one. `amy workflow
-export --yaml` prints the shape as data beside the ports its declaration needs.
+`amy workflow export <name> --yaml` prints the shape and declared ports;
+YAML is output, not an input format. Editors use `readDiagram`, change the
+structured `Diagram` and call `writeDiagram`, which preserves unread lines
+and refuses a shape the reader cannot accept. The caller saves the Mermaid.
 Why: [a diagram is written as it is read](../design/a-diagram-is-written-as-it-is-read.md).
-Use `amy workflow export <name> --yaml` to inspect the shape, including ports
-that run no action. YAML is output, not an input format. Editors use
-`readDiagram`, edit the structured `Diagram` and call `writeDiagram`;
-the caller saves the returned Mermaid text.
 
 ## One declaration
 
@@ -108,13 +103,15 @@ stateDiagram-v2
 ```
 
 ```ts
-import { defineWorkflow, step } from "@amykit/core";
+import { defineWorkflow, port, step } from "@amykit/core";
+
+interface Receipts { record(id: string): Promise<void> }
 
 export const plugin = defineWorkflow({
   name: "receipt",
   configSchema: {},
   policy: {},
-  needs: {},
+  needs: { receipts: port<Receipts>() },
   record: () => ({}),
   observe: async () => ({}),
   steps: {
@@ -122,16 +119,16 @@ export const plugin = defineWorkflow({
   },
   decide: {},
   actions: {
-    "record-receipt": async (_scope, work) => {
+    "record-receipt": async ({ ports }, work) => {
+      await ports.receipts.record(work.record.id);
       work.outcomes["record-receipt"] = { outcome: "recorded" };
     },
   },
 });
 ```
 
-A `step({ action, outcomes })` supplies its own decision.
-Mark the state with `class NAME step` and label its outgoing arrows with
-the declared outcomes. The acting look saves its answer for the visit;
+Mount the receipt port in the profile. `step({ action, outcomes })`
+supplies the decision from the drawn labels. The acting look saves its answer for the visit;
 the next look takes its edge without asking the action again. A new visit
 acts again. A crash between an external effect and the saved fold can
 still repeat that effect.
@@ -166,10 +163,8 @@ the one pure function the engine calls. It returns one of these:
 
 <!-- amy:end plan-kinds -->
 
-A decision touches no tracker, no code host, no repository and no agent. If you
-want to `await` something inside one, it belongs in an action. That is what
-lets the whole ticket-to-qa lifecycle, review rounds included, be walked in a
-test in milliseconds with no I/O.
+Decide cannot read the clock or reach a port. Gather facts in `observe` and
+put effects in actions; the resulting lifecycle can be tested with no I/O.
 
 **Looks and attempts.** Every `act` and `wait` adds a look in its state. Only an
 `act` adds an attempt, and not one marked `act(why, { attempt: false }, ...)` or
@@ -182,7 +177,7 @@ never spends one ([waiting is not trying](../design/waiting-is-not-trying.md)).
 - **`discover`** returns work that is not on the queue yet.
 - **`observe(scope, record)`** says what the world looks like for this record
   now.
-- **`actions`** is one entry per action the decisions may emit: the key is the
+- **`actions`** names the custom actions steps and decisions may emit: the key is the
   name, the value is a handler or `{ port, method }`. An action with nothing
   behind it, or a plan naming one the map does not have, is refused. See
   [Actions](actions.md).

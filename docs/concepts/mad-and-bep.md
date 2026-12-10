@@ -33,8 +33,8 @@ responsibility yourself. One `defineWorkflow` call joins them:
 | **Decide** | `decide` in `defineWorkflow` | where *this* piece of work goes next, given what the world says. Pure: no I/O, no clock |
 
 A step is a decide whose input the action itself produced, kept apart because
-the action's answer does not exist when the look plans. A step is the default authoring choice. A workflow that declares none still
-mounts with its handwritten decisions. Why:
+the action's answer does not exist when the look plans. Steps are the
+default authoring choice; a workflow without them still mounts. Why:
 [a step acts once per visit](../design/an-edge-is-named-for-an-outcome.md).
 
 An `operationStep` binds a mounted operation and optionally classifies its
@@ -44,8 +44,8 @@ Decide reads the world and policy when these forms are insufficient.
 They can live in the same drawing. [Write a workflow](../guides/write-a-workflow.md)
 shows how to choose and implement each.
 
-The name reads in that order and a look runs in another: it reads the
-diagram, decides, then acts.
+A look still decides before running effects. In a step, the framework
+supplies that decision from the saved outcome.
 
 What amy holds you to:
 
@@ -65,9 +65,9 @@ What amy holds you to:
   workflow without a step still makes the move and logs it as
   `workflow.undrawn_transition`, because refusing it would leave somebody's
   work stuck over a drawing mistake.
-- **An action is declared once.** The actions a decision may emit are the keys
-  of `actions`, and a plan carrying anything else is refused before its first
-  action runs. Why:
+- **An action is declared once.** Custom actions are declared in `actions`;
+  an operation binding supplies its own handler. A plan naming an action
+  with no implementation is refused before effects. Why:
   [the workflow contract changes once](../design/the-workflow-contract-changes-once.md).
 - **An action uses the scope it is handed.** Each piece receives the ports,
   config, policy and checkouts as its `scope`. No workflow builds a runtime of
