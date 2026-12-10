@@ -75,6 +75,12 @@ amy btw  "bump the deps in the api"
 `note` comes with `@amykit/workflow-note-to-plan`. It writes down **friction**,
 something that got in the way, and the workflow turns it into a pull request
 adding a plan to the repository the friction is about.
+Give it the repository and what happened, with the evidence you have.
+Watch `amy status` and the draft's checks; the workflow asks the agent to
+draft, checks the plan against the repository's own rules, retries a
+refusal and opens a pull request once accepted. It hands back work it
+cannot route or draft. See [the note-to-plan example](../../examples/workflow-note-to-plan)
+and [friction becomes a plan](../design/friction-becomes-a-plan.md).
 
 `btw` comes with `@amykit/workflow-errand`. It writes down **an errand**,
 something to do said in passing, and the workflow does it and opens a draft
@@ -108,3 +114,16 @@ amy queue recover            # return items a dead worker abandoned
 Finished items are pruned on the way past as well. `recover` exists because a
 worker that dies mid-claim leaves an item marked running that nothing will
 finish.
+
+If code was changed in a worktree, inspect it before cleaning up:
+
+```sh
+amy worktrees list
+amy worktrees prune
+```
+
+These commands come from `@amykit/plugin-file-worktree`. Prune removes
+only clean, terminal trees past retention; dirty, failed and in-flight
+trees remain for recovery. Use the listing to find the work id, repository
+and branch. Do not force-remove a tree until its changes are safe.
+See [the worktree is the workplace](../design/the-worktree-is-the-workplace.md).

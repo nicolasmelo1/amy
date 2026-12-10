@@ -33,6 +33,14 @@ the action's answer does not exist when the look plans. It is optional, and a
 workflow that declares none reads exactly as before. Why:
 [a step acts once per visit](../design/an-edge-is-named-for-an-outcome.md).
 
+Choose the form by where the answer comes from. A handwritten Decide reads
+the world and policy, and can wait or combine facts. A `step` routes the
+finite outcome of your action. An `operationStep` binds an operation that
+already exists, with input mapping and an optional classifier over its
+validated output. A call delegates to a workflow and routes its terminal
+outcome. These can live in the same drawing. [Workflows](workflows.md#the-decision-half)
+shows the binding and the diagram together.
+
 The name reads in that order and a look runs in another: it reads the
 diagram, decides, then acts.
 
@@ -105,6 +113,8 @@ What amy holds you to:
 
 So BEP does not force every phase on every workflow. A workflow may leave a
 phase out, but it has to write the reason down, and `amy status` shows it.
+For a first project, [What a project is](../guides/what-a-project-is.md) takes
+an item from grooming to the proof that answers its criteria.
 What a proof records, and why passing tests is not one, is in
 [a phase is proven, not asserted](../design/a-phase-is-proven-not-asserted.md).
 

@@ -108,6 +108,15 @@ for the budget; `announce(text)`, a word to the operator whose failure is a
 `notify.failed` line rather than a failed action; and `operate(id, input)`,
 which calls a mounted plugin's operation by id, validated against its schema.
 
+An operation and an action are different contracts. An action is an effect
+of a workflow decision, and its payload belongs to that workflow. An
+operation is a named service with input, output and error schemas; a CLI
+command or a workflow can invoke the same handler. For a state whose only
+job is invoking a value operation and routing its result, use
+[an operation step](workflows.md#the-decision-half) instead of wrapping it in
+a handwritten action. For an action that combines calls or performs its
+own work, keep a handler.
+
 ## The payload lives in the workflow
 
 The core owns the name. Its `Action` is `{ type: string }` plus anything. The

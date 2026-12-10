@@ -93,6 +93,16 @@ a decision; `discuss` takes it as a turn. A discussion runs the
 [harness](../concepts/glossary.md#harness) read-only and moves nothing. Why:
 [a question is not an answer](../design/a-question-is-not-an-answer.md).
 
+If a review needs clarification, discuss it in the work's thread first.
+When ready, mark your reply as a decision; the whole thread travels
+with the answer to the next agent call. On ticket-to-qa, `repliesOn` names
+where the owner's answer is read and replies are sent: `conversation`,
+`code-host` or `tracker`. A place named but not mounted is a boot refusal.
+An answered review thread can be resolved on the code host where the
+workflow claims that write. See
+[review replies](../design/a-reply-inside-a-thread-reaches-the-agent.md)
+and [resolved threads](../design/the-threads-close-when-they-are-answered.md).
+
 ## Ask amy about the work
 
 A message that reaches no work is an ask: a new root message in the Slack
@@ -107,6 +117,18 @@ its own sandbox, and one that cannot is refused, naming one that can.
 
 Chat turns are not held to the agents' spending ceiling unless `chat.budget`
 is on in `config.yaml`.
+
+To groom from chat, configure the chat skill ladder:
+
+```yaml
+skills:
+  chat: [/amy-groom]
+```
+
+Send `/amy-groom SHOP-12` and answer in the same thread. The skill stays
+with the conversation until `/new`; the harness stays read-only, while
+the allowed amy commands it names write the brief. An unlisted skill
+does not run. See [skills in chat](../concepts/harnesses.md#skills-who-does-the-step).
 
 ## Act with /action
 

@@ -29,7 +29,7 @@ declaration that still passes `states`, `waiting` or `terminal`.
 
 `[*] --> S` names the initial state and `S --> [*]` a terminal one. Classes say
 what an arrow cannot: `waiting`, `attention`, `anywhere`, `returns`, `call`,
-`verified` and `sendsBack`.
+`verified`, `sendsBack` and `step`.
 
 `verified` marks a state whose step declares a `verify`, so a reply that
 completed can still be refused while the relay has a rung left. `sendsBack`
@@ -44,7 +44,11 @@ back into that subset, drawing each line where it stood, keeping the lines amy
 does not read (a note whole, body and all), and refusing a diagram the reader
 could not have produced rather than writing a different one. `amy workflow
 export --yaml` prints the shape as data beside the ports its declaration needs.
-Why: [a diagram is written as it is read](../../docs/design/a-diagram-is-written-as-it-is-read.md).
+Why: [a diagram is written as it is read](../design/a-diagram-is-written-as-it-is-read.md).
+Use `amy workflow export <name> --yaml` to inspect the shape, including ports
+that run no action. YAML is output, not an input format. Editors use
+`readDiagram`, edit the structured `Diagram` and call `writeDiagram`;
+the caller saves the returned Mermaid text.
 
 ## One declaration
 
@@ -115,8 +119,8 @@ actions](../design/a-workflow-is-three-pieces.md).
 
 ## The decision half
 
-`decide` has one key per state the diagram draws, except a call state and a
-fork, whose callee and lanes decide for them. Each is a pure function of the
+`decide` has a key for each drawn state except a call, fork, step or
+terminal with no explicit decision. A terminal with no decision settles. Each is a pure function of the
 record, a snapshot of the world and the policy. A missing key, or one for a
 state the diagram does not draw, is refused at boot by name. `notWritten()`
 stands in for a decision not written yet: it mounts, and settles the record
@@ -147,6 +151,72 @@ test in milliseconds with no I/O.
 whose action answered `notATry`. An `advance` adds neither: its actions are
 one-shot. So a ceiling on attempts counts real tries, and waiting for a checkout
 never spends one ([waiting is not trying](../design/waiting-is-not-trying.md)).
+
+**Steps.** A `step({ action, outcomes })` supplies its own decision.
+Mark the state with `class NAME step` and label its outgoing arrows with
+the declared outcomes. The acting look saves its answer for the visit;
+the next look takes its edge without asking the action again. A new visit
+acts again. A crash between an external effect and the saved fold can
+still repeat that effect.
+
+A workflow declaring a step is managed: automatic moves, including those
+from hooks, must follow the diagram (`anywhere` and `returns` included).
+A forbidden move is refused before effects. See [MAD and BEP](mad-and-bep.md).
+
+**Operation steps.** If a mounted plugin already does the job, bind its
+value operation instead of writing a handler. In
+[look-check](../../examples/workflow-look-check), the screenshot comparison
+returns a percentage:
+
+```ts
+import { operationStep } from "@amykit/core";
+
+export const measured = operationStep({
+  operation: "browser.diff-screenshot",
+  contract: "op1:32d6cb0dadd0bd2e",
+  input: {
+    baseline: { from: "record", pointer: "/baseline" },
+    threshold: { from: "record", pointer: "/threshold" },
+  },
+  outcomes: ["identical", "tolerated", "regression", "browser.failed"],
+  classify: {
+    rules: [
+      { when: [{ pointer: "/mismatchPercent", equals: 0 }], outcome: "identical" },
+      { when: [{ pointer: "/mismatchPercent", atMost: 2 }], outcome: "tolerated" },
+    ],
+    otherwise: "regression",
+  },
+});
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> MEASURED
+    MEASURED --> SHIPPED: identical
+    MEASURED --> REVIEW: tolerated
+    MEASURED --> FIXES: regression
+    MEASURED --> UNSUPPORTED: browser.failed
+    REVIEW --> SHIPPED
+    FIXES --> MEASURED
+    FIXES --> UNSUPPORTED
+    SHIPPED --> [*]
+    UNSUPPORTED --> [*]
+    class MEASURED step
+```
+
+Pass `steps: { MEASURED: measured }` to `defineWorkflow`. No custom action
+or Decide is needed for `MEASURED`. Keep handwritten decisions for `REVIEW`
+and `FIXES`. Inputs are literals (`{ value: ... }`) or JSON Pointers into
+the record, config or observation. Classifier rules run in order on
+validated output; the first match wins. Without a classifier, success is
+`OK`. Declared business errors select their exact code; invalid input or
+output and unexpected failures do not select a business edge.
+
+Pin the operation's fingerprint; review and test before changing it.
+`bindingsDocument(steps)` exports bindings without destinations. Mermaid
+owns the arrows. [An operation is a step](../design/an-operation-is-a-step.md)
+and [its binding test](../../examples/workflow-look-check/tests/bindings.test.ts)
+show the contract.
 
 ## The world half
 

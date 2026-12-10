@@ -105,6 +105,38 @@ checks each plugin brings under its own name, and then mounts the machine. A
 variable is only asked for when a plugin that reads it is mounted.
 `amy plugin list` shows what this profile mounts and whether each one loaded.
 
+To update an installation, inspect what will move before stopping the loop:
+
+```sh
+amy update --check
+amy stop --all
+amy update
+amy doctor
+amy start
+```
+
+An update refuses a live loop. The CLI and first-party packages move as a
+release; third-party registry ranges keep their intent, and path or URL
+pins stay pinned. If a new package cannot import or a profile cannot
+mount, the update rolls back. Read the refusal and fix the config or
+package before retrying. A fork keeps its own source and local edits; update that source separately.
+See [amy update](../design/amy-update.md).
+
+Automatic updates run at a workflow invocation or daemon lifecycle
+boundary, never under a running loop. To change their cadence, set
+`autoUpdate` at the top level of the machine's config:
+
+```yaml
+autoUpdate:
+  enabled: true
+  timing: before
+  everyRuns: 20
+```
+
+`timing: after` runs it after the work; `enabled: false` opts out. A due
+update that fails is reported rather than ignored. Why:
+[an update keeps the workflow current](../design/an-update-keeps-the-workflow-current.md).
+
 ## Remove it
 
 ```sh

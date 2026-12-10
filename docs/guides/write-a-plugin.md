@@ -155,6 +155,19 @@ schema and draws the output from the output schema; `--json` prints it as JSON.
 An operation answers before anything mounts unless it declares `mount: true`.
 Why: [a plugin brings operations, not commands](../design/a-plugin-brings-operations-not-commands.md).
 
+A value operation can also be bound to a workflow with `operationStep`.
+Its id, input and output schemas, and declared error codes form the
+contract the workflow pins with `operationFingerprint`. Keep destinations
+out of the handler: [the binding example](../concepts/workflows.md#the-decision-half)
+shows where routing belongs.
+
+Use `fail(code, message)` for a declared business error such as `pager.empty`.
+An exception is an execution failure. Describe every input and output
+property and test success, invalid input and each declared error.
+An operation that streams named events through `invoke` cannot be bound as a
+value step. The contract is shared across consumers. Why:
+[amy speaks in domains](../design/amy-speaks-in-domains.md).
+
 ## Environment and checks
 
 ```ts

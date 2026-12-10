@@ -414,3 +414,30 @@ agent:
 Both are explained in [Budgets and ceilings](../concepts/budgets.md), including why
 the budget is read from the log rather than from a tally of its own, and why the
 reviewer ceiling parks the pull request instead of the work.
+
+For ticket-to-qa, the escalation settings are separate from the agent
+budget. They govern work that returns from a gate or a review, rather
+than a failed agent invocation. Supply them in the workflow's settings:
+
+```yaml
+workflows:
+  ticket-to-qa:
+    settings:
+      escalation:
+        scale: { patient: 3, normal: 2, immediate: 1 }
+        origins:
+          gate: { level: normal, beyond: immediate, findingsAt: 3 }
+          thread: { level: normal, beyond: immediate, findingsAt: 3 }
+          owner: { level: immediate }
+          self-review: { level: normal, beyond: immediate, findingsAt: 3 }
+        rungs: 3
+```
+
+These values are an example, not defaults for the required settings.
+A level says how many rounds are allowed before climbing. At or above
+`findingsAt`, the origin uses its `beyond` level. Gate and review rounds
+are counted separately, even when lanes meet at the same join. When an
+origin runs out on the rung below a person, the work goes to `ESCALATED`.
+The rung count includes the person at the end. Configure the agent's
+model ladder to match. See [Harnesses](../concepts/harnesses.md#the-ladder)
+and [escalation by origin](../design/a-step-escalates-by-where-its-work-came-back-from.md).

@@ -18,8 +18,9 @@ The rest of this documentation answers what counts as a move, and who makes it.
 
 **The decision is pure, and it is the only thing that decides.**
 
-Each state a workflow draws has a decision. It reads the persisted record, a
-snapshot of the outside world and the workflow's policy, and returns one of:
+Each state a workflow draws has a decision, written by you or supplied by a
+step, a call or the machine itself. A handwritten decision reads the persisted
+record, a snapshot of the outside world and the workflow's policy, and returns one of:
 `act` (do work, stay, look again straight away), `advance` (move to another
 state, with its actions), `wait` (look again later) or `settled` (done).
 
@@ -31,6 +32,12 @@ It touches no tracker, no code host, no repository and no agent. The machine
 describes what should happen and something else does it, so what it decided and
 what the world did stay apart. That is why the whole ticket-to-qa lifecycle,
 including a review that requests changes, can be walked in a test with no I/O.
+
+When an action already knows its outcome, mark the state as a step and
+label its outgoing arrows with those outcomes. If a plugin already offers
+the operation, a binding can map inputs and classify its output without
+a custom action. [MAD and BEP](../concepts/mad-and-bep.md) explains how these
+fit the handwritten model and the lifecycle of a project.
 
 ## The pieces
 

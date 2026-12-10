@@ -61,6 +61,43 @@ their answer. Why the proof is a plugin:
 [a phase is proven, not asserted](../design/a-phase-is-proven-not-asserted.md).
 [Prove a phase](../build/prove-a-phase.md) shows a scenario in full.
 
+**Groom a unit before executing it.** In your [harness](../concepts/glossary.md#harness), ask `/amy-groom SHOP-12`.
+The skill reads the ticket and the configured base at a pinned commit, checks
+what the code already does, and asks for a source for each requirement.
+Answer its questions and approve the sections it writes. It writes through
+the brief [port](../concepts/glossary.md#port), not to the tracker.
+
+```sh
+amy --workflow shop brief sections --json
+amy --workflow shop brief check SHOP-12 --json
+amy --workflow shop brief show SHOP-12
+```
+
+Use the same profile on every command. The check's `next` field names the
+section to answer or repair. A green check means the declarations accept the
+brief, not that the change has been made. A missing phase check must be
+fixed in its declaration. See [the grooming method](../design/a-brief-is-groomed-from-its-sources.md)
+and [the sections contract](../design/grooming-reads-the-sections-its-workflow-declares.md).
+
+To write your own brief phase, declare `brief: { sections, check }` inside
+`defineWorkflow`. The sections are ordered; `check` returns refusals naming
+`section` and `rule`. Copy the
+[feature-grooming declaration](../../examples/workflow-feature-grooming/src/plugin.ts)
+and its [checker](../../examples/workflow-feature-grooming/src/brief.ts):
+it refuses criteria that cite missing sources. Later phases can add their
+own sections, including `Scenario`, and the check sees mounted operations.
+
+A brief stored under a ticket's own id takes precedence over the brief
+named by its parent (`briefId`). A ticket with no own brief may read the
+parent's brief when run outside a project; a project still checks the
+unit's own brief at `GROOMED`. Triaging, self-review and questions use the
+same brief. Why:
+[a ticket reads the brief its project judged](../design/a-ticket-reads-the-brief-its-project-judged.md).
+A feature brief may explain several tickets through `--explains` on the
+first write; the Linear adapter uses the parent identifier as `briefId`.
+See [brief associations](../design/a-brief-reaches-every-ticket-it-explains.md)
+and [brief identifiers](../design/a-brief-is-named-the-way-its-feature-is.md).
+
 ## A phase that is not there
 
 A missing folder has to be explained. The workflow your config names declares
@@ -104,6 +141,24 @@ WORK and `plugin-prove` as PROVE. For WORK, the tracker can be Linear or a
 table: `@amykit/plugin-next-steps` reads each row of a `next-steps.md` table on
 the base branch as a work item, its plan the body
 ([a row of next steps is a ticket](../design/a-row-of-next-steps-is-a-ticket.md)).
+
+For a repository with its work in Markdown rather than Linear, mount
+`@amykit/plugin-next-steps` as the tracker instead of Linear. Set its
+configuration slice:
+
+```yaml
+plugins:
+  "@amykit/plugin-next-steps":
+    repo: acme/shop
+    defaultBranch: main
+    table: plans/next-steps.md
+    rows: 1
+```
+
+Retain the other dependencies the project needs. The table and plan bodies
+are read from the base branch, not an unmerged edit. The tracker is read-only,
+so use the workflow's operator-write policy. See the
+[plugin settings](../../plugins/next-steps/README.md).
 
 Next: [Project, workflow or plugin](project-workflow-plugin.md) if a single workflow
 is enough for your job.

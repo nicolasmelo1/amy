@@ -100,6 +100,15 @@ To change a callee, copy it into a workflow of yours and call the copy:
 amy workflow add @amykit/workflow-pull-request --into ship
 ```
 
+Start with a call to the shipped workflow when its contract fits. Override
+the call's config and map input and output before copying any code. Copy a
+callee when its behavior must change; keep its ports and the testkit's
+walkthrough instead of building new adapters. For a ticket workflow that
+must not write to the tracker or forge, use `policy.writes: operator` in
+its settings. It tells the operator what to do. See
+[ticket-to-qa](../../examples/workflow-ticket-to-qa) and
+[a private workflow composes the shipped one](../design/a-private-workflow-composes-the-shipped-one.md).
+
 ## Run calls side by side
 
 A `<<fork>>` splits a path into lanes and a `<<join>>` waits for all of them.

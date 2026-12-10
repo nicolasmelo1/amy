@@ -121,6 +121,21 @@ arguments the real port takes; one that ignores them proves itself.
 `everyEdge` turns an arrow the diagram draws and no world walks into a failure,
 for a workflow that is finished.
 
+For a managed step, give the testkit a world for every outcome label. Assert
+that the acting look saves the outcome, the next look takes its edge with
+no second invocation, and a later visit acts again. Test a refusal without
+an advance. In an operation step, use the operation's examples or explicit
+fixtures; do not call a real model or a live service to reach an edge.
+Cover classifier boundaries, absent values, the default outcome and each
+business error. A stale fingerprint should refuse at mount, and a malformed
+result should fail rather than select a business edge.
+
+The [look-check conformance test](../../examples/workflow-look-check/tests/conformance.test.ts)
+runs the mounted operation against a scripted runner. Its
+[binding test](../../examples/workflow-look-check/tests/bindings.test.ts)
+checks the pinned contract and the transport document. Copy those tests
+when adding a binding.
+
 The shipped workflows run it in `examples/workflow-*/tests/conformance.test.ts`.
 A workflow from `amy workflow new` has it from its first commit, in
 `index.test.ts`, run by `npm test` with `node:test`.

@@ -92,6 +92,10 @@ That is how these grew:
   `revision`
   ([grooming reads the code it is about](../design/grooming-reads-the-code-it-is-about.md),
   [a snapshot is a commit](../design/a-snapshot-is-a-commit.md)).
+  A grooming read uses the commit pinned when it began; read a file or
+  search at that revision, without switching a standing checkout. Record
+  the commit with the source in the brief so the criterion can be traced
+  to what was read.
 
 <!-- amy:generated core-contracts -->
 
@@ -411,6 +415,34 @@ Why: [the host lends the checkout](../design/the-host-lends-the-checkout.md),
 [a workspace is a capability](../design/a-workspace-is-a-capability.md),
 [a base branch per repository](../design/a-base-branch-per-repository.md) and
 [a checkout root per repository](../design/a-checkout-root-per-repository.md).
+
+For a machine working across repositories, the workspace plugin's `checkouts`
+maps repository names to standing checkout paths. Its `workspaceRoot`
+is the fallback, and `root` is where isolated worktrees live. Branch selection
+belongs to the calling workflow or plugin's `baseBranch` map and `defaultBranch`.
+For example:
+
+```yaml
+plugins:
+  "@amykit/plugin-file-worktree":
+    workspaceRoot: ~/src
+    checkouts:
+      acme/web: ~/projects/web
+workflows:
+  tickets:
+    workflow: "@amykit/workflow-ticket-to-qa"
+    settings:
+      repos: [acme/api, acme/web]
+      defaultBranch: main
+      baseBranch:
+        acme/web: develop
+```
+
+This is a configuration slice; retain the profile's other required
+settings. The web checkout uses the explicit path and starts work from
+`develop`; the API uses the fallback root and branch. For stacked pull
+requests, `stackBases` in ticket-to-qa can name the parent per ticket when
+its description does not. See [stack ancestry](../design/a-stack-knows-its-parent.md).
 
 ## What is a port, and what is lent to everybody
 

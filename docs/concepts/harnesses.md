@@ -107,6 +107,10 @@ The relay does not retry blindly. Each outcome moves differently:
 `amy doctor` catches a missing binary before any work is touched. Every move
 up the ladder is logged as `agent.handoff`, saying which axis moved.
 
+Claude stops a turn that repeats calls, answers or errors without progress.
+The run fails, so the relay can climb. For intentional polling, set
+`stopInCircles: false` in the Claude plugin. Why: [a run that goes in circles stops](../design/a-run-that-goes-in-circles-stops.md).
+
 ### A reply that completed and still does not hold
 
 A run can finish and still not be the answer: a review that ended without
@@ -126,7 +130,11 @@ the `verify` that says so, and that one is the verdict.
 A step whose work has come back from the same origin before begins higher: the
 ask carries `rung`, and the relay starts there instead of paying for the first
 answer again. Every origin of new work is configured the same way, and the
-numbers live in `config.yaml`.
+numbers live in `config.yaml`. See [the escalation configuration](../start/configuration.md#ceilings).
+A workflow author maps `sendsBack` states to `origins` and lists `verified`
+states in `verifies`. The mount checks both against the diagram.
+[Escalation by origin](../design/a-step-escalates-by-where-its-work-came-back-from.md)
+shows the contract.
 
 When the whole ladder is rate-limited, the workflow's action can report that
 it did not try. The engine then waits for the provider's reset without
