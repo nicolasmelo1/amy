@@ -3,7 +3,7 @@
   "files": {
     ".allowed-root-files": "cc648a1ac72e3fe39c7216cb3a9cd11736e94f2dd3c78c8044349601baf981b6",
     ".githooks/pre-commit": "8aa502cf3d92ec6179baac5f52de14b30d878af81a9f99ba0f590ee921af08d5",
-    ".github/workflows/software-factory.yml": "63db70323b41b097a6a9fcc145955880e17faf438aa5b266bf3842a1fd3dccc9",
+    ".github/workflows/software-factory.yml": "1bb3c7d7f50f8fd7fa52c508d4777c5948cad1383d8679d4b1521b138c5ce0e6",
     ".software-factory/policy.yaml": "f601b4e9d3ddd2dc8e8de6a16a9b580fbfdb6c41689e2d57c1f7a8207d61ffa8",
     ".software-factory/ratchet.yaml": "c9f51fc29e8c172d4a91cd318554603984d23c8bb5d41af011a0a5d143969d6f",
     ".software-factory/rules/a-called-record-names-its-unit.yaml": "8e235296cd5e0aa8a4bfc5a3980bd0f3ec7bfabd57eb2d590bcfcd8fa8215841",

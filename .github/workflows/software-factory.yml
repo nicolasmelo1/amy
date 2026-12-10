@@ -163,30 +163,57 @@ jobs:
       # subtle enough to hide in the noise.
       - run: npm run bench
 
-  # amy says it runs on Node 22.18 or newer, and `build` above proves only 24.
-  # 22.18 is the floor (the first Node that runs TypeScript unbuilt) and 26 is
-  # the newest LTS, so these are the two ends of what the installation guide
-  # claims; the middle is `build`. Plan: amy-runs-on-the-current-node.
-  node:
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ["22.18", "26"]
+  # Check the supported floor and newest Node in one job. The build job
+  # above supplies Node 24 coverage without running that suite twice.
+  node-compatibility:
+    name: Node compatibility
+    needs: build
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: ${{ !cancelled() }}
         with:
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: ${{ matrix.node }}
-          cache: npm
-      - run: npm ci
-      # The services' gate test runs oasdiff, as in `build` above.
       - name: Install oasdiff
+        id: oasdiff
         run: ./scripts/install-oasdiff.sh
-      - run: npm run build
-      - run: npm test
+      - name: Set up Node 22.18
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "22.18"
+          cache: npm
+      - name: Build and test on Node 22.18
+        id: node_22_tests
+        run: |
+          npm ci
+          npm run build
+          npm test
+      - name: Set up Node 26
+        id: node_26_setup
+        if: ${{ !cancelled() && steps.oasdiff.conclusion == 'success' }}
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "26"
+      - name: Build and test on Node 26
+        id: node_26_tests
+        if: ${{ !cancelled() && steps.node_26_setup.conclusion == 'success' }}
+        run: |
+          npm ci
+          npm run clean
+          npm run build
+          npm test
+      - name: Require all supported Node versions to pass
+        if: ${{ always() }}
+        env:
+          NODE_22_RESULT: ${{ steps.node_22_tests.conclusion }}
+          NODE_24_RESULT: ${{ needs.build.result }}
+          NODE_26_RESULT: ${{ steps.node_26_tests.conclusion }}
+        run: |
+          printf 'Node 22.18: %s\nNode 24 build: %s\nNode 26: %s\n' "$NODE_22_RESULT" "$NODE_24_RESULT" "$NODE_26_RESULT"
+          test "$NODE_22_RESULT" = success &&
+            test "$NODE_24_RESULT" = success &&
+            test "$NODE_26_RESULT" = success
 
   # The one native module in the recommended set, on the platform it is most
   # likely to break on. The shared-brief lock is fs-ext's `flock`, which is
