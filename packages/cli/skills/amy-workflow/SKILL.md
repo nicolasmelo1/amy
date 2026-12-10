@@ -54,8 +54,9 @@ amy workflow check oncall   # lists each decision not written yet, and each arro
 amy reads `[*] --> S` (the start, once), `S --> [*]` (an end), `A --> B` and
 `A --> B: label` (prose on ordinary edges, outcome names on step and call
 edges), and classes including `step`, `call`, `waiting`, `attention` (waits on
-the person whose work it is), `anywhere` (reachable from a nonterminal state),
-`returns` (leaves to where the record came from), `verified` and `sendsBack`.
+the person whose work it is), `anywhere` (any nonterminal state may move
+there), `returns` (leaves to the state the record came from), `verified` and
+`sendsBack`.
 Draw parallel calls as lanes between `state NAME <<fork>>` and
 `state NAME <<join>>`; composite states, `<<choice>>` and Mermaid concurrent
 regions are refused. When the process becomes useful to more than one

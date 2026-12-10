@@ -141,8 +141,8 @@ A forbidden move is refused before effects. See [MAD and BEP](mad-and-bep.md).
 policy, joining calls or routing that a classifier cannot express.
 Do not write a decision for a state already supplied by a step or call.
 
-`decide` has a key for each drawn state except a call, fork, step or
-terminal with no explicit decision. A terminal with no decision settles. Each is a pure function of the
+`decide` needs a key only for a drawn state that is not a call, fork, step or
+terminal. A terminal with no key settles. Each is a pure function of the
 record, a snapshot of the world and the policy. A missing key, or one for a
 state the diagram does not draw, is refused at boot by name. `notWritten()`
 stands in for a decision not written yet: it mounts, and settles the record

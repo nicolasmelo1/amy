@@ -20,8 +20,8 @@ derives.
 ## MAD: Mermaid, Act, Decide
 
 Start with the diagram and bind states as steps wherever possible. Use an
-operation binding first, an action step when no operation fits, and
-handwritten Decide and Act only when a binding cannot express the behavior.
+operation binding first, an action step when no operation fits, and a
+handwritten Decide only when a finite outcome cannot express the next move.
 MAD separates responsibilities; it does not require you to implement each
 responsibility yourself. One `defineWorkflow` call joins them:
 

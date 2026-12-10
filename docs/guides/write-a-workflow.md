@@ -183,7 +183,7 @@ can change them.
 
 <!-- amy:file decide.ts -->
 ```ts
-import { advance, settled, wait, type Plan, type WorkRecord } from "@amykit/core";
+import { advance, wait, type Plan, type WorkRecord } from "@amykit/core";
 
 /** Everything from outside, gathered by `observe` before any decision. */
 export interface Seen { acknowledged: boolean; resolved: boolean; now: Date }
@@ -199,8 +199,6 @@ export const decide = {
       ? advance("escalated", "nobody acknowledged it in time", { type: "escalate" })
       : wait(chosen.lookEveryMs, "the page is not acknowledged yet");
   },
-  done: () => settled("the page was answered"),
-  escalated: () => settled("the page went to the secondary"),
 } satisfies Record<string, Decision>;
 
 /** Asked before any decision: an incident that resolved itself closes wherever it is. */
