@@ -80,6 +80,19 @@ const STEPPED = `stateDiagram-v2
     class REVIEW call
 `;
 
+/**
+ * A label on the line out of `[*]` and one on the line into it.
+ *
+ * The diagram holds neither: they are prose the renderer shows and the reader
+ * does not keep, so the shape cannot be the proof. Pele reads the original and
+ * the written text, and both must carry the same relation titles.
+ */
+const LABELLED_ENDS = `stateDiagram-v2
+    [*] --> WORKING: a ticket arrived
+    WORKING --> DONE
+    DONE --> [*]: successfully completed
+`;
+
 const ACCEPTED: readonly [string, string][] = [
   ["the plan's own diagram", NOTE_TO_PLAN],
   ["every class and every line left to the renderer", ESCALATING],
@@ -109,6 +122,14 @@ describe("every diagram amy reads, Mermaid reads the same way", () => {
     expect(written.states).toEqual(amy.states);
     expect(sorted(written.edges)).toEqual(sorted(amy.edges));
     expect(written.classes).toEqual(amy.classes);
+  });
+
+  it("keeps the label on the line into `[*]`, as it keeps the one out of it", () => {
+    const written = writeDiagram(readDiagram(LABELLED_ENDS));
+
+    expect(asPele(written).edges).toEqual(asPele(LABELLED_ENDS).edges);
+    expect(written).toContain("[*] --> WORKING: a ticket arrived");
+    expect(written).toContain("DONE --> [*]: successfully completed");
   });
 
   it.each(["default", "State", "NOTE", "class", "classDef", "style", "click", "href", "scale", "stateDiagram"])(

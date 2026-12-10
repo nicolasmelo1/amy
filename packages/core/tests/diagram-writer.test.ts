@@ -106,6 +106,26 @@ describe("a diagram is written as it is read", () => {
     expect(shapeOf(readDiagram(written)).states).toEqual(["OPEN", "CLOSED"]);
   });
 
+  it("writes the shape of a diagram whose text is gone, as the shape says", () => {
+    const drawn = readDiagram("stateDiagram-v2\n[*] --> A\nA --> B\nB --> [*]\n");
+    const edited: Diagram = { ...drawn, text: "" };
+
+    expect(shapeOf(readDiagram(writeDiagram(edited)))).toEqual(shapeOf(edited));
+  });
+
+  it.each(["constructor", "toString", "hasOwnProperty"])(
+    "writes and reads back a state named `%s`, inventing no description for it",
+    (name) => {
+      const drawn = readDiagram(`stateDiagram-v2\n[*] --> ${name}\n${name} --> DONE\nDONE --> [*]\n`);
+
+      const written = writeDiagram(drawn);
+
+      expect(shapeOf(readDiagram(written))).toEqual(shapeOf(drawn));
+      expect(Object.keys(readDiagram(written).labels)).toEqual([]);
+      expect(written).not.toContain("native code");
+    },
+  );
+
   it("writes a state no transition draws after the last transition", () => {
     const drawn = readDiagram(NOTE_TO_PLAN);
     const edited: Diagram = { ...drawn, states: [...drawn.states, "EXTRA"], terminal: [...drawn.terminal, "EXTRA"] };

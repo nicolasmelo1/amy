@@ -128,7 +128,10 @@ export function readDiagram(text: string, source = DIAGRAM_FILE): Diagram {
     terminal: new Set(),
     classes: new Map(DIAGRAM_CLASSES.map((name) => [name, new Set<string>()])),
     named: new Map(),
-    labels: {},
+    // A state is a name Mermaid allows, and `constructor` is one: a record
+    // with no prototype keeps such a name from answering with an inherited
+    // member instead of the description it has, or has none.
+    labels: Object.create(null) as Record<string, string>,
     transitions: [],
     forks: new Set(),
     joins: new Set(),
@@ -190,7 +193,7 @@ function closingLine(lines: readonly string[], index: number, closes: (line: str
 type Unit =
   | { readonly kind: "prose"; readonly at: number; readonly lines: readonly string[]; readonly names: readonly string[] }
   | { readonly kind: "start"; readonly at: number; readonly to: string; readonly label?: string }
-  | { readonly kind: "end"; readonly at: number; readonly state: string }
+  | { readonly kind: "end"; readonly at: number; readonly state: string; readonly label?: string }
   | { readonly kind: "edge"; readonly at: number; readonly from: string; readonly to: string; readonly label?: string }
   | { readonly kind: "described"; readonly at: number; readonly state: string; readonly label: string }
   | { readonly kind: "pseudo"; readonly at: number; readonly state: string; readonly which: "fork" | "join" }
@@ -271,7 +274,7 @@ function arrowUnit(arrow: { readonly from: string; readonly to: string; readonly
     }
   }
   if (arrow.from === START) return { kind: "start", at, to: arrow.to, ...(arrow.label === undefined ? {} : { label: arrow.label }) };
-  if (arrow.to === START) return { kind: "end", at, state: arrow.from };
+  if (arrow.to === START) return { kind: "end", at, state: arrow.from, ...(arrow.label === undefined ? {} : { label: arrow.label }) };
   return { kind: "edge", at, from: arrow.from, to: arrow.to, ...(arrow.label === undefined ? {} : { label: arrow.label }) };
 }
 
@@ -557,6 +560,12 @@ export function writeDiagram(diagram: Diagram): string {
   refuseIllDrawn(diagram);
   const text = carried(diagram.text);
   const drawing = newDrawing();
+  // A Diagram built by hand carries no text, and then no line says where work
+  // starts: the shape does, and nothing else can.
+  if (!text.units.some((unit) => unit.kind === "start")) {
+    drawing.lines.push(`    [*] --> ${diagram.initial}`);
+    drawing.drawn.add(diagram.initial);
+  }
   for (const unit of text.units) place(unit, diagram, drawing);
   append(diagram, drawing);
   const written = `${[...text.front, ...text.before, "stateDiagram-v2", ...drawing.lines].join("\n").trimEnd()}\n`;
@@ -595,17 +604,24 @@ function keepProse(unit: Extract<Unit, { kind: "prose" }>, diagram: Diagram, dra
   drawing.lines.push(...unit.lines);
 }
 
-/** Where work starts, which a start line draws once. */
+/** Where work starts, which a start line draws once, with the label the line carried. */
 function placeStart(unit: Extract<Unit, { kind: "start" }>, diagram: Diagram, drawing: Drawing): void {
-  const label = unit.to === diagram.initial ? unit.label?.trim() : undefined;
-  drawing.lines.push(`    [*] --> ${diagram.initial}${label === undefined ? "" : `: ${label}`}`);
+  const said = unit.to === diagram.initial ? unit.label?.trim() : undefined;
+  drawing.lines.push(`    [*] --> ${diagram.initial}${said === undefined || said === "" ? "" : `: ${said}`}`);
   drawing.drawn.add(diagram.initial);
 }
 
-/** Where work ends, unless the edit took that end or the state. */
+/**
+ * Where work ends, unless the edit took that end or the state.
+ *
+ * The label on the line is prose the renderer shows and the diagram does not
+ * hold, so it is carried with the line it was written on, as a start line's
+ * is: the shape cannot say it back.
+ */
 function placeEnd(unit: Extract<Unit, { kind: "end" }>, diagram: Diagram, drawing: Drawing): void {
   if (!diagram.terminal.includes(unit.state) || !diagram.states.includes(unit.state)) return;
-  drawing.lines.push(`    ${unit.state} --> [*]`);
+  const said = unit.label?.trim();
+  drawing.lines.push(`    ${unit.state} --> [*]${said === undefined || said === "" ? "" : `: ${said}`}`);
   drawing.ends.add(unit.state);
   drawing.drawn.add(unit.state);
 }
@@ -623,7 +639,7 @@ function placeEdge(unit: Extract<Unit, { kind: "edge" }>, diagram: Diagram, draw
 
 /** A description, from the shape, which holds one per state. */
 function placeDescribed(unit: Extract<Unit, { kind: "described" }>, diagram: Diagram, drawing: Drawing): void {
-  const label = diagram.labels[unit.state];
+  const label = describedOf(diagram, unit.state);
   if (label === undefined || !diagram.states.includes(unit.state)) return;
   drawing.lines.push(`    state "${label}" as ${unit.state}`);
   drawing.described.add(unit.state);
@@ -707,7 +723,7 @@ function appendEnds(diagram: Diagram, drawing: Drawing): void {
 /** The descriptions the text never drew. */
 function appendDescriptions(diagram: Diagram, drawing: Drawing): void {
   for (const state of diagram.states) {
-    const label = diagram.labels[state];
+    const label = describedOf(diagram, state);
     if (label === undefined || drawing.described.has(state)) continue;
     draw(drawing, `state "${label}" as ${state}`);
     drawing.described.add(state);
@@ -910,7 +926,7 @@ function refuseClassesReadBack(read: Diagram, diagram: Diagram): void {
 function refuseDescriptionsReadBack(read: Diagram, diagram: Diagram): void {
   if (same(described(read), described(diagram))) return;
   const changed = Object.entries(diagram.labels).find(([state, label]) => read.labels[state] !== label);
-  if (changed !== undefined) refuse(`the description of \`${changed[0]}\` would read back as \`${read.labels[changed[0]] ?? ""}\`, not \`${changed[1]}\``);
+  if (changed !== undefined) refuse(`the description of \`${changed[0]}\` would read back as \`${describedOf(read, changed[0]) ?? ""}\`, not \`${changed[1]}\``);
   refuse("what the writer drew describes a state the diagram does not");
 }
 
@@ -924,6 +940,17 @@ function refuseForksReadBack(read: Diagram, diagram: Diagram): void {
   }
   const extra = Object.keys(read.forks).find((name) => diagram.forks[name] === undefined);
   refuse(`what the writer drew makes \`${extra}\` a fork, and the diagram does not`);
+}
+
+/**
+ * A state's description, only when the diagram holds one of its own.
+ *
+ * A state may be called `hasOwnProperty`: reading the record by key would
+ * answer with the member it inherits, and the writer would draw a description
+ * nobody wrote.
+ */
+function describedOf(diagram: Diagram, state: string): string | undefined {
+  return Object.hasOwn(diagram.labels, state) ? diagram.labels[state] : undefined;
 }
 
 /** A state's description, by state, in one order, so two drawings compare as one. */
