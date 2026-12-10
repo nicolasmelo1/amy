@@ -60,6 +60,8 @@ cut:
   - "A global change of default, per-command priorities, or changing timeouts, workers and retry limits to get a green check"
   - "A wall-clock threshold in CI or a guarantee that Standard prevents every timeout"
 exit: "The macOS CI job proves config-to-launchd behavior and rejects a reintroduced hardcoded Background value, non-macOS supervisor jobs pass, factory evidence is fresh, and the real Amy Standard check follows its green state transition with logs attached."
+deviations:
+  - "README.md: the loop's priority is described where the loop is, so the note is linked from there; this plan declared no docs page for it"
 ---
 
 # A macOS profile chooses its process type
