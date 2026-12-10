@@ -19,8 +19,12 @@ sources:
 touches:
   - packages/core/src/diagram.ts
   - packages/core/src/index.ts
+  - packages/core/src/plugin.ts
+  - packages/core/src/define-workflow.ts
   - packages/core/tests/diagram-writer.test.ts
   - packages/core/tests/diagram-writer.property.test.ts
+  - packages/core/tests/diagram-mermaid.test.ts
+  - packages/core/tests/diagrams.ts
   - packages/cli/tests/workflow-export.test.ts
   - docs/reference/cli.md
   - docs/manifest.json
@@ -31,19 +35,22 @@ touches:
   - registry/cli.json
   - .changeset/a-diagram-is-written-as-it-is-read.md
 criteria:
-  - { id: "A1", statement: "for every diagram the reader accepts, writing it and reading it back gives the same states, classes, calls, forks, labels and transitions", proof: "deferred:property:packages/core/tests/diagram-writer.property.test.ts#a_label_is_dropped", sources: [S1, S5, S6, S7, S9] }
+  - { id: "A1", statement: "for every diagram the reader accepts, writing it and reading it back gives the same states, classes, calls, forks, labels and transitions, in the order the lines draw them", proof: "deferred:property:packages/core/tests/diagram-writer.property.test.ts#a_label_is_dropped", sources: [S1, S5, S6, S7, S9] }
   - { id: "A2", statement: "for every accepted diagram, writing it keeps every line amy does not read, in its place, except one naming a state the edit removed", proof: "deferred:property:packages/core/tests/diagram-writer.property.test.ts#an_unread_line_is_lost", sources: [S9, S14] }
-  - { id: "A3", statement: "export --yaml on the shipped workflows prints states, classes, transitions, events and about, writes no file, and its help says the shape is edited in workflow.mmd", proof: "deferred:test:packages/cli/tests/workflow-export.test.ts", sources: [S2, S3, S4, S8, S10, S11, S12] }
-  - { id: "A4", statement: "the writer refuses a Diagram holding a reserved or malformed state name, a description with a double quote or a newline, or a transition label with a newline or edge whitespace, naming it, and writes nothing", proof: "deferred:test:packages/core/tests/diagram-writer.test.ts", sources: [S5, S13] }
+  - { id: "A3", statement: "export --yaml on the shipped workflows prints states, classes, transitions, events, calls, forks and about (name, every declared port, phases, brief sections), writes no file, mounts no runtime, and its help says the shape is edited in workflow.mmd", proof: "deferred:test:packages/cli/tests/workflow-export.test.ts", sources: [S2, S3, S4, S8, S10, S11, S12] }
+  - { id: "A4", statement: "the writer refuses a reserved or malformed name, a duplicate state, a class naming an undrawn state, no terminal state, an unusable description or label, or a fork its transitions do not draw, naming it, and writes nothing", proof: "deferred:test:packages/core/tests/diagram-writer.test.ts", sources: [S5, S13] }
   - { id: "A5", statement: "removing a state drops every unread line naming it, so the written file reads back with no refusal; a state added by the edit has its lines after the last transition", proof: "deferred:property:packages/core/tests/diagram-writer.property.test.ts#an_orphaned_line_is_kept", sources: [S9, S14] }
-  - { id: "A6", statement: "Round-trip fixtures include labelled step outcomes, calls, waiting and attention, forks, joins and notes, with no executable expressions in labels; every diagram is accepted by the Mermaid parser oracle and the Amy reader with equivalent topology, and unsupported constructs fail.", proof: "deferred:property:packages/core/tests/diagram-writer.property.test.ts", sources: ["S1","S4","S9","S15"] }
+  - { id: "A6", statement: "Round-trip fixtures include labelled step outcomes, calls, waiting and attention, forks, joins and notes, with no executable expressions in labels; every diagram is accepted by the Mermaid parser oracle and the Amy reader with equivalent topology, and unsupported constructs fail.", proof: "deferred:property:packages/core/tests/diagram-writer.property.test.ts#a_label_is_dropped", sources: ["S1","S4","S9","S15"] }
 crosses:
   - { mechanism: diagram, answer: works, proof: "deferred:A1, A2, A4, A5; the writer is proven against the reader including step roles" }
   - { mechanism: workflow-tooling, answer: works, proof: "deferred:A3; export gains a format, check is unchanged" }
+  - { mechanism: calls, answer: works, proof: "deferred:A1; a composed workflow keeps the caller's `ports` through the composition, and each callee carries the ones it declares" }
+  - { mechanism: hooks, answer: works, proof: "deferred:A3; the declared needs are read where the workflow is built, beside the hooks, and no hook reads them" }
+  - { mechanism: mount-and-capabilities, answer: works, proof: "deferred:A3; a workflow registered by hand declares no needs and carries no `ports`, so the printed view falls back to the ports its catalogue names" }
 guarantee:
   - { holds: "workflow.mmd is the only stored shape; the structured view exists only as printed output", not_against: "a person who saves export's output and edits it by hand" }
-  - { holds: "anything the writer writes, the reader reads back identically", not_against: "a diagram the reader accepts that misdraws what the person meant" }
-  - { holds: "the writer only writes a Diagram the reader could have produced", not_against: "a Diagram built by hand that is valid but draws something other than the person meant" }
+  - { holds: "anything the writer writes, the reader reads back with the same states, ends, arrows, classes, descriptions and forks, in the order the lines that survive give them", not_against: "a diagram the reader accepts that misdraws what the person meant" }
+  - { holds: "the writer only writes a Diagram the reader could have produced, and refuses one it would read back as a different diagram", not_against: "a Diagram built by hand that is valid but draws something other than the person meant" }
 failures:
   - { step: write, when: "the Diagram holds a name or label the reader could not have produced", goes_to: "refused naming it; the file is not touched" }
   - { step: export, when: "the workflow has no diagram", goes_to: "the message export gives today" }
@@ -55,10 +62,8 @@ cut:
 exit: "an agent adds a state by editing workflow.mmd and amy workflow check names the decision left to write; export --yaml prints the shape beside its ports; and the writer round-trips every accepted diagram"
 ---
 # A diagram is written as it is read
-
-The diagram is the shape a person draws and an agent edits. The core gains the
-writer the reader never had, and export prints the shape structured, read-only.
+The diagram is the shape a person draws and an agent edits. The core gains the writer the reader never had, and export prints the shape structured, read-only, beside the ports the declaration needs rather than the ones a catalogue names.
 
 ## Portability is the constraint
 
-Do not add an alternative stored graph, YAML import, JSON machine spec or a proprietary expression syntax inside labels. Structured edit requests are operations on the existing Mermaid file, not an alternative authoring format. Preserve the intended process for a human or agent reading the file outside amy, while acknowledging that execution bindings and custom classes require amy. Preserve notes and comments, and keep labels readable as business outcomes. The renderer-independent projection may describe the graph, but it is never an authority. Use the existing CLI implementation until the services contract migration lands; expose a shared typed export function to that migration.
+Writing draws each line where it stood, so a state keeps the place the first line naming it gave it, an edit that took that line moves it later without changing what the diagram means, and a note is prose whole, body and all. What the writer drew is read back before it is returned: a fork, class, end or label it would read back differently is refused, naming it, rather than normalized. Do not add an alternative stored graph, YAML import, JSON machine spec or a proprietary expression syntax inside labels: structured edit requests are operations on the existing Mermaid file, not an alternative authoring format. Preserve the process for a human or agent reading the file outside amy, while acknowledging that execution bindings and custom classes require amy. Use the existing CLI implementation until the services contract migration lands; expose a shared typed export function to that migration.
