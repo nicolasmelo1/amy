@@ -28,6 +28,7 @@ against the schema it declares, and the plugin reads them back typed by it:
 | `forks` | `string` | `""` | Where forks go when `--to` names no place; empty means the default — the project of a workflow of your own, or the profile's directory in AMY_HOME. |
 | `autoUpdate` | `AutoUpdateConfig` | `DEFAULT_AUTO_UPDATE` | One machine-wide cadence, persisted separately for every profile. |
 | `autoUpdateSource` | `unknown` |  | A scalar/null source value retained so malformed YAML cannot become valid. |
+| `macos` | `MacOSConfig` |  | macOS LaunchAgent settings; a profile's own config sets them for that profile alone. |
 | `chat` | `{ budget: boolean }` | `{ budget: false }` | The chat amy answers in. A conversation is not work: unless `budget` is on, its agent runs are held to no ceiling and kept out of the ledger the work is admitted against. |
 | `chatSource` | `unknown` |  | The `chat` block as written, kept so a malformed one is refused rather than defaulted. |
 | `retentionDays` | `number` | `7` |  |
@@ -149,6 +150,13 @@ exported in the shell wins over both.
 # recommended set stays on it and gains one, rather than having the whole
 # recommendation copied into the config behind your back.
 # extraPlugins: []
+#
+# macOS only: the LaunchAgent's process type, `Background` (the default) or
+# `Standard` for a profile whose loop runs time-sensitive subprocesses. Set it in
+# profiles/<name>/config.yaml to override that profile alone; stop and start the
+# profile to apply it to the agent it installs.
+macos:
+  processType: Background
 #
 # Keep the packages this machine mounts current around workflow invocations.
 # The count is kept per workflow profile under ~/.amy, so restarting does not

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { CommandRunner } from "@amykit/core";
+import type { MacOSProcessType } from "../config.js";
 import { launchd } from "./launchd.js";
 import { systemd, systemdState } from "./systemd.js";
 import { taskScheduler } from "./windows.js";
@@ -18,6 +19,8 @@ export interface LoopSpec {
   readonly args: readonly string[];
   readonly env: Readonly<Record<string, string>>;
   readonly workingDirectory: string;
+  /** launchd's priority class; macOS only, and leaving it out writes what amy always wrote. */
+  readonly macOSProcessType?: MacOSProcessType;
   /** Where the loop's own output is appended; amy writes it, so every supervisor agrees. */
   readonly log: string;
   /** Where a supervisor that needs files of its own keeps them. */

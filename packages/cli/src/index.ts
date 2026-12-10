@@ -49,6 +49,9 @@ import {
   harnessSkills,
   configuredAutoUpdateProblems,
   configuredChatProblems,
+  configuredMacOSProcessType,
+  configuredMacOSProcessTypeProblems,
+  type MacOSProcessType,
   configuredSkillRoots,
   configsOfProfiles,
   defaultProfileOf,
@@ -663,11 +666,13 @@ program
 
     const problems = configuredAutoUpdateProblems(config);
     if (problems.length > 0) throw new Error(problems.join("; "));
+    // The LaunchAgent's block is refused here: a start that cannot honour it writes no plist and asks no supervisor.
+    const processType = supervisedProcessType(config, options.detached === true);
 
     // Under the machine's supervisor unless asked otherwise (S27): the loop
     // claims its own record and settles its own scheduled update, as a
     // foreground loop does, and the supervisor starts it again when it dies.
-    if (!options.detached && await startedUnderSupervisor(profile, options.every)) return;
+    if (!options.detached && await startedUnderSupervisor(profile, options.every, processType)) return;
 
     // A detached reaper still owns the dead record and its after-timed
     // update. Starting another loop must not clear that record before the
@@ -1104,11 +1109,19 @@ function stopFromTheChat(profile: Profile): void {
   child.unref();
 }
 
+/** The process type a supervised start installs; macOS is the machine that reads the block, and only its LaunchAgent does. */
+function supervisedProcessType(config: AmyConfig, detached: boolean): MacOSProcessType | undefined {
+  if (detached || process.platform !== "darwin") return undefined;
+  const problems = configuredMacOSProcessTypeProblems(config.macos);
+  if (problems.length > 0) throw new Error(problems.join("; "));
+  return configuredMacOSProcessType(config);
+}
+
 /**
  * Starts a workflow's loop under the machine's supervisor, saying its pid;
  * answers false, having said why, when the machine has none.
  */
-async function startedUnderSupervisor(profile: Profile, every: string): Promise<boolean> {
+async function startedUnderSupervisor(profile: Profile, every: string, processType: MacOSProcessType | undefined): Promise<boolean> {
   const found = await findSupervisor(machine());
   if (!found.ok) {
     console.log(`no supervisor: ${found.why}. The loop runs detached, and nothing brings it back if it stops.`);
@@ -1116,7 +1129,7 @@ async function startedUnderSupervisor(profile: Profile, every: string): Promise<
   }
   if (found.refuse) console.error(`warning: ${found.refuse}`);
   const spec = loopSpecFor(profile, every);
-  await found.supervisor.start(spec);
+  await found.supervisor.start(found.supervisor.name === "launchd" && processType !== undefined ? { ...spec, macOSProcessType: processType } : spec);
   const pid = await recordedPid(profile, 30_000);
   if (pid === undefined) {
     console.error(`${found.supervisor.name} took ${profile.name} but no loop said its pid; read ${spec.log}`);

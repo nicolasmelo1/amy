@@ -1089,6 +1089,11 @@
         },
         {
           "depth": 3,
+          "title": "Make the macOS LaunchAgent process type configurable per workflow profile with macos.processType. Set it to Standard for a profile that runs time-sensitive subprocesses.",
+          "slug": "make-the-macos-launchagent-process-type-configurable-per-workflow-profile-with-macosprocesstype-set-it-to-standard-for-a-profile-that-runs-time-sensitive-subprocesses"
+        },
+        {
+          "depth": 3,
           "title": "Teach the workflow skill to prefer operation bindings and action steps before handwritten decisions, and to test each outcome against the Mermaid diagram.",
           "slug": "teach-the-workflow-skill-to-prefer-operation-bindings-and-action-steps-before-handwritten-decisions-and-to-test-each-outcome-against-the-mermaid-diagram"
         },
@@ -12193,6 +12198,18 @@
           }
         ],
         "level": "minor"
+      },
+      {
+        "id": "macos-launch-agent-process-type",
+        "title": "Make the macOS LaunchAgent process type configurable per workflow profile with `macos.processType`. Set it to `Standard` for a profile that runs time-sensitive subprocesses.",
+        "body": "",
+        "bumps": [
+          {
+            "package": "@amykit/cli",
+            "level": "patch"
+          }
+        ],
+        "level": "patch"
       },
       {
         "id": "workflow-skill-steps-first",

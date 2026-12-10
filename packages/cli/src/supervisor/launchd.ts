@@ -70,7 +70,7 @@ export function plistOf(spec: LoopSpec): string {
     `    <key>SuccessfulExit</key><false/>`,
     `  </dict>`,
     `  <key>ThrottleInterval</key><integer>30</integer>`,
-    `  <key>ProcessType</key>${string("Background")}`,
+    `  <key>ProcessType</key>${string(spec.macOSProcessType ?? "Background")}`,
     `</dict>`,
     `</plist>`,
     ``,

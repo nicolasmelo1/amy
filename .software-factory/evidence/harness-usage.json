@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "gate": "harness-usage",
-  "implementation_sha256": "ee884941e807a7ae8f5bdad3b5827946d21a0ac85bcf793f927a746b7790a346",
+  "implementation_sha256": "e63e47e1e9c588d008f4cc2b9d8da0757b4359760944f2569327f316ab61e619",
   "runs": [
     {
       "scenario": "harness-usage",

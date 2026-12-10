@@ -7,7 +7,7 @@ import { ChatMessage, CommandResult, CommandRunner, Conversation, EventLog, Node
 
 import { loadConfig } from "../src/config.js";
 import { supervisorCheck } from "../src/doctor.js";
-import { profilePaths } from "../src/paths.js";
+import { profileConfig, profilePaths } from "../src/paths.js";
 import { resolveProfile } from "../src/profiles.js";
 import { LoopSpec, MachineFacts, findSupervisor, labelFor } from "../src/supervisor/index.js";
 
@@ -119,6 +119,16 @@ describe("what each supervisor is handed", () => {
     expect(plist).toContain("<key>ThrottleInterval</key><integer>30</integer>");
     expect(plist).toContain("<string>--supervised</string>");
     expect(plist).toContain("<key>NOTE</key><string>a &amp; b</string>");
+  });
+
+  it("hands the process type to launchd alone, leaving the systemd unit and the Windows task as they were (A5)", () => {
+    const standard: LoopSpec = { ...SPEC, macOSProcessType: "Standard" };
+    expect(plistOf(SPEC)).toContain("<key>ProcessType</key><string>Background</string>");
+    expect(plistOf(standard)).toContain("<key>ProcessType</key><string>Standard</string>");
+    expect(unitOf(standard)).toBe(unitOf(SPEC));
+    expect(taskOf(standard, "DESK\\ada", "C:\\state\\supervisor\\amy.billing.0a1b2c3d.vbs"))
+      .toBe(taskOf(SPEC, "DESK\\ada", "C:\\state\\supervisor\\amy.billing.0a1b2c3d.vbs"));
+    expect(launcherOf(standard)).toBe(launcherOf(SPEC));
   });
 
   it("restarts a systemd unit on failure, quoting what systemd would expand", () => {
@@ -316,4 +326,140 @@ describe.runIf(REAL)(`under this machine's own supervisor, ${process.platform} (
     expect(parent.toLowerCase()).toBe("wscript");
     amy("stop");
   }, 180_000);
+});
+
+/**
+ * macOS only, against the real launchd (A2, A3, A4): the process type a
+ * profile's own block names, the service launchd loads, and the pid it runs.
+ * The sibling profile is the control — its own block, its own agent, and a
+ * restart of one is not a restart of the other.
+ */
+describe.runIf(REAL && process.platform === "darwin")("a macOS profile chooses its LaunchAgent's process type", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-macos-process-type-"));
+  const stub = path.join(home, "bin");
+  const asked = path.join(home, "launchctl.txt");
+  const env = { ...process.env, AMY_HOME: home, PATH: `${stub}:${process.env.PATH ?? ""}` } as Record<string, string>;
+  delete env.AMY_SUPERVISOR;
+  // Every launchctl call is recorded and then handed to the real one, so an
+  // agent that was never asked about is proven by this file never appearing.
+  fs.mkdirSync(stub, { recursive: true });
+  fs.writeFileSync(path.join(stub, "launchctl"), `#!/bin/sh\necho "$@" >> "${asked}"\nexec /bin/launchctl "$@"\n`, { mode: 0o755 });
+  const amy = (...args: string[]) => spawnSync(process.execPath, [CLI, ...args], { env, encoding: "utf-8", timeout: 120_000 });
+  // Two project profiles, because two loops share one machine only when each
+  // names its own project: a phase spec is what gives a profile its own daemon.
+  const phase = (name: string) => JSON.stringify(path.join(home, name, "workflow"));
+  fs.writeFileSync(path.join(home, "config.yaml"), `workflows:\n  probe:\n    workflow: ${phase("proj-a")}\n  sibling:\n    workflow: ${phase("proj-b")}\ndefaultWorkflow: probe\n`);
+  // The sibling alone names a process type; probe starts with no block at all.
+  const siblingFile = profileConfig(home, "sibling");
+  fs.mkdirSync(path.dirname(siblingFile), { recursive: true });
+  fs.writeFileSync(siblingFile, "macos:\n  processType: Standard\n");
+
+  const profileOf = (name: string) => {
+    const resolved = resolveProfile(loadConfig(home), name, home);
+    if (!resolved.ok) throw new Error(resolved.problem);
+    return resolved.profile;
+  };
+  const recorded = (name: string) => {
+    try {
+      return (JSON.parse(fs.readFileSync(profilePaths(home, profileOf(name)).pid, "utf-8")) as { pid: number }).pid;
+    } catch {
+      return undefined;
+    }
+  };
+  const alive = (pid: number | undefined) => {
+    if (pid === undefined) return false;
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code === "EPERM";
+    }
+  };
+  const plistAt = (name: string) => path.join(os.homedir(), "Library", "LaunchAgents", `${labelFor(home, name)}.plist`);
+  const processTypeIn = (name: string) => /<key>ProcessType<\/key><string>([^<]*)<\/string>/.exec(fs.readFileSync(plistAt(name), "utf-8"))?.[1];
+  const facts: MachineFacts = { platform: "darwin", runner: new NodeCommandRunner(), home: os.homedir(), user: os.userInfo().username, uid: process.getuid?.() ?? 0, env: process.env };
+  const supervisor = launchd(facts);
+  const loaded = async (name: string) => (await facts.runner.run("launchctl", ["print", `${await supervisor.domain()}/${labelFor(home, name)}`])).ok;
+  const until = async (what: () => Promise<boolean>, ms: number) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      if (await what()) return true;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    return what();
+  };
+
+  afterAll(() => {
+    amy("stop");
+    amy("--workflow", "sibling", "stop");
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
+  });
+
+  it("writes Standard for the profile that names it, Background where it names none, and launchd loads both (A3)", async () => {
+    const started = amy("start", "--every", "1");
+    expect(started.stderr).toBe("");
+    expect(processTypeIn("probe")).toBe("Background");
+    expect(await loaded("probe")).toBe(true);
+    expect(alive(recorded("probe"))).toBe(true);
+
+    const sibling = amy("--workflow", "sibling", "start", "--every", "1");
+    expect(sibling.stderr).toBe("");
+    expect(processTypeIn("sibling")).toBe("Standard");
+    expect(await loaded("sibling")).toBe(true);
+    expect(alive(recorded("sibling"))).toBe(true);
+    // The agent is what launchd loaded: a plist written without a bootstrap proves nothing.
+    expect(fs.readFileSync(asked, "utf-8")).toMatch(/^bootstrap /m);
+  }, 180_000);
+
+  it("stops the service, and the next start loads the process type the config now names, leaving the sibling alone (A4)", async () => {
+    const earlier = recorded("probe");
+    const siblingPid = recorded("sibling");
+    expect(alive(earlier)).toBe(true);
+    expect(alive(siblingPid)).toBe(true);
+
+    const stopped = amy("stop");
+    expect(stopped.stdout).toMatch(/stopped probe/);
+    expect(await until(async () => !(await loaded("probe")), 30_000)).toBe(true);
+    expect(fs.existsSync(plistAt("probe"))).toBe(false);
+    expect(alive(earlier)).toBe(false);
+
+    const own = profileConfig(home, "probe");
+    fs.mkdirSync(path.dirname(own), { recursive: true });
+    fs.writeFileSync(own, "macos:\n  processType: Standard\n");
+    const restarted = amy("start", "--every", "1");
+    expect(restarted.stderr).toBe("");
+    expect(processTypeIn("probe")).toBe("Standard");
+    expect(await loaded("probe")).toBe(true);
+
+    const now = recorded("probe");
+    expect(now).toBeDefined();
+    expect(now).not.toBe(earlier);
+    expect(alive(now)).toBe(true);
+    expect(alive(earlier)).toBe(false);
+    // The sibling's loop and its agent are the ones they were.
+    expect(recorded("sibling")).toBe(siblingPid);
+    expect(alive(siblingPid)).toBe(true);
+    expect(processTypeIn("sibling")).toBe("Standard");
+  }, 240_000);
+
+  it("refuses a block it cannot honour before it writes a plist or asks launchd (A2)", () => {
+    for (const block of ["macos: Standard\n", "macos:\n  processType: foreground\n", "macos:\n  processType: 5\n"]) {
+      const bad = fs.mkdtempSync(path.join(os.tmpdir(), "amy-macos-refused-"));
+      const bin = path.join(bad, "bin");
+      const askedHere = path.join(bad, "launchctl.txt");
+      fs.mkdirSync(bin, { recursive: true });
+      fs.writeFileSync(path.join(bin, "launchctl"), `#!/bin/sh\necho "$@" >> "${askedHere}"\nexec /bin/launchctl "$@"\n`, { mode: 0o755 });
+      fs.writeFileSync(path.join(bad, "config.yaml"), `workflows:\n  probe:\n    workflow: ${JSON.stringify(path.join(bad, "not-yet"))}\ndefaultWorkflow: probe\n${block}`);
+      const refusedEnv = { ...process.env, AMY_HOME: bad, PATH: `${bin}:${process.env.PATH ?? ""}` } as Record<string, string>;
+      delete refusedEnv.AMY_SUPERVISOR;
+
+      const refused = spawnSync(process.execPath, [CLI, "start", "--every", "1"], { env: refusedEnv, encoding: "utf-8", timeout: 120_000 });
+
+      expect(refused.status).not.toBe(0);
+      expect(refused.stderr).toMatch(/`macos(\.processType)?` must be/);
+      expect(fs.existsSync(path.join(os.homedir(), "Library", "LaunchAgents", `${labelFor(bad, "probe")}.plist`))).toBe(false);
+      expect(fs.existsSync(askedHere)).toBe(false);
+      fs.rmSync(bad, { recursive: true, force: true });
+    }
+  }, 120_000);
 });

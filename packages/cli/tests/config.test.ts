@@ -8,11 +8,14 @@ import {
   DEFAULT_CONFIG,
   addModeFor,
   configuredAutoUpdateProblems,
+  configuredMacOSProcessType,
+  configuredMacOSProcessTypeProblems,
   loadConfig,
   machineSchema,
   writeProfilePlugins,
 } from "../src/config.js";
-import { paths } from "../src/paths.js";
+import type { AmyConfig } from "../src/config.js";
+import { paths, profileConfig } from "../src/paths.js";
 import { configSchema as worktreeSchema } from "@amykit/plugin-file-worktree";
 import { configSchema as gateSchema } from "@amykit/plugin-command-gate";
 
@@ -39,6 +42,35 @@ describe("config", () => {
 
     expect(config.retentionDays).toBe(7);
     expect(config.staleClaimMs).toBe(30 * 60 * 1000);
+  });
+
+  it("reads the launch agent's process type from the machine, and one profile's own block over it", () => {
+    expect(configuredMacOSProcessType(loadConfig(root))).toBe("Background");
+
+    fs.writeFileSync(paths(root).config, "macos:\n  processType: Standard\n");
+    expect(configuredMacOSProcessType(loadConfig(root))).toBe("Standard");
+
+    const own = profileConfig(root, "personal");
+    fs.mkdirSync(path.dirname(own), { recursive: true });
+    fs.writeFileSync(own, "macos:\n  processType: Background\n");
+    expect(configuredMacOSProcessType(loadConfig(root, "personal"))).toBe("Background");
+    // The sibling keeps the machine's value: one profile's block is that profile's.
+    expect(configuredMacOSProcessType(loadConfig(root, "career"))).toBe("Standard");
+    expect(configuredMacOSProcessType(loadConfig(root))).toBe("Standard");
+  });
+
+  it("refuses a macOS block it cannot honour, naming the key", () => {
+    const refused = ["`macos.processType` must be `Background` or `Standard`"];
+    expect(configuredMacOSProcessTypeProblems(null)).toEqual(["`macos` must be a mapping"]);
+    expect(configuredMacOSProcessTypeProblems(["Background"])).toEqual(["`macos` must be a mapping"]);
+    expect(configuredMacOSProcessTypeProblems("Standard")).toEqual(["`macos` must be a mapping"]);
+    expect(configuredMacOSProcessTypeProblems({ processType: "foreground" })).toEqual(refused);
+    expect(configuredMacOSProcessTypeProblems({ processType: null })).toEqual(refused);
+    expect(configuredMacOSProcessTypeProblems({ processType: 5 })).toEqual(refused);
+    expect(configuredMacOSProcessTypeProblems(undefined)).toEqual([]);
+    expect(configuredMacOSProcessTypeProblems({})).toEqual([]);
+    expect(configuredMacOSProcessTypeProblems({ processType: "Standard" })).toEqual([]);
+    expect(() => configuredMacOSProcessType({ macos: { processType: "Standard" } } as AmyConfig)).not.toThrow();
   });
 
   const MOVED = [

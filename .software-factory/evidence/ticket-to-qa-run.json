@@ -89,24 +89,24 @@
       "DONE"
     ],
     "in_flight_at_the_brake": {
-      "pid": 68896,
+      "pid": 44909,
       "ended": true,
       "pidFileGone": true
     },
     "what_the_world_did": [
       "the Slack operator pressed ✅ for BRL and revised the brief",
-      "the automated reviewer looked at 3c68665 and left one comment",
-      "the automated reviewer looked at 42a68e3 and had nothing to say",
+      "the automated reviewer looked at 6882451 and left one comment",
+      "the automated reviewer looked at 2cd7557 and had nothing to say",
       "one of ada's other reviews was merged, so they are carrying one fewer",
-      "ada asked for changes on 42a68e3",
-      "the automated reviewer looked at eba713b and had nothing to say",
+      "ada asked for changes on 2cd7557",
+      "the automated reviewer looked at fad0c04 and had nothing to say",
       "the owner settled the disagreement in Slack",
-      "the automated reviewer looked at 9f6ad99 and had nothing to say",
-      "ada approved 9f6ad99",
-      "the automated reviewer looked at 0cdae00 and had nothing to say",
-      "the automated reviewer looked at 8c81872 and had nothing to say",
+      "the automated reviewer looked at ecd90b2 and had nothing to say",
+      "ada approved ecd90b2",
+      "the automated reviewer looked at 0f496df and had nothing to say",
+      "the automated reviewer looked at 42238c7 and had nothing to say",
       "one of ada's other reviews was merged, so they are carrying one fewer",
-      "ada approved 8c81872"
+      "ada approved 42238c7"
     ],
     "agent_calls": [
       "triage",
@@ -137,7 +137,7 @@
     "final_status": "In QA",
     "brief_show": {
       "code": 0,
-      "out": "{\n  \"id\": \"BILL-4020\",\n  \"revision\": 2,\n  \"explains\": [\n    \"BILL-4021\"\n  ],\n  \"updatedAt\": \"2026-12-10T03:52:19.030Z\",\n  \"text\": \"Constraint\\nKeep BRL beside the total; do not round the total.\\n\\nQuestion (from BILL-4021, 2026-12-10T03:52:18.208Z): Should the invoice total use BRL?\"\n}"
+      "out": "{\n  \"id\": \"BILL-4020\",\n  \"revision\": 2,\n  \"explains\": [\n    \"BILL-4021\"\n  ],\n  \"updatedAt\": \"2026-12-10T21:01:51.401Z\",\n  \"text\": \"Constraint\\nKeep BRL beside the total; do not round the total.\\n\\nQuestion (from BILL-4021, 2026-12-10T21:01:50.593Z): Should the invoice total use BRL?\"\n}"
     },
     "budget": "Codex: unavailable — codex app-server exited before completion (1)",
     "second_run_transitions": 34,
@@ -145,24 +145,24 @@
     "concurrent_looks_that_moved_lanes_side_by_side": 10,
     "gate_runs": [
       {
-        "tree": "/private/var/folders/sj/0mtp4h6x3yn4t4s67wz45m3h0000gn/T/amy-e2e-vbBKPR/worktrees/tickets/BILL-4021-GATE-1/acme-widgets",
-        "head": "70e5aebb54707968261be911e3467fe02a1a52e9"
+        "tree": "/private/var/folders/sj/0mtp4h6x3yn4t4s67wz45m3h0000gn/T/amy-e2e-GAB5Gl/worktrees/tickets/BILL-4021-GATE-1/acme-widgets",
+        "head": "1bb44e444ebe47111b59c51136cd35a34e8b7815"
       },
       {
-        "tree": "/private/var/folders/sj/0mtp4h6x3yn4t4s67wz45m3h0000gn/T/amy-e2e-vbBKPR/worktrees/tickets/BILL-4021-GATE-2/acme-widgets",
-        "head": "3c68665474d0eeda49abb9a26f3413b3ff310c9e"
+        "tree": "/private/var/folders/sj/0mtp4h6x3yn4t4s67wz45m3h0000gn/T/amy-e2e-GAB5Gl/worktrees/tickets/BILL-4021-GATE-2/acme-widgets",
+        "head": "688245176b274aead56bdb15032860f1de94ccc8"
       },
       {
-        "tree": "/private/var/folders/sj/0mtp4h6x3yn4t4s67wz45m3h0000gn/T/amy-e2e-vbBKPR/worktrees/tickets/BILL-4021-GATE-3/acme-widgets",
-        "head": "42a68e32c032d3016508d9f69a19dc3614eb8739"
+        "tree": "/private/var/folders/sj/0mtp4h6x3yn4t4s67wz45m3h0000gn/T/amy-e2e-GAB5Gl/worktrees/tickets/BILL-4021-GATE-3/acme-widgets",
+        "head": "2cd755704fe6977a22de5adef724b2359a393279"
       },
       {
-        "tree": "/private/var/folders/sj/0mtp4h6x3yn4t4s67wz45m3h0000gn/T/amy-e2e-vbBKPR/worktrees/tickets/BILL-4021-GATE-4/acme-widgets",
-        "head": "eba713b7865e69be42c3ce600a94ed0b208275d5"
+        "tree": "/private/var/folders/sj/0mtp4h6x3yn4t4s67wz45m3h0000gn/T/amy-e2e-GAB5Gl/worktrees/tickets/BILL-4021-GATE-4/acme-widgets",
+        "head": "fad0c0414a840c8944b1817aa1e636be616c43e3"
       },
       {
-        "tree": "/private/var/folders/sj/0mtp4h6x3yn4t4s67wz45m3h0000gn/T/amy-e2e-vbBKPR/worktrees/tickets/BILL-4021-GATE-5/acme-widgets",
-        "head": "9f6ad997b071a66ddd1c24cce1916dfeab6f0575"
+        "tree": "/private/var/folders/sj/0mtp4h6x3yn4t4s67wz45m3h0000gn/T/amy-e2e-GAB5Gl/worktrees/tickets/BILL-4021-GATE-5/acme-widgets",
+        "head": "ecd90b237e1728adfecb9b8699cabbf7df0741b0"
       }
     ]
   },
