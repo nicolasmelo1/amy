@@ -1094,6 +1094,11 @@
         },
         {
           "depth": 3,
+          "title": "Update Codex CLI protocol compatibility pin to 0.177.x and add automated harness refresh job in .github/workflows/contracts.yml.",
+          "slug": "update-codex-cli-protocol-compatibility-pin-to-0177x-and-add-automated-harness-refresh-job-in-githubworkflowscontractsyml"
+        },
+        {
+          "depth": 3,
           "title": "Make the macOS LaunchAgent process type configurable per workflow profile with macos.processType. Set it to Standard for a profile that runs time-sensitive subprocesses.",
           "slug": "make-the-macos-launchagent-process-type-configurable-per-workflow-profile-with-macosprocesstype-set-it-to-standard-for-a-profile-that-runs-time-sensitive-subprocesses"
         },
@@ -12303,6 +12308,18 @@
           }
         ],
         "level": "minor"
+      },
+      {
+        "id": "codex-latest-protocol",
+        "title": "Update Codex CLI protocol compatibility pin to `0.177.x` and add automated harness refresh job in `.github/workflows/contracts.yml`.",
+        "body": "",
+        "bumps": [
+          {
+            "package": "@amykit/plugin-codex",
+            "level": "patch"
+          }
+        ],
+        "level": "patch"
       },
       {
         "id": "macos-launch-agent-process-type",

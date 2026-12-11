@@ -54,7 +54,7 @@ describe("assembling the built-in set", () => {
         run: async (command, args) => ({
           ok: true,
           exitCode: 0,
-          stdout: command === "codex" && args[0] === "--version" ? "codex-cli 0.166.4" : "",
+          stdout: command === "codex" && args[0] === "--version" ? "codex-cli 0.177.4" : "",
           stderr: "",
         }),
         // A host's runner starts children, which is what a watched Claude run

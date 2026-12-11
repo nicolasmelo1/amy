@@ -98,3 +98,66 @@ jobs:
             while read -r number; do
               gh pr close "$number" --delete-branch --comment "Superseded by $url."
             done
+
+  harnesses:
+    runs-on: ubuntu-latest
+    if: github.repository == 'nicolasmelo1/amy' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      PUSH_TOKEN: ${{ secrets.AMY_BOT_TOKEN || github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f38b85b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Refresh harness version pins
+        run: npx tsx scripts/refresh-harnesses.ts --update
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Whether any harness pin moved
+        id: moved
+        run: |
+          if [ -n "$(git status --porcelain -- plugins/codex scripts/docs/sources/packages.ts packages/cli)" ]; then
+            npm run registry:generate
+            echo "moved=true" >> "$GITHUB_OUTPUT"
+            git diff --stat -- plugins/codex scripts/docs/sources/packages.ts packages/cli registry
+          else
+            echo "moved=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run suite against updated harness pins
+        id: suite
+        if: steps.moved.outputs.moved == 'true'
+        continue-on-error: true
+        run: npm test
+      - name: Open the harness refresh pull request
+        if: steps.moved.outputs.moved == 'true'
+        env:
+          GH_TOKEN: ${{ env.PUSH_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          SUITE_OUTCOME: ${{ steps.suite.outcome }}
+        run: |
+          branch="chore/harnesses-refresh-$(date -u +%Y-%m-%d)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add plugins/codex scripts/docs/sources/packages.ts packages/cli registry
+          git -c core.hooksPath=/dev/null commit -q \
+            -m "chore(harnesses): refresh harness version pins" \
+            -m "Refreshed by the scheduled contracts workflow; test suite outcome: ${SUITE_OUTCOME}."
+          git -c core.hooksPath=/dev/null push -q "https://x-access-token:${PUSH_TOKEN}@github.com/${REPOSITORY}.git" "HEAD:refs/heads/$branch"
+          url=$(gh pr create --base main --head "$branch" \
+            --title "chore(harnesses): refresh harness version pins" \
+            --body "Opened by the scheduled \`contracts\` workflow (run ${GITHUB_RUN_ID}). \`scripts/refresh-harnesses.ts --update\` bumped harness version pins. Test suite outcome in refresh run: **${SUITE_OUTCOME}** (fix any breaking test manually on this PR).")
+          echo "opened $url"
+          gh pr list --state open --limit 100 --json number,headRefName \
+            --jq ".[] | select(.headRefName | startswith(\"chore/harnesses-refresh-\")) | select(.headRefName != \"$branch\") | .number" |
+            while read -r number; do
+              gh pr close "$number" --delete-branch --comment "Superseded by $url."
+            done

@@ -13,7 +13,7 @@ export const plugin = definePlugin<typeof configSchema>({
       const reported = version.stdout.trim() || version.stderr.trim() || "unknown";
       if (!version.ok || !isCompatibleVersion(reported)) {
         throw new Error(
-          `codex app-server protocol ${reported} is incompatible; expected codex-cli 0.166.x`,
+          `codex app-server protocol ${reported} is incompatible; expected codex-cli 0.177.x`,
         );
       }
     }
@@ -41,5 +41,5 @@ export const plugin = definePlugin<typeof configSchema>({
 });
 
 function isCompatibleVersion(reported: string): boolean {
-  return /^codex-cli 0\.166\.\d+(?:\s|$)/.test(reported);
+  return /^codex-cli 0\.177\.\d+(?:\s|$)/.test(reported);
 }
