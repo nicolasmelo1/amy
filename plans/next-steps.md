@@ -9,6 +9,7 @@ The next foundation after An action acts is composable MAD: durable outcomes, op
 
 | # | Plan |
 | --- | --- |
+| 1 | [Automated harness version refresh and Codex 0.177.x bump](harness-contracts-auto-pr.md) |
 | 1 | [Upstream @amykit/plugin-antigravity into core](antigravity-plugin-in-core.md) |
 | 1 | [A step carries its input and defers](a-step-carries-its-input-and-defers.md) |
 | 2 | [A workflow is composed from what is mounted](a-workflow-is-composed-from-what-is-mounted.md) |

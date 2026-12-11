@@ -286,7 +286,7 @@ export const plugin = defineWorkflow({
   name: "@acme/plugin-codex-shaped",
   async register(_registry, ctx) {
     const version = await ctx.runner.run("codex", ["--version"]);
-    if (!version.stdout.startsWith("codex-cli 0.166.")) throw new Error("Codex was not compatible");
+    if (!version.stdout.startsWith("codex-cli 0.177.")) throw new Error("Codex was not compatible");
   },
 };
 `,

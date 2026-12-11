@@ -20,7 +20,7 @@ function host(version: string): HostServices {
 
 describe("mounting the Codex adapter", () => {
   it("accepts the captured 0.166 app-server protocol", async () => {
-    await expect(mount([plugin], {}, host("codex-cli 0.166.4"))).resolves.toMatchObject({
+    await expect(mount([plugin], {}, host("codex-cli 0.177.4"))).resolves.toMatchObject({
       ok: true,
     });
   });

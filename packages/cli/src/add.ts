@@ -231,7 +231,7 @@ export async function whatMountingSays(
       runner: { run: async (command: string) => ({
         ok: true,
         exitCode: 0,
-        stdout: command === "codex" ? "codex-cli 0.166.0" : "",
+        stdout: command === "codex" ? "codex-cli 0.177.0" : "",
         stderr: "",
       }) },
       now: () => new Date(),
