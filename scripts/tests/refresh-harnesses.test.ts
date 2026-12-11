@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bumpCodexPluginPin, bumpCodexTestPin, majorMinorOf } from "../refresh-harnesses.js";
+import { bumpCodexPluginPin, bumpCodexTestPin, majorMinorOf, parseAntigravityCliVersion } from "../refresh-harnesses.js";
 
 describe("refresh-harnesses", () => {
   it("extracts major.minor from semver and v-prefixed tags", () => {
@@ -25,5 +25,10 @@ describe("refresh-harnesses", () => {
     expect(after).toContain("Codex CLI 0.177.x");
     expect(after).toContain("codex-cli 0.177.0");
     expect(after).toContain("codex-cli 0.167.0");
+  });
+
+  it("parses the latest Antigravity CLI version from changelog HTML", () => {
+    const html = `<article id="rel-hub-2.39.0"></article><article id="rel-cli-1.5.16"></article><article id="rel-cli-1.5.15"></article>`;
+    expect(parseAntigravityCliVersion(html)).toBe("1.5.16");
   });
 });

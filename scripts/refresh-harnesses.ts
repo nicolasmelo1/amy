@@ -55,6 +55,21 @@ async function latestGithubRelease(ownerRepo: string): Promise<string> {
   return stable.tag_name.replace(/^(?:rust-)?v/, "");
 }
 
+/** Parses the latest CLI release version from the Antigravity changelog HTML. */
+export function parseAntigravityCliVersion(html: string): string {
+  const match = /id="rel-cli-(\d+\.\d+\.\d+)"/.exec(html);
+  if (!match) throw new Error("No rel-cli version found in Antigravity changelog");
+  return match[1]!;
+}
+
+async function latestAntigravityVersion(): Promise<string> {
+  const res = await fetch("https://antigravity.google/docs/changelog/?tab=cli", {
+    headers: { "user-agent": "amy-contracts-refresh" },
+  });
+  if (!res.ok) throw new Error(`antigravity changelog: HTTP ${res.status}`);
+  return parseAntigravityCliVersion(await res.text());
+}
+
 async function latestNpmVersion(pkg: string): Promise<string> {
   const data = await fetchJson<{ version: string }>(`https://registry.npmjs.org/${pkg}/latest`);
   return data.version;
@@ -68,10 +83,11 @@ function readCurrentCodexPin(): string {
 
 async function main(): Promise<void> {
   const mode = process.argv.includes("--update") ? "update" : "check";
-  const [codexLatest, claudeLatest, hermesLatest] = await Promise.all([
+  const [codexLatest, claudeLatest, hermesLatest, antigravityLatest] = await Promise.all([
     latestGithubRelease("openai/codex"),
     latestNpmVersion("@anthropic-ai/claude-code"),
     latestGithubRelease("NousResearch/hermes-agent"),
+    latestAntigravityVersion(),
   ]);
 
   const codexCurrent = readCurrentCodexPin();
@@ -80,6 +96,7 @@ async function main(): Promise<void> {
     { name: "codex", current: codexCurrent, latest: codexLatest },
     { name: "claude-code", current: "unpinned", latest: claudeLatest },
     { name: "hermes-agent", current: "unpinned", latest: hermesLatest },
+    { name: "antigravity", current: "unpinned", latest: antigravityLatest },
   ];
 
   for (const item of report) {
