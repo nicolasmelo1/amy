@@ -591,6 +591,7 @@ describe.runIf(REAL && process.platform !== "darwin")("a macOS block no supervis
     const started = amy("start", "--every", "1");
     expect(started.status).toBe(0);
     expect(started.stderr).toBe("");
-    expect(started.stdout).toMatch(/under (systemd --user|Task Scheduler)/);
+    // The start names the supervisor it mounted under, not the doctor's prose.
+    expect(started.stdout).toMatch(/under (?:systemd|task-scheduler): pid \d+/);
   }, 120_000);
 });
