@@ -1109,6 +1109,11 @@
         },
         {
           "depth": 3,
+          "title": "Test the step-folding guarantees where they are declared.",
+          "slug": "test-the-step-folding-guarantees-where-they-are-declared"
+        },
+        {
+          "depth": 3,
           "title": "Support NotATry deferral in foldStep(), optional static input on step(), and explicit anywhere interrupt edges in destinationsOf().",
           "slug": "support-notatry-deferral-in-foldstep-optional-static-input-on-step-and-explicit-anywhere-interrupt-edges-in-destinationsof"
         },
@@ -12343,6 +12348,22 @@
           }
         ],
         "level": "minor"
+      },
+      {
+        "id": "step-folding-regressions",
+        "title": "Test the step-folding guarantees where they are declared.",
+        "body": "A hook that reports an outcome the bound step also declares can neither establish\nnor overwrite that step's result, and three concurrent lanes keep the folds of the\nlanes beside a lane whose outcome cannot be folded.",
+        "bumps": [
+          {
+            "package": "@amykit/core",
+            "level": "patch"
+          },
+          {
+            "package": "@amykit/plugin-concurrent-engine",
+            "level": "patch"
+          }
+        ],
+        "level": "patch"
       },
       {
         "id": "steps-notatry-input-anywhere",
