@@ -93,5 +93,4 @@ The next foundation after An action acts is composable MAD: durable outcomes, op
 
 
 | 83 | [A lockfile moves with the advisory](a-lockfile-moves-with-the-advisory.md) |
-| 84 | [A step folds only its own action](a-step-folds-only-its-own-action.md) |
-| 85 | [A terminal knows what the work is doing](a-terminal-knows-what-the-work-is-doing.md) |
+| 84 | [A terminal knows what the work is doing](a-terminal-knows-what-the-work-is-doing.md) |

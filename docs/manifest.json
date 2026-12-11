@@ -445,6 +445,11 @@
           "description": ""
         },
         {
+          "title": "A step folds only its own action",
+          "path": "/design/a-step-folds-only-its-own-action",
+          "description": ""
+        },
+        {
           "title": "A Telegram press reaches its question",
           "path": "/design/a-telegram-press-reaches-its-question",
           "description": ""
@@ -2614,6 +2619,17 @@
       "file": "docs/design/a-step-escalates-by-where-its-work-came-back-from.md",
       "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-step-escalates-by-where-its-work-came-back-from.md",
       "title": "A step escalates by where its work came back from",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
+    },
+    {
+      "path": "/design/a-step-folds-only-its-own-action",
+      "file": "docs/design/a-step-folds-only-its-own-action.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-step-folds-only-its-own-action.md",
+      "title": "A step folds only its own action",
       "description": "",
       "group": "",
       "order": 999,

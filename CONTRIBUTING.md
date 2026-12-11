@@ -211,7 +211,7 @@ milliseconds. Why it is one declaration:
 [a workflow is one declaration](docs/design/a-workflow-is-one-declaration.md).
 A hook may act in a step's state, before the bound action or after its result is
 saved, and neither of those looks owes the step's outcome:
-[a step folds only its own action](plans/a-step-folds-only-its-own-action.md).
+[a step folds only its own action](docs/design/a-step-folds-only-its-own-action.md).
 
 Writing one is [Write a workflow](docs/guides/write-a-workflow.md), or
 `/amy-workflow` for an agent, and you do not need to be in this repository to
