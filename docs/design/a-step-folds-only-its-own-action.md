@@ -11,8 +11,8 @@ touches:
   - registry/core.json
   - registry/plugin-serial-engine.json
 criteria:
-  - { id: "C1", statement: "A hook that acts in a step state runs without reporting the step's outcome, and the saved result survives it; only the look that ran the bound action records an outcome.", proof: "test:packages/core/tests/steps.test.ts", sources: [S1] }
-  - { id: "C2", statement: "A concurrent lane whose outcome cannot be folded fails the look after the other lanes' folds are saved, so a retry does not run those lanes' actions again.", proof: "test:plugins/concurrent-engine/tests/lanes.test.ts", sources: [S2] }
+  - { id: "C1", statement: "A hook that acts in a step state runs without reporting the step's outcome, and the saved result survives it; only the look that ran the bound action records an outcome.", proof: "test:packages/core/tests/steps.test.ts", sources: [S1], done: true }
+  - { id: "C2", statement: "A concurrent lane whose outcome cannot be folded fails the look after the other lanes' folds are saved, so a retry does not run those lanes' actions again.", proof: "test:plugins/concurrent-engine/tests/lanes.test.ts", sources: [S2], done: true }
 crosses:
   - { mechanism: "engines", answer: "works", proof: "test:plugins/concurrent-engine/tests/lanes.test.ts" }
   - { mechanism: "budget-and-evidence", answer: "n/a", why: "the change folds lane results; the budget and evidence counters are untouched" }
@@ -29,7 +29,9 @@ deviations:
 
 # A step folds only its own action
 
-A hook may act in a step's state, preparing before the action or auditing after its
-result is saved. Neither look owes the step's outcome: the fold follows the action.
-Concurrent lanes fold in turn: one lane's undeclared outcome must not undo the folds
-before it, so those are saved and the retry asks only the lane that never recorded.
+A step may see a hook act in its state: one preparing before the bound action,
+one auditing after its result is saved. Neither look owes the step's outcome,
+because the fold follows the action, and a saved result is left as it is.
+Concurrent lanes fold one at a time, so a lane whose outcome nobody declared
+fails the look with its siblings' folds saved and only its own action asked
+again. The proofs are the criteria above; the runs are in the pull request.

@@ -1,5 +1,5 @@
 ---
-base: 923afadbc96f70259f3a547c15d2fd4fbdaee170
+base: 5dee2915fb49b63260fc72deb80c2e307a0e5daa
 sources:
   - { id: S1, kind: code, ref: "packages/cli/src/index.ts", symbol: "scheduledUpdate", said: "the scheduled update spawns `amy update` with no --workflow and the parent's process.env, so the child reads the project's, the default profile's and the machine's .env only" }
   - { id: S2, kind: code, ref: "packages/cli/src/index.ts", symbol: "assembleProfiles", said: "the update's boot check assembles every configured profile inside that one process, so a profile whose key lives only in its own profiles/<name>/.env mounts without it" }
@@ -26,6 +26,10 @@ touches:
   - packages/cli/tests/daemon.test.ts
   - docs/reference/cli.md
   - docs/guides/compose-workflows.md
+  - docs/manifest.json
+  - docs/changelog/index.md
+  - registry/cli.json
+  - CONTRIBUTING.md
 criteria:
   - { id: A1, statement: "the update's boot check mounts each configured profile in its own child, `--workflow <name> mount-check`, whose environment is environmentFor(home, name); a key only in profiles/<name>/.env reaches that profile's mount and no other's", proof: "deferred:test:packages/cli/tests/update.test.ts", sources: [S1, S2, S3, S6, S7, S9, S10] }
   - { id: A2, statement: "a profile's child that exits non-zero fails the boot check with that profile's own lines, prefixed by its name, and the update rolls back as it does today", proof: "deferred:test:packages/cli/tests/update.test.ts", sources: [S6, S8, S10] }

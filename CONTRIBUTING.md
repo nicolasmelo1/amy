@@ -104,6 +104,8 @@ Some of it is worth understanding rather than obeying:
   manager read one workspace parser. Why each fix exists, and the falsifier
   that replants it:
   [every claim and every path agrees](docs/design/every-claim-and-path-agrees.md).
+  A failed scheduled update after a clean rollback no longer holds a healthy
+  daemon: [a failed update does not hold the daemon](plans/a-failed-update-does-not-hold-the-daemon.md).
 - **`briefOf`** resolves the brief a unit is worked against: the one its
   project groomed under the unit's own id first, the tracker's parent
   `briefId` after. The GROOMED gate, `amy brief` and every ticket step read
@@ -211,7 +213,7 @@ milliseconds. Why it is one declaration:
 [a workflow is one declaration](docs/design/a-workflow-is-one-declaration.md).
 A hook may act in a step's state, before the bound action or after its result is
 saved, and neither of those looks owes the step's outcome:
-[a step folds only its own action](plans/a-step-folds-only-its-own-action.md).
+[a step folds only its own action](docs/design/a-step-folds-only-its-own-action.md).
 
 Writing one is [Write a workflow](docs/guides/write-a-workflow.md), or
 `/amy-workflow` for an agent, and you do not need to be in this repository to
