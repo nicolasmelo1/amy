@@ -209,6 +209,9 @@ wanting to `await` something inside a decision, the thing you want belongs in
 an action. Purity is what lets a whole lifecycle be driven in a test in
 milliseconds. Why it is one declaration:
 [a workflow is one declaration](docs/design/a-workflow-is-one-declaration.md).
+A hook may act in a step's state, before the bound action or after its result is
+saved, and neither of those looks owes the step's outcome:
+[a step folds only its own action](plans/a-step-folds-only-its-own-action.md).
 
 Writing one is [Write a workflow](docs/guides/write-a-workflow.md), or
 `/amy-workflow` for an agent, and you do not need to be in this repository to
