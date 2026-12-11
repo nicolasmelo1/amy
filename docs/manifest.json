@@ -300,6 +300,11 @@
           "description": ""
         },
         {
+          "title": "A failed update does not hold the daemon",
+          "path": "/design/a-failed-update-does-not-hold-the-daemon",
+          "description": ""
+        },
+        {
           "title": "A harness shows what is left",
           "path": "/design/a-harness-shows-what-is-left",
           "description": ""
@@ -2014,6 +2019,17 @@
           "slug": "portability-is-the-constraint"
         }
       ]
+    },
+    {
+      "path": "/design/a-failed-update-does-not-hold-the-daemon",
+      "file": "docs/design/a-failed-update-does-not-hold-the-daemon.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-failed-update-does-not-hold-the-daemon.md",
+      "title": "A failed update does not hold the daemon",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
     },
     {
       "path": "/design/a-harness-shows-what-is-left",

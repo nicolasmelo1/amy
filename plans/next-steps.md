@@ -84,14 +84,13 @@ The next foundation after An action acts is composable MAD: durable outcomes, op
 | 71 | [A records directory holds only records](a-records-directory-holds-only-records.md) |
 | 72 | [The work phase reads its project's brief](the-work-phase-reads-its-projects-brief.md) |
 | 73 | [The review is handed the unit's work id](the-review-is-handed-the-unit-work-id.md) |
-| 74 | [A failed update does not hold the daemon](a-failed-update-does-not-hold-the-daemon.md) |
-| 75 | [The chat climbs its own ladder](the-chat-climbs-its-own-ladder.md) |
-| 76 | [A diverged branch is merged, not refused](a-diverged-branch-is-merged-not-refused.md) |
-| 77 | [A run handed tools is held to them](a-run-handed-tools-is-held-to-them.md) |
-| 78 | [Linear is read through its MCP server](linear-is-read-through-its-mcp-server.md) |
-| 79 | [A take says what it found](a-take-says-what-it-found.md) |
-| 80 | [A reply is said where the config names it](a-reply-is-said-where-the-config-names-it.md) |
+| 74 | [The chat climbs its own ladder](the-chat-climbs-its-own-ladder.md) |
+| 75 | [A diverged branch is merged, not refused](a-diverged-branch-is-merged-not-refused.md) |
+| 76 | [A run handed tools is held to them](a-run-handed-tools-is-held-to-them.md) |
+| 77 | [Linear is read through its MCP server](linear-is-read-through-its-mcp-server.md) |
+| 78 | [A take says what it found](a-take-says-what-it-found.md) |
+| 79 | [A reply is said where the config names it](a-reply-is-said-where-the-config-names-it.md) |
 
 
-| 83 | [A lockfile moves with the advisory](a-lockfile-moves-with-the-advisory.md) |
-| 84 | [A terminal knows what the work is doing](a-terminal-knows-what-the-work-is-doing.md) |
+| 82 | [A lockfile moves with the advisory](a-lockfile-moves-with-the-advisory.md) |
+| 83 | [A terminal knows what the work is doing](a-terminal-knows-what-the-work-is-doing.md) |
