@@ -354,8 +354,10 @@ describe("one lane's bad outcome does not undo the lane beside it", () => {
 
   const runs: string[] = [];
 
-  /** A lane whose step reports a valid outcome, or one its step never declared. */
-  function stepLane(name: string, says: string) {
+  /** A lane whose step reports one of `says` per run, the last answer for good. */
+  function stepLane(name: string, says: string | readonly string[]) {
+    const answers = typeof says === "string" ? [says] : says;
+    let asked = 0;
     return withDiagram(defineWorkflow({
       name,
       configSchema: NO_SETTINGS,
@@ -368,7 +370,8 @@ describe("one lane's bad outcome does not undo the lane beside it", () => {
       actions: {
         work: async (_scope, work) => {
           runs.push(work.record.id);
-          work.outcomes.work = { outcome: says };
+          work.outcomes.work = { outcome: answers[Math.min(asked, answers.length - 1)]! };
+          asked += 1;
         },
       },
     }), `stateDiagram-v2
@@ -379,14 +382,21 @@ describe("one lane's bad outcome does not undo the lane beside it", () => {
 `);
   }
 
-  function splitting(): Plugin {
+  /** Every lane of the fork, named and answerable, each `LANE_A`, `LANE_B`, ... in turn. */
+  function splitting(lanes: readonly { name: string; says: string | readonly string[] }[] = [
+    { name: "good-lane", says: "done" },
+    { name: "bad-lane", says: "nope" },
+  ]): Plugin {
+    const named = lanes.map((lane, index) => ({ ...lane, state: `LANE_${String.fromCharCode(65 + index)}` }));
+    const calls = Object.fromEntries(named.map((lane) => [lane.state, call(stepLane(lane.name, lane.says))]));
+    const drawn = named.map((lane) => `    split --> ${lane.state}\n    ${lane.state} --> merge: DONE`).join("\n");
     return withDiagram(defineWorkflow({
       name: "splitting",
       configSchema: NO_SETTINGS,
       policy: {},
       needs: {},
-      calls: { LANE_A: call(stepLane("good-lane", "done")), LANE_B: call(stepLane("bad-lane", "nope")) },
-      decide: { START: () => advance("split", "split it"), merge: () => settled("merged") },
+      calls,
+      decide: { START: () => advance("split", "split it"), merge: () => advance("DONE", "merged"), DONE: () => settled("merged") },
       record: () => ({}),
       discover: async () => ["PLAN-1"],
       observe: async () => ({}),
@@ -396,14 +406,36 @@ describe("one lane's bad outcome does not undo the lane beside it", () => {
     state merge <<join>>
     [*] --> START
     START --> split
-    split --> LANE_A
-    split --> LANE_B
-    LANE_A --> merge: DONE
-    LANE_B --> merge: DONE
+${drawn}
     merge --> DONE
     DONE --> [*]
-    class LANE_A, LANE_B call
+    class ${named.map((lane) => lane.state).join(", ")} call
 `);
+  }
+
+  /** The one record the fork's lanes are folded into, mounted on the concurrent engine. */
+  async function drive(lanes: readonly { name: string; says: string | readonly string[] }[]): Promise<{ driven: Engine; records: InMemoryStore; first: unknown; second: unknown }> {
+    const records = new InMemoryStore();
+    const ports: Plugin = {
+      name: "ports",
+      register: (registry) => {
+        registry.queue(new FileQueue(path.join(dir, "queue")));
+        registry.store(records);
+        registry.port("notifier", { announce: async () => undefined });
+      },
+    };
+    const host: HostServices = {
+      runner: { run: async () => ({ ok: true, exitCode: 0, stdout: "", stderr: "" }) },
+      now: () => new Date("2026-12-02T12:00:00.000Z"),
+      paths: { state: dir },
+    };
+    const outcome = await mount([ports, splitting(lanes), concurrent], { [concurrent.name]: { retryDelayMs: 0 } }, host);
+    if (!outcome.ok) throw new Error(outcome.problems.join("; "));
+    const driven = outcome.mounted.engine as Engine;
+    await driven.discover();
+    const first = (await driven.tick()) as { kind: string };
+    const second = (await driven.tick()) as { kind: string; error?: string };
+    return { driven, records, first, second };
   }
 
   it("keeps the folded lane and does not ask its action again, while the invalid lane is retried", async () => {
@@ -446,5 +478,46 @@ describe("one lane's bad outcome does not undo the lane beside it", () => {
     // The lane that folded is not asked again; the one that never folded is retried.
     expect(runs.filter((id) => id.endsWith("LANE_A#1"))).toHaveLength(1);
     expect(runs.filter((id) => id.endsWith("LANE_B#1"))).toHaveLength(2);
+  });
+
+  it("fails on the lane that folded second and still folds the lane after it, so a retry runs only that one", async () => {
+    runs.length = 0;
+    // A says `done`, B says an outcome its step never declared and `done` on the retry, C says `done`.
+    const { driven, records, first, second } = await drive([
+      { name: "good-a", says: "done" },
+      { name: "bad-b", says: ["nope", "done"] },
+      { name: "good-c", says: "done" },
+    ]);
+
+    expect(first).toMatchObject({ kind: "worked" });
+    expect(second).toMatchObject({ kind: "failed" });
+    expect((second as { error?: string }).error).toContain("reported `nope`, which it does not declare");
+
+    // B's fold is the failure; the lanes folded before it and after it are saved,
+    // each having run its action once.
+    const split = records.load("PLAN-1")!;
+    const calls = { A: split.lanes!.LANE_A!.call, B: split.lanes!.LANE_B!.call, C: split.lanes!.LANE_C!.call };
+    expect(split.calls![calls.A]!.step).toMatchObject({ state: "WORKING", outcome: "done" });
+    expect(split.calls![calls.A]!.attempts.WORKING).toBe(1);
+    expect(split.calls![calls.C]!.step).toMatchObject({ state: "WORKING", outcome: "done" });
+    expect(split.calls![calls.C]!.attempts.WORKING).toBe(1);
+    expect(split.calls![calls.B]!.step).toBeUndefined();
+
+    // The retry asks the lane that never recorded, and no lane beside it.
+    await driven.tick();
+    const retried = records.load("PLAN-1")!;
+    expect(retried.calls![calls.B]!.step).toMatchObject({ state: "WORKING", outcome: "done" });
+    expect(runs.filter((id) => id.endsWith("LANE_A#1"))).toHaveLength(1);
+    expect(runs.filter((id) => id.endsWith("LANE_C#1"))).toHaveLength(1);
+    expect(runs.filter((id) => id.endsWith("LANE_B#1"))).toHaveLength(2);
+
+    // And the fork closes: the lanes meet at the join, and the work ends.
+    for (let tick = 0; tick < 8 && records.load("PLAN-1")!.state !== "DONE"; tick += 1) await driven.tick();
+    const ended = records.load("PLAN-1")!;
+    expect(ended.state).toBe("DONE");
+    expect(ended.history.map((step) => step.to)).toContain("merge");
+    expect(runs.filter((id) => id.endsWith("LANE_A#1"))).toHaveLength(1);
+    expect(runs.filter((id) => id.endsWith("LANE_B#1"))).toHaveLength(2);
+    expect(runs.filter((id) => id.endsWith("LANE_C#1"))).toHaveLength(1);
   });
 });
