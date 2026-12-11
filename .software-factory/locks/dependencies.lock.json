@@ -29,6 +29,7 @@
     "plugins/agent-browser/package.json": "4ca8fe2e1e6a944398c7159726917f241bf926946eaa408aaf408b51a8560657",
     "plugins/agent-desktop/package.json": "b0905df0de0d880eee51dfb1b972a452fc12052544424632df1b8d5c72cf45b6",
     "plugins/agent-relay/package.json": "357a76c8ba9ee564a07f74346a0bf6d303de7c1168e76ffbfe83f60fe54c6df5",
+    "plugins/antigravity/package.json": "d4c18968047c327098fafc64aa9fefbd43cf3de8bd74648a24a63a9be19df9a3",
     "plugins/claude/package.json": "f3ff8241c521ee654636a421b428c45b61f2803d26d95cb3f6ed93bb028f7653",
     "plugins/codex/package.json": "d53afa1d5221faab38bcbbc786bdec0d66859a21a3bdc67e327da11f685ee869",
     "plugins/command-gate/package.json": "71c97ff834fb10aab56eddf42e77633a0dca22f383d96bf7edb20a7b5d719697",

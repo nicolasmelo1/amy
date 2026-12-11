@@ -1,0 +1,41 @@
+{
+  "name": "@amykit/plugin-antigravity",
+  "version": "0.10.0",
+  "description": "The Antigravity CLI (agy) as the agent, over its stream-json event stream.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Nicolas Melo",
+  "homepage": "https://github.com/nicolasmelo1/amy#readme",
+  "bugs": "https://github.com/nicolasmelo1/amy/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nicolasmelo1/amy.git",
+    "directory": "plugins/antigravity"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "amy": {
+    "about": "Use it when the agent should be Antigravity, run through the agy CLI. It contributes a harness and a usage reader to agent-relay, which must be installed beside it. Antigravity reports no cost of its own, so a ceiling in money needs the price table to carry the model."
+  },
+  "dependencies": {
+    "@amykit/core": "^0.10.0",
+    "@amykit/agent-kit": "^0.10.0",
+    "@amykit/model-specs": "^0.10.0"
+  },
+  "devDependencies": {
+    "@amykit/test-fixtures": "^0.1.0"
+  }
+}

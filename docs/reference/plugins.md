@@ -21,6 +21,7 @@ maintains.
 | `@amykit/plugin-agent-browser` | Drives a web page through agent-browser: open, snapshot, act on refs, diff, and a UI check that settles on structure, then pixels, then an agent. |  |  |
 | `@amykit/plugin-agent-desktop` | Drives a desktop app through agent-desktop: snapshot its accessibility tree and act on its refs. |  |  |
 | `@amykit/plugin-agent-relay` | One agent made of several: swaps harness on a quota, escalates model on a failure. | `agent` |  |
+| `@amykit/plugin-antigravity` | The Antigravity CLI (agy) as the agent, over its stream-json event stream. |  | `harness:antigravity`<br>`usage:Antigravity` |
 | `@amykit/plugin-claude` | The claude CLI as the agent, over its JSON envelope. |  | `harness:claude`<br>`usage:Claude` |
 | `@amykit/plugin-codex` | The codex CLI as the agent, over its JSONL event stream. |  | `harness:codex`<br>`usage:Codex` |
 | `@amykit/plugin-command` | Any command line tool, reached by a name the config allows. | `commands` |  |
@@ -138,6 +139,38 @@ plugins:
 | `ladderByStep` | `record` | no | `{}` | a ladder for one step, overriding the one above, keyed by the workflow's action name: {"triage": ["claude:haiku"], "implement": ["claude:opus"]}. Reading a ticket and writing the change are not the same job, and one list for both means paying the expensive model to do the cheap step |
 | `skillRoots` | `string[]` | no | `[]` | where installed skills are looked for, after amy's own ~/.amy/skills. A harness's own directory is never looked in unless harnessSkills chooses it |
 | `skills` | `record` | no | `{}` | which skills answer for a step, in the order they are tried, keyed by the workflow's action name: {"triage": ["/logion"]}. A step named `chat` is the conversation itself: those skills are the ones a message may start with, such as {"chat": ["/amy-groom"]}. A skill named here must be installed, or the mount is refused |
+
+### `@amykit/plugin-antigravity`
+
+The Antigravity CLI (agy) as the agent, over its stream-json event stream.
+
+|  |  |
+| :-- | :-- |
+| Source | `plugins/antigravity` |
+| Mounts | _nothing_ |
+| Contributes | `harness:antigravity`, `usage:Antigravity` |
+| Needs in the environment | _nothing_ |
+| Depends on | `@amykit/agent-kit`, `@amykit/core`, `@amykit/model-specs` |
+
+```yaml
+plugins:
+  "@amykit/plugin-antigravity":
+    effort: ""
+    model: ""
+    models: []
+    quotaGroup: Gemini Models
+    sandbox: false
+    timeoutMs: 1800000
+```
+
+| Setting | Type | Required | Default | What it is |
+| :-- | :-- | :-- | :-- | :-- |
+| `effort` | `string` | no | `""` | reasoning effort passed as --effort (low, medium, high, xhigh, max) |
+| `model` | `string` | no | `""` | passed to agy as --model. Empty leaves the choice to agy |
+| `models` | `string[]` | no | `[]` | the model tiers to offer the relay, cheapest first. One agent is contributed per tier, named `antigravity:<model>`. Empty means a single agent named `antigravity` |
+| `quotaGroup` | `string` | no | `Gemini Models` | quota group name to read from `agy usage --json` |
+| `sandbox` | `boolean` | no | `false` | run agy with --sandbox terminal restrictions enabled |
+| `timeoutMs` | `number` | no | `1800000` | how long one agent call may run before it is given up on |
 
 ### `@amykit/plugin-claude`
 
@@ -783,9 +816,9 @@ This plugin declares no settings, so the config must not give it any.
 
 | Collection | Contributed to by | Read by |
 | :-- | :-- | :-- |
-| `harness` | `claude` — `@amykit/plugin-claude`<br>`codex` — `@amykit/plugin-codex`<br>`hermes` — `@amykit/plugin-hermes-agent` | `@amykit/agent-kit` |
+| `harness` | `antigravity` — `@amykit/plugin-antigravity`<br>`claude` — `@amykit/plugin-claude`<br>`codex` — `@amykit/plugin-codex`<br>`hermes` — `@amykit/plugin-hermes-agent` | `@amykit/agent-kit` |
 | `notify-channel` | `hermes` — `@amykit/plugin-notify-hermes`<br>`inbox` — `@amykit/plugin-notify-inbox` | _whichever plugin reads it_ |
-| `usage` | `Claude` — `@amykit/plugin-claude`<br>`Codex` — `@amykit/plugin-codex`<br>`Hermes ()` — `@amykit/plugin-hermes-agent` | `@amykit/agent-kit` |
+| `usage` | `Antigravity` — `@amykit/plugin-antigravity`<br>`Claude` — `@amykit/plugin-claude`<br>`Codex` — `@amykit/plugin-codex`<br>`Hermes ()` — `@amykit/plugin-hermes-agent` | `@amykit/agent-kit` |
 | `workflow-runtime` | `errand` — `@amykit/workflow-errand`<br>`feature-grooming` — `@amykit/workflow-feature-grooming`<br>`look-check` — `@amykit/workflow-look-check`<br>`note-to-plan` — `@amykit/workflow-note-to-plan`<br>`prove` — `@amykit/plugin-prove`<br>`pull-request` — `@amykit/workflow-pull-request`<br>`setup` — `@amykit/workflow-setup`<br>`ticket-to-qa` — `@amykit/workflow-ticket-to-qa` | `@amykit/agent-kit` |
 
 <!-- amy:end collections -->
