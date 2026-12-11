@@ -25,6 +25,8 @@ import {
   versionIn,
 } from "../src/update.js";
 import { readSkills, recordWrite, writeSkills } from "../src/skills-record.js";
+import { DEFAULT_CONFIG, type AmyConfig } from "../src/config.js";
+import { ROLLBACK_FAILED } from "../src/auto-update.js";
 
 /**
  * A package on disk, laid out the way npm lays one out under a root.
@@ -1138,7 +1140,7 @@ describe("the running loop", () => {
       skillsInto: () => [],
     });
 
-    expect(code).toBe(1);
+    expect(code).toBe(ROLLBACK_FAILED);
     const installs = runner.callsTo("npm").filter((call) => call.args[0] === "install");
     expect(installs.map((call) => call.args.at(-1))).toEqual([
       "@acme/workflow-oncall@2.0.0",
@@ -1785,5 +1787,80 @@ describe("an update that has nothing to move still writes the skills (A1)", () =
     } finally {
       fs.rmSync(home, { recursive: true, force: true });
     }
+  });
+});
+
+describe("the update's boot check across profiles", () => {
+  let home: string;
+
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-boot-check-"));
+  });
+
+  afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
+
+  const twoProfiles = (): AmyConfig => ({
+    ...DEFAULT_CONFIG,
+    workflows: {
+      oncall: { workflow: "@acme/workflow-oncall" },
+      work: { workflow: "@acme/workflow-work" },
+    },
+    defaultWorkflow: "oncall",
+  });
+
+  const writeEnv = (profile: string, text: string) => {
+    const file = path.join(home, "profiles", profile, ".env");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `${text}\n`);
+  };
+
+  it("mounts each profile in its own child, given that profile's keys and no sibling's (A1)", async () => {
+    writeEnv("oncall", "TELEGRAM_BOT_TOKEN=oncall-token");
+    writeEnv("work", "SLACK_TOKEN=work-token");
+    const runner = new ScriptedRunner();
+    const { bootCheckProfiles } = await import("../src/index.js");
+
+    const checked = await bootCheckProfiles({
+      home,
+      config: twoProfiles(),
+      runner,
+      executable: "/usr/bin/node",
+      entry: "/opt/amy/index.js",
+      base: {},
+      fromFiles: ["TELEGRAM_BOT_TOKEN", "SLACK_TOKEN"],
+      cwd: home,
+    });
+
+    expect(checked).toEqual({ ok: true });
+    expect(runner.calls.map((call) => [call.command, call.args])).toEqual([
+      ["/usr/bin/node", ["/opt/amy/index.js", "--workflow", "oncall", "mount-check"]],
+      ["/usr/bin/node", ["/opt/amy/index.js", "--workflow", "work", "mount-check"]],
+    ]);
+    const envOf = (workflow: string) => runner.calls.find((call) => call.args.includes(workflow))!.options!.env!;
+    expect(envOf("oncall")).toMatchObject({ TELEGRAM_BOT_TOKEN: "oncall-token" });
+    expect(envOf("oncall").SLACK_TOKEN).toBeUndefined();
+    expect(envOf("work")).toMatchObject({ SLACK_TOKEN: "work-token" });
+    expect(envOf("work").TELEGRAM_BOT_TOKEN).toBeUndefined();
+  });
+
+  it("fails with the child's own lines, prefixed by its profile name (A2)", async () => {
+    const runner = new ScriptedRunner([
+      {
+        match: (_command, args) => args.includes("work"),
+        result: { ok: false, exitCode: 1, stdout: "work: SLACK_TOKEN is not set\n" },
+      },
+    ]);
+    const { bootCheckProfiles } = await import("../src/index.js");
+
+    const checked = await bootCheckProfiles({
+      home,
+      config: twoProfiles(),
+      runner,
+      executable: "/usr/bin/node",
+      entry: "/opt/amy/index.js",
+      cwd: home,
+    });
+
+    expect(checked).toEqual({ ok: false, problems: ["work: SLACK_TOKEN is not set"] });
   });
 });

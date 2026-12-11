@@ -100,7 +100,7 @@ import {
   workflowProfileConflict,
   workflowProfileName,
 } from "./add.js";
-import { claimDaemonBoundary, claimExitedDaemon, clearDaemon, readDaemon, runLoop, running, runningForWorkflow, writeDaemon } from "./daemon.js";
+import { claimDaemonBoundary, claimExitedDaemon, clearDaemon, readDaemon, runLoop, running, runningForWorkflow, writeDaemon, type DaemonRecord } from "./daemon.js";
 import { Harness as HarnessTarget, harnesses, install, installedHarnesses, linkHarnessSkills } from "./harnesses.js";
 import { shipped } from "./skills.js";
 import { amyHome } from "./home.js";
@@ -124,7 +124,7 @@ import { exportWorkflow, inspectWorkflow, localWorkflow, workflowsDirectory, wri
 import { addWorkflowInto } from "./workflow-add.js";
 import { ForkTarget, applyForkUpdates, treeDigest, forkTargets, mergeForks, prepareForks, profileForkDirectories, readRecord, readTree, writeMarkedMerges, writeRecord, writeTree } from "./fork.js";
 import { aboveRelease, belowRelease, compareVersions, Copy, firstParty, firstPartyCopies, Held, isRange, line, localRoot, migrateSettingsFile, move, Release, restore, Root, roots, survey } from "./update.js";
-import { beginAutoUpdateInvocation, hasDaemonUpdate, markDaemonUpdate, runWithAutoUpdate, settleClaimedDaemonUpdate, settleDaemonUpdate, takeDaemonUpdate } from "./auto-update.js";
+import { beginAutoUpdateInvocation, hasDaemonUpdate, markDaemonUpdate, ROLLBACK_FAILED, RollbackFailed, runWithAutoUpdate, settleClaimedDaemonUpdate, settleDaemonUpdate, takeDaemonUpdate, UPDATE_UNFINISHED, UpdateUnfinished, type Settlement } from "./auto-update.js";
 import { keepSkills, locateSkill, ownSkillRoot, recordWrite, skillRoots, writeSkills } from "./skills-record.js";
 
 // One amy per machine, not one per directory: it is reached from whichever
@@ -274,12 +274,46 @@ function scheduledUpdate(): Promise<number> {
   });
 }
 
+/**
+ * Whether an update owns the installation right now.
+ *
+ * A read, not a take: the boundary is the updater's to hold, and a start that
+ * arrived mid-move has nothing to settle until that move finishes.
+ */
+function installationChangeInFlight(): boolean {
+  try {
+    const text = fs.readFileSync(`${paths(home).pid}.lock`, "utf-8").trim();
+    const pid: unknown = text.startsWith("{") ? (JSON.parse(text) as { pid?: unknown }).pid : Number.parseInt(text, 10);
+    return typeof pid === "number" && Number.isSafeInteger(pid) && processAlive(pid);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    // A lock this amy cannot read (an older directory, half a write) is
+    // settled by taking it: a free one is released at once, a live one stays.
+    const probe = claimDaemonBoundary(paths(home).pid);
+    if (!probe) return true;
+    probe();
+    return false;
+  }
+}
+
+/** Says what a claimed update left; a half-move or an unfinished update is refused. */
+function afterSettlement(settled: Settlement, profile: string): void {
+  if (settled.code === ROLLBACK_FAILED) throw new RollbackFailed(profile);
+  if (settled.code === UPDATE_UNFINISHED) throw new UpdateUnfinished(profile);
+  if (settled.code !== 0) {
+    console.error(`the scheduled update failed (exit ${settled.code}); the loop starts on the version that booted`);
+  }
+}
+
 /** A reaper can leave a due update behind; the next owner settles it before publishing a daemon. */
 async function settlePendingDaemonUpdate(profile: Profile, command: string, config: AmyConfig): Promise<void> {
+  if (installationChangeInFlight()) throw new Error(`amy update is running; try ${command} again when it finishes`);
   // A package update is machine-wide. Keep its durable due marker for the
   // first idle boundary rather than making another phase's startup fail.
   if (anotherProfileDaemonIsRunning(profile, config)) return;
   for (const pending of Object.values(profiles(config, home))) {
+    // True is "settled, or failed after a clean rollback"; false is a claim
+    // someone else still holds, and a half-move throws naming its profile.
     if (!await settleDaemonUpdate(home, pending.name, scheduledUpdate)) {
       throw new Error(`the previous daemon's scheduled update did not settle; fix it and try ${command} again`);
     }
@@ -599,6 +633,78 @@ async function waitForDaemonExit(pid: number): Promise<void> {
   throw new Error(`daemon ${pid} did not exit after SIGTERM`);
 }
 
+/** What stopping background work reads, so the decision can be driven by a test. */
+export interface BackgroundStopDeps {
+  readonly profiles: readonly Profile[];
+  readonly running: (profile: Profile) => { file: string; record: DaemonRecord } | undefined;
+  readonly unsupervise: (profile: Profile) => Promise<string | undefined>;
+  readonly kill: (pid: number) => void;
+  readonly wait: (pid: number) => Promise<void>;
+  readonly hasUpdate: (workflow: string) => boolean;
+  readonly clear: (file: string) => void;
+}
+
+/**
+ * Ends every profile's background loop, asking each supervisor first.
+ *
+ * The supervisor registration goes before the signal, so a loop that exits is
+ * not started again. A profile with no live record still has its supervisor
+ * asked: a registration is what respawns it.
+ */
+export async function stopBackgroundWorkflows(deps: BackgroundStopDeps): Promise<string[]> {
+  const ended: string[] = [];
+  for (const profile of deps.profiles) {
+    const live = deps.running(profile);
+    const supervised = await deps.unsupervise(profile);
+    if (!live) {
+      if (supervised) ended.push(`${profile.name} under ${supervised}`);
+      continue;
+    }
+    if (!processAlive(live.record.pid)) {
+      if (!deps.hasUpdate(live.record.workflow)) deps.clear(live.file);
+      ended.push(`${live.record.workflow}: pid ${live.record.pid}`);
+      continue;
+    }
+    deps.kill(live.record.pid);
+    await deps.wait(live.record.pid);
+    // The detached reaper owns an after-timed update; never race it.
+    if (!deps.hasUpdate(live.record.workflow)) deps.clear(live.file);
+    ended.push(`${live.record.workflow}: pid ${live.record.pid}`);
+  }
+  return ended;
+}
+
+/** Stopping through this process's own paths. */
+function stopDepsFor(chosen: readonly Profile[]): BackgroundStopDeps {
+  return {
+    profiles: chosen,
+    running: runningProfileDaemon,
+    unsupervise,
+    kill: (pid) => process.kill(pid, "SIGTERM"),
+    wait: waitForDaemonExit,
+    hasUpdate: (workflow) => hasDaemonUpdate(home, workflow),
+    clear: clearDaemon,
+  };
+}
+
+/**
+ * A version before profiles published one shared PID; it is still a loop.
+ *
+ * A record naming a configured profile is that profile's own (the layout an
+ * ordinary profile still uses), and its reaper may need the record: it is
+ * left where the profile loop put it.
+ */
+async function stopSharedDaemon(config: AmyConfig): Promise<string | undefined> {
+  const record = readDaemon(paths(home).pid);
+  if (!record || profiles(config, home)[record.workflow]) return undefined;
+  const shared = running(paths(home).pid);
+  if (!shared) return undefined;
+  process.kill(shared.pid, "SIGTERM");
+  await waitForDaemonExit(shared.pid);
+  clearDaemon(paths(home).pid);
+  return `the shared loop: pid ${shared.pid}`;
+}
+
 /**
  * The handbrake: every loop, every run, and nothing new until `amy start`.
  *
@@ -616,26 +722,9 @@ async function stopEverything(): Promise<void> {
     detail: { reason: "amy stop --all" },
   });
 
-  const ended: string[] = [];
-  for (const profile of Object.values(profiles(config, home))) {
-    const live = runningProfileDaemon(profile);
-    await unsupervise(profile);
-    if (!live) continue;
-    if (processAlive(live.record.pid)) process.kill(live.record.pid, "SIGTERM");
-    await waitForDaemonExit(live.record.pid);
-    if (!hasDaemonUpdate(home, live.record.workflow)) clearDaemon(live.file);
-    ended.push(`${live.record.workflow} (pid ${live.record.pid})`);
-  }
-
-  // A version before profiles published one shared PID; it is still a loop.
-  const shared = runningSharedDaemon();
-  if (shared) {
-    process.kill(shared.pid, "SIGTERM");
-    await waitForDaemonExit(shared.pid);
-    clearDaemon(paths(home).pid);
-    ended.push(`the shared loop (pid ${shared.pid})`);
-  }
-
+  const ended = await stopBackgroundWorkflows(stopDepsFor(Object.values(profiles(config, home))));
+  const shared = await stopSharedDaemon(config);
+  if (shared) ended.push(shared);
   console.log(ended.length > 0 ? `stopped ${ended.join(", ")}` : "nothing was running");
   console.log("Nothing starts until `amy start`.");
 }
@@ -746,7 +835,7 @@ program
 
 program
   .command("stop")
-  .description("Stop the background loop; --all pulls the machine's handbrake")
+  .description("Stop every background workflow; --workflow stops one, --all pulls the machine's handbrake")
   .option("--all", "end every loop and run in flight, and start nothing until `amy start`")
   .action(async (options: { all?: boolean }) => {
     if (options.all) {
@@ -754,30 +843,17 @@ program
       return;
     }
 
-    const selectedProfile = selected();
-    const live = runningProfileDaemon(selectedProfile);
-    // Removed from its supervisor first, so the loop that exits is not started again.
-    const supervised = await unsupervise(selectedProfile);
-    if (!live) {
-      console.log(supervised ? `stopped ${selectedProfile.name} under ${supervised}` : "nothing running");
-      return;
+    // No name means every background workflow, whatever the default is. One
+    // profile is what `--workflow` asks for, and `--all` is the handbrake.
+    const named = program.opts<{ workflow?: string }>().workflow;
+    const config = loadConfig(home);
+    const chosen = named === undefined ? Object.values(profiles(config, home)) : [selected(config)];
+    const ended = await stopBackgroundWorkflows(stopDepsFor(chosen));
+    if (named === undefined) {
+      const shared = await stopSharedDaemon(config);
+      if (shared) ended.push(shared);
     }
-    const { file, record } = live;
-    if (!processAlive(record.pid)) {
-      if (!hasDaemonUpdate(home, record.workflow)) clearDaemon(file);
-      console.log(`stopped ${record.workflow}: pid ${record.pid}`);
-      return;
-    }
-
-    // Only the selected daemon is signalled. Its SIGTERM handler ends its own
-    // agent children; the machine-wide handbrake is `--all`, which also ends
-    // a `run` in another terminal and holds the next one.
-    process.kill(record.pid, "SIGTERM");
-    await waitForDaemonExit(record.pid);
-    // The detached reaper owns an after-timed update, including a crash or
-    // direct signal. Do not race it by consuming the marker here.
-    if (!hasDaemonUpdate(home, record.workflow)) clearDaemon(file);
-    console.log(`stopped ${record.workflow}: pid ${record.pid}`);
+    console.log(ended.length > 0 ? `stopped ${ended.join(", ")}` : named === undefined ? "nothing was running" : "nothing running");
   });
 
 program
@@ -793,7 +869,16 @@ program
     if (!resolution.ok) return;
     if (!profileDaemonPids(home, resolution.profile).some((file) => claimExitedDaemon(file, pid))) return;
     if (!takeDaemonUpdate(home, workflow)) return;
-    if (!await settleClaimedDaemonUpdate(home, workflow, scheduledUpdate)) process.exitCode = 1;
+    const settled = await settleClaimedDaemonUpdate(home, workflow, scheduledUpdate);
+    if (settled.code === ROLLBACK_FAILED) {
+      console.error(new RollbackFailed(workflow).message);
+      process.exitCode = ROLLBACK_FAILED;
+    } else if (settled.code === UPDATE_UNFINISHED) {
+      console.error(new UpdateUnfinished(workflow).message);
+      process.exitCode = UPDATE_UNFINISHED;
+    } else if (settled.code !== 0) {
+      console.error(`the scheduled update failed (exit ${settled.code}); its marker is dropped`);
+    }
   });
 
 program
@@ -1353,9 +1438,8 @@ async function runDueBeforeDaemonUpdate(schedule: { due: boolean; timing: "befor
   if (!schedule.due || schedule.timing !== "before") return;
   markDaemonUpdate(home, profile.name);
   if (anotherProfileDaemonIsRunning(profile, config)) return;
-  if (!takeDaemonUpdate(home, profile.name) || !await settleClaimedDaemonUpdate(home, profile.name, scheduledUpdate)) {
-    throw new Error("amy update failed");
-  }
+  if (!takeDaemonUpdate(home, profile.name)) throw new Error("amy update failed");
+  afterSettlement(await settleClaimedDaemonUpdate(home, profile.name, scheduledUpdate), profile.name);
 }
 
 /** Reserve a due after-update while this foreground daemon is still visible. */
@@ -1369,9 +1453,8 @@ function reserveAfterDaemonUpdate(schedule: { due: boolean; timing: "before" | "
 /** Run a foreground daemon's reserved after-update, retaining failure for retry. */
 async function finishAfterDaemonUpdate(schedule: { due: boolean; timing: "before" | "after" }, profile: Profile, claimed: boolean): Promise<void> {
   if (!schedule.due || schedule.timing !== "after") return;
-  if (!claimed || !await settleClaimedDaemonUpdate(home, profile.name, scheduledUpdate)) {
-    throw new Error("amy update failed");
-  }
+  if (!claimed) throw new Error("amy update failed");
+  afterSettlement(await settleClaimedDaemonUpdate(home, profile.name, scheduledUpdate), profile.name);
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -2584,9 +2667,9 @@ async function moveEverything(
       // place: a machine of mixed versions is not the "versions that boot
       // are still in place" the message promises, so everything that moved
       // is put back before the command fails.
-      await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved);
+      const restored = await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved);
       console.error(`\n${movedList.failed} package(s) refused to move; every move is rolled back.`);
-      return 1;
+      return rollbackStatus(restored);
     }
 
     // What the moves depend on resolved through carets, which can land past
@@ -2597,9 +2680,9 @@ async function moveEverything(
       if (strays.length > 0) {
         console.error(`\nthe moves left first-party copies past the release ${release.version}:`);
         for (const stray of strays) console.error(`  ${stray.name}@${stray.version}  ${stray.at}`);
-        await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved);
+        const restored = await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved);
         console.error("every move is rolled back; publish the release's dependencies at one version, or set the intent to the newest.");
-        return 1;
+        return rollbackStatus(restored);
       }
     }
 
@@ -2620,13 +2703,13 @@ async function moveEverything(
     const booted = await deps.mountProfiles();
     if (!booted.ok) {
       reportUnbootable(booted.problems);
-      await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved);
+      const restored = await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved);
       // The skills written were the moved CLI's: they are put back as they
       // were, a skill only it shipped taken away, and the one installed again
       // writes its own over them, so none describe a CLI that did not stay.
       putBack();
       if (deps.skillsInto().length === 0) console.error("\nthe rolled-back CLI could not rewrite its skills; run `amy skills --recorded`.");
-      return 1;
+      return rollbackStatus(restored);
     }
     for (const line of rewriteSkillsSaid) console.log(line);
 
@@ -2659,8 +2742,8 @@ async function rewriteSkillsOrRollBack(
     rewriteSkillsSaid = said;
     if (said.length > 0) return undefined;
     console.error("\nthe updated CLI could not rewrite its skills; rolling the CLI move back.");
-    await rollBackAll(runner, pluginsRoot, installRoot, moved);
-    return 1;
+    const restored = await rollBackAll(runner, pluginsRoot, installRoot, moved);
+    return rollbackStatus(restored);
 }
 
 /**
@@ -3012,36 +3095,93 @@ function reportUnbootable(problems: readonly string[]): void {
     console.error("\nRolling back every move to the versions that did boot.");
 }
 
-/** Rolls every moved package back to the version that was on disk. */
+/** 1 after a clean rollback, or the named status when a package could not go back. */
+function rollbackStatus(restored: boolean): number {
+    if (restored) return 1;
+    console.error("\nthe machine is half-moved: a rollback failed, so the version that booted is not on disk.");
+    return ROLLBACK_FAILED;
+}
+
+/** Rolls every moved package back to the version that was on disk; false when one stayed. */
 async function rollBackAll(
     runner: CommandRunner,
     pluginsRoot: string,
     installRoot: Root | undefined,
     moved: readonly Held[],
-): Promise<void> {
+): Promise<boolean> {
+    let restored = true;
     for (const one of moved) {
       const root = one.root === "plugins" ? localRoot(pluginsRoot) : installRoot!;
       const rolledBack = await restore(runner, root, one.name, one.have, one.spec);
+      if (!rolledBack.ok) restored = false;
       console.log(rolledBack.ok ? `rolled back ${one.name} to ${one.have}` : `rollback failed for ${one.name} — restore by hand with ${rolledBack.command}`);
     }
+    return restored;
+}
+
+/** What the update's boot check reads: each profile, its own child, its own keys. */
+export interface BootCheckDeps {
+  readonly home: string;
+  readonly config: AmyConfig;
+  readonly runner: CommandRunner;
+  /** The binary and entry the child runs; this process's own by default. */
+  readonly executable?: string;
+  readonly entry?: string;
+  readonly base?: NodeJS.ProcessEnv;
+  readonly fromFiles?: readonly string[];
+  readonly cwd?: string;
+  readonly timeoutMs?: number;
+}
+
+/** A child's environment as the runner takes it: names, never undefined values. */
+function definedEnvironment(env: NodeJS.ProcessEnv): Record<string, string> {
+  return Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined));
+}
+
+/** The environment one profile's mount-check child is given. */
+function bootCheckEnvironment(deps: BootCheckDeps, profile: string): Record<string, string> {
+  return definedEnvironment(environmentFor(deps.home, profile, {
+    base: deps.base ?? process.env,
+    fromFiles: deps.fromFiles ?? envFromFiles,
+    ...(deps.cwd ? { cwd: deps.cwd } : {}),
+  }));
+}
+
+/** What one failed child said, with its profile named on every line. */
+function bootCheckProblems(profile: string, checked: { stdout: string; stderr: string; exitCode: number | null }): string[] {
+  const said = `${checked.stdout}\n${checked.stderr}`.split("\n").map((line) => line.trim()).filter(Boolean);
+  const lines = said.length > 0 ? said : [`the mount check exited ${checked.exitCode ?? "without a status"}`];
+  return lines.map((line) => (line.startsWith(`${profile}:`) ? line : `${profile}: ${line}`));
+}
+
+/** One profile's mount check, in its own child; nothing when it exits zero. */
+async function bootCheckOne(deps: BootCheckDeps, profile: string): Promise<string[]> {
+  const checked = await deps.runner.run(deps.executable ?? process.execPath, [deps.entry ?? process.argv[1]!, "--workflow", profile, "mount-check"], {
+    timeoutMs: deps.timeoutMs ?? 10 * 60 * 1000,
+    env: bootCheckEnvironment(deps, profile),
+  });
+  return checked.ok ? [] : bootCheckProblems(profile, checked);
 }
 
 /**
- * Assembles every configured profile, and reports the mount's own refusals.
+ * Mounts every configured profile in its own child, with that profile's
+ * environment.
  *
  * All of them, not only the selected one, because `update` changes the
- * packages under the whole machine: a profile the operator has not driven
- * this week is still one the next tick may pick, and finding it broken three
- * commands later is the failure this check exists to prevent.
+ * packages under the whole machine. A child is what gives each profile its
+ * own `.env`: assembling them here would read only this process's keys.
  */
-async function assembleProfiles(): Promise<{ ok: true } | { ok: false; problems: string[] }> {
-  const config = loadConfig(home);
+export async function bootCheckProfiles(deps: BootCheckDeps): Promise<{ ok: true } | { ok: false; problems: string[] }> {
   const problems: string[] = [];
-  for (const profile of Object.values(profiles(config, home))) {
-    const booted = await assemble(profile);
-    if (!booted.ok) problems.push(...booted.problems.map((problem) => `${profile.name}: ${problem}`));
+  for (const profile of Object.values(profiles(deps.config, deps.home))) {
+    problems.push(...await bootCheckOne(deps, profile.name));
   }
   return problems.length > 0 ? { ok: false, problems } : { ok: true };
+}
+
+/** The boot check `update` runs: every profile, from this machine's own paths. */
+async function assembleProfiles(): Promise<{ ok: true } | { ok: false; problems: string[] }> {
+  return bootCheckProfiles({ home, config: loadConfig(home), runner });
 }
 
 /** Rewrites the skills into the harnesses and directories the record names. */

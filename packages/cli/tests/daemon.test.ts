@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -207,5 +208,129 @@ describe("the loop, when what it mounted changes", () => {
         sleep: async () => {},
       }),
     ).rejects.toBe(broken);
+  });
+});
+
+describe("stopping every background workflow", () => {
+  let home: string;
+
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-stop-"));
+  });
+
+  afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
+
+  /** A process that outlives SIGTERM only if nobody sends one. */
+  function sleeper() {
+    return spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+  }
+
+  const alive = (pid: number | undefined): boolean => {
+    if (pid === undefined) return false;
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const untilDead = async (pid: number): Promise<void> => {
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      if (!alive(pid)) return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error(`pid ${pid} did not exit`);
+  };
+
+  const profile = (name: string) => ({
+    name,
+    workflow: `@acme/workflow-${name}`,
+    plugins: [],
+    takesNotes: false,
+    takesTasks: false,
+    settings: {},
+  });
+
+  it("ends a non-default workflow as well as the default, asking each supervisor first (A7)", async () => {
+    const oncall = sleeper();
+    const work = sleeper();
+    const asked: string[] = [];
+    try {
+      const { stopBackgroundWorkflows } = await import("../src/index.js");
+      const ended = await stopBackgroundWorkflows({
+        profiles: [profile("oncall"), profile("work")],
+        running: (one) => ({
+          file: path.join(home, `${one.name}.pid`),
+          record: { pid: one.name === "oncall" ? oncall.pid! : work.pid!, workflow: one.name, startedAt: "2026-09-05T00:00:00.000Z" },
+        }),
+        // The supervisor registration goes first, so the loop that exits is
+        // not started again; the default profile has none.
+        unsupervise: async (one) => {
+          asked.push(one.name);
+          return one.name === "work" ? "launchd" : undefined;
+        },
+        kill: (pid) => process.kill(pid, "SIGTERM"),
+        wait: untilDead,
+        hasUpdate: () => false,
+        clear: () => undefined,
+      });
+
+      expect(asked).toEqual(["oncall", "work"]);
+      expect(ended).toEqual([`oncall: pid ${oncall.pid}`, `work: pid ${work.pid}`]);
+      expect(alive(oncall.pid)).toBe(false);
+      expect(alive(work.pid)).toBe(false);
+    } finally {
+      for (const child of [oncall, work]) if (alive(child.pid)) child.kill("SIGKILL");
+    }
+  });
+
+  it("ends only the profile a workflow-qualified stop names (A8)", async () => {
+    const oncall = sleeper();
+    const work = sleeper();
+    const asked: string[] = [];
+    try {
+      const { stopBackgroundWorkflows } = await import("../src/index.js");
+      const ended = await stopBackgroundWorkflows({
+        profiles: [profile("work")],
+        running: (one) => ({
+          file: path.join(home, `${one.name}.pid`),
+          record: { pid: work.pid!, workflow: one.name, startedAt: "2026-09-05T00:00:00.000Z" },
+        }),
+        unsupervise: async (one) => {
+          asked.push(one.name);
+          return "launchd";
+        },
+        kill: (pid) => process.kill(pid, "SIGTERM"),
+        wait: untilDead,
+        hasUpdate: () => false,
+        clear: () => undefined,
+      });
+
+      expect(asked).toEqual(["work"]);
+      expect(ended).toEqual([`work: pid ${work.pid}`]);
+      expect(alive(work.pid)).toBe(false);
+      expect(alive(oncall.pid)).toBe(true);
+    } finally {
+      for (const child of [oncall, work]) if (alive(child.pid)) child.kill("SIGKILL");
+    }
+  });
+
+  it("keeps the --all handbrake with the explicit flag, and only there (A8)", async () => {
+    const config = path.join(home, "config.yaml");
+    fs.writeFileSync(config, 'workflows:\n  oncall:\n    workflow: "@acme/missing"\ndefaultWorkflow: oncall\n');
+    const cli = path.resolve(import.meta.dirname, "../dist/index.js");
+    const env = { ...process.env, AMY_HOME: home, AMY_SUPERVISOR: "none", AMY_PROJECT_ENV: "" };
+
+    const stopped = spawnSync(process.execPath, [cli, "stop"], { env, encoding: "utf-8", timeout: 120_000 });
+    expect(stopped.status).toBe(0);
+    expect(fs.existsSync(path.join(home, "PAUSED"))).toBe(false);
+
+    const all = spawnSync(process.execPath, [cli, "stop", "--all"], { env, encoding: "utf-8", timeout: 120_000 });
+    expect(all.status).toBe(0);
+    expect(fs.existsSync(path.join(home, "PAUSED"))).toBe(true);
+
+    const started = spawnSync(process.execPath, [cli, "start"], { env, encoding: "utf-8", timeout: 120_000 });
+    expect(`${started.stdout}${started.stderr}`).toContain("released the handbrake");
   });
 });

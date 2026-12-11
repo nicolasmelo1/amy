@@ -1,13 +1,15 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { spawnSync } from "node:child_process";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG, type AmyConfig } from "../src/config.js";
 import {
   autoUpdatePath,
   beginAutoUpdateInvocation,
   hasDaemonUpdate,
   markDaemonUpdate,
+  ROLLBACK_FAILED,
   runWithAutoUpdate,
   settleClaimedDaemonUpdate,
   settleDaemonUpdate,
@@ -133,12 +135,12 @@ describe("runWithAutoUpdate", () => {
     expect(fs.readFileSync(staging, "utf8")).toBe(`${process.pid}\n`);
   });
 
-  it("keeps a blocked after-update due for a later retry", async () => {
+  it("keeps a half-moved after-update due for a later retry", async () => {
     const root = home();
     markDaemonUpdate(root, "oncall");
     expect(takeDaemonUpdate(root, "oncall")).toBe(true);
 
-    await settleClaimedDaemonUpdate(root, "oncall", async () => 1);
+    await settleClaimedDaemonUpdate(root, "oncall", async () => ROLLBACK_FAILED);
 
     expect(hasDaemonUpdate(root, "oncall")).toBe(true);
     expect(takeDaemonUpdate(root, "oncall")).toBe(true);
@@ -202,12 +204,28 @@ describe("runWithAutoUpdate", () => {
     expect(hasDaemonUpdate(root, "oncall")).toBe(false);
   });
 
-  it("keeps a failed pre-start update due for the next daemon", async () => {
+  it("drops a failed pre-start update and starts on the version that booted (A3)", async () => {
+    const root = home();
+    markDaemonUpdate(root, "oncall");
+    let updates = 0;
+
+    expect(await settleDaemonUpdate(root, "oncall", async () => { updates += 1; return 1; })).toBe(true);
+    expect(updates).toBe(1);
+    expect(hasDaemonUpdate(root, "oncall")).toBe(false);
+    // The next ordinary start has nothing to retry; the next scheduled
+    // attempt is its own due and is not consumed here.
+    expect(await settleDaemonUpdate(root, "oncall", async () => { updates += 1; return 0; })).toBe(true);
+    expect(updates).toBe(1);
+  });
+
+  it("keeps a half-moved update due and names the rollback (A4)", async () => {
     const root = home();
     markDaemonUpdate(root, "oncall");
 
-    expect(await settleDaemonUpdate(root, "oncall", async () => 1)).toBe(false);
+    await expect(settleDaemonUpdate(root, "oncall", async () => ROLLBACK_FAILED))
+      .rejects.toThrow(/rollback failed for oncall.*half-moved/);
     expect(hasDaemonUpdate(root, "oncall")).toBe(true);
+    // Only a later update that actually settles clears it.
     expect(await settleDaemonUpdate(root, "oncall", async () => 0)).toBe(true);
     expect(hasDaemonUpdate(root, "oncall")).toBe(false);
   });
@@ -225,4 +243,108 @@ describe("runWithAutoUpdate", () => {
 
     expect(worked).toBe(false);
   });
+});
+
+describe("a daemon start after a failed scheduled update", () => {
+  let home: string;
+  const cli = path.resolve(import.meta.dirname, "../dist/index.js");
+
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-start-after-update-"));
+  });
+
+  afterEach(() => {
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+
+  function writeConfig(oncallWorkflow: string, defaultWorkflow = "oncall"): void {
+    fs.writeFileSync(
+      path.join(home, "config.yaml"),
+      [
+        "workflows:",
+        "  oncall:",
+        `    workflow: "${oncallWorkflow}"`,
+        "  work:",
+        '    workflow: "@acme/missing"',
+        `defaultWorkflow: ${defaultWorkflow}`,
+        "",
+      ].join("\n"),
+    );
+  }
+
+  async function untilDead(pid: number | undefined): Promise<void> {
+    if (pid === undefined) return;
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      try {
+        process.kill(pid, 0);
+      } catch {
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  }
+
+  function run(...args: string[]) {
+    return spawnSync(process.execPath, [cli, ...args], {
+      cwd: home,
+      env: { ...process.env, AMY_HOME: home, AMY_SUPERVISOR: "none", AMY_PROJECT_ENV: "" },
+      encoding: "utf-8",
+      timeout: 120_000,
+      input: "",
+    });
+  }
+
+  function daemon(): { pid: number; workflow: string } | undefined {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(home, "daemon.pid"), "utf-8")) as { pid: number; workflow: string };
+    } catch {
+      return undefined;
+    }
+  }
+
+  it("starts after a clean rollback with a new pid, loading the edited setting (A5)", async () => {
+    writeConfig("@acme/missing");
+    fs.mkdirSync(path.join(home, "workflows", "work"), { recursive: true });
+    fs.writeFileSync(path.join(home, "workflows", "work", "auto-update-daemon"), "due\n");
+
+    const first = run("start");
+    expect(first.status).toBe(0);
+    expect(`${first.stdout}${first.stderr}`).toContain("the scheduled update for work failed (exit 1)");
+    const firstRecord = daemon();
+    expect(firstRecord?.workflow).toBe("oncall");
+    // The mounted loop cannot start without its plugins; wait for it, so this
+    // is an ordinary restart rather than a second profile starting beside it.
+    await untilDead(firstRecord?.pid);
+
+    // The edited setting is the workflow path the next start must mount.
+    writeConfig("@acme/edited");
+    fs.writeFileSync(path.join(home, "daemon.log"), "");
+    const second = run("start");
+    expect(second.status).toBe(0);
+    // The failed update was dropped, not retried by the ordinary restart.
+    expect(`${second.stdout}${second.stderr}`).not.toContain("the scheduled update for work failed");
+    const secondRecord = daemon();
+    expect(secondRecord?.workflow).toBe("oncall");
+    expect(secondRecord?.pid).not.toBe(firstRecord?.pid);
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      if (fs.readFileSync(path.join(home, "daemon.log"), "utf-8").includes("@acme/edited")) break;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(fs.readFileSync(path.join(home, "daemon.log"), "utf-8")).toContain("@acme/edited");
+  }, 180_000);
+
+  it("refuses a start while an update holds the installation, then starts after it (A6)", () => {
+    writeConfig("oncall");
+    fs.writeFileSync(path.join(home, "daemon.pid.lock"), `${JSON.stringify({ pid: process.pid, stamp: "live" })}\n`);
+
+    const blocked = run("start");
+    expect(blocked.status).toBe(1);
+    expect(`${blocked.stdout}${blocked.stderr}`).toContain("amy update is running");
+    expect(fs.existsSync(path.join(home, "daemon.pid"))).toBe(false);
+
+    fs.rmSync(path.join(home, "daemon.pid.lock"));
+    const started = run("start");
+    expect(started.status).toBe(0);
+    expect(daemon()?.pid).toBeGreaterThan(0);
+  }, 180_000);
 });

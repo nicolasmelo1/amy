@@ -146,26 +146,68 @@ function releaseClaim(claim: string): void {
   lock?.release();
 }
 
+/** The update's own status when it rolled packages back and a restore failed. */
+export const ROLLBACK_FAILED = 3;
+
+/** An update that threw before it could say what it left: state unknown. */
+export const UPDATE_UNFINISHED = 2;
+
+/** An update that could not put every package back: the machine is half-moved. */
+export class RollbackFailed extends Error {
+  constructor(readonly profile: string) {
+    super(`the scheduled update's rollback failed for ${profile}; the machine is half-moved — restore the packages by hand`);
+    this.name = "RollbackFailed";
+  }
+}
+
+/** An update that ended without an exit status: it is not retried on a guess. */
+export class UpdateUnfinished extends Error {
+  constructor(readonly profile: string) {
+    super(`the scheduled update for ${profile} did not finish; its state is unknown — check the install, then try again`);
+    this.name = "UpdateUnfinished";
+  }
+}
+
+/**
+ * One claimed update's outcome.
+ *
+ * `code` is the update's exit status: 0 settled, `ROLLBACK_FAILED` left the
+ * machine half-moved, anything else failed after a clean rollback. The due
+ * survives only a half-move, so the next start is refused for the same reason.
+ */
+export interface Settlement {
+  readonly ran: boolean;
+  readonly code: number;
+}
+
 /** The one sequence a claimed update runs: update, then finish or retry. */
 export async function settleClaimedDaemonUpdate(
   home: string,
   profile: string,
   update: () => Promise<number>,
-): Promise<boolean> {
+): Promise<Settlement> {
   let code: number;
   try {
     code = await update();
   } catch {
     // An update that threw did not finish either: the claim must not stay
     // held by a process whose child is gone, and the due must not be lost.
-    code = 1;
+    code = UPDATE_UNFINISHED;
   }
   if (code === 0) {
     finishDaemonUpdate(home, profile);
-    return true;
+    return { ran: true, code };
   }
-  retryDaemonUpdate(home, profile);
-  return false;
+  if (code === ROLLBACK_FAILED || code === UPDATE_UNFINISHED) {
+    // Half-moved or unknown is not a version that booted: keep the due so
+    // the next start sees the same state and refuses for the same reason.
+    retryDaemonUpdate(home, profile);
+    return { ran: true, code };
+  }
+  // A clean rollback leaves the version that booted. Dropping the marker is
+  // what lets the daemon start; the next scheduled attempt is its own due.
+  finishDaemonUpdate(home, profile);
+  return { ran: true, code };
 }
 
 /** Settles an interrupted after-daemon update before a new daemon starts. */
@@ -174,7 +216,13 @@ export async function settleDaemonUpdate(home: string, profile: string, update: 
   // A stale staging claim can be the last marker. Recovery removes it, so a
   // failed take is settled when no due or claim marker remains to be claimed.
   if (!takeDaemonUpdate(home, profile)) return !hasDaemonUpdate(home, profile);
-  return settleClaimedDaemonUpdate(home, profile, update);
+  const settled = await settleClaimedDaemonUpdate(home, profile, update);
+  if (settled.code === ROLLBACK_FAILED) throw new RollbackFailed(profile);
+  if (settled.code === UPDATE_UNFINISHED) throw new UpdateUnfinished(profile);
+  if (settled.code !== 0) {
+    console.error(`the scheduled update for ${profile} failed (exit ${settled.code}); the marker is dropped, and the daemon starts on the version that booted`);
+  }
+  return true;
 }
 
 /** A due marker is created, never overwritten, so a second writer adds nothing. */
