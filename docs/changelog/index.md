@@ -34,6 +34,12 @@ npm run docs:changelog     # refresh the cache from GitHub
 
 
 
+### Support `NotATry` deferral in `foldStep()`, optional static `input` on `step()`, and explicit `anywhere` interrupt edges in `destinationsOf()`.
+
+`patch` · `@amykit/core`
+
+
+
 ### Teach the workflow skill to prefer operation bindings and action steps before handwritten decisions, and to test each outcome against the Mermaid diagram.
 
 `patch` · `@amykit/cli`
