@@ -66,6 +66,17 @@ const DEFAULT_AUTO_UPDATE: AutoUpdateConfig = {
   everyRuns: 20,
 };
 
+export type MacOSProcessType = "Background" | "Standard";
+
+/**
+ * The macOS LaunchAgent's own settings. macOS reads them and no other
+ * supervisor does, and a profile's file sets them for that profile alone.
+ */
+interface MacOSConfig {
+  /** `Standard` suits a profile whose loop runs time-sensitive subprocesses; `Background` is what amy always wrote. */
+  processType?: MacOSProcessType;
+}
+
 /** The host-owned schedule is checked before any workflow is allowed to run. */
 function autoUpdateProblems(value: unknown): string[] {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -91,6 +102,22 @@ export function configuredChatProblems(config: AmyConfig): string[] {
   if (typeof chat !== "object" || chat === null || Array.isArray(chat)) return ["`chat` must be a mapping"];
   const budget = (chat as Record<string, unknown>).budget;
   return budget === undefined || typeof budget === "boolean" ? [] : ["`chat.budget` must be true or false"];
+}
+
+/** What is wrong with the `macos` block, named by key; the supervisor writes nothing while any of it stands. */
+function configuredMacOSProcessTypeProblems(macos: unknown): string[] {
+  if (macos === undefined) return [];
+  if (!isRecord(macos)) return ["`macos` must be a mapping"];
+  const { processType } = macos;
+  if (processType === undefined || processType === "Background" || processType === "Standard") return [];
+  return ["`macos.processType` must be `Background` or `Standard`"];
+}
+
+/** The process type the LaunchAgent is written with: the profile's, or the one amy always wrote. */
+export function configuredMacOSProcessType(config: AmyConfig): MacOSProcessType {
+  const problems = configuredMacOSProcessTypeProblems(config.macos);
+  if (problems.length > 0) throw new Error(problems.join("; "));
+  return config.macos?.processType ?? "Background";
 }
 
 export function configuredAutoUpdateProblems(config: AmyConfig): string[] {
@@ -168,6 +195,8 @@ export interface AmyConfig {
   autoUpdate: AutoUpdateConfig;
   /** A scalar/null source value retained so malformed YAML cannot become valid. */
   autoUpdateSource?: unknown;
+  /** macOS LaunchAgent settings; a profile's own config sets them for that profile alone. */
+  macos?: MacOSConfig;
 
   /**
    * The chat amy answers in. A conversation is not work: unless `budget` is
@@ -294,6 +323,11 @@ export const machineSchema: ConfigSchema = {
     type: "string",
     description: "where forks go, one directory per profile; empty puts them in the workflow's project, or under the profile in AMY_HOME",
     default: "",
+  },
+  "macos.processType": {
+    type: "string",
+    description: "macOS LaunchAgent process type: Background or Standard; configurable in a profile's own config",
+    default: "Background",
   },
   "autoUpdate.enabled": {
     type: "boolean",
@@ -720,6 +754,13 @@ export const EXAMPLE_CONFIG = `# The workflows this install can drive. The name 
 # recommended set stays on it and gains one, rather than having the whole
 # recommendation copied into the config behind your back.
 # extraPlugins: []
+#
+# macOS only: the LaunchAgent's process type, \`Background\` (the default) or
+# \`Standard\` for a profile whose loop runs time-sensitive subprocesses. Set it in
+# profiles/<name>/config.yaml to override that profile alone; stop and start the
+# profile to apply it to the agent it installs.
+macos:
+  processType: Background
 #
 # Keep the packages this machine mounts current around workflow invocations.
 # The count is kept per workflow profile under ~/.amy, so restarting does not

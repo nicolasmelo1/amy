@@ -38,13 +38,13 @@ touches:
   - .software-factory/evidence/ticket-to-qa.json
   - .software-factory/evidence/workflow-new.json
 criteria:
-  - { id: A1, statement: "macos.processType resolves to Background when omitted. Standard can be inherited from machine config or set by one profile. An explicit profile override wins over the machine value and leaves sibling profile values intact.", proof: "deferred:test:packages/cli/tests/config.test.ts", sources: [S3, S7] }
-  - { id: A2, statement: "A supervised macOS start refuses a non-mapping macos block, null or unsupported processType, and non-string processType with a diagnostic naming the bad key. It does so before writing the plist, invoking bootout or bootstrap, or touching another profile.", proof: "deferred:test:packages/cli/tests/config.test.ts; deferred:test:packages/cli/tests/supervisor.test.ts", sources: [S1, S2, S7, S8] }
-  - { id: A3, statement: "A real macOS CI test starts built Amy with an isolated profile set to Standard and verifies the generated plist, loaded launchd service and live PID. Omitting the setting generates Background.", proof: "deferred:test:packages/cli/tests/supervisor.test.ts", sources: [S1, S2, S4, S5, S6, S7] }
-  - { id: A4, statement: "After a config change, amy stop removes the service and amy start loads the new ProcessType for that profile. The test proves there is one live daemon and the sibling service is untouched.", proof: "deferred:test:packages/cli/tests/supervisor.test.ts", sources: [S2, S4, S7, S8] }
-  - { id: A5, statement: "Linux systemd and Windows Task Scheduler keep their existing service specs and detached starts keep their existing behavior when macos.processType is present. The existing real-supervisor jobs remain green on all three platforms, including crash restart and clean stop.", proof: "deferred:test:packages/cli/tests/supervisor.test.ts", sources: [S2, S4, S7] }
-  - { id: A6, statement: "The config schema, annotated template and generated docs show the default, allowed values, macOS scope, per-profile location and stop/start procedure. The packaged CLI registry and all activated factory evidence rebuild and validate from the implementation head.", proof: "deferred:test:packages/cli/tests/config-template.test.ts; deferred:test:packages/cli/tests/registry-item.test.ts", sources: [S3, S7] }
-  - { id: A7, statement: "A failed bootstrap exits nonzero with the profile and launchctl error. A later start for that profile recovers.", proof: "deferred:test:packages/cli/tests/supervisor.test.ts", sources: [S2, S8] }
+  - { id: A1, statement: "macos.processType resolves to Background when omitted. Standard can be inherited from machine config or set by one profile. An explicit profile override wins over the machine value and leaves sibling profile values intact.", proof: "test:packages/cli/tests/config.test.ts", sources: [S3, S7], done: true }
+  - { id: A2, statement: "A supervised macOS start refuses a non-mapping macos block, null or unsupported processType, and non-string processType with a diagnostic naming the bad key. It does so before writing the plist, invoking bootout or bootstrap, or touching another profile.", proof: "test:packages/cli/tests/config.test.ts; test:packages/cli/tests/supervisor.test.ts", sources: [S1, S2, S7, S8], done: true }
+  - { id: A3, statement: "A real macOS CI test starts built Amy with an isolated profile set to Standard and verifies the generated plist, loaded launchd service and live PID. Omitting the setting generates Background.", proof: "test:packages/cli/tests/supervisor.test.ts", sources: [S1, S2, S4, S5, S6, S7], done: true }
+  - { id: A4, statement: "After a config change, amy stop removes the service and amy start loads the new ProcessType for that profile. The test proves there is one live daemon and the sibling service is untouched.", proof: "test:packages/cli/tests/supervisor.test.ts", sources: [S2, S4, S7, S8], done: true }
+  - { id: A5, statement: "Linux systemd and Windows Task Scheduler keep their existing service specs and detached starts keep their existing behavior when macos.processType is present. The existing real-supervisor jobs remain green on all three platforms, including crash restart and clean stop.", proof: "test:packages/cli/tests/supervisor.test.ts", sources: [S2, S4, S7], done: true }
+  - { id: A6, statement: "The config schema, annotated template and generated docs show the default, allowed values, macOS scope, per-profile location and stop/start procedure. The packaged CLI registry and all activated factory evidence rebuild and validate from the implementation head.", proof: "test:packages/cli/tests/config-template.test.ts; test:packages/cli/tests/registry-item.test.ts", sources: [S3, S7], done: true }
+  - { id: A7, statement: "A failed bootstrap exits nonzero with the profile and launchctl error. A later start for that profile recovers.", proof: "test:packages/cli/tests/supervisor.test.ts", sources: [S2, S8], done: true }
 crosses:
   - { mechanism: config, answer: works, proof: "deferred:A1; deferred:A2; deferred:A6" }
   - { mechanism: profiles-and-state, answer: works, proof: "deferred:A3; deferred:A4; deferred:A5; deferred:A7" }
@@ -65,13 +65,8 @@ deviations:
 ---
 
 # A macOS profile chooses its process type
-
-Schedule this after the diagram writer in #263. Put `macos: { processType: Standard }` in `$AMY_HOME/profiles/<profile>/config.yaml` to opt in.
-
-Keep the setting and schema in `config.ts`. Pass the selected profile's value through `index.ts` and the supervisor contract to the plist writer in `launchd.ts`.
-
-Run the real supervisor test in the existing CI matrix with `AMY_SUPERVISOR_TEST=1`. Reverting the plist writer to a literal Background must fail the macOS assertion.
-
-Regenerate the docs and CLI registry. Use `sf check` to discover activated factory gates, then rerun and seal them.
-
-For operational proof, compare the recorded Background run with Amy running the same full check in Standard. Keep workers and timeouts fixed. Record the head, loaded launchd mode, runtimes, exit status and green transition out of CHECKING.
+A profile's own `config.yaml` names its LaunchAgent's priority class: `Background`,
+which amy always wrote, or `Standard` for a loop whose subprocesses wait on it.
+The machine's file may set it too and the profile's wins, and a block amy cannot
+honour is refused by key before a plist is written or launchd is asked. The
+proofs are the criteria above; the operational run is in the pull request.

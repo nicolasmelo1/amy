@@ -8,11 +8,13 @@ import {
   DEFAULT_CONFIG,
   addModeFor,
   configuredAutoUpdateProblems,
+  configuredMacOSProcessType,
   loadConfig,
   machineSchema,
   writeProfilePlugins,
 } from "../src/config.js";
-import { paths } from "../src/paths.js";
+import type { AmyConfig } from "../src/config.js";
+import { paths, profileConfig } from "../src/paths.js";
 import { configSchema as worktreeSchema } from "@amykit/plugin-file-worktree";
 import { configSchema as gateSchema } from "@amykit/plugin-command-gate";
 
@@ -39,6 +41,49 @@ describe("config", () => {
 
     expect(config.retentionDays).toBe(7);
     expect(config.staleClaimMs).toBe(30 * 60 * 1000);
+  });
+
+  it("reads the launch agent's process type from the machine, and one profile's own block over it", () => {
+    expect(configuredMacOSProcessType(loadConfig(root))).toBe("Background");
+
+    fs.writeFileSync(paths(root).config, "macos:\n  processType: Standard\n");
+    expect(configuredMacOSProcessType(loadConfig(root))).toBe("Standard");
+
+    const own = profileConfig(root, "personal");
+    fs.mkdirSync(path.dirname(own), { recursive: true });
+    fs.writeFileSync(own, "macos:\n  processType: Background\n");
+    expect(configuredMacOSProcessType(loadConfig(root, "personal"))).toBe("Background");
+    // The sibling keeps the machine's value: one profile's block is that profile's.
+    expect(configuredMacOSProcessType(loadConfig(root, "career"))).toBe("Standard");
+    expect(configuredMacOSProcessType(loadConfig(root))).toBe("Standard");
+  });
+
+  it("refuses a machine block the loader read as anything but a mapping", () => {
+    for (const block of ["macos:\n", "macos: null\n", "macos: []\n", "macos: Standard\n"]) {
+      fs.writeFileSync(paths(root).config, block);
+      expect(() => configuredMacOSProcessType(loadConfig(root)), block).toThrow("`macos` must be a mapping");
+    }
+  });
+
+  it("refuses a process type the loader read as null, a list, a number or a flag, on the profile that set it", () => {
+    fs.writeFileSync(paths(root).config, "macos:\n  processType: Standard\n");
+    const own = profileConfig(root, "personal");
+    fs.mkdirSync(path.dirname(own), { recursive: true });
+    for (const value of ["null", "[]", "5", "true", "foreground"]) {
+      fs.writeFileSync(own, `macos:\n  processType: ${value}\n`);
+      expect(() => configuredMacOSProcessType(loadConfig(root, "personal")), value)
+        .toThrow("`macos.processType` must be `Background` or `Standard`");
+      // The refusal is that file's: the machine's value still stands for every other profile.
+      expect(configuredMacOSProcessType(loadConfig(root, "career"))).toBe("Standard");
+      expect(configuredMacOSProcessType(loadConfig(root))).toBe("Standard");
+    }
+  });
+
+  it("accepts the two words it names, and nothing said at all", () => {
+    expect(configuredMacOSProcessType({} as AmyConfig)).toBe("Background");
+    expect(configuredMacOSProcessType({ macos: {} } as AmyConfig)).toBe("Background");
+    expect(configuredMacOSProcessType({ macos: { processType: "Background" } } as AmyConfig)).toBe("Background");
+    expect(configuredMacOSProcessType({ macos: { processType: "Standard" } } as AmyConfig)).toBe("Standard");
   });
 
   const MOVED = [

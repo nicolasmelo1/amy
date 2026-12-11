@@ -28,6 +28,12 @@ npm run docs:changelog     # refresh the cache from GitHub
 
 `writeDiagram` turns a `Diagram` back into Mermaid for the subset the reader accepts, drawing each line where it stood: a state keeps the place the first line naming it gave it, an arrow the edit added is drawn after the last transition, and a state the edit removed takes its lines with it. Every line amy does not read — front matter, comments, `classDef`, `styles`, accessibility descriptions, classes of somebody else's and notes — is carried from the text the diagram was read from, as it stood: a note is prose whole, body and all, whatever Mermaid syntax it quotes. It refuses, naming it, a state name the subset could not draw, a reserved word, a duplicated state, a class naming a state no line draws, a diagram with nowhere for the work to end, a description carrying a double quote or a newline, a label on two lines, labelled empty or with a space at either edge, and fork metadata its transitions do not draw — so an editor never writes a file the reader would refuse, or one it would read back as a different diagram. `about.ports` now prints the ports the declaration needs, not only the ones a catalogued action runs on, so a workflow that only reads through a port shows it. The printed view exists only as that output: no file is written, `workflow.mmd` stays the only authored topology, and `export --yaml` prints states with their labels and classes, the initial and terminal states, every transition with its prose label or the event it names, calls, forks and an `about` block of the workflow's name, ports, phases and brief sections.
 
+### Make the macOS LaunchAgent process type configurable per workflow profile with `macos.processType`. Set it to `Standard` for a profile that runs time-sensitive subprocesses.
+
+`patch` · `@amykit/cli`
+
+
+
 ### Teach the workflow skill to prefer operation bindings and action steps before handwritten decisions, and to test each outcome against the Mermaid diagram.
 
 `patch` · `@amykit/cli`
