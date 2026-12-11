@@ -467,7 +467,9 @@ describe.runIf(REAL && process.platform === "darwin")("a macOS profile chooses i
     expect(alive(earlier)).toBe(true);
     expect(alive(siblingPid)).toBe(true);
 
-    const stopped = machine.amy("stop");
+    // Qualified, so the sibling is out of scope whether a bare stop means
+    // the default workflow or every background workflow.
+    const stopped = machine.amy("--workflow", "probe", "stop");
     expect(stopped.stdout).toMatch(/stopped probe/);
     expect(await until(async () => !(await machine.loaded("probe")), 30_000)).toBe(true);
     expect(fs.existsSync(machine.plist("probe"))).toBe(false);
