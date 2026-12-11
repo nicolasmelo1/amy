@@ -9,11 +9,12 @@
 import { Diagram } from "./diagram.js";
 import { SUCCESS, classifyOutput } from "./operation-steps.js";
 import type { Classifier, InputBinding, OperationStepDefinition, Predicate } from "./operation-steps.js";
-import { Moved, Plan, WorkRecord } from "./work.js";
+import { Moved, Plan, WorkRecord, notATryIn } from "./work.js";
 
 /** One action a step runs, and the finite outcomes it may report. */
 export interface ActionStepDefinition {
   readonly action: string;
+  readonly input?: Readonly<Record<string, unknown>>;
   readonly outcomes: readonly string[];
 }
 
@@ -26,6 +27,7 @@ export type StepDefinition = ActionStepDefinition | OperationStepDefinition;
 /** A step as its mount resolved it: each outcome to the state its drawn edge names. */
 export interface ResolvedStep {
   readonly action: string;
+  readonly input?: Readonly<Record<string, unknown>>;
   readonly outcomes: Readonly<Record<string, string>>;
   /** The operation this step binds, when it is not a hand-written action. */
   readonly operation?: OperationStepDefinition & { readonly id: string };
@@ -47,7 +49,12 @@ export interface StepResult {
 }
 
 export function step(definition: ActionStepDefinition): ActionStepDefinition {
-  return Object.freeze({ action: definition.action, outcomes: Object.freeze([...definition.outcomes]) });
+  const input = definition.input === undefined ? undefined : Object.freeze({ ...definition.input });
+  return Object.freeze({
+    action: definition.action,
+    ...(input === undefined ? {} : { input }),
+    outcomes: Object.freeze([...definition.outcomes]),
+  });
 }
 
 /** The outcome an action left for the look: a name, or a value carrying one. */
@@ -92,7 +99,11 @@ export function stepPlan(resolved: ResolvedStep, record: WorkRecord): Plan {
     }
     return { kind: "advance", to, effects: [], why: `${resolved.action} said ${outcome}` };
   }
-  return { kind: "act", effects: [{ type: resolved.action }], why: `${resolved.action} runs in ${record.state}` };
+  return {
+    kind: "act",
+    effects: [{ ...(resolved.input ?? {}), type: resolved.action }],
+    why: `${resolved.action} runs in ${record.state}`,
+  };
 }
 
 /**
@@ -123,6 +134,8 @@ export function foldStep<R extends WorkRecord>(
     // saved result exactly as it is.
     const resolved = steps[record.state];
     if (!resolved || !plan.effects.some((effect) => effect.type === resolved.action)) return record;
+    // A NotATry deferral (e.g. rate-limited) did not complete an attempt, so no outcome is owed yet.
+    if (notATryIn(outcomes)) return record;
     return recordTheOutcome(record, resolved, outcomes);
   }
   if (plan.kind === "advance" && moved && steps[moved.from] && record.step?.state === moved.from) {
@@ -217,7 +230,15 @@ function resolveStep(
   outcomesFit(name, state, definition.outcomes);
   const outcomes = destinationsOf(name, diagram, state, definition.outcomes);
   if (bound) return { action: `step:${state}`, outcomes, operation: { ...bound, id: bound.operation } };
-  return { action: (definition as ActionStepDefinition).action, outcomes };
+  const actionStep = definition as ActionStepDefinition;
+  if (actionStep.input && Object.hasOwn(actionStep.input, "type")) {
+    throw new Error(`${name}: \`${state}\` passes \`type\` in step input; \`type\` is reserved for the action name`);
+  }
+  return {
+    action: actionStep.action,
+    ...(actionStep.input === undefined ? {} : { input: actionStep.input }),
+    outcomes,
+  };
 }
 
 /** What a state may not also be: decided by hand, a call, a fork, or where the work ends. */
@@ -388,6 +409,9 @@ function destinationsOf(
     to[outcome] = destination;
   }
   for (const edge of edges) {
+    // An edge to an `anywhere` state is a workflow-level interrupt (e.g. from `before()`),
+    // not an outcome the step's action is required to produce.
+    if (diagram.anywhere.includes(edge.to)) continue;
     if (edge.label === undefined) {
       throw new Error(`${name}: its diagram draws \`${state} --> ${edge.to}\` with no outcome label; a step leaves on an outcome`);
     }
