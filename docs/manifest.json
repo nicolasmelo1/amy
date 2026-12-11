@@ -1099,6 +1099,11 @@
         },
         {
           "depth": 3,
+          "title": "Support NotATry deferral in foldStep(), optional static input on step(), and explicit anywhere interrupt edges in destinationsOf().",
+          "slug": "support-notatry-deferral-in-foldstep-optional-static-input-on-step-and-explicit-anywhere-interrupt-edges-in-destinationsof"
+        },
+        {
+          "depth": 3,
           "title": "Teach the workflow skill to prefer operation bindings and action steps before handwritten decisions, and to test each outcome against the Mermaid diagram.",
           "slug": "teach-the-workflow-skill-to-prefer-operation-bindings-and-action-steps-before-handwritten-decisions-and-to-test-each-outcome-against-the-mermaid-diagram"
         },
@@ -12222,6 +12227,18 @@
         "bumps": [
           {
             "package": "@amykit/cli",
+            "level": "patch"
+          }
+        ],
+        "level": "patch"
+      },
+      {
+        "id": "steps-notatry-input-anywhere",
+        "title": "Support `NotATry` deferral in `foldStep()`, optional static `input` on `step()`, and explicit `anywhere` interrupt edges in `destinationsOf()`.",
+        "body": "",
+        "bumps": [
+          {
+            "package": "@amykit/core",
             "level": "patch"
           }
         ],

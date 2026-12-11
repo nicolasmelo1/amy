@@ -9,6 +9,7 @@ The next foundation after An action acts is composable MAD: durable outcomes, op
 
 | # | Plan |
 | --- | --- |
+| 1 | [A step carries its input and defers](a-step-carries-its-input-and-defers.md) |
 | 2 | [A workflow is composed from what is mounted](a-workflow-is-composed-from-what-is-mounted.md) |
 | 3 | [Every setup step says what it is for](every-setup-step-says-what-it-is-for.md) |
 | 4 | [Setup builds a project with an agent](setup-builds-a-project-with-an-agent.md) |

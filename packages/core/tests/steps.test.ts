@@ -398,3 +398,133 @@ describe("a step is the action it binds, not every action in its state", () => {
     expect(runs).toEqual(["prepare", "build", "audit"]);
   });
 });
+
+describe("step ergonomics: NotATry, parametrized input, and anywhere interrupts", () => {
+  it("defers without throwing when a step action reports NotATry, then advances on the next look", async () => {
+    let calls = 0;
+    const rateLimited = withDiagram(defineWorkflow({
+      name: "rate-limited",
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      steps: { BUILD: step({ action: "build", outcomes: ["passed"] }) },
+      decide: {},
+      record: () => ({}),
+      observe: async () => ({}),
+      actions: {
+        build: async (_scope, work) => {
+          calls += 1;
+          if (calls === 1) {
+            work.outcomes.agentRetry = { notATry: true, retryAfterMs: 300_000 };
+            return;
+          }
+          work.outcomes.build = "passed";
+        },
+      },
+    }), `stateDiagram-v2
+    [*] --> BUILD
+    BUILD --> DONE: passed
+    DONE --> [*]
+    class BUILD step
+`);
+    const { workflow, runtime } = await mounted([rateLimited]);
+
+    const first = await look(workflow, runtime, runtime.newRecord("W-RL", HOST.now()));
+    expect(first.record.state).toBe("BUILD");
+    expect(first.record.step).toBeUndefined();
+
+    const second = await look(workflow, runtime, first.record);
+    expect(second.record.step?.outcome).toBe("passed");
+
+    const third = await look(workflow, runtime, second.record);
+    expect(third.plan).toMatchObject({ kind: "advance", to: "DONE", effects: [] });
+    expect(calls).toBe(2);
+  });
+
+  it("passes static input fields on the action effect so one action serves multiple steps", async () => {
+    const seen: unknown[] = [];
+    const parametrized = withDiagram(defineWorkflow({
+      name: "parametrized",
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      steps: {
+        GAP: step({ action: "run-step", input: { step: "gap" }, outcomes: ["ok"] }),
+        TAILOR: step({ action: "run-step", input: { step: "tailor" }, outcomes: ["ok"] }),
+      },
+      decide: {},
+      record: () => ({}),
+      observe: async () => ({}),
+      actions: {
+        "run-step": async (_scope, work, effect) => {
+          seen.push(effect.step);
+          work.outcomes["run-step"] = "ok";
+        },
+      },
+    }), `stateDiagram-v2
+    [*] --> GAP
+    GAP --> TAILOR: ok
+    TAILOR --> DONE: ok
+    DONE --> [*]
+    class GAP step
+    class TAILOR step
+`);
+    const { workflow, runtime } = await mounted([parametrized]);
+
+    let record = runtime.newRecord("W-IN", HOST.now());
+    for (let i = 0; i < 4; i++) {
+      record = (await look(workflow, runtime, record)).record;
+    }
+    expect(record.state).toBe("DONE");
+    expect(seen).toEqual(["gap", "tailor"]);
+  });
+
+  it("refuses a step whose input tries to override the action type", async () => {
+    const bad = withDiagram(defineWorkflow({
+      name: "bad-input",
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      steps: { BUILD: step({ action: "build", input: { type: "other" }, outcomes: ["ok"] }) },
+      decide: {},
+      record: () => ({}),
+      observe: async () => ({}),
+      actions: { build: async () => {} },
+    }), `stateDiagram-v2
+    [*] --> BUILD
+    BUILD --> DONE: ok
+    DONE --> [*]
+    class BUILD step
+`);
+    const result = await mount([bad], {}, HOST);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.problems.join(" ")).toMatch(/reserved for the action name/);
+  });
+
+  it("allows an explicit edge from a step to an anywhere state without declaring it as a step outcome", async () => {
+    const interrupted = withDiagram(defineWorkflow({
+      name: "interrupted",
+      configSchema: NO_SETTINGS,
+      policy: {},
+      needs: {},
+      steps: { BUILD: step({ action: "build", outcomes: ["ok"] }) },
+      decide: {},
+      before: (record, observation: { cancelled?: boolean }) =>
+        observation.cancelled && record.state !== "CANCELLED" ? advance("CANCELLED", "cancelled") : undefined,
+      record: () => ({}),
+      observe: async () => ({ cancelled: true }),
+      actions: { build: async (_scope, work) => { work.outcomes.build = "ok"; } },
+    }), `stateDiagram-v2
+    [*] --> BUILD
+    BUILD --> DONE: ok
+    BUILD --> CANCELLED: cancelled
+    DONE --> [*]
+    CANCELLED --> [*]
+    class BUILD step
+    class CANCELLED anywhere
+`);
+    const { workflow, runtime } = await mounted([interrupted]);
+    const res = await look(workflow, runtime, runtime.newRecord("W-INT", HOST.now()));
+    expect(res.plan).toMatchObject({ kind: "advance", to: "CANCELLED" });
+  });
+});
