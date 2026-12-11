@@ -1099,6 +1099,11 @@
         },
         {
           "depth": 3,
+          "title": "Upstream @amykit/plugin-antigravity to drive the Antigravity CLI (agy) as an Amy agent harness and usage reader.",
+          "slug": "upstream-amykitplugin-antigravity-to-drive-the-antigravity-cli-agy-as-an-amy-agent-harness-and-usage-reader"
+        },
+        {
+          "depth": 3,
           "title": "Support NotATry deferral in foldStep(), optional static input on step(), and explicit anywhere interrupt edges in destinationsOf().",
           "slug": "support-notatry-deferral-in-foldstep-optional-static-input-on-step-and-explicit-anywhere-interrupt-edges-in-destinationsof"
         },
@@ -5378,6 +5383,11 @@
         },
         {
           "depth": 3,
+          "title": "@amykit/plugin-antigravity",
+          "slug": "amykitplugin-antigravity"
+        },
+        {
+          "depth": 3,
           "title": "@amykit/plugin-claude",
           "slug": "amykitplugin-claude"
         },
@@ -8383,6 +8393,10 @@
         "collection": "harness",
         "contributors": [
           {
+            "name": "antigravity",
+            "package": "@amykit/plugin-antigravity"
+          },
+          {
             "name": "claude",
             "package": "@amykit/plugin-claude"
           },
@@ -8412,6 +8426,10 @@
       {
         "collection": "usage",
         "contributors": [
+          {
+            "name": "Antigravity",
+            "package": "@amykit/plugin-antigravity"
+          },
           {
             "name": "Claude",
             "package": "@amykit/plugin-claude"
@@ -8705,6 +8723,72 @@
             "required": false,
             "default": {},
             "description": "which skills answer for a step, in the order they are tried, keyed by the workflow's action name: {\"triage\": [\"/logion\"]}. A step named `chat` is the conversation itself: those skills are the ones a message may start with, such as {\"chat\": [\"/amy-groom\"]}. A skill named here must be installed, or the mount is refused"
+          }
+        ],
+        "environment": []
+      },
+      {
+        "name": "@amykit/plugin-antigravity",
+        "version": "0.10.0",
+        "kind": "plugin",
+        "description": "The Antigravity CLI (agy) as the agent, over its stream-json event stream.",
+        "directory": "plugins/antigravity",
+        "npm": "https://www.npmjs.com/package/@amykit/plugin-antigravity",
+        "source": "https://github.com/nicolasmelo1/amy/tree/main/plugins/antigravity",
+        "readme": "plugins/antigravity/README.md",
+        "mounts": [],
+        "contributes": [
+          {
+            "collection": "harness",
+            "name": "antigravity"
+          },
+          {
+            "collection": "usage",
+            "name": "Antigravity"
+          }
+        ],
+        "settings": [
+          {
+            "name": "effort",
+            "type": "string",
+            "required": false,
+            "default": "",
+            "description": "reasoning effort passed as --effort (low, medium, high, xhigh, max)"
+          },
+          {
+            "name": "model",
+            "type": "string",
+            "required": false,
+            "default": "",
+            "description": "passed to agy as --model. Empty leaves the choice to agy"
+          },
+          {
+            "name": "models",
+            "type": "string[]",
+            "required": false,
+            "default": [],
+            "description": "the model tiers to offer the relay, cheapest first. One agent is contributed per tier, named `antigravity:<model>`. Empty means a single agent named `antigravity`"
+          },
+          {
+            "name": "quotaGroup",
+            "type": "string",
+            "required": false,
+            "default": "Gemini Models",
+            "description": "quota group name to read from `agy usage --json`"
+          },
+          {
+            "name": "sandbox",
+            "type": "boolean",
+            "required": false,
+            "default": false,
+            "description": "run agy with --sandbox terminal restrictions enabled"
+          },
+          {
+            "name": "timeoutMs",
+            "type": "number",
+            "required": false,
+            "default": 1800000,
+            "description": "how long one agent call may run before it is given up on"
           }
         ],
         "environment": []
@@ -12231,6 +12315,18 @@
           }
         ],
         "level": "patch"
+      },
+      {
+        "id": "plugin-antigravity",
+        "title": "Upstream `@amykit/plugin-antigravity` to drive the Antigravity CLI (`agy`) as an Amy agent harness and usage reader.",
+        "body": "",
+        "bumps": [
+          {
+            "package": "@amykit/plugin-antigravity",
+            "level": "minor"
+          }
+        ],
+        "level": "minor"
       },
       {
         "id": "steps-notatry-input-anywhere",

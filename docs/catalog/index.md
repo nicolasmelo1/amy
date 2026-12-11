@@ -20,6 +20,7 @@ else is found by a keyword and a topic rather than by a list somebody curates.
 | `@amykit/plugin-agent-browser` | plugin | Drives a web page through agent-browser: open, snapshot, act on refs, diff, and a UI check that settles on structure, then pixels, then an agent. | [npm](https://www.npmjs.com/package/@amykit/plugin-agent-browser) |
 | `@amykit/plugin-agent-desktop` | plugin | Drives a desktop app through agent-desktop: snapshot its accessibility tree and act on its refs. | [npm](https://www.npmjs.com/package/@amykit/plugin-agent-desktop) |
 | `@amykit/plugin-agent-relay` | plugin | One agent made of several: swaps harness on a quota, escalates model on a failure. | [npm](https://www.npmjs.com/package/@amykit/plugin-agent-relay) |
+| `@amykit/plugin-antigravity` | plugin | The Antigravity CLI (agy) as the agent, over its stream-json event stream. | [npm](https://www.npmjs.com/package/@amykit/plugin-antigravity) |
 | `@amykit/plugin-claude` | plugin | The claude CLI as the agent, over its JSON envelope. | [npm](https://www.npmjs.com/package/@amykit/plugin-claude) |
 | `@amykit/plugin-codex` | plugin | The codex CLI as the agent, over its JSONL event stream. | [npm](https://www.npmjs.com/package/@amykit/plugin-codex) |
 | `@amykit/plugin-command` | plugin | Any command line tool, reached by a name the config allows. | [npm](https://www.npmjs.com/package/@amykit/plugin-command) |

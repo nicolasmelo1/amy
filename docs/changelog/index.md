@@ -34,6 +34,12 @@ npm run docs:changelog     # refresh the cache from GitHub
 
 
 
+### Upstream `@amykit/plugin-antigravity` to drive the Antigravity CLI (`agy`) as an Amy agent harness and usage reader.
+
+`minor` · `@amykit/plugin-antigravity`
+
+
+
 ### Support `NotATry` deferral in `foldStep()`, optional static `input` on `step()`, and explicit `anywhere` interrupt edges in `destinationsOf()`.
 
 `patch` · `@amykit/core`

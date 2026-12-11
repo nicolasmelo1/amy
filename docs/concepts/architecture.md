@@ -78,6 +78,7 @@ plugins/
 ├── agent-browser        Drives a web page through agent-browser: open, snapshot, act on refs, diff, and a UI check that settles on structure, then pixels, then an agent.
 ├── agent-desktop        Drives a desktop app through agent-desktop: snapshot its accessibility tree and act on its refs.
 ├── agent-relay          One agent made of several: swaps harness on a quota, escalates model on a failure.
+├── antigravity          The Antigravity CLI (agy) as the agent, over its stream-json event stream.
 ├── claude               The claude CLI as the agent, over its JSON envelope.
 ├── codex                The codex CLI as the agent, over its JSONL event stream.
 ├── command              Any command line tool, reached by a name the config allows.
@@ -138,6 +139,7 @@ anybody outside this repository.
 | `@amykit/plugin-agent-browser` | plugin | `@amykit/core` |
 | `@amykit/plugin-agent-desktop` | plugin | `@amykit/core` |
 | `@amykit/plugin-agent-relay` | plugin | `@amykit/agent-kit`, `@amykit/core`, `@amykit/model-specs` |
+| `@amykit/plugin-antigravity` | plugin | `@amykit/agent-kit`, `@amykit/core`, `@amykit/model-specs` |
 | `@amykit/plugin-claude` | plugin | `@amykit/agent-kit`, `@amykit/core`, `@amykit/model-specs` |
 | `@amykit/plugin-codex` | plugin | `@amykit/agent-kit`, `@amykit/core`, `@amykit/model-specs` |
 | `@amykit/plugin-command` | plugin | `@amykit/core` |

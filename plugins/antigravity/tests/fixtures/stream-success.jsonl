@@ -1,0 +1,4 @@
+{"event":"init","conversation_id":"f6615c7d-9929-4842-a1b2-8d4efb9a9fd5","init":{"cwd":"/tmp/work","tools":["view_file","grep_search"],"permission_mode":"request-review"}}
+{"event":"step_update","step_update":{"conversation_id":"f6615c7d-9929-4842-a1b2-8d4efb9a9fd5","step_index":0,"state":"DONE","step_type":"user_input"}}
+{"event":"step_update","step_update":{"conversation_id":"f6615c7d-9929-4842-a1b2-8d4efb9a9fd5","step_index":1,"state":"DONE","step_type":"agent_response","text_delta":"ok\n","duration_seconds":2.12,"usage":{"input_tokens":9960,"output_tokens":34,"thinking_tokens":32,"cache_read_tokens":500,"total_tokens":9994}}}
+{"event":"result","result":{"conversation_id":"f6615c7d-9929-4842-a1b2-8d4efb9a9fd5","status":"SUCCESS","response":"ok\n","duration_seconds":2.17,"num_turns":1,"usage":{"input_tokens":9960,"output_tokens":34,"thinking_tokens":32,"cache_read_tokens":500,"total_tokens":9994}}}
