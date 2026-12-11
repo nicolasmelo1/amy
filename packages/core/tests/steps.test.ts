@@ -360,9 +360,11 @@ describe("a step is the action it binds, not every action in its state", () => {
       record: () => ({}),
       observe: async () => ({}),
       actions: {
-        prepare: async () => { runs.push("prepare"); stage.at = "build"; },
+        // Both hooks report `passed`, the very outcome BUILD declares: a hook's
+        // own answer must never stand in for the step's, nor replace one.
+        prepare: async (_scope, work) => { runs.push("prepare"); work.outcomes.prepare = { outcome: "passed" }; stage.at = "build"; },
         build: async (_scope, work) => { runs.push("build"); work.outcomes.build = { outcome: "passed" }; stage.at = "audit"; },
-        audit: async () => { runs.push("audit"); stage.at = "after"; },
+        audit: async (_scope, work) => { runs.push("audit"); work.outcomes.audit = { outcome: "passed" }; stage.at = "after"; },
       },
     }), STAGED);
   }
@@ -373,12 +375,18 @@ describe("a step is the action it binds, not every action in its state", () => {
     const { workflow, runtime } = await mounted([staged(stage)]);
 
     const prepared = await look(workflow, runtime, runtime.newRecord("W-11", HOST.now()));
-    const built = await look(workflow, runtime, prepared.record);
 
     expect(prepared.plan).toMatchObject({ kind: "act", effects: [{ type: "prepare" }] });
+    // The hook said `passed`; the step still has no result, and its action was not run.
     expect(prepared.record.step).toBeUndefined();
+    expect(runs).toEqual(["prepare"]);
+
+    const built = await look(workflow, runtime, prepared.record);
+
     expect(built.plan).toMatchObject({ kind: "act", effects: [{ type: "build" }] });
     expect(built.record.step).toMatchObject({ state: "BUILD", outcome: "passed" });
+    // The bound action ran, exactly once, and it is the one that left the result.
+    expect(runs.filter((run) => run === "build")).toEqual(["build"]);
     expect(runs).toEqual(["prepare", "build"]);
   });
 
@@ -390,11 +398,18 @@ describe("a step is the action it binds, not every action in its state", () => {
     const built = await look(workflow, runtime, prepared.record);
 
     const audited = await look(workflow, runtime, built.record);
-    const advanced = await look(workflow, runtime, audited.record);
 
     expect(audited.plan).toMatchObject({ kind: "act", effects: [{ type: "audit" }] });
+    // The auditing hook said `passed` too, and the saved result is still the one
+    // the bound action reported: a hook cannot overwrite what the step recorded.
     expect(audited.record.step).toEqual(built.record.step);
+    expect(runs).toEqual(["prepare", "build", "audit"]);
+
+    const advanced = await look(workflow, runtime, audited.record);
+
     expect(advanced.plan).toMatchObject({ kind: "advance", to: "REVIEW", effects: [] });
+    // The bound action ran once for the visit; the advance spends no second run.
+    expect(runs.filter((run) => run === "build")).toEqual(["build"]);
     expect(runs).toEqual(["prepare", "build", "audit"]);
   });
 });
