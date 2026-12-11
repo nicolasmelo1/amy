@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { ChatMessage, CommandResult, CommandRunner, Conversation, EventLog, NodeCommandRunner, answerTheChat } from "@amykit/core";
 
 import { loadConfig } from "../src/config.js";
@@ -340,43 +340,79 @@ describe.runIf(REAL)(`under this machine's own supervisor, ${process.platform} (
 });
 
 /**
- * macOS only, against the real launchd (A2, A3, A4): the process type a
- * profile's own block names, the service launchd loads, and the pid it runs.
- * The sibling profile is the control — its own block, its own agent, and a
- * restart of one is not a restart of the other.
+ * macOS only, against the real launchd (A2, A3, A4, A7): the process type a
+ * profile's block names, the service launchd loads, and the pid it runs. Each
+ * test builds its own machine, so a refusal, a stop or a failure leaves no
+ * state the next test could read as its own.
  */
 describe.runIf(REAL && process.platform === "darwin")("a macOS profile chooses its LaunchAgent's process type", () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-macos-process-type-"));
-  const stub = path.join(home, "bin");
-  const asked = path.join(home, "launchctl.txt");
-  const env = { ...process.env, AMY_HOME: home, PATH: `${stub}:${process.env.PATH ?? ""}` } as Record<string, string>;
-  delete env.AMY_SUPERVISOR;
-  // Every launchctl call is recorded and then handed to the real one, so an
-  // agent that was never asked about is proven by this file never appearing.
-  fs.mkdirSync(stub, { recursive: true });
-  fs.writeFileSync(path.join(stub, "launchctl"), `#!/bin/sh\necho "$@" >> "${asked}"\nexec /bin/launchctl "$@"\n`, { mode: 0o755 });
-  const amy = (...args: string[]) => spawnSync(process.execPath, [CLI, ...args], { env, encoding: "utf-8", timeout: 120_000 });
-  // Two project profiles, because two loops share one machine only when each
-  // names its own project: a phase spec is what gives a profile its own daemon.
-  const phase = (name: string) => JSON.stringify(path.join(home, name, "workflow"));
-  fs.writeFileSync(path.join(home, "config.yaml"), `workflows:\n  probe:\n    workflow: ${phase("proj-a")}\n  sibling:\n    workflow: ${phase("proj-b")}\ndefaultWorkflow: probe\n`);
-  // The sibling alone names a process type; probe starts with no block at all.
-  const siblingFile = profileConfig(home, "sibling");
-  fs.mkdirSync(path.dirname(siblingFile), { recursive: true });
-  fs.writeFileSync(siblingFile, "macos:\n  processType: Standard\n");
+  interface Machine {
+    readonly home: string;
+    readonly profiles: readonly string[];
+    readonly asked: string;
+    readonly env: Record<string, string>;
+    amy: (...args: string[]) => ReturnType<typeof spawnSync>;
+    plist: (profile: string) => string;
+    processTypeIn: (profile: string) => string | undefined;
+    recorded: (profile: string) => number | undefined;
+    loaded: (profile: string) => Promise<boolean>;
+  }
 
-  const profileOf = (name: string) => {
-    const resolved = resolveProfile(loadConfig(home), name, home);
-    if (!resolved.ok) throw new Error(resolved.problem);
-    return resolved.profile;
-  };
-  const recorded = (name: string) => {
-    try {
-      return (JSON.parse(fs.readFileSync(profilePaths(home, profileOf(name)).pid, "utf-8")) as { pid: number }).pid;
-    } catch {
-      return undefined;
+  const machines: Machine[] = [];
+  const facts: MachineFacts = { platform: "darwin", runner: new NodeCommandRunner(), home: os.homedir(), user: os.userInfo().username, uid: process.getuid?.() ?? 0, env: process.env };
+  const supervisor = launchd(facts);
+
+  /** A machine of its own: a config, one project profile per name, and a launchctl that records and forwards. */
+  function aMachine(
+    profiles: readonly string[],
+    options: { machine?: string; own?: Record<string, string>; launchctl?: string } = {},
+  ): Machine {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-macos-process-type-"));
+    const bin = path.join(home, "bin");
+    const asked = path.join(home, "launchctl.txt");
+    fs.mkdirSync(bin, { recursive: true });
+    // Every call is recorded before it is handed to the real launchctl, so an
+    // agent nothing asked about is proven by this file never appearing.
+    fs.writeFileSync(path.join(bin, "launchctl"), `#!/bin/sh\necho "$@" >> "${asked}"\n${options.launchctl ?? 'exec /bin/launchctl "$@"'}\n`, { mode: 0o755 });
+    const phase = (name: string) => JSON.stringify(path.join(home, name, "workflow"));
+    const declared = profiles.map((name) => `  ${name}:\n    workflow: ${phase(name)}\n`).join("");
+    fs.writeFileSync(path.join(home, "config.yaml"), options.machine ?? `workflows:\n${declared}defaultWorkflow: ${profiles[0]}\n`);
+    for (const [name, text] of Object.entries(options.own ?? {})) {
+      const file = profileConfig(home, name);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, text);
     }
-  };
+    const env = { ...process.env, AMY_HOME: home, PATH: `${bin}:${process.env.PATH ?? ""}` } as Record<string, string>;
+    delete env.AMY_SUPERVISOR;
+    const machine: Machine = {
+      home,
+      profiles,
+      asked,
+      env,
+      amy: (...args) => spawnSync(process.execPath, [CLI, ...args], { env, encoding: "utf-8", timeout: 120_000 }),
+      plist: (name) => path.join(os.homedir(), "Library", "LaunchAgents", `${labelFor(home, name)}.plist`),
+      processTypeIn: (name) => {
+        try {
+          return /<key>ProcessType<\/key><string>([^<]*)<\/string>/.exec(fs.readFileSync(machine.plist(name), "utf-8"))?.[1];
+        } catch {
+          return undefined;
+        }
+      },
+      recorded: (name) => {
+        try {
+          const resolved = resolveProfile(loadConfig(home), name, home);
+          if (!resolved.ok) throw new Error(resolved.problem);
+          return (JSON.parse(fs.readFileSync(profilePaths(home, resolved.profile).pid, "utf-8")) as { pid: number }).pid;
+        } catch {
+          return undefined;
+        }
+      },
+      loaded: async (name) => (await facts.runner.run("launchctl", ["print", `${await supervisor.domain()}/${labelFor(home, name)}`])).ok,
+    };
+    machines.push(machine);
+    return machine;
+  }
+
   const alive = (pid: number | undefined) => {
     if (pid === undefined) return false;
     try {
@@ -386,11 +422,6 @@ describe.runIf(REAL && process.platform === "darwin")("a macOS profile chooses i
       return (error as NodeJS.ErrnoException).code === "EPERM";
     }
   };
-  const plistAt = (name: string) => path.join(os.homedir(), "Library", "LaunchAgents", `${labelFor(home, name)}.plist`);
-  const processTypeIn = (name: string) => /<key>ProcessType<\/key><string>([^<]*)<\/string>/.exec(fs.readFileSync(plistAt(name), "utf-8"))?.[1];
-  const facts: MachineFacts = { platform: "darwin", runner: new NodeCommandRunner(), home: os.homedir(), user: os.userInfo().username, uid: process.getuid?.() ?? 0, env: process.env };
-  const supervisor = launchd(facts);
-  const loaded = async (name: string) => (await facts.runner.run("launchctl", ["print", `${await supervisor.domain()}/${labelFor(home, name)}`])).ok;
   const until = async (what: () => Promise<boolean>, ms: number) => {
     const end = Date.now() + ms;
     while (Date.now() < end) {
@@ -399,117 +430,167 @@ describe.runIf(REAL && process.platform === "darwin")("a macOS profile chooses i
     }
     return what();
   };
+  const askedNothing = (machine: Machine) => !fs.existsSync(machine.asked);
 
-  afterAll(() => {
-    amy("stop");
-    amy("--workflow", "sibling", "stop");
-    fs.rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
+  /** Every machine is unloaded and removed whatever the assertions did. */
+  afterEach(() => {
+    for (const machine of machines.splice(0)) {
+      for (const name of machine.profiles) spawnSync(process.execPath, [CLI, "--workflow", name, "stop"], { env: machine.env, encoding: "utf-8", timeout: 120_000 });
+      fs.rmSync(machine.home, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
+    }
   });
 
-  it("writes Standard for the profile that names it, Background where it names none, and launchd loads both (A3)", async () => {
-    const started = amy("start", "--every", "1");
-    expect(started.stderr).toBe("");
-    expect(processTypeIn("probe")).toBe("Background");
-    expect(await loaded("probe")).toBe(true);
-    expect(alive(recorded("probe"))).toBe(true);
+  it("writes Background where the profile names none, Standard where it does, and launchd loads both (A3)", async () => {
+    const machine = aMachine(["probe", "sibling"], { own: { sibling: "macos:\n  processType: Standard\n" } });
 
-    const sibling = amy("--workflow", "sibling", "start", "--every", "1");
+    const started = machine.amy("start", "--every", "1");
+    expect(started.stderr).toBe("");
+    expect(machine.processTypeIn("probe")).toBe("Background");
+    expect(await machine.loaded("probe")).toBe(true);
+    expect(alive(machine.recorded("probe"))).toBe(true);
+
+    const sibling = machine.amy("--workflow", "sibling", "start", "--every", "1");
     expect(sibling.stderr).toBe("");
-    expect(processTypeIn("sibling")).toBe("Standard");
-    expect(await loaded("sibling")).toBe(true);
-    expect(alive(recorded("sibling"))).toBe(true);
+    expect(machine.processTypeIn("sibling")).toBe("Standard");
+    expect(await machine.loaded("sibling")).toBe(true);
+    expect(alive(machine.recorded("sibling"))).toBe(true);
     // The agent is what launchd loaded: a plist written without a bootstrap proves nothing.
-    expect(fs.readFileSync(asked, "utf-8")).toMatch(/^bootstrap /m);
+    expect(fs.readFileSync(machine.asked, "utf-8")).toMatch(/^bootstrap /m);
   }, 180_000);
 
-  it("stops the service, and the next start loads the process type the config now names, leaving the sibling alone (A4)", async () => {
-    const earlier = recorded("probe");
-    const siblingPid = recorded("sibling");
+  it("stops the service, and a start after the config changed loads the new type, leaving the sibling alone (A4)", async () => {
+    const machine = aMachine(["probe", "sibling"], { own: { sibling: "macos:\n  processType: Standard\n" } });
+    expect(machine.amy("start", "--every", "1").status).toBe(0);
+    expect(machine.amy("--workflow", "sibling", "start", "--every", "1").status).toBe(0);
+    const earlier = machine.recorded("probe");
+    const siblingPid = machine.recorded("sibling");
     expect(alive(earlier)).toBe(true);
     expect(alive(siblingPid)).toBe(true);
 
-    const stopped = amy("stop");
+    const stopped = machine.amy("stop");
     expect(stopped.stdout).toMatch(/stopped probe/);
-    expect(await until(async () => !(await loaded("probe")), 30_000)).toBe(true);
-    expect(fs.existsSync(plistAt("probe"))).toBe(false);
+    expect(await until(async () => !(await machine.loaded("probe")), 30_000)).toBe(true);
+    expect(fs.existsSync(machine.plist("probe"))).toBe(false);
     expect(alive(earlier)).toBe(false);
 
-    const own = profileConfig(home, "probe");
+    const own = profileConfig(machine.home, "probe");
     fs.mkdirSync(path.dirname(own), { recursive: true });
     fs.writeFileSync(own, "macos:\n  processType: Standard\n");
-    const restarted = amy("start", "--every", "1");
+    const restarted = machine.amy("start", "--every", "1");
     expect(restarted.stderr).toBe("");
-    expect(processTypeIn("probe")).toBe("Standard");
-    expect(await loaded("probe")).toBe(true);
+    expect(machine.processTypeIn("probe")).toBe("Standard");
+    expect(await machine.loaded("probe")).toBe(true);
 
-    const now = recorded("probe");
+    const now = machine.recorded("probe");
     expect(now).toBeDefined();
     expect(now).not.toBe(earlier);
     expect(alive(now)).toBe(true);
     expect(alive(earlier)).toBe(false);
     // The sibling's loop and its agent are the ones they were.
-    expect(recorded("sibling")).toBe(siblingPid);
+    expect(machine.recorded("sibling")).toBe(siblingPid);
     expect(alive(siblingPid)).toBe(true);
-    expect(processTypeIn("sibling")).toBe("Standard");
+    expect(machine.processTypeIn("sibling")).toBe("Standard");
   }, 240_000);
 
-  it("refuses a block it cannot honour before it writes a plist or asks launchd (A2)", () => {
-    for (const block of ["macos: Standard\n", "macos:\n  processType: foreground\n", "macos:\n  processType: 5\n"]) {
-      const bad = fs.mkdtempSync(path.join(os.tmpdir(), "amy-macos-refused-"));
-      const bin = path.join(bad, "bin");
-      const askedHere = path.join(bad, "launchctl.txt");
-      fs.mkdirSync(bin, { recursive: true });
-      fs.writeFileSync(path.join(bin, "launchctl"), `#!/bin/sh\necho "$@" >> "${askedHere}"\nexec /bin/launchctl "$@"\n`, { mode: 0o755 });
-      fs.writeFileSync(path.join(bad, "config.yaml"), `workflows:\n  probe:\n    workflow: ${JSON.stringify(path.join(bad, "not-yet"))}\ndefaultWorkflow: probe\n${block}`);
-      const refusedEnv = { ...process.env, AMY_HOME: bad, PATH: `${bin}:${process.env.PATH ?? ""}` } as Record<string, string>;
-      delete refusedEnv.AMY_SUPERVISOR;
-
-      const refused = spawnSync(process.execPath, [CLI, "start", "--every", "1"], { env: refusedEnv, encoding: "utf-8", timeout: 120_000 });
+  it("refuses a machine block it cannot honour before it writes a plist or asks launchd (A2)", () => {
+    for (const block of ["macos: Standard\n", "macos:\n  processType: foreground\n", "macos:\n  processType: 5\n", "macos: []\n"]) {
+      const machine = aMachine(["probe"], { machine: `workflows:\n  probe:\n    workflow: ${JSON.stringify(path.join("/tmp", "unused", "workflow"))}\ndefaultWorkflow: probe\n${block}` });
+      const refused = machine.amy("start", "--every", "1");
 
       expect(refused.status).not.toBe(0);
       expect(refused.stderr).toMatch(/`macos(\.processType)?` must be/);
-      expect(fs.existsSync(path.join(os.homedir(), "Library", "LaunchAgents", `${labelFor(bad, "probe")}.plist`))).toBe(false);
-      expect(fs.existsSync(askedHere)).toBe(false);
-      fs.rmSync(bad, { recursive: true, force: true });
+      expect(fs.existsSync(machine.plist("probe"))).toBe(false);
+      expect(askedNothing(machine)).toBe(true);
     }
   }, 120_000);
 
-  it("exits nonzero when launchd refuses the bootstrap, and a later start for that profile recovers (A7)", () => {
-    const once = fs.mkdtempSync(path.join(os.tmpdir(), "amy-macos-bootstrap-"));
-    const bin = path.join(once, "bin");
-    const marker = path.join(once, "refused-once");
-    fs.mkdirSync(bin, { recursive: true });
-    // Refused the first time only, then the real launchctl: the recovery is the second call.
-    fs.writeFileSync(path.join(bin, "launchctl"), [
-      "#!/bin/sh",
-      `if [ "$1" = bootstrap ] && [ ! -f "${marker}" ]; then`,
-      "  touch " + `"${marker}"`,
-      '  echo "Bootstrap failed: 5: Input/output error" >&2',
-      "  exit 5",
-      "fi",
-      'exec /bin/launchctl "$@"',
-      "",
-    ].join("\n"), { mode: 0o755 });
-    fs.writeFileSync(path.join(once, "config.yaml"), `workflows:\n  probe:\n    workflow: ${JSON.stringify(path.join(once, "proj", "workflow"))}\ndefaultWorkflow: probe\n`);
-    const onceEnv = { ...process.env, AMY_HOME: once, PATH: `${bin}:${process.env.PATH ?? ""}` } as Record<string, string>;
-    delete onceEnv.AMY_SUPERVISOR;
-    const start = () => spawnSync(process.execPath, [CLI, "start", "--every", "1"], { env: onceEnv, encoding: "utf-8", timeout: 120_000 });
+  it("refuses a profile's own bad block without reading the machine's, and leaves the handbrake on (A2)", () => {
+    const machine = aMachine(["probe", "sibling"], { own: { probe: "macos:\n  processType: null\n" } });
+    fs.writeFileSync(path.join(machine.home, "PAUSED"), "stopped by hand\n");
 
-    try {
-      const refused = start();
-      expect(refused.status).not.toBe(0);
-      expect(refused.stderr).toMatch(new RegExp(`launchctl bootstrap .*amy\\.probe\\.[0-9a-f]{8}: Bootstrap failed: 5`));
-      // Nothing was published: the loop never said a pid, so no daemon record was left behind.
-      expect(fs.existsSync(path.join(once, "profiles", "probe", "daemon.pid"))).toBe(false);
+    const refused = machine.amy("start", "--every", "1");
 
-      const recovered = start();
-      expect(recovered.status).toBe(0);
-      expect(recovered.stdout).toMatch(/under launchd: pid \d+/);
-      const pid = Number(/pid (\d+)/.exec(recovered.stdout)?.[1]);
-      expect(alive(pid)).toBe(true);
-    } finally {
-      spawnSync(process.execPath, [CLI, "stop"], { env: onceEnv, encoding: "utf-8", timeout: 120_000 });
-      fs.rmSync(once, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
-    }
+    expect(refused.status).not.toBe(0);
+    expect(refused.stderr).toMatch(/`macos\.processType` must be `Background` or `Standard`/);
+    expect(refused.stdout).not.toMatch(/released the handbrake/);
+    // The handbrake is the machine's, and a start that failed did not release it.
+    expect(fs.readFileSync(path.join(machine.home, "PAUSED"), "utf-8").trim()).toBe("stopped by hand");
+    expect(fs.existsSync(machine.plist("probe"))).toBe(false);
+    expect(askedNothing(machine)).toBe(true);
+  }, 120_000);
+
+  it("ignores a block it cannot honour when the machine has no supervisor, and starts detached (A2)", () => {
+    const machine = aMachine(["probe"], { machine: `workflows:\n  probe:\n    workflow: ${JSON.stringify(path.join(os.tmpdir(), "amy-nowhere", "workflow"))}\ndefaultWorkflow: probe\nmacos:\n  processType: foreground\n` });
+    machine.env.AMY_SUPERVISOR = "none";
+
+    const started = machine.amy("start", "--every", "1");
+
+    expect(started.status).toBe(0);
+    expect(started.stderr).toBe("");
+    expect(started.stdout).toMatch(/no supervisor: .* runs detached/);
+    expect(fs.existsSync(machine.plist("probe"))).toBe(false);
+  }, 120_000);
+
+  it("ignores a block it cannot honour for a detached start, which never writes an agent (A2)", () => {
+    const machine = aMachine(["probe"], { machine: `workflows:\n  probe:\n    workflow: ${JSON.stringify(path.join(os.tmpdir(), "amy-nowhere", "workflow"))}\ndefaultWorkflow: probe\nmacos:\n  processType: 5\n` });
+
+    const started = machine.amy("start", "--detached", "--every", "1");
+
+    expect(started.status).toBe(0);
+    expect(started.stderr).toBe("");
+    expect(started.stdout).toMatch(/started probe: pid \d+/);
+    expect(fs.existsSync(machine.plist("probe"))).toBe(false);
+    expect(askedNothing(machine)).toBe(true);
+  }, 120_000);
+
+  it("leaves no plist behind when launchd refuses the bootstrap, and the next start recovers (A7)", () => {
+    const machine = aMachine(["probe"], {
+      launchctl: [
+        "if [ \"$1\" = bootstrap ] && [ ! -f \"$(dirname \"$0\")/refused-once\" ]; then",
+        "  touch \"$(dirname \"$0\")/refused-once\"",
+        '  echo "Bootstrap failed: 5: Input/output error" >&2',
+        "  exit 5",
+        "fi",
+        'exec /bin/launchctl "$@"',
+      ].join("\n"),
+    });
+
+    const refused = machine.amy("start", "--every", "1");
+
+    expect(refused.status).not.toBe(0);
+    expect(refused.stderr).toMatch(new RegExp(`launchctl bootstrap .*amy\\.probe\\.[0-9a-f]{8}: Bootstrap failed: 5`));
+    // A plist left behind is an agent the next login starts for a loop nothing asked for.
+    expect(fs.existsSync(machine.plist("probe"))).toBe(false);
+    expect(fs.existsSync(path.join(machine.home, "profiles", "probe", "daemon.pid"))).toBe(false);
+
+    const recovered = machine.amy("start", "--every", "1");
+    expect(recovered.status).toBe(0);
+    expect(recovered.stdout).toMatch(/under launchd: pid \d+/);
+    expect(alive(machine.recorded("probe"))).toBe(true);
   }, 240_000);
+});
+
+/**
+ * No LaunchAgent exists here, so the macOS block is a setting nothing reads: a
+ * start must not refuse one macOS would. The Linux and Windows CI runners are
+ * the proof, and the block is one macOS refuses.
+ */
+describe.runIf(REAL && process.platform !== "darwin")("a macOS block no supervisor here reads", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-macos-ignored-"));
+  const env = { ...process.env, AMY_HOME: home } as Record<string, string>;
+  delete env.AMY_SUPERVISOR;
+  const amy = (...args: string[]) => spawnSync(process.execPath, [CLI, ...args], { env, encoding: "utf-8", timeout: 120_000 });
+  fs.writeFileSync(path.join(home, "config.yaml"), `workflows:\n  probe:\n    workflow: ${JSON.stringify(path.join(home, "proj", "workflow"))}\ndefaultWorkflow: probe\nmacos:\n  processType: foreground\n`);
+
+  afterAll(() => {
+    amy("stop");
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
+  });
+
+  it("starts the loop under this machine's supervisor", () => {
+    const started = amy("start", "--every", "1");
+    expect(started.status).toBe(0);
+    expect(started.stderr).toBe("");
+    expect(started.stdout).toMatch(/under (systemd --user|Task Scheduler)/);
+  }, 120_000);
 });

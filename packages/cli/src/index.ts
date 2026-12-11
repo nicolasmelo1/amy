@@ -50,7 +50,6 @@ import {
   configuredAutoUpdateProblems,
   configuredChatProblems,
   configuredMacOSProcessType,
-  configuredMacOSProcessTypeProblems,
   type MacOSProcessType,
   configuredSkillRoots,
   configsOfProfiles,
@@ -650,6 +649,10 @@ program
     const config = configFor(selected());
     const profile = selected(config);
     const place = profilePaths(home, profile);
+    // A block the LaunchAgent cannot honour is refused before the handbrake is
+    // released: a start that fails is not a machine running again, and the
+    // handbrake is the machine's, not this command's to spend.
+    const processType = supervisedProcessType(config, options.detached === true);
     // The handbrake is one switch for the machine, and starting is how it is
     // released: a person who stopped everything and comes back to start one
     // workflow means the machine is running again, not one loop in a still
@@ -666,8 +669,6 @@ program
 
     const problems = configuredAutoUpdateProblems(config);
     if (problems.length > 0) throw new Error(problems.join("; "));
-    // The LaunchAgent's block is refused here: a start that cannot honour it writes no plist and asks no supervisor.
-    const processType = supervisedProcessType(config, options.detached === true);
 
     // Under the machine's supervisor unless asked otherwise (S27): the loop
     // claims its own record and settles its own scheduled update, as a
@@ -1109,11 +1110,14 @@ function stopFromTheChat(profile: Profile): void {
   child.unref();
 }
 
-/** The process type a supervised start installs; macOS is the machine that reads the block, and only its LaunchAgent does. */
+/**
+ * The process type a supervised start installs. macOS is the machine that
+ * reads the block and launchd the only supervisor that does, so a detached
+ * start and a machine with no supervisor at all ignore it — and the value is
+ * refused here, before any launchctl runs.
+ */
 function supervisedProcessType(config: AmyConfig, detached: boolean): MacOSProcessType | undefined {
-  if (detached || process.platform !== "darwin") return undefined;
-  const problems = configuredMacOSProcessTypeProblems(config.macos);
-  if (problems.length > 0) throw new Error(problems.join("; "));
+  if (detached || process.platform !== "darwin" || process.env.AMY_SUPERVISOR === "none") return undefined;
   return configuredMacOSProcessType(config);
 }
 

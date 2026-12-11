@@ -105,7 +105,7 @@ export function configuredChatProblems(config: AmyConfig): string[] {
 }
 
 /** What is wrong with the `macos` block, named by key; the supervisor writes nothing while any of it stands. */
-export function configuredMacOSProcessTypeProblems(macos: unknown): string[] {
+function configuredMacOSProcessTypeProblems(macos: unknown): string[] {
   if (macos === undefined) return [];
   if (!isRecord(macos)) return ["`macos` must be a mapping"];
   const { processType } = macos;
