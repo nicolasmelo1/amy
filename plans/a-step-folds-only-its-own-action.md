@@ -1,5 +1,5 @@
 ---
-base: 2163c9f451c5f039bf1317ec94d024cc778cda59
+base: e190f4c25cb513508d2e47213079d66529a2c9a5
 sources:
   - { id: "S1", kind: "decision", said: "A step owes an outcome only from the look that ran the action it binds; a hook's own action in that state owes none." }
   - { id: "S2", kind: "decision", said: "Concurrent lanes fold independently: a lane whose outcome cannot be folded leaves the lanes already folded saved, so a retry spends no second run on them." }
@@ -23,6 +23,8 @@ failures:
 cut:
   - "Retrying a lane whose outcome could not be folded inside the same look"
 exit: "A hook's action in a step state runs without the step's outcome, and a lane whose outcome cannot be folded leaves its siblings' folds saved."
+deviations:
+  - "CONTRIBUTING.md: the note is linked from the workflow paragraph, where how a step behaves is described; this plan declared no docs page for it"
 ---
 
 # A step folds only its own action
