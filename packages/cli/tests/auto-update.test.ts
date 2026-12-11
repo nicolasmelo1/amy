@@ -253,8 +253,17 @@ describe("a daemon start after a failed scheduled update", () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-start-after-update-"));
   });
 
-  afterEach(() => {
-    fs.rmSync(home, { recursive: true, force: true });
+  afterEach(async () => {
+    const record = daemon();
+    if (record) {
+      try {
+        process.kill(record.pid, "SIGTERM");
+      } catch {
+        // Already gone.
+      }
+      await untilDead(record.pid);
+    }
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
   });
 
   function writeConfig(oncallWorkflow: string, defaultWorkflow = "oncall"): void {
