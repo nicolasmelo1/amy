@@ -1,5 +1,5 @@
 ---
-base: f00d9fc12e9f7fbb5e43c04921fa25f59bbb82c0
+base: 83f7d6f007c45e4dd80d2d8f9601c05de9fc5cc1
 sources:
   - { id: S1, kind: code, ref: "packages/cli/src/index.ts", symbol: "scheduledUpdate", said: "the scheduled update spawns `amy update` with no --workflow and the parent's process.env, so the child reads the project's, the default profile's and the machine's .env only" }
   - { id: S2, kind: code, ref: "packages/cli/src/index.ts", symbol: "assembleProfiles", said: "the update's boot check assembles every configured profile inside that one process, so a profile whose key lives only in its own profiles/<name>/.env mounts without it" }
