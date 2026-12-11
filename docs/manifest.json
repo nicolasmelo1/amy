@@ -1109,6 +1109,11 @@
         },
         {
           "depth": 3,
+          "title": "Allow harness plugins to contribute their skill target via contributeSkillTarget / SKILL_TARGET_COLLECTION and add Antigravity skill target discovery to amy skills.",
+          "slug": "allow-harness-plugins-to-contribute-their-skill-target-via-contributeskilltarget-skilltargetcollection-and-add-antigravity-skill-target-discovery-to-amy-skills"
+        },
+        {
+          "depth": 3,
           "title": "Support NotATry deferral in foldStep(), optional static input on step(), and explicit anywhere interrupt edges in destinationsOf().",
           "slug": "support-notatry-deferral-in-foldstep-optional-static-input-on-step-and-explicit-anywhere-interrupt-edges-in-destinationsof"
         },
@@ -8395,6 +8400,27 @@
     ],
     "collections": [
       {
+        "collection": "agent.skillTargets",
+        "contributors": [
+          {
+            "name": "antigravity",
+            "package": "@amykit/plugin-antigravity"
+          },
+          {
+            "name": "claude",
+            "package": "@amykit/plugin-claude"
+          },
+          {
+            "name": "codex",
+            "package": "@amykit/plugin-codex"
+          },
+          {
+            "name": "hermes",
+            "package": "@amykit/plugin-hermes-agent"
+          }
+        ]
+      },
+      {
         "collection": "harness",
         "contributors": [
           {
@@ -8744,6 +8770,10 @@
         "mounts": [],
         "contributes": [
           {
+            "collection": "agent.skillTargets",
+            "name": "antigravity"
+          },
+          {
             "collection": "harness",
             "name": "antigravity"
           },
@@ -8810,6 +8840,10 @@
         "mounts": [],
         "contributes": [
           {
+            "collection": "agent.skillTargets",
+            "name": "claude"
+          },
+          {
             "collection": "harness",
             "name": "claude"
           },
@@ -8868,6 +8902,10 @@
         "readme": "plugins/codex/README.md",
         "mounts": [],
         "contributes": [
+          {
+            "collection": "agent.skillTargets",
+            "name": "codex"
+          },
           {
             "collection": "harness",
             "name": "codex"
@@ -9327,6 +9365,10 @@
         "readme": "plugins/hermes-agent/README.md",
         "mounts": [],
         "contributes": [
+          {
+            "collection": "agent.skillTargets",
+            "name": "hermes"
+          },
           {
             "collection": "harness",
             "name": "hermes"
@@ -12341,6 +12383,38 @@
           {
             "package": "@amykit/plugin-antigravity",
             "level": "minor"
+          }
+        ],
+        "level": "minor"
+      },
+      {
+        "id": "plugin-skill-targets",
+        "title": "Allow harness plugins to contribute their skill target via `contributeSkillTarget` / `SKILL_TARGET_COLLECTION` and add Antigravity skill target discovery to `amy skills`.",
+        "body": "",
+        "bumps": [
+          {
+            "package": "@amykit/agent-kit",
+            "level": "minor"
+          },
+          {
+            "package": "@amykit/cli",
+            "level": "patch"
+          },
+          {
+            "package": "@amykit/plugin-antigravity",
+            "level": "patch"
+          },
+          {
+            "package": "@amykit/plugin-claude",
+            "level": "patch"
+          },
+          {
+            "package": "@amykit/plugin-codex",
+            "level": "patch"
+          },
+          {
+            "package": "@amykit/plugin-hermes-agent",
+            "level": "patch"
           }
         ],
         "level": "minor"

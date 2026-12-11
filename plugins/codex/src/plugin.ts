@@ -1,5 +1,6 @@
+import path from "node:path";
 import { definePlugin } from "@amykit/core";
-import { contributeTiers, contributeUsage } from "@amykit/agent-kit";
+import { contributeSkillTarget, contributeTiers, contributeUsage } from "@amykit/agent-kit";
 import { CodexHarness, StdioCodexAppServer } from "./CodexHarness.js";
 import { configSchema } from "./config.js";
 import { CodexUsageReader } from "./usage.js";
@@ -37,6 +38,11 @@ export const plugin = definePlugin<typeof configSchema>({
       runner: ctx.runner,
       timeoutMs: ctx.config.timeoutMs,
     })));
+    contributeSkillTarget(registry, {
+      name: "codex",
+      marker: (home) => path.join(home, ".codex"),
+      skills: (home) => path.join(home, ".codex", "skills"),
+    });
   },
 });
 

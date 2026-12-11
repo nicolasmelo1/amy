@@ -19,7 +19,7 @@ describe("the harnesses on a machine", () => {
   afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
 
   it("knows the ones that read a SKILL.md", () => {
-    expect(harnesses(home).map((h) => h.name)).toEqual(["claude", "codex", "hermes"]);
+    expect(harnesses(home).map((h) => h.name)).toEqual(["claude", "codex", "hermes", "antigravity"]);
   });
 
   it("finds none on a machine that has none", () => {
@@ -262,5 +262,28 @@ describe("a harness's own skills are linked into amy's root by the config (A10, 
 
     expect(fs.lstatSync(path.join(own, "northwind-code-review")).isSymbolicLink()).toBe(false);
     expect(fs.readFileSync(path.join(machine, ".claude", "skills", "northwind-code-review", "SKILL.md"), "utf-8")).toBe("# northwind-code-review\n");
+  });
+});
+
+describe("plugin-contributed skill targets and antigravity discovery", () => {
+  it("includes antigravity by default and accepts plugin-contributed skill targets", () => {
+    const list = harnesses("/home/dev", [
+      {
+        name: "custom-harness",
+        marker: (home) => path.join(home, ".custom"),
+        skills: (home) => path.join(home, ".custom", "skills"),
+      },
+    ]);
+    expect(list.map((h) => h.name)).toContain("antigravity");
+    expect(list.find((h) => h.name === "antigravity")).toEqual({
+      name: "antigravity",
+      marker: path.join("/home/dev", ".gemini", "antigravity-cli"),
+      skills: path.join("/home/dev", ".gemini", "antigravity-cli", "skills"),
+    });
+    expect(list.find((h) => h.name === "custom-harness")).toEqual({
+      name: "custom-harness",
+      marker: path.join("/home/dev", ".custom"),
+      skills: path.join("/home/dev", ".custom", "skills"),
+    });
   });
 });

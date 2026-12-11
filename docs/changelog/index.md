@@ -46,6 +46,12 @@ npm run docs:changelog     # refresh the cache from GitHub
 
 
 
+### Allow harness plugins to contribute their skill target via `contributeSkillTarget` / `SKILL_TARGET_COLLECTION` and add Antigravity skill target discovery to `amy skills`.
+
+`minor` · `@amykit/agent-kit`, `@amykit/cli`, `@amykit/plugin-antigravity`, `@amykit/plugin-claude`, `@amykit/plugin-codex`, `@amykit/plugin-hermes-agent`
+
+
+
 ### Support `NotATry` deferral in `foldStep()`, optional static `input` on `step()`, and explicit `anywhere` interrupt edges in `destinationsOf()`.
 
 `patch` · `@amykit/core`
