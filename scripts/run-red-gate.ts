@@ -132,7 +132,7 @@ const problems = tddProblems({
   planFile: planArg,
   planText,
   base: change.base,
-  steps: [],
+  steps: change.steps,
   redEvidence: evidence,
   currentProofDigests: proofDigests,
   baseSourceDigests: sourceDigests,

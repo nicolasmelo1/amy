@@ -1,9 +1,11 @@
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { falsifierProblems, type FalsifierCriterion, type FalsifierRun } from "./falsifiers.js";
 import { matchesSelector, proofExecutionProblems, type ExecutedTest, type ProofCriterion } from "./proofs.js";
+import type { RedEvidence } from "./tdd.js";
 
 export interface RunProofGateInput {
   readonly cwd: string;
@@ -231,4 +233,51 @@ export function runProofGate(input: RunProofGateInput): RunProofGateResult {
     falsifierRuns,
     problems: [...proofProblems, ...fProblems],
   };
+}
+
+export interface ReproduceRedInput {
+  readonly repo: string;
+  readonly toolRoot: string;
+  readonly planFile: string;
+  readonly redEvidence: RedEvidence;
+  readonly proofFiles: readonly string[];
+  readonly prodTouches: readonly string[];
+  readonly atBase: (file: string) => string | undefined;
+}
+
+/** Independently reproduces RED execution by running proofs against base production snapshots in an isolated temp dir. */
+export function reproduceRedAgainstBase(input: ReproduceRedInput): string[] {
+  const tmpDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "amy-red-repro-")));
+  try {
+    for (const src of input.prodTouches) {
+      const baseText = input.atBase(src);
+      if (baseText === undefined) continue;
+      const dest = path.join(tmpDir, src);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, baseText);
+    }
+    for (const pf of input.proofFiles) {
+      const srcPath = path.isAbsolute(pf) ? pf : path.join(input.repo, pf);
+      if (!fs.existsSync(srcPath)) continue;
+      const dest = path.join(tmpDir, pf);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.copyFileSync(srcPath, dest);
+    }
+    const observed = runVitest(tmpDir, input.toolRoot, input.proofFiles, process.env);
+    const problems: string[] = [];
+    for (const expected of input.redEvidence.results) {
+      if (expected.status !== "failed") continue;
+      const target = parseProofTarget(expected.proof);
+      if (!target) continue;
+      const matched = observed.tests.filter((t) => t.file === target.file && matchesSelector(t.name, target.selector));
+      if (matched.length === 0) {
+        problems.push(`${input.planFile}: independent RED reproduction found no executed test for ${expected.criterionId}`);
+      } else if (matched.every((t) => t.status === "passed")) {
+        problems.push(`${input.planFile}: independent RED reproduction failed because ${expected.criterionId} passed against base snapshot`);
+      }
+    }
+    return problems;
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 }
