@@ -5,8 +5,9 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import yaml from "yaml";
-import { classifyPath, tddProblems, type RedCriterionResult, type RedEvidence } from "./plans/tdd.js";
+import { readChange } from "./plans/history.js";
 import { matchesSelector } from "./plans/proofs.js";
+import { classifyPath, tddProblems, type RedCriterionResult, type RedEvidence } from "./plans/tdd.js";
 
 const planArg = process.argv[2];
 if (!planArg) {
@@ -14,7 +15,8 @@ if (!planArg) {
   process.exit(1);
 }
 
-const repo = path.resolve(import.meta.dirname, "..");
+const repo = process.cwd();
+const toolRoot = path.resolve(import.meta.dirname, "..");
 const planPath = path.isAbsolute(planArg) ? planArg : path.join(repo, planArg);
 const planText = fs.readFileSync(planPath, "utf8");
 const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(planText);
@@ -39,26 +41,28 @@ for (const c of criteria) {
   }
 }
 
-const sha256 = (filePath: string) =>
-  `sha256:${crypto.createHash("sha256").update(fs.readFileSync(filePath, "utf8")).digest("hex")}`;
+const sha256Text = (content: string) =>
+  `sha256:${crypto.createHash("sha256").update(content).digest("hex")}`;
 
+const change = readChange(repo);
 const proofDigests: Record<string, string> = {};
 for (const pf of proofFiles) {
   const abs = path.isAbsolute(pf) ? pf : path.join(repo, pf);
-  if (fs.existsSync(abs)) proofDigests[pf] = sha256(abs);
+  if (fs.existsSync(abs)) proofDigests[pf] = sha256Text(fs.readFileSync(abs, "utf8"));
 }
 
 const sourceDigests: Record<string, string> = {};
 for (const t of touches) {
   if (classifyPath(t, proofFiles) !== "production") continue;
-  const abs = path.isAbsolute(t) ? t : path.join(repo, t);
-  if (fs.existsSync(abs)) sourceDigests[t] = sha256(abs);
+  const baseText = change.atBase(t);
+  if (baseText !== undefined) sourceDigests[t] = sha256Text(baseText);
 }
 
-const vitestBin = path.join(repo, "node_modules/.bin/vitest");
+const vitestBin = path.join(toolRoot, "node_modules/.bin/vitest");
+const vitestArgs = ["run", "--reporter=json", "--root", repo, ...proofFiles];
 let rawJson: string;
 try {
-  rawJson = execFileSync(vitestBin, ["run", "--reporter=json", ...proofFiles], {
+  rawJson = execFileSync(vitestBin, vitestArgs, {
     cwd: repo,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
@@ -67,12 +71,26 @@ try {
   rawJson = (err as { stdout?: string }).stdout ?? "";
 }
 
+interface RedAssertion {
+  readonly fullName?: string;
+  readonly title?: string;
+  readonly status?: string;
+  readonly failureMessages?: readonly string[];
+}
+
 const start = rawJson.indexOf("{");
 const report = start >= 0
   ? (JSON.parse(rawJson.slice(start)) as {
-      testResults?: Array<{ name?: string; assertionResults?: Array<{ fullName?: string; title?: string; status?: string }> }>;
+      testResults?: Array<{ name?: string; assertionResults?: readonly RedAssertion[] }>;
     })
   : { testResults: [] };
+
+function classifyRedFailure(messages: readonly string[]): "assertion" | "infrastructure" | "timeout" {
+  const joined = messages.join("\n");
+  if (/ECONNREFUSED|ENOENT|EADDRINUSE|ENOTFOUND/i.test(joined)) return "infrastructure";
+  if (/ETIMEDOUT|timed out/i.test(joined)) return "timeout";
+  return "assertion";
+}
 
 const results: RedCriterionResult[] = criteria
   .filter((c): c is { id: string; proof: string } => typeof c.id === "string" && typeof c.proof === "string")
@@ -90,19 +108,21 @@ const results: RedCriterionResult[] = criteria
     if (matched.length === 0) {
       return { criterionId: c.id, proof: c.proof, status: "unexecuted" as const };
     }
-    const anyFailed = matched.some((a) => a.status === "failed");
-    return {
-      criterionId: c.id,
-      proof: c.proof,
-      status: anyFailed ? ("failed" as const) : ("passed" as const),
-      failureKind: anyFailed ? ("assertion" as const) : undefined,
-    };
+    const failed = matched.filter((a) => a.status === "failed");
+    if (failed.length > 0) {
+      return {
+        criterionId: c.id,
+        proof: c.proof,
+        status: "failed" as const,
+        failureKind: classifyRedFailure(failed.flatMap((a) => a.failureMessages ?? [])),
+      };
+    }
+    return { criterionId: c.id, proof: c.proof, status: "passed" as const };
   });
 
-const base = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim();
 const evidence: RedEvidence = {
   plan: planArg,
-  base,
+  base: change.base,
   proofDigests,
   sourceDigests,
   results,
@@ -111,7 +131,7 @@ const evidence: RedEvidence = {
 const problems = tddProblems({
   planFile: planArg,
   planText,
-  base,
+  base: change.base,
   steps: [],
   redEvidence: evidence,
   currentProofDigests: proofDigests,

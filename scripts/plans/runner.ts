@@ -7,6 +7,7 @@ import { matchesSelector, proofExecutionProblems, type ExecutedTest, type ProofC
 
 export interface RunProofGateInput {
   readonly cwd: string;
+  readonly toolRoot?: string;
   readonly testFiles: readonly string[];
   readonly productionFiles?: readonly string[];
   readonly criteria: readonly (ProofCriterion & FalsifierCriterion)[];
@@ -71,13 +72,18 @@ function parseVitestJson(raw: string, cwd: string): { success: boolean; tests: O
   return { success: parsed.success === true, tests };
 }
 
-function runVitest(cwd: string, testFiles: readonly string[], env: NodeJS.ProcessEnv): { success: boolean; tests: ObservedTest[] } {
-  const bin = path.join(cwd, "node_modules/.bin/vitest");
+function runVitest(
+  cwd: string,
+  toolRoot: string,
+  testFiles: readonly string[],
+  env: NodeJS.ProcessEnv,
+): { success: boolean; tests: ObservedTest[] } {
+  const bin = path.join(toolRoot, "node_modules/.bin/vitest");
   const first = testFiles[0];
   const outside = Boolean(first && path.isAbsolute(first) && !first.startsWith(cwd));
   const args = outside
     ? ["run", "--reporter=json", "--root", fs.realpathSync(path.dirname(first!)), path.basename(first!)]
-    : ["run", "--reporter=json", ...testFiles];
+    : ["run", "--reporter=json", "--root", cwd, ...testFiles];
   try {
     const stdout = execFileSync(bin, args, {
       cwd,
@@ -108,6 +114,12 @@ function classifyFailureKind(messages: readonly string[]): "assertion" | "compil
   return "assertion";
 }
 
+function stripComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|[^:])\/\/.*$/gm, "$1");
+}
+
 function detectMutationLocation(
   falsifier: string,
   cwd: string,
@@ -116,7 +128,7 @@ function detectMutationLocation(
 ): { mutatedProduction: boolean; artificialTestFailure: boolean } {
   const inTest = testFiles.some((f) => {
     const abs = path.isAbsolute(f) ? f : path.join(cwd, f);
-    return fs.existsSync(abs) && fs.readFileSync(abs, "utf8").includes(falsifier);
+    return fs.existsSync(abs) && stripComments(fs.readFileSync(abs, "utf8")).includes(falsifier);
   });
   const candidateProdFiles = productionFiles.length > 0
     ? productionFiles
@@ -129,17 +141,20 @@ function detectMutationLocation(
       });
   const inProd = candidateProdFiles.some((f) => {
     const abs = path.isAbsolute(f) ? f : path.join(cwd, f);
-    return fs.existsSync(abs) && fs.readFileSync(abs, "utf8").includes(falsifier);
+    if (!fs.existsSync(abs)) return false;
+    const code = stripComments(fs.readFileSync(abs, "utf8"));
+    return code.includes("SF_FALSIFIER") && code.includes(falsifier);
   });
   return { mutatedProduction: inProd, artificialTestFailure: inTest && !inProd };
 }
 
 function executeFalsifierForCriterion(
   input: RunProofGateInput,
+  toolRoot: string,
   criterion: ProofCriterion & FalsifierCriterion,
   falsifier: string,
 ): FalsifierRun {
-  const mutated = runVitest(input.cwd, input.testFiles, { ...process.env, SF_FALSIFIER: falsifier });
+  const mutated = runVitest(input.cwd, toolRoot, input.testFiles, { ...process.env, SF_FALSIFIER: falsifier });
   const target = parseProofTarget(criterion.proof);
   const targetTests = target
     ? mutated.tests.filter((t) => t.file === target.file && matchesSelector(t.name, target.selector))
@@ -168,7 +183,8 @@ function executeFalsifierForCriterion(
 /** Executes real vitest runs (unmodified + SF_FALSIFIER mutations) and validates proofs and falsifiers. */
 export function runProofGate(input: RunProofGateInput): RunProofGateResult {
   const planFile = input.planFile ?? "inline-plan";
-  const unmodified = runVitest(input.cwd, input.testFiles, process.env);
+  const toolRoot = input.toolRoot ?? input.cwd;
+  const unmodified = runVitest(input.cwd, toolRoot, input.testFiles, process.env);
 
   const digests: Record<string, string> = {};
   for (const file of input.testFiles) {
@@ -199,7 +215,7 @@ export function runProofGate(input: RunProofGateInput): RunProofGateResult {
   const falsifierRuns: FalsifierRun[] = [];
   for (const criterion of input.criteria) {
     for (const falsifier of criterion.falsifiers ?? []) {
-      falsifierRuns.push(executeFalsifierForCriterion(input, criterion, falsifier));
+      falsifierRuns.push(executeFalsifierForCriterion(input, toolRoot, criterion, falsifier));
     }
   }
 
