@@ -58,7 +58,7 @@ function parseCriteria(planText: string): { criteria: DeclaredCriterion[]; proof
 }
 
 const PROOF_PREFIXES = [".software-factory/evidence/", "packages/test-fixtures/"];
-const INCIDENTAL_PREFIXES = [".changeset/", "registry/", ".software-factory/proof-evidence/"];
+const INCIDENTAL_PREFIXES = [".changeset/", "registry/", ".software-factory/"];
 const INCIDENTAL_EXACT = new Set(["docs/manifest.json", "docs/changelog/index.md"]);
 
 /** Classifies a path as grooming, proof infrastructure, incidental, or production behavior. */

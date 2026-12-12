@@ -129,7 +129,7 @@ if (explicitNames.size === 0) {
     if (plan === "plans/next-steps.md") continue;
     const decl = declarations[plan] as { touches?: unknown } | undefined;
     const touches = Array.isArray(decl?.touches) ? decl.touches.filter((t): t is string => typeof t === "string") : [];
-    if (touches.some((t) => !isSharedFile(t) && changedFiles.has(t))) {
+    if (touches.some((t) => !isSharedFile(t) && classifyPath(t, new Set()) === "production" && changedFiles.has(t))) {
       inFlightNames.add(path.basename(plan));
     }
   }
@@ -140,62 +140,48 @@ const sha256Text = (content: string) =>
 
 const PROOF_PATH = /\b(?:test|property):([^\s#,;"]*)/g;
 
-const tdd = [...inFlightNames].flatMap((name) => {
+function extractProofFiles(criteria: Array<{ proof?: string }>): Set<string> {
+  const proofFiles = new Set<string>();
+  for (const c of criteria) {
+    if (typeof c?.proof !== "string") continue;
+    for (const [, cited] of c.proof.matchAll(PROOF_PATH)) {
+      if (cited) proofFiles.add(cited.replace(/[.]+$/, ""));
+    }
+  }
+  return proofFiles;
+}
+
+function checkPlanTdd(name: string): string[] {
   const plan = [`plans/${name}`, `docs/design/${name}`].find((one) => fs.existsSync(file(one)));
   if (!plan) return [];
   const planText = fs.readFileSync(file(plan), "utf8");
   const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(planText);
   const parsed = match ? (yaml.parse(match[1]!) as { touches?: string[]; criteria?: Array<{ proof?: string }> } | null) : null;
   const touches = Array.isArray(parsed?.touches) ? parsed.touches : [];
-  const proofFiles = new Set<string>();
-  for (const c of Array.isArray(parsed?.criteria) ? parsed.criteria : []) {
-    if (typeof c?.proof !== "string") continue;
-    for (const [, cited] of c.proof.matchAll(PROOF_PATH)) {
-      if (cited) proofFiles.add(cited.replace(/[.]+$/, ""));
-    }
-  }
+  const proofFiles = extractProofFiles(Array.isArray(parsed?.criteria) ? parsed.criteria : []);
   const prodTouches = touches.filter((t) => !isSharedFile(t) && classifyPath(t, proofFiles) === "production");
-  const touchedProd = prodTouches.some((t) => changedFiles.has(t));
-  if (!touchedProd) return [];
+  if (!prodTouches.some((t) => changedFiles.has(t))) return [];
 
   const slug = path.basename(plan, ".md");
   const redPath = file(`.software-factory/proof-evidence/${slug}.red.json`);
-  const redEvidence = fs.existsSync(redPath)
-    ? (JSON.parse(fs.readFileSync(redPath, "utf8")) as RedEvidence)
-    : undefined;
+  const redEvidence = fs.existsSync(redPath) ? (JSON.parse(fs.readFileSync(redPath, "utf8")) as RedEvidence) : undefined;
+  const currentProofDigests = Object.fromEntries(
+    [...proofFiles].filter((pf) => fs.existsSync(file(pf))).map((pf) => [pf, sha256Text(fs.readFileSync(file(pf), "utf8"))]),
+  );
+  const baseSourceDigests = Object.fromEntries(
+    prodTouches.flatMap((src) => {
+      const baseText = change.atBase(src);
+      return baseText === undefined ? [] : [[src, sha256Text(baseText)]];
+    }),
+  );
 
-  const currentProofDigests: Record<string, string> = {};
-  for (const pf of proofFiles) {
-    if (fs.existsSync(file(pf))) currentProofDigests[pf] = sha256Text(fs.readFileSync(file(pf), "utf8"));
-  }
-  const baseSourceDigests: Record<string, string> = {};
-  for (const src of prodTouches) {
-    const baseText = change.atBase(src);
-    if (baseText !== undefined) baseSourceDigests[src] = sha256Text(baseText);
-  }
-
-  const staticProblems = tddProblems({
-    planFile: plan,
-    planText,
-    base: change.base,
-    steps: change.steps,
-    redEvidence,
-    currentProofDigests,
-    baseSourceDigests,
-  });
+  const staticProblems = tddProblems({ planFile: plan, planText, base: change.base, steps: change.steps, redEvidence, currentProofDigests, baseSourceDigests });
   if (staticProblems.length > 0 || !redEvidence) return staticProblems;
   const extraRedFiles = [...changedFiles].filter((f) => classifyPath(f, proofFiles) === "proof" && !proofFiles.has(f));
-  return reproduceRedAgainstBase({
-    repo,
-    toolRoot,
-    planFile: plan,
-    redEvidence,
-    proofFiles: [...proofFiles],
-    extraRedFiles,
-    prodTouches,
-    atBase: change.atBase,
-  });
-});
+  return reproduceRedAgainstBase({ repo, toolRoot, planFile: plan, redEvidence, proofFiles: [...proofFiles], extraRedFiles, prodTouches, atBase: change.atBase });
+}
+
+const tdd = [...inFlightNames].flatMap(checkPlanTdd);
 
 if (held.problems.length > 0 || authored.length > 0 || tdd.length > 0) {
   console.error(`A plan is not held to what it said (read against ${change.base.slice(0, 8)}):\n`);
