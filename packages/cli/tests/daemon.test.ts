@@ -334,3 +334,99 @@ describe("stopping every background workflow", () => {
     expect(`${started.stdout}${started.stderr}`).toContain("released the handbrake");
   });
 });
+
+describe("a supervisor that respawns", () => {
+  let home: string;
+
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-respawn-"));
+  });
+
+  afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
+
+  const alive = (pid: number | undefined): boolean => {
+    if (pid === undefined) return false;
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const untilDead = async (pid: number): Promise<void> => {
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      if (!alive(pid)) return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error(`pid ${pid} did not exit`);
+  };
+
+  const profile = (name: string) => ({
+    name,
+    workflow: `@acme/workflow-${name}`,
+    plugins: [],
+    takesNotes: false,
+    takesTasks: false,
+    settings: {},
+  });
+
+  it("removes the registration before the signal, so the loop is not started again (A7)", async () => {
+    const registration = path.join(home, "registration");
+    const respawned = path.join(home, "respawned.log");
+    const loop = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+    fs.writeFileSync(registration, String(loop.pid));
+    // A supervisor in miniature: while the registration is there, a dead loop
+    // is started again. It is the ordering the stop command must break.
+    const supervisor = spawn(process.execPath, ["-e", `
+      const fs = require("fs");
+      const { spawn } = require("child_process");
+      const [registration, log] = process.argv.slice(1);
+      (async () => {
+        for (let i = 0; i < 100; i += 1) {
+          if (!fs.existsSync(registration)) return;
+          const pid = Number(fs.readFileSync(registration, "utf8"));
+          let up = true;
+          try { process.kill(pid, 0); } catch { up = false; }
+          if (!up) {
+            const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { detached: true, stdio: "ignore" });
+            child.unref();
+            fs.appendFileSync(log, String(child.pid) + "\\n");
+            fs.writeFileSync(registration, String(child.pid));
+          }
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+      })();
+    `, registration, respawned], { stdio: "ignore" });
+    const exited = new Promise<number | null>((resolve) => supervisor.once("exit", (code) => resolve(code)));
+
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      const { stopBackgroundWorkflows } = await import("../src/index.js");
+      const ended = await stopBackgroundWorkflows({
+        profiles: [profile("work")],
+        running: () => ({
+          file: path.join(home, "work.pid"),
+          record: { pid: loop.pid!, workflow: "work", startedAt: "2026-09-05T00:00:00.000Z" },
+        }),
+        unsupervise: async () => {
+          // The registration goes first; that is what makes the signal final.
+          fs.rmSync(registration, { force: true });
+          return "launchd";
+        },
+        kill: (pid) => process.kill(pid, "SIGTERM"),
+        wait: untilDead,
+        hasUpdate: () => false,
+        clear: () => undefined,
+      });
+
+      expect(ended).toEqual([`work: pid ${loop.pid}`]);
+      expect(alive(loop.pid)).toBe(false);
+      expect(await exited).toBe(0);
+      expect(fs.existsSync(respawned)).toBe(false);
+    } finally {
+      if (alive(loop.pid)) loop.kill("SIGKILL");
+      supervisor.kill("SIGKILL");
+    }
+  }, 60_000);
+});

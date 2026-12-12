@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { spawnSync } from "node:child_process";
 import yaml from "yaml";
 import { ScriptedRunner, whenArgsInclude } from "@amykit/test-fixtures";
 import {
@@ -26,7 +27,7 @@ import {
 } from "../src/update.js";
 import { readSkills, recordWrite, writeSkills } from "../src/skills-record.js";
 import { DEFAULT_CONFIG, type AmyConfig } from "../src/config.js";
-import { ROLLBACK_FAILED } from "../src/auto-update.js";
+import { beginInstallationUpdate, clearUnsafeInstallation, installationJournal, recordUnsafeInstallation, ROLLBACK_FAILED, unsafeInstallation } from "../src/auto-update.js";
 
 /**
  * A package on disk, laid out the way npm lays one out under a root.
@@ -1141,6 +1142,10 @@ describe("the running loop", () => {
     });
 
     expect(code).toBe(ROLLBACK_FAILED);
+    expect(unsafeInstallation(home)).toMatchObject({
+      reason: "a rollback failed",
+      restore: ["npm install @acme/workflow-oncall@1.0.0"],
+    });
     const installs = runner.callsTo("npm").filter((call) => call.args[0] === "install");
     expect(installs.map((call) => call.args.at(-1))).toEqual([
       "@acme/workflow-oncall@2.0.0",
@@ -1790,11 +1795,11 @@ describe("an update that has nothing to move still writes the skills (A1)", () =
   });
 });
 
-describe("the update's boot check across profiles", () => {
+describe("the boot check's real subprocess chain", () => {
   let home: string;
 
   beforeEach(() => {
-    home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-boot-check-"));
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-boot-chain-"));
   });
 
   afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -1814,53 +1819,365 @@ describe("the update's boot check across profiles", () => {
     fs.writeFileSync(file, `${text}\n`);
   };
 
-  it("mounts each profile in its own child, given that profile's keys and no sibling's (A1)", async () => {
-    writeEnv("oncall", "TELEGRAM_BOT_TOKEN=oncall-token");
-    writeEnv("work", "SLACK_TOKEN=work-token");
-    const runner = new ScriptedRunner();
-    const { bootCheckProfiles } = await import("../src/index.js");
+  it("runs a real child per profile with that profile's credentials and no sibling's (A1)", async () => {
+    const probe = path.join(home, "probe.mjs");
+    fs.writeFileSync(probe, [
+      'import fs from "node:fs";',
+      'const out = process.env.AMY_PROBE_OUT;',
+      'if (out) fs.writeFileSync(out, JSON.stringify(process.env));',
+      'process.exit(0);',
+      "",
+    ].join("\n"));
+    writeEnv("oncall", `SHARED=oncall\nONCALL_ONLY=oncall\nAMY_PROBE_OUT=${path.join(home, "oncall.json")}`);
+    writeEnv("work", `SHARED=work\nWORK_ONLY=work\nAMY_PROBE_OUT=${path.join(home, "work.json")}`);
+    fs.writeFileSync(path.join(home, ".env"), "PROJECT_KEY=project\n");
+    const previous = process.env.ONCALL_ONLY;
+    // A key the parent picked up from the active profile's file. The real
+    // runner must not merge it back into a sibling's child.
+    process.env.ONCALL_ONLY = "leaked-from-the-parent";
 
-    const checked = await bootCheckProfiles({
-      home,
-      config: twoProfiles(),
-      runner,
-      executable: "/usr/bin/node",
-      entry: "/opt/amy/index.js",
-      base: {},
-      fromFiles: ["TELEGRAM_BOT_TOKEN", "SLACK_TOKEN"],
-      cwd: home,
-    });
+    try {
+      const { NodeCommandRunner } = await import("@amykit/core");
+      const { bootCheckProfiles } = await import("../src/index.js");
+      const checked = await bootCheckProfiles({
+        home,
+        config: twoProfiles(),
+        runner: new NodeCommandRunner(),
+        executable: process.execPath,
+        entry: probe,
+        base: { SHARED: "active", ONCALL_ONLY: "active", EXPORTED: "shell" },
+        fromFiles: ["SHARED", "ONCALL_ONLY"],
+        cwd: home,
+      });
 
-    expect(checked).toEqual({ ok: true });
-    expect(runner.calls.map((call) => [call.command, call.args])).toEqual([
-      ["/usr/bin/node", ["/opt/amy/index.js", "--workflow", "oncall", "mount-check"]],
-      ["/usr/bin/node", ["/opt/amy/index.js", "--workflow", "work", "mount-check"]],
-    ]);
-    const envOf = (workflow: string) => runner.calls.find((call) => call.args.includes(workflow))!.options!.env!;
-    expect(envOf("oncall")).toMatchObject({ TELEGRAM_BOT_TOKEN: "oncall-token" });
-    expect(envOf("oncall").SLACK_TOKEN).toBeUndefined();
-    expect(envOf("work")).toMatchObject({ SLACK_TOKEN: "work-token" });
-    expect(envOf("work").TELEGRAM_BOT_TOKEN).toBeUndefined();
+      expect(checked).toEqual({ ok: true });
+      const oncall = JSON.parse(fs.readFileSync(path.join(home, "oncall.json"), "utf-8")) as Record<string, string>;
+      const work = JSON.parse(fs.readFileSync(path.join(home, "work.json"), "utf-8")) as Record<string, string>;
+      expect(oncall.SHARED).toBe("oncall");
+      expect(oncall.EXPORTED).toBe("shell");
+      expect(oncall.PROJECT_KEY).toBe("project");
+      expect(work.SHARED).toBe("work");
+      expect(work.WORK_ONLY).toBe("work");
+      expect(work.ONCALL_ONLY).toBeUndefined();
+      expect(work.EXPORTED).toBe("shell");
+      expect(work.PROJECT_KEY).toBe("project");
+    } finally {
+      if (previous === undefined) delete process.env.ONCALL_ONLY;
+      else process.env.ONCALL_ONLY = previous;
+    }
   });
 
-  it("fails with the child's own lines, prefixed by its profile name (A2)", async () => {
-    const runner = new ScriptedRunner([
-      {
-        match: (_command, args) => args.includes("work"),
-        result: { ok: false, exitCode: 1, stdout: "work: SLACK_TOKEN is not set\n" },
-      },
-    ]);
+  it("uses the names a parent carried across the spawn (A1)", async () => {
+    const probe = path.join(home, "probe.mjs");
+    fs.writeFileSync(probe, [
+      'import fs from "node:fs";',
+      'const out = process.env.AMY_PROBE_OUT;',
+      'if (out) fs.writeFileSync(out, JSON.stringify(process.env));',
+      'process.exit(0);',
+      "",
+    ].join("\n"));
+    writeEnv("oncall", `ONCALL_ONLY=oncall\nAMY_PROBE_OUT=${path.join(home, "oncall.json")}`);
+    writeEnv("work", `AMY_PROBE_OUT=${path.join(home, "work.json")}`);
+    const previousCarry = process.env.AMY_ENV_FROM_FILES;
+    const previousKey = process.env.ONCALL_ONLY;
+    process.env.ONCALL_ONLY = "leaked-from-the-parent";
+    process.env.AMY_ENV_FROM_FILES = JSON.stringify(["ONCALL_ONLY"]);
+
+    try {
+      const { NodeCommandRunner } = await import("@amykit/core");
+      const { bootCheckProfiles } = await import("../src/index.js");
+      const checked = await bootCheckProfiles({
+        home,
+        config: twoProfiles(),
+        runner: new NodeCommandRunner(),
+        executable: process.execPath,
+        entry: probe,
+        base: { ONCALL_ONLY: "active" },
+        cwd: home,
+      });
+
+      expect(checked).toEqual({ ok: true });
+      const work = JSON.parse(fs.readFileSync(path.join(home, "work.json"), "utf-8")) as Record<string, string>;
+      expect(work.ONCALL_ONLY).toBeUndefined();
+    } finally {
+      if (previousCarry === undefined) delete process.env.AMY_ENV_FROM_FILES;
+      else process.env.AMY_ENV_FROM_FILES = previousCarry;
+      if (previousKey === undefined) delete process.env.ONCALL_ONLY;
+      else process.env.ONCALL_ONLY = previousKey;
+    }
+  });
+
+  it("fails by name when the child cannot be spawned at all (A2)", async () => {
     const { bootCheckProfiles } = await import("../src/index.js");
+    const runner = {
+      run: async () => {
+        throw new Error("spawn EACCES");
+      },
+    } as never;
 
     const checked = await bootCheckProfiles({
       home,
       config: twoProfiles(),
       runner,
-      executable: "/usr/bin/node",
-      entry: "/opt/amy/index.js",
+      executable: "/no/such/node",
+      entry: "/no/such/cli.js",
       cwd: home,
     });
 
-    expect(checked).toEqual({ ok: false, problems: ["work: SLACK_TOKEN is not set"] });
+    expect(checked.ok).toBe(false);
+    if (!checked.ok) {
+      expect(checked.problems).toHaveLength(2);
+      expect(checked.problems[0]).toMatch(/^oncall: the mount check could not run: .*ENOENT/);
+      expect(checked.problems[1]).toMatch(/^work: the mount check could not run: .*ENOENT/);
+    }
+  });
+});
+
+describe("the install boundary", () => {
+  let home: string;
+
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-boundary-"));
+  });
+
+  afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
+
+  it("stays held until the last move and boot check are done (A6)", async () => {
+    const root = rootWith(home, { "@acme/workflow-oncall": "^1.0.0" });
+    packageAt(root, "@acme/workflow-oncall", "1.0.0", "export const plugin = {};");
+    fs.writeFileSync(
+      path.join(home, "config.yaml"),
+      'workflows:\n  oncall:\n    workflow: "@acme/workflow-oncall"\ndefaultWorkflow: oncall\n',
+    );
+    let started!: () => void;
+    const moving = new Promise<void>((resolve) => { started = resolve; });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const runner = new ScriptedRunner([
+      { match: whenArgsInclude("view"), result: { stdout: '"2.0.0"\n' } },
+      { match: whenArgsInclude("install", "@acme/workflow-oncall@2.0.0"), result: { stdout: "ok\n" } },
+    ]);
+    const original = runner.run.bind(runner);
+    runner.run = async (command, args, options) => {
+      if (command === "npm" && args[0] === "install" && args.includes("@acme/workflow-oncall@2.0.0")) {
+        started();
+        await gate;
+      }
+      return original(command, args, options);
+    };
+    const { updateCommand } = await import("../src/index.js");
+    const running = updateCommand(home, runner, undefined, false, {
+      mountProfiles: async () => ({ ok: true as const }),
+      skillsInto: () => ["amy: 7 skill(s) rewritten"],
+    });
+
+    await moving;
+    const lock = path.join(home, "daemon.pid.lock");
+    expect(fs.existsSync(lock)).toBe(true);
+
+    const cli = path.resolve(import.meta.dirname, "../dist/index.js");
+    const blocked = spawnSync(process.execPath, [cli, "start"], {
+      env: { ...process.env, AMY_HOME: home, AMY_SUPERVISOR: "none", AMY_PROJECT_ENV: "" },
+      encoding: "utf-8",
+      timeout: 60_000,
+      input: "",
+    });
+    expect(blocked.status).toBe(1);
+    expect(`${blocked.stdout}${blocked.stderr}`).toContain("amy update is running");
+
+    release();
+    expect(await running).toBe(0);
+    expect(fs.existsSync(lock)).toBe(false);
+  }, 120_000);
+});
+
+describe("the unsafe installation", () => {
+  let home: string;
+
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-unsafe-"));
+  });
+
+  afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
+
+  const unsafeMachine = (version: string, range: string) => {
+    const root = rootWith(home, { "@acme/workflow-oncall": range });
+    packageAt(root, "@acme/workflow-oncall", version, "export const plugin = {};");
+    beginInstallationUpdate(home, [{ name: "@acme/workflow-oncall", have: "1.0.0", root: "plugins" }]);
+    recordUnsafeInstallation(home, "the update did not finish");
+    fs.writeFileSync(
+      path.join(home, "config.yaml"),
+      'workflows:\n  oncall:\n    workflow: "@acme/workflow-oncall"\n  work:\n    workflow: "@acme/workflow-oncall"\ndefaultWorkflow: oncall\n',
+    );
+    return root;
+  };
+
+  it("refuses every profile's start while the installation is unsafe (A4)", () => {
+    unsafeMachine("2.0.0", "2.0.0");
+    const cli = path.resolve(import.meta.dirname, "../dist/index.js");
+    for (const profile of ["oncall", "work"]) {
+      const started = spawnSync(process.execPath, [cli, "--workflow", profile, "start"], {
+        env: { ...process.env, AMY_HOME: home, AMY_SUPERVISOR: "none", AMY_PROJECT_ENV: "" },
+        encoding: "utf-8",
+        timeout: 60_000,
+        input: "",
+      });
+      expect(started.status).toBe(1);
+      expect(`${started.stdout}${started.stderr}`).toContain("the installation is unsafe: the update did not finish");
+      expect(fs.existsSync(path.join(home, "daemon.pid"))).toBe(false);
+    }
+  });
+
+  it("does not clear unsafe on a no-op update that cannot verify the packages (A4)", async () => {
+    unsafeMachine("2.0.0", "2.0.0");
+    const { updateCommand } = await import("../src/index.js");
+    const runner = new ScriptedRunner([{ match: whenArgsInclude("view"), result: { stdout: '"2.0.0"\n' } }]);
+
+    const code = await updateCommand(home, runner, undefined, false, {
+      mountProfiles: async () => ({ ok: true as const }),
+      skillsInto: () => ["amy: 7 skill(s) rewritten"],
+    });
+
+    expect(code).toBe(ROLLBACK_FAILED);
+    expect(unsafeInstallation(home)).toMatchObject({ reason: "the update did not finish" });
+    expect(installationJournal(home)).toBeDefined();
+  });
+
+  it("clears unsafe only after every touched package is back and the machine boots (A4)", async () => {
+    unsafeMachine("2.0.0", "2.0.0");
+    const root = rootWith(home, { "@acme/workflow-oncall": "1.0.0" });
+    packageAt(root, "@acme/workflow-oncall", "1.0.0", "export const plugin = {};");
+    const { updateCommand } = await import("../src/index.js");
+
+    const code = await updateCommand(home, new ScriptedRunner([{ match: whenArgsInclude("view"), result: { stdout: '"1.0.0"\n' } }]), undefined, false, {
+      mountProfiles: async () => ({ ok: true as const }),
+      skillsInto: () => ["amy: 7 skill(s) rewritten"],
+    });
+
+    expect(code).toBe(0);
+    expect(unsafeInstallation(home)).toBeUndefined();
+    expect(installationJournal(home)).toBeUndefined();
+  });
+
+  it("rolls back an exception after the move, and reports unsafe only when that rollback fails (A4)", async () => {
+    const run = async (restore: { ok: boolean; exitCode?: number }) => {
+      const root = rootWith(home, { "@acme/workflow-oncall": "^1.0.0" });
+      packageAt(root, "@acme/workflow-oncall", "1.0.0", "export const plugin = {};");
+      const runner = new ScriptedRunner([
+        { match: whenArgsInclude("view"), result: { stdout: '"2.0.0"\n' } },
+        { match: whenArgsInclude("install", "@acme/workflow-oncall@2.0.0"), result: { stdout: "ok\n" } },
+        { match: whenArgsInclude("install", "@acme/workflow-oncall@1.0.0"), result: restore },
+      ]);
+      const { updateCommand } = await import("../src/index.js");
+      const code = await updateCommand(home, runner, undefined, false, {
+        mountProfiles: async () => { throw new Error("the mount blew up"); },
+        skillsInto: () => ["amy: 7 skill(s) rewritten"],
+      });
+      const restored = runner.callsTo("npm").some((call) => call.args.at(-1) === "@acme/workflow-oncall@1.0.0");
+      return { code, restored };
+    };
+
+    const clean = await run({ ok: true, exitCode: 0 });
+    expect(clean).toEqual({ code: 1, restored: true });
+    expect(unsafeInstallation(home)).toBeUndefined();
+    clearUnsafeInstallation(home);
+
+    const half = await run({ ok: false, exitCode: 1 });
+    expect(half).toEqual({ code: ROLLBACK_FAILED, restored: true });
+    expect(unsafeInstallation(home)?.reason).toContain("could not roll back");
+  });
+});
+
+describe("the install boundary around the boot check and rollback", () => {
+  let home: string;
+
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-boundary-boot-"));
+  });
+
+  afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
+
+  it("stays held while the boot check runs, and while a rollback puts packages back (A6)", async () => {
+    const root = rootWith(home, { "@acme/workflow-oncall": "^1.0.0" });
+    packageAt(root, "@acme/workflow-oncall", "1.0.0", "export const plugin = {};");
+    let bootStarted!: () => void;
+    const booting = new Promise<void>((resolve) => { bootStarted = resolve; });
+    let releaseBoot!: () => void;
+    const bootGate = new Promise<void>((resolve) => { releaseBoot = resolve; });
+    let restoreStarted!: () => void;
+    const restoring = new Promise<void>((resolve) => { restoreStarted = resolve; });
+    let releaseRestore!: () => void;
+    const restoreGate = new Promise<void>((resolve) => { releaseRestore = resolve; });
+    const runner = new ScriptedRunner([
+      { match: whenArgsInclude("view"), result: { stdout: '"2.0.0"\n' } },
+      { match: whenArgsInclude("install", "@acme/workflow-oncall@2.0.0"), result: { stdout: "ok\n" } },
+      { match: whenArgsInclude("install", "@acme/workflow-oncall@1.0.0"), result: { ok: false, exitCode: 1, stderr: "cannot restore" } },
+    ]);
+    const original = runner.run.bind(runner);
+    runner.run = async (command, args, options) => {
+      if (command === "npm" && args[0] === "install" && args.includes("@acme/workflow-oncall@1.0.0")) {
+        restoreStarted();
+        await restoreGate;
+      }
+      return original(command, args, options);
+    };
+    const { updateCommand } = await import("../src/index.js");
+    const lock = path.join(home, "daemon.pid.lock");
+    const running = updateCommand(home, runner, undefined, false, {
+      mountProfiles: async () => {
+        bootStarted();
+        await bootGate;
+        return { ok: false as const, problems: ["oncall: does not mount"] };
+      },
+      skillsInto: () => ["amy: 7 skill(s) rewritten"],
+    });
+
+    await booting;
+    expect(fs.existsSync(lock)).toBe(true);
+    releaseBoot();
+    await restoring;
+    expect(fs.existsSync(lock)).toBe(true);
+    releaseRestore();
+
+    expect(await running).toBe(ROLLBACK_FAILED);
+    expect(fs.existsSync(lock)).toBe(false);
+    expect(unsafeInstallation(home)?.reason).toBe("a rollback failed");
+  }, 120_000);
+});
+
+describe("a mount check that cannot be spawned", () => {
+  let home: string;
+
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-spawn-failure-"));
+  });
+
+  afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
+
+  it("fails the update by profile and rolls every move back (A2)", async () => {
+    const root = rootWith(home, { "@acme/workflow-oncall": "^1.0.0" });
+    packageAt(root, "@acme/workflow-oncall", "1.0.0", "export const plugin = {};");
+    fs.writeFileSync(path.join(home, "config.yaml"), 'workflows:\n  oncall:\n    workflow: "@acme/workflow-oncall"\ndefaultWorkflow: oncall\n');
+    const runner = new ScriptedRunner([
+      { match: whenArgsInclude("view"), result: { stdout: '"2.0.0"\n' } },
+      { match: whenArgsInclude("install", "@acme/workflow-oncall@2.0.0"), result: { stdout: "ok\n" } },
+      { match: whenArgsInclude("install", "@acme/workflow-oncall@1.0.0"), result: { stdout: "back\n" } },
+    ]);
+    const { bootCheckProfiles, updateCommand } = await import("../src/index.js");
+    const throwing = { run: async () => { throw new Error("spawn EACCES"); } } as never;
+
+    const code = await updateCommand(home, runner, undefined, false, {
+      mountProfiles: () => bootCheckProfiles({
+        home,
+        config: { ...DEFAULT_CONFIG, workflows: { oncall: { workflow: "@acme/workflow-oncall" } }, defaultWorkflow: "oncall" },
+        runner: throwing,
+        executable: "/no/such/node",
+      }),
+      skillsInto: () => ["amy: 7 skill(s) rewritten"],
+    });
+
+    expect(code).toBe(1);
+    expect(unsafeInstallation(home)).toBeUndefined();
+    expect(runner.callsTo("npm").some((call) => call.args.at(-1) === "@acme/workflow-oncall@1.0.0")).toBe(true);
   });
 });

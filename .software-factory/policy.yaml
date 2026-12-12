@@ -1357,6 +1357,8 @@ rules:
         - ".changeset/*.md"
         - "docs/changelog/index.md"
         - "docs/manifest.json"
+        - "docs/reference/configuration.md"
+        - "docs/start/installation.md"
         - "packages/test-fixtures/contracts/**"
   # L4 — New top-level files are declared before they appear
   L4.ROOT_FILES_ARE_DECLARED:

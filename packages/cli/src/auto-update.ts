@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createExclusively, processAlive, takeLock } from "@amykit/core";
+import { createExclusively, processAlive, takeLock, writeAtomically } from "@amykit/core";
 import type { HeldLock } from "@amykit/core";
 import { AmyConfig } from "./config.js";
 
@@ -152,22 +152,6 @@ export const ROLLBACK_FAILED = 3;
 /** An update that threw before it could say what it left: state unknown. */
 export const UPDATE_UNFINISHED = 2;
 
-/** An update that could not put every package back: the machine is half-moved. */
-export class RollbackFailed extends Error {
-  constructor(readonly profile: string) {
-    super(`the scheduled update's rollback failed for ${profile}; the machine is half-moved — restore the packages by hand`);
-    this.name = "RollbackFailed";
-  }
-}
-
-/** An update that ended without an exit status: it is not retried on a guess. */
-export class UpdateUnfinished extends Error {
-  constructor(readonly profile: string) {
-    super(`the scheduled update for ${profile} did not finish; its state is unknown — check the install, then try again`);
-    this.name = "UpdateUnfinished";
-  }
-}
-
 /**
  * One claimed update's outcome.
  *
@@ -189,25 +173,36 @@ export async function settleClaimedDaemonUpdate(
   let code: number;
   try {
     code = await update();
-  } catch {
+  } catch (error) {
     // An update that threw did not finish either: the claim must not stay
     // held by a process whose child is gone, and the due must not be lost.
     code = UPDATE_UNFINISHED;
+    recordUnsafeInstallation(home, `the update did not finish: ${error instanceof Error ? error.message : String(error)}`);
   }
   if (code === 0) {
+    const result = updateResult(home);
+    if (result?.outcome === "unsafe") {
+      recordUnsafeInstallation(home, result.reason ?? "the update left the installation unsafe");
+      retryDaemonUpdate(home, profile);
+      return { ran: true, code: UPDATE_UNFINISHED };
+    }
     finishDaemonUpdate(home, profile);
+    finishInstallationUpdate(home);
     return { ran: true, code };
   }
-  if (code === ROLLBACK_FAILED || code === UPDATE_UNFINISHED) {
-    // Half-moved or unknown is not a version that booted: keep the due so
-    // the next start sees the same state and refuses for the same reason.
-    retryDaemonUpdate(home, profile);
+  const result = updateResult(home);
+  if (code === 1 && result?.outcome === "clean") {
+    // The update itself said it put every move back; only that is a clean
+    // rollback. A bare nonzero is not evidence of one.
+    finishDaemonUpdate(home, profile);
+    finishInstallationUpdate(home);
     return { ran: true, code };
   }
-  // A clean rollback leaves the version that booted. Dropping the marker is
-  // what lets the daemon start; the next scheduled attempt is its own due.
-  finishDaemonUpdate(home, profile);
-  return { ran: true, code };
+  // Half-moved, unknown, or an exit that did not say: none is a version that
+  // booted. Keep the due so the next start refuses for the same reason.
+  recordUnsafeInstallation(home, result?.reason ?? (code === ROLLBACK_FAILED ? "a rollback failed" : "the update did not finish"));
+  retryDaemonUpdate(home, profile);
+  return { ran: true, code: code === ROLLBACK_FAILED ? ROLLBACK_FAILED : UPDATE_UNFINISHED };
 }
 
 /** Settles an interrupted after-daemon update before a new daemon starts. */
@@ -217,12 +212,139 @@ export async function settleDaemonUpdate(home: string, profile: string, update: 
   // failed take is settled when no due or claim marker remains to be claimed.
   if (!takeDaemonUpdate(home, profile)) return !hasDaemonUpdate(home, profile);
   const settled = await settleClaimedDaemonUpdate(home, profile, update);
-  if (settled.code === ROLLBACK_FAILED) throw new RollbackFailed(profile);
-  if (settled.code === UPDATE_UNFINISHED) throw new UpdateUnfinished(profile);
+  if (settled.code === ROLLBACK_FAILED || settled.code === UPDATE_UNFINISHED) {
+    throw new Error(unsafeInstallationMessage(unsafeInstallation(home) ?? recordUnsafeInstallation(home, "the update did not finish")));
+  }
   if (settled.code !== 0) {
     console.error(`the scheduled update for ${profile} failed (exit ${settled.code}); the marker is dropped, and the daemon starts on the version that booted`);
   }
   return true;
+}
+
+/** One package an update was about to move, and the version it can go back to. */
+export interface InstallationMove {
+  readonly name: string;
+  readonly have: string;
+  readonly root: "plugins" | "install";
+  readonly spec?: string;
+}
+
+/** What an update wrote before it began moving packages, so a kill leaves a trace. */
+export interface InstallationJournal {
+  readonly at: string;
+  readonly moving: readonly InstallationMove[];
+}
+
+/** Why the installation cannot be trusted, and the commands that put it back. */
+export interface UnsafeInstallation {
+  readonly at: string;
+  readonly reason: string;
+  readonly restore: readonly string[];
+}
+
+/** What an unsafe installation refuses with, restore commands included. */
+export function unsafeInstallationMessage(unsafe: UnsafeInstallation): string {
+  return `the installation is unsafe: ${unsafe.reason}. Restore with: ${unsafe.restore.join("; ")}, then run \`amy update\` to verify`;
+}
+
+function journalPath(home: string): string {
+  return path.join(home, "installation-update.json");
+}
+
+function unsafePath(home: string): string {
+  return path.join(home, "installation-unsafe.json");
+}
+
+function readState<T>(file: string): T | undefined {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf-8")) as T;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeState(file: string, value: unknown): void {
+  writeAtomically(file, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+function restoreOf(moving: readonly InstallationMove[]): string[] {
+  return moving.map((one) => `npm install ${one.name}@${one.have}`);
+}
+
+/** Writes the journal before the first package moves, so a signal leaves a trace. */
+export function beginInstallationUpdate(home: string, moving: readonly InstallationMove[]): void {
+  writeState(journalPath(home), { at: new Date().toISOString(), moving });
+}
+
+/** Removes the journal once the update has settled safely, either way. */
+export function finishInstallationUpdate(home: string): void {
+  fs.rmSync(journalPath(home), { force: true });
+}
+
+/** The journal an interrupted update left, if any. */
+export function installationJournal(home: string): InstallationJournal | undefined {
+  return readState<InstallationJournal>(journalPath(home));
+}
+
+/** Records an installation that cannot be trusted, once; its first reason wins. */
+export function recordUnsafeInstallation(home: string, reason: string): UnsafeInstallation {
+  const recorded = readState<UnsafeInstallation>(unsafePath(home));
+  if (recorded) return recorded;
+  const journal = installationJournal(home);
+  const unsafe: UnsafeInstallation = {
+    at: new Date().toISOString(),
+    reason,
+    restore: restoreOf(journal?.moving ?? []),
+  };
+  writeState(unsafePath(home), unsafe);
+  return unsafe;
+}
+
+/** The unsafe installation this machine holds, including a journal a kill left. */
+export function unsafeInstallation(home: string): UnsafeInstallation | undefined {
+  const recorded = readState<UnsafeInstallation>(unsafePath(home));
+  if (recorded) return recorded;
+  const journal = installationJournal(home);
+  if (!journal) return undefined;
+  return { at: journal.at, reason: "an update started and did not finish", restore: restoreOf(journal.moving) };
+}
+
+/** Clears both the unsafe record and its journal, after a verified recovery. */
+export function clearUnsafeInstallation(home: string): void {
+  fs.rmSync(unsafePath(home), { force: true });
+  finishInstallationUpdate(home);
+}
+
+/** What an update process itself recorded before it exited. */
+interface UpdateResult {
+  readonly at: string;
+  readonly outcome: "clean" | "unsafe";
+  readonly reason?: string;
+}
+
+function resultPath(home: string): string {
+  return path.join(home, "installation-result.json");
+}
+
+/** Records the update's own outcome; a signal kill leaves no result at all. */
+export function recordUpdateResult(home: string, outcome: "clean" | "unsafe", reason?: string): void {
+  writeState(resultPath(home), { at: new Date().toISOString(), outcome, ...(reason === undefined ? {} : { reason }) });
+}
+
+/** The last update's own outcome, if it got far enough to write one. */
+function updateResult(home: string): UpdateResult | undefined {
+  return readState<UpdateResult>(resultPath(home));
+}
+
+/** Forgets a previous run's outcome before a new update writes its own. */
+export function clearUpdateResult(home: string): void {
+  fs.rmSync(resultPath(home), { force: true });
+}
+
+/** The status an update's exit means: a signal is never a clean rollback. */
+export function updateExitStatus(code: number | null, signal: NodeJS.Signals | null): number {
+  if (signal !== null) return UPDATE_UNFINISHED;
+  return code ?? UPDATE_UNFINISHED;
 }
 
 /** A due marker is created, never overwritten, so a second writer adds nothing. */

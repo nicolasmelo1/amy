@@ -124,7 +124,7 @@ import { exportWorkflow, inspectWorkflow, localWorkflow, workflowsDirectory, wri
 import { addWorkflowInto } from "./workflow-add.js";
 import { ForkTarget, applyForkUpdates, treeDigest, forkTargets, mergeForks, prepareForks, profileForkDirectories, readRecord, readTree, writeMarkedMerges, writeRecord, writeTree } from "./fork.js";
 import { aboveRelease, belowRelease, compareVersions, Copy, firstParty, firstPartyCopies, Held, isRange, line, localRoot, migrateSettingsFile, move, Release, restore, Root, roots, survey } from "./update.js";
-import { beginAutoUpdateInvocation, hasDaemonUpdate, markDaemonUpdate, ROLLBACK_FAILED, RollbackFailed, runWithAutoUpdate, settleClaimedDaemonUpdate, settleDaemonUpdate, takeDaemonUpdate, UPDATE_UNFINISHED, UpdateUnfinished, type Settlement } from "./auto-update.js";
+import { beginAutoUpdateInvocation, beginInstallationUpdate, clearUnsafeInstallation, clearUpdateResult, finishInstallationUpdate, hasDaemonUpdate, installationJournal, markDaemonUpdate, recordUnsafeInstallation, recordUpdateResult, ROLLBACK_FAILED, runWithAutoUpdate, settleClaimedDaemonUpdate, settleDaemonUpdate, takeDaemonUpdate, unsafeInstallation, unsafeInstallationMessage, UPDATE_UNFINISHED, updateExitStatus, type Settlement } from "./auto-update.js";
 import { keepSkills, locateSkill, ownSkillRoot, recordWrite, skillRoots, writeSkills } from "./skills-record.js";
 
 // One amy per machine, not one per directory: it is reached from whichever
@@ -141,12 +141,28 @@ const stopSwitch = new FileStopSwitch(paths(home).stop);
 // Before anything reads process.env, so a key kept in .env is picked up. The
 // project first, then the profile, then the machine: the first file that has
 // a key is the one the process keeps, and a key exported here beats all three.
+/** The names a parent process already loaded from files, carried across a spawn. */
+function carriedFromFiles(env: NodeJS.ProcessEnv = process.env): string[] {
+  const carried = env.AMY_ENV_FROM_FILES;
+  if (carried === undefined) return [];
+  try {
+    const parsed: unknown = JSON.parse(carried);
+    return Array.isArray(parsed) ? parsed.filter((one): one is string => typeof one === "string") : [];
+  } catch {
+    // A malformed carry is no names; this process still loads its own files.
+    return [];
+  }
+}
+
 const activeProfile = requestedProfile(process.argv) || defaultProfileOf(home);
-const envFromFiles = loadEnvFiles(envFiles(home, {
+// A child inherits its parent's keys but not which file each came from; the
+// carry keeps the boot check able to drop a sibling's key it would otherwise
+// mistake for the shell's own.
+const envFromFiles = [...new Set([...carriedFromFiles(), ...loadEnvFiles(envFiles(home, {
   ...(activeProfile ? { profile: activeProfile } : {}),
   cwd: process.cwd(),
   ...(process.env.AMY_PROJECT_ENV ? { project: process.env.AMY_PROJECT_ENV } : {}),
-}));
+}))])];
 
 /**
  * The profile this invocation was asked for, from the one word that chooses
@@ -268,9 +284,9 @@ function scheduledUpdate(): Promise<number> {
     });
     child.once("error", (error) => {
       console.error(`could not start amy update: ${error.message}`);
-      resolve(1);
+      resolve(UPDATE_UNFINISHED);
     });
-    child.once("exit", (code) => resolve(code ?? 1));
+    child.once("exit", (code, signal) => resolve(updateExitStatus(code, signal)));
   });
 }
 
@@ -296,18 +312,31 @@ function installationChangeInFlight(): boolean {
   }
 }
 
-/** Says what a claimed update left; a half-move or an unfinished update is refused. */
-function afterSettlement(settled: Settlement, profile: string): void {
-  if (settled.code === ROLLBACK_FAILED) throw new RollbackFailed(profile);
-  if (settled.code === UPDATE_UNFINISHED) throw new UpdateUnfinished(profile);
+/** Says what a claimed update left; an unsafe installation is refused with its restore. */
+function afterSettlement(settled: Settlement): void {
+  if (settled.code === ROLLBACK_FAILED || settled.code === UPDATE_UNFINISHED) {
+    throw new Error(unsafeInstallationMessage(unsafeInstallation(home) ?? recordUnsafeInstallation(home, "the update did not finish")));
+  }
   if (settled.code !== 0) {
     console.error(`the scheduled update failed (exit ${settled.code}); the loop starts on the version that booted`);
   }
 }
 
+/** Refuses a start while an updater owns the boundary, or the installation is unsafe. */
+function refuseInstallationState(command: string): void {
+  if (installationChangeInFlight()) throw new Error(`amy update is running; try ${command} again when it finishes`);
+  refuseUnsafeInstallation();
+}
+
+/** Refuses to start a loop while the shared installation is explicitly unsafe. */
+function refuseUnsafeInstallation(): void {
+  const unsafe = unsafeInstallation(home);
+  if (unsafe) throw new Error(unsafeInstallationMessage(unsafe));
+}
+
 /** A reaper can leave a due update behind; the next owner settles it before publishing a daemon. */
 async function settlePendingDaemonUpdate(profile: Profile, command: string, config: AmyConfig): Promise<void> {
-  if (installationChangeInFlight()) throw new Error(`amy update is running; try ${command} again when it finishes`);
+  refuseInstallationState(command);
   // A package update is machine-wide. Keep its durable due marker for the
   // first idle boundary rather than making another phase's startup fail.
   if (anotherProfileDaemonIsRunning(profile, config)) return;
@@ -738,6 +767,7 @@ program
     const config = configFor(selected());
     const profile = selected(config);
     const place = profilePaths(home, profile);
+    refuseInstallationState("start");
     // A block the LaunchAgent cannot honour is refused before the handbrake is
     // released: a start that fails is not a machine running again, and the
     // handbrake is the machine's, not this command's to spend.
@@ -870,12 +900,10 @@ program
     if (!profileDaemonPids(home, resolution.profile).some((file) => claimExitedDaemon(file, pid))) return;
     if (!takeDaemonUpdate(home, workflow)) return;
     const settled = await settleClaimedDaemonUpdate(home, workflow, scheduledUpdate);
-    if (settled.code === ROLLBACK_FAILED) {
-      console.error(new RollbackFailed(workflow).message);
-      process.exitCode = ROLLBACK_FAILED;
-    } else if (settled.code === UPDATE_UNFINISHED) {
-      console.error(new UpdateUnfinished(workflow).message);
-      process.exitCode = UPDATE_UNFINISHED;
+    if (settled.code === ROLLBACK_FAILED || settled.code === UPDATE_UNFINISHED) {
+      const unsafe = unsafeInstallation(home) ?? recordUnsafeInstallation(home, "the update did not finish");
+      console.error(unsafeInstallationMessage(unsafe));
+      process.exitCode = settled.code;
     } else if (settled.code !== 0) {
       console.error(`the scheduled update failed (exit ${settled.code}); its marker is dropped`);
     }
@@ -1403,6 +1431,7 @@ program
 /** Makes a directly invoked foreground daemon visible to concurrent update. */
 async function visibleForegroundDaemon(profile: Profile, drive: () => Promise<void>): Promise<void> {
   const config = configFor(profile);
+  refuseInstallationState("daemon");
   const problems = configuredAutoUpdateProblems(config);
   if (problems.length > 0) throw new Error(problems.join("; "));
   await settlePendingDaemonUpdate(profile, "daemon", config);
@@ -1439,7 +1468,7 @@ async function runDueBeforeDaemonUpdate(schedule: { due: boolean; timing: "befor
   markDaemonUpdate(home, profile.name);
   if (anotherProfileDaemonIsRunning(profile, config)) return;
   if (!takeDaemonUpdate(home, profile.name)) throw new Error("amy update failed");
-  afterSettlement(await settleClaimedDaemonUpdate(home, profile.name, scheduledUpdate), profile.name);
+  afterSettlement(await settleClaimedDaemonUpdate(home, profile.name, scheduledUpdate));
 }
 
 /** Reserve a due after-update while this foreground daemon is still visible. */
@@ -1454,7 +1483,7 @@ function reserveAfterDaemonUpdate(schedule: { due: boolean; timing: "before" | "
 async function finishAfterDaemonUpdate(schedule: { due: boolean; timing: "before" | "after" }, profile: Profile, claimed: boolean): Promise<void> {
   if (!schedule.due || schedule.timing !== "after") return;
   if (!claimed) throw new Error("amy update failed");
-  afterSettlement(await settleClaimedDaemonUpdate(home, profile.name, scheduledUpdate), profile.name);
+  afterSettlement(await settleClaimedDaemonUpdate(home, profile.name, scheduledUpdate));
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -2580,20 +2609,33 @@ function updateBoundary(home: string): () => void {
   throw new Error("the loop is starting or amy update is already running; try again when it finishes");
 }
 
-/** The update's command body, kept apart from its declaration so a test can drive it. */
+/** The update's command body plus the outcome it leaves for a later process. */
 export async function updateCommand(
   home: string,
   runner: CommandRunner,
   pkg: string | undefined,
   check: boolean,
-  deps: {
-    /** Whether every configured profile still boots, with the problems named. */
-    mountProfiles: () => Promise<{ ok: true } | { ok: false; problems: string[] }>;
-    /** Rewrites the skills into the harnesses they were written into before. */
-    skillsInto: () => string[];
-    /** Where the install root is; the running CLI's own answer by default. */
-    installRoot?: string | Root;
-  },
+  deps: UpdateDeps,
+): Promise<number> {
+  if (check) return updateCommandBody(home, runner, pkg, check, deps);
+  clearUpdateResult(home);
+  try {
+    const code = await updateCommandBody(home, runner, pkg, check, deps);
+    recordUpdateResult(home, code === 0 || code === 1 ? "clean" : "unsafe", code === 3 ? "a rollback failed" : code > 1 ? "the update did not finish" : undefined);
+    return code;
+  } catch (error) {
+    recordUpdateResult(home, "unsafe", error instanceof Error ? error.message : String(error));
+    throw error;
+  }
+}
+
+/** The update's command body, kept apart from its declaration so a test can drive it. */
+async function updateCommandBody(
+  home: string,
+  runner: CommandRunner,
+  pkg: string | undefined,
+  check: boolean,
+  deps: UpdateDeps,
 ): Promise<number> {
     const release = updateBoundary(home);
     try {
@@ -2633,13 +2675,127 @@ export async function updateCommand(
     const targets = forkTargets(home, Object.keys(profiles(loadConfig(home), home)), versionAfterUpdate(moving, everything, release?.version));
     if (check) return reportOnly(moving, pinned, targets);
 
-    return withForksMerged(runner, targets, () => moving.length === 0 ? nothingMoved(deps, pinned) : moveEverything(home, runner, where.plugins, installRoot, moving, deps, release === undefined ? undefined : {
-      version: release.version,
-      heldPast: new Set(everything.filter((one) => firstParty(one.name) && compareVersions(one.have, release.version) > 0).map((one) => one.name)),
-    }));
+    const unsafe = unsafeInstallation(home);
+    const journal = installationJournal(home);
+    if (moving.length === 0) {
+      // A no-op leaves an unsafe machine unsafe unless it can verify every
+      // package the interrupted update touched is back where it booted.
+      return await settleNoMoves(home, unsafe, journal, where.plugins, installRoot, deps, pinned);
+    }
+    beginInstallationUpdate(home, moving.map((one) => ({ name: one.name, have: one.have, root: one.root, ...(one.spec === undefined ? {} : { spec: one.spec }) })));
+    try {
+      // Awaited: the boundary covers every move, fork update, boot check and
+      // rollback. Returning the promise unawaited releases it in the finally
+      // before any of that has run.
+      const code = await withForksMerged(runner, targets, () => moveEverything(home, runner, where.plugins, installRoot, moving, deps, releaseAfterUpdate(everything, release)));
+      settleInstallationState(home, code, unsafe !== undefined);
+      return code;
+    } catch (error) {
+      return await rollBackAfterThrow(home, runner, where.plugins, installRoot, moving, error);
+    }
     } finally {
       release();
     }
+}
+
+/** The release a move is judged against, named once for `moveEverything`. */
+function releaseAfterUpdate(everything: readonly Held[], release: Release | undefined): { version: string; heldPast: ReadonlySet<string> } | undefined {
+    if (release === undefined) return undefined;
+    return {
+      version: release.version,
+      heldPast: new Set(everything.filter((one) => firstParty(one.name) && compareVersions(one.have, release.version) > 0).map((one) => one.name)),
+    };
+}
+
+/** No move to make: either the machine is ordinary, or an unsafe one must verify first. */
+async function settleNoMoves(
+    home: string,
+    unsafe: { reason: string; restore: readonly string[] } | undefined,
+    journal: { moving: readonly { name: string; have: string; root: "plugins" | "install" }[] } | undefined,
+    pluginsRoot: string,
+    installRoot: Root | undefined,
+    deps: UpdateDeps,
+    pinned: boolean,
+): Promise<number> {
+    if (unsafe !== undefined) return recoverUnsafeInstallation(home, unsafe, journal, pluginsRoot, installRoot, deps);
+    return nothingMoved(deps, pinned);
+}
+
+/** A throw after the journal was written is a clean rollback only if every move is back. */
+async function rollBackAfterThrow(
+    home: string,
+    runner: CommandRunner,
+    pluginsRoot: string,
+    installRoot: Root | undefined,
+    moving: readonly Held[],
+    error: unknown,
+): Promise<number> {
+    const restored = await rollBackAll(runner, pluginsRoot, installRoot, moving);
+    const why = error instanceof Error ? error.message : String(error);
+    if (restored) {
+      finishInstallationUpdate(home);
+      console.error(`\nthe update threw after moving packages; every move is rolled back: ${why}`);
+      return 1;
+    }
+    recordUnsafeInstallation(home, `the update threw after moving packages and could not roll back: ${why}`);
+    console.error(`\nthe update threw after moving packages and a rollback failed: ${why}`);
+    return ROLLBACK_FAILED;
+}
+
+/** What to keep after a claimed update's exit, by its outcome. */
+function settleInstallationState(home: string, code: number, hadUnsafe: boolean): void {
+    if (code === 0) {
+      finishInstallationUpdate(home);
+      if (hadUnsafe) clearUnsafeInstallation(home);
+    } else if (code === 1) {
+      finishInstallationUpdate(home);
+    } else {
+      recordUnsafeInstallation(home, code === ROLLBACK_FAILED ? "a rollback failed" : "the update did not finish");
+    }
+}
+
+/** The version one journal entry names, from the root it named. */
+function installationVersion(one: { name: string; root: "plugins" | "install" }, pluginsRoot: string, installRoot: Root | undefined): string | undefined {
+    const modules = one.root === "plugins" ? path.join(pluginsRoot, "node_modules") : installRoot?.modules;
+    if (modules === undefined) return undefined;
+    try {
+      const manifest = JSON.parse(fs.readFileSync(path.join(modules, ...one.name.split("/"), "package.json"), "utf-8")) as { version?: unknown };
+      return typeof manifest.version === "string" ? manifest.version : undefined;
+    } catch {
+      return undefined;
+    }
+}
+
+/** Clears an unsafe installation only when every touched package is back and it boots. */
+async function recoverUnsafeInstallation(
+    home: string,
+    unsafe: { reason: string; restore: readonly string[] },
+    journal: { moving: readonly { name: string; have: string; root: "plugins" | "install" }[] } | undefined,
+    pluginsRoot: string,
+    installRoot: Root | undefined,
+    deps: { mountProfiles: () => Promise<{ ok: true } | { ok: false; problems: string[] }>; skillsInto: () => string[] },
+): Promise<number> {
+    const missing = (journal?.moving ?? []).filter((one) => installationVersion(one, pluginsRoot, installRoot) !== one.have);
+    if (journal === undefined || missing.length > 0) {
+      console.error(`\nthe installation is unsafe: ${unsafe.reason}.`);
+      for (const command of unsafe.restore) console.error(`  restore with ${command}`);
+      if (journal === undefined) console.error("  no journal says what it touched; restore by hand and run `amy update` again");
+      return ROLLBACK_FAILED;
+    }
+    const said = deps.skillsInto();
+    if (said.length === 0) {
+      console.error("\nthe installation is back at the versions that booted, but its skills could not be rewritten; run `amy skills --recorded`.");
+      return 1;
+    }
+    const booted = await deps.mountProfiles();
+    if (!booted.ok) {
+      reportUnbootable(booted.problems);
+      return ROLLBACK_FAILED;
+    }
+    for (const line of said) console.log(line);
+    clearUnsafeInstallation(home);
+    console.log("recovered: every package the interrupted update touched is back at the version that booted.");
+    return 0;
 }
 
 /**
@@ -2669,7 +2825,7 @@ async function moveEverything(
       // is put back before the command fails.
       const restored = await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved);
       console.error(`\n${movedList.failed} package(s) refused to move; every move is rolled back.`);
-      return rollbackStatus(restored);
+      return rollbackStatus(restored, home);
     }
 
     // What the moves depend on resolved through carets, which can land past
@@ -2682,7 +2838,7 @@ async function moveEverything(
         for (const stray of strays) console.error(`  ${stray.name}@${stray.version}  ${stray.at}`);
         const restored = await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved);
         console.error("every move is rolled back; publish the release's dependencies at one version, or set the intent to the newest.");
-        return rollbackStatus(restored);
+        return rollbackStatus(restored, home);
       }
     }
 
@@ -2709,7 +2865,7 @@ async function moveEverything(
       // writes its own over them, so none describe a CLI that did not stay.
       putBack();
       if (deps.skillsInto().length === 0) console.error("\nthe rolled-back CLI could not rewrite its skills; run `amy skills --recorded`.");
-      return rollbackStatus(restored);
+      return rollbackStatus(restored, home);
     }
     for (const line of rewriteSkillsSaid) console.log(line);
 
@@ -2743,7 +2899,7 @@ async function rewriteSkillsOrRollBack(
     if (said.length > 0) return undefined;
     console.error("\nthe updated CLI could not rewrite its skills; rolling the CLI move back.");
     const restored = await rollBackAll(runner, pluginsRoot, installRoot, moved);
-    return rollbackStatus(restored);
+    return rollbackStatus(restored, home);
 }
 
 /**
@@ -2920,8 +3076,12 @@ async function nothingMoved(deps: MountProfiles & SkillsInto, pinned: boolean): 
 
 /** What the update depends on beyond the move itself, in one named shape. */
 interface UpdateDeps {
+    /** Whether every configured profile still boots, with the problems named. */
     mountProfiles: () => Promise<{ ok: true } | { ok: false; problems: string[] }>;
+    /** Rewrites the skills into the harnesses they were written into before. */
     skillsInto: () => string[];
+    /** Where the install root is; the running CLI's own answer by default. */
+    installRoot?: string | Root;
 }
 
 type MountProfiles = Pick<UpdateDeps, "mountProfiles">;
@@ -3096,9 +3256,10 @@ function reportUnbootable(problems: readonly string[]): void {
 }
 
 /** 1 after a clean rollback, or the named status when a package could not go back. */
-function rollbackStatus(restored: boolean): number {
+function rollbackStatus(restored: boolean, home?: string): number {
     if (restored) return 1;
     console.error("\nthe machine is half-moved: a rollback failed, so the version that booted is not on disk.");
+    if (home !== undefined) recordUnsafeInstallation(home, "a rollback failed");
     return ROLLBACK_FAILED;
 }
 
@@ -3140,9 +3301,12 @@ function definedEnvironment(env: NodeJS.ProcessEnv): Record<string, string> {
 
 /** The environment one profile's mount-check child is given. */
 function bootCheckEnvironment(deps: BootCheckDeps, profile: string): Record<string, string> {
+  const carried = process.env.AMY_ENV_FROM_FILES;
   return definedEnvironment(environmentFor(deps.home, profile, {
     base: deps.base ?? process.env,
-    fromFiles: deps.fromFiles ?? envFromFiles,
+    // A spawn carries the names it inherited; this process's own load is the
+    // fallback when no parent said.
+    fromFiles: deps.fromFiles ?? (carried === undefined ? envFromFiles : carriedFromFiles()),
     ...(deps.cwd ? { cwd: deps.cwd } : {}),
   }));
 }
@@ -3154,12 +3318,37 @@ function bootCheckProblems(profile: string, checked: { stdout: string; stderr: s
   return lines.map((line) => (line.startsWith(`${profile}:`) ? line : `${profile}: ${line}`));
 }
 
+/** The child's own stdout, stderr and exit; its environment is exactly what it was given. */
+function runMountCheck(deps: BootCheckDeps, profile: string): Promise<{ ok: boolean; stdout: string; stderr: string; exitCode: number | null }> {
+  const timeoutMs = deps.timeoutMs ?? 10 * 60 * 1000;
+  const env = bootCheckEnvironment(deps, profile);
+  return new Promise((resolve) => {
+    const child = spawn(deps.executable ?? process.execPath, [deps.entry ?? process.argv[1]!, "--workflow", profile, "mount-check"], {
+      env,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      resolve({ ok: false, exitCode: null, stdout, stderr: `${stderr}\nthe mount check timed out after ${timeoutMs}ms` });
+    }, timeoutMs);
+    child.stdout.on("data", (data: Buffer) => { stdout += data.toString(); });
+    child.stderr.on("data", (data: Buffer) => { stderr += data.toString(); });
+    child.once("error", (error) => {
+      clearTimeout(timer);
+      resolve({ ok: false, exitCode: null, stdout, stderr: `the mount check could not run: ${error.message}` });
+    });
+    child.once("close", (code) => {
+      clearTimeout(timer);
+      resolve({ ok: code === 0, exitCode: code, stdout, stderr });
+    });
+  });
+}
+
 /** One profile's mount check, in its own child; nothing when it exits zero. */
 async function bootCheckOne(deps: BootCheckDeps, profile: string): Promise<string[]> {
-  const checked = await deps.runner.run(deps.executable ?? process.execPath, [deps.entry ?? process.argv[1]!, "--workflow", profile, "mount-check"], {
-    timeoutMs: deps.timeoutMs ?? 10 * 60 * 1000,
-    env: bootCheckEnvironment(deps, profile),
-  });
+  const checked = await runMountCheck(deps, profile);
   return checked.ok ? [] : bootCheckProblems(profile, checked);
 }
 

@@ -8,12 +8,18 @@ import {
   autoUpdatePath,
   beginAutoUpdateInvocation,
   hasDaemonUpdate,
+  beginInstallationUpdate,
+  clearUnsafeInstallation,
   markDaemonUpdate,
+  recordUpdateResult,
   ROLLBACK_FAILED,
   runWithAutoUpdate,
   settleClaimedDaemonUpdate,
   settleDaemonUpdate,
   takeDaemonUpdate,
+  unsafeInstallation,
+  UPDATE_UNFINISHED,
+  updateExitStatus,
 } from "../src/auto-update.js";
 
 const config = (autoUpdate: Partial<AmyConfig["autoUpdate"]> = {}): AmyConfig => ({
@@ -209,7 +215,7 @@ describe("runWithAutoUpdate", () => {
     markDaemonUpdate(root, "oncall");
     let updates = 0;
 
-    expect(await settleDaemonUpdate(root, "oncall", async () => { updates += 1; return 1; })).toBe(true);
+    expect(await settleDaemonUpdate(root, "oncall", async () => { updates += 1; recordUpdateResult(root, "clean"); return 1; })).toBe(true);
     expect(updates).toBe(1);
     expect(hasDaemonUpdate(root, "oncall")).toBe(false);
     // The next ordinary start has nothing to retry; the next scheduled
@@ -221,13 +227,39 @@ describe("runWithAutoUpdate", () => {
   it("keeps a half-moved update due and names the rollback (A4)", async () => {
     const root = home();
     markDaemonUpdate(root, "oncall");
+    beginInstallationUpdate(root, [{ name: "@acme/workflow-oncall", have: "1.0.0", root: "plugins" }]);
 
     await expect(settleDaemonUpdate(root, "oncall", async () => ROLLBACK_FAILED))
-      .rejects.toThrow(/rollback failed for oncall.*half-moved/);
+      .rejects.toThrow(/installation is unsafe: a rollback failed.*npm install @acme\/workflow-oncall@1\.0\.0/);
     expect(hasDaemonUpdate(root, "oncall")).toBe(true);
+    expect(unsafeInstallation(root)).toMatchObject({ reason: "a rollback failed" });
     // Only a later update that actually settles clears it.
     expect(await settleDaemonUpdate(root, "oncall", async () => 0)).toBe(true);
     expect(hasDaemonUpdate(root, "oncall")).toBe(false);
+    clearUnsafeInstallation(root);
+  });
+
+  it("never reads a signal as a clean rollback (A4)", () => {
+    expect(updateExitStatus(null, "SIGTERM")).toBe(UPDATE_UNFINISHED);
+    expect(updateExitStatus(null, "SIGKILL")).toBe(UPDATE_UNFINISHED);
+    expect(updateExitStatus(ROLLBACK_FAILED, null)).toBe(ROLLBACK_FAILED);
+    expect(updateExitStatus(1, null)).toBe(1);
+    expect(updateExitStatus(null, null)).toBe(UPDATE_UNFINISHED);
+  });
+
+  it("keeps an unfinished update unsafe and due, across reads (A4)", async () => {
+    const root = home();
+    markDaemonUpdate(root, "oncall");
+    beginInstallationUpdate(root, [{ name: "@acme/workflow-oncall", have: "1.0.0", root: "plugins" }]);
+
+    await expect(settleDaemonUpdate(root, "oncall", async () => UPDATE_UNFINISHED))
+      .rejects.toThrow(/installation is unsafe: the update did not finish/);
+    expect(hasDaemonUpdate(root, "oncall")).toBe(true);
+    const unsafe = unsafeInstallation(root);
+    expect(unsafe?.restore).toEqual(["npm install @acme/workflow-oncall@1.0.0"]);
+    // A fresh process reads the same record: it is on disk, not in memory.
+    const read = spawnSync(process.execPath, ["-e", `console.log(require("fs").readFileSync(${JSON.stringify(path.join(root, "installation-unsafe.json"))}, "utf8"))`], { encoding: "utf-8" });
+    expect(read.stdout).toContain("the update did not finish");
   });
 
   it("fails the workflow invocation when its scheduled update fails", async () => {
@@ -356,4 +388,128 @@ describe("a daemon start after a failed scheduled update", () => {
     expect(started.status).toBe(0);
     expect(daemon()?.pid).toBeGreaterThan(0);
   }, 180_000);
+});
+
+describe("a healthy profile after a sibling's recoverable failure", () => {
+  let home: string;
+  const repo = path.resolve(import.meta.dirname, "../../..");
+  const cli = path.resolve(import.meta.dirname, "../dist/index.js");
+
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-healthy-start-"));
+    fs.mkdirSync(path.join(home, "plugins", "node_modules"), { recursive: true });
+    fs.symlinkSync(
+      path.join(repo, "node_modules", "@amykit"),
+      path.join(home, "plugins", "node_modules", "@amykit"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
+  });
+
+  afterEach(async () => {
+    const record = daemon();
+    if (record) {
+      try {
+        process.kill(record.pid, "SIGTERM");
+      } catch {
+        // Already gone.
+      }
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        try { process.kill(record.pid, 0); } catch { break; }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    }
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
+  });
+
+  function daemon(): { pid: number; workflow: string } | undefined {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(home, "daemon.pid"), "utf-8")) as { pid: number; workflow: string };
+    } catch {
+      return undefined;
+    }
+  }
+
+  function writeConfig(autoUpdate: string): void {
+    fs.writeFileSync(path.join(home, "config.yaml"), [
+      "workflows:",
+      "  oncall:",
+      '    workflow: "@amykit/workflow-note-to-plan"',
+      "    settings:",
+      "      repos: [acme/amy]",
+      "      check:",
+      "        default: [\"sf check\"]",
+      "    plugins:",
+      '      - "@amykit/plugin-file-queue"',
+      '      - "@amykit/plugin-file-store"',
+      '      - "@amykit/plugin-file-notes"',
+      '      - "@amykit/plugin-notify-inbox"',
+      '      - "@amykit/plugin-notify-fanout"',
+      '      - "@amykit/plugin-serial-engine"',
+      '      - "@amykit/plugin-file-worktree"',
+      '      - "@amykit/plugin-github"',
+      '      - "@amykit/plugin-claude"',
+      '      - "@amykit/plugin-agent-relay"',
+      '      - "@amykit/plugin-plan-check"',
+      '      - "@amykit/workflow-note-to-plan"',
+      "  work:",
+      '    workflow: "@acme/missing"',
+      "plugins:",
+      '  "@amykit/plugin-file-worktree":',
+      "    repos: [acme/amy]",
+      `    workspaceRoot: ${JSON.stringify(path.join(home, "checkouts"))}`,
+      autoUpdate,
+      "defaultWorkflow: oncall",
+      "",
+    ].join("\n"));
+  }
+
+  function run(...args: string[]) {
+    return spawnSync(process.execPath, [cli, ...args], {
+      cwd: home,
+      env: { ...process.env, AMY_HOME: home, AMY_SUPERVISOR: "none", AMY_PROJECT_ENV: "" },
+      encoding: "utf-8",
+      timeout: 180_000,
+      input: "",
+    });
+  }
+
+  async function mounted(): Promise<boolean> {
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      const log = fs.existsSync(path.join(home, "daemon.log")) ? fs.readFileSync(path.join(home, "daemon.log"), "utf-8") : "";
+      if (log.includes("loop up as pid")) return true;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    return false;
+  }
+
+  it("mounts after the failure, does not retry it on an ordinary restart, and still runs the next scheduled update (A5)", async () => {
+    writeConfig("autoUpdate:\n  enabled: false");
+    fs.mkdirSync(path.join(home, "workflows", "work"), { recursive: true });
+    fs.writeFileSync(path.join(home, "workflows", "work", "auto-update-daemon"), "due\n");
+
+    const first = run("start");
+    expect(first.status).toBe(0);
+    expect(`${first.stdout}${first.stderr}`).toContain("the scheduled update for work failed (exit 1)");
+    expect(await mounted()).toBe(true);
+    const firstRecord = daemon();
+    expect(firstRecord?.workflow).toBe("oncall");
+    expect(fs.existsSync(path.join(home, "workflows", "work", "auto-update-daemon"))).toBe(false);
+
+    // An ordinary restart has nothing to retry; the daemon mounts again.
+    expect(run("--workflow", "oncall", "stop").status).toBe(0);
+    fs.writeFileSync(path.join(home, "daemon.log"), "");
+    const second = run("start");
+    expect(second.status).toBe(0);
+    expect(`${second.stdout}${second.stderr}`).not.toContain("the scheduled update for work failed");
+    expect(await mounted()).toBe(true);
+    expect(daemon()?.pid).not.toBe(firstRecord?.pid);
+
+    // The next genuinely scheduled attempt is its own due, and still runs.
+    writeConfig("autoUpdate:\n  enabled: true\n  everyRuns: 1\n  timing: before");
+    expect(run("--workflow", "oncall", "stop").status).toBe(0);
+    fs.writeFileSync(path.join(home, "daemon.log"), "");
+    const third = run("start");
+    expect(third.status).toBe(0);
+    expect(`${third.stdout}${third.stderr}`).toContain("the scheduled update failed (exit 1)");
+  }, 300_000);
 });
