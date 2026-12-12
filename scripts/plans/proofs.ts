@@ -112,6 +112,13 @@ function checkTestSelector(
   return problems;
 }
 
+function checkPropertyProof(planFile: string, criterionId: string, target: string, exists: (f: string) => boolean): string[] {
+  const hash = target.lastIndexOf("#");
+  const file = hash < 0 ? target : target.slice(0, hash);
+  if (hash < 0 || hash === target.length - 1) return [`${planFile} ${criterionId}: property ${file} names no falsifier`];
+  return exists(file) ? [] : [`${planFile} ${criterionId}: property file ${file} does not exist`];
+}
+
 function checkProofToken(
   kind: string,
   target: string,
@@ -120,29 +127,20 @@ function checkProofToken(
   claimedTests: Map<string, string>,
   input: ProofExecutionInput,
 ): string[] {
-  if (kind === "deferred" || kind === "unspecified") {
-    return [`${input.planFile} ${criterionId}: proof is still ${kind}`];
-  }
+  if (kind === "deferred" || kind === "unspecified") return [`${input.planFile} ${criterionId}: proof is still ${kind}`];
   if (kind === "assertion") {
     return input.requiredAssertions.has(target)
       ? []
       : [`${input.planFile} ${criterionId}: assertion ${target} is not required by any gate`];
   }
-  if (kind === "property") {
-    const hash = target.lastIndexOf("#");
-    const file = hash < 0 ? target : target.slice(0, hash);
-    if (hash < 0 || hash === target.length - 1) return [`${input.planFile} ${criterionId}: property ${file} names no falsifier`];
-    return input.exists(file) ? [] : [`${input.planFile} ${criterionId}: property file ${file} does not exist`];
-  }
-  if (kind === "test") {
-    const prior = seenSelectors.get(target);
-    const dup = prior !== undefined && prior !== criterionId
-      ? [`${input.planFile} ${criterionId}: duplicate or ambiguous proof reference ${target} (already used by ${prior})`]
-      : [];
-    if (prior === undefined) seenSelectors.set(target, criterionId);
-    return [...dup, ...checkTestSelector(input.planFile, criterionId, target, input, claimedTests)];
-  }
-  return [];
+  if (kind === "property") return checkPropertyProof(input.planFile, criterionId, target, input.exists);
+  if (kind !== "test") return [];
+  const prior = seenSelectors.get(target);
+  const dup = prior !== undefined && prior !== criterionId
+    ? [`${input.planFile} ${criterionId}: duplicate or ambiguous proof reference ${target} (already used by ${prior})`]
+    : [];
+  if (prior === undefined) seenSelectors.set(target, criterionId);
+  return [...dup, ...checkTestSelector(input.planFile, criterionId, target, input, claimedTests)];
 }
 
 /** Validates criterion-level proofs against actual runner results, digests, and boundaries. */

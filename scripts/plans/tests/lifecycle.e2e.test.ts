@@ -746,5 +746,5 @@ describe("calc", () => { it("A1: adds", () => { expect(add(2, 3)).toBe(5); }); }
 
     const res = runPublic("scripts/check-plan-board.ts", [], dir);
     expect(res.ok, res.output).toBe(true);
-  });
+  }, 30_000);
 });

@@ -48,6 +48,11 @@ function sha256File(filePath: string): string {
   return `sha256:${crypto.createHash("sha256").update(fs.readFileSync(filePath, "utf8")).digest("hex")}`;
 }
 
+function mapAssertionStatus(status: string | undefined): ExecutedTest["status"] {
+  if (status === "passed" || status === "failed" || status === "pending") return status;
+  return "skipped";
+}
+
 function parseVitestJson(raw: string, cwd: string): { success: boolean; tests: ObservedTest[] } {
   const start = raw.indexOf("{");
   if (start < 0) return { success: false, tests: [] };
@@ -57,18 +62,14 @@ function parseVitestJson(raw: string, cwd: string): { success: boolean; tests: O
     const rawFile = suite.name ?? "";
     const rel = rawFile.startsWith(cwd) ? path.relative(cwd, rawFile) : rawFile;
     for (const assertion of suite.assertionResults ?? []) {
-      const status = assertion.status === "passed"
-        ? "passed"
-        : assertion.status === "failed"
-          ? "failed"
-          : assertion.status === "pending"
-            ? "pending"
-            : "skipped";
-      const msgs = assertion.failureMessages ?? [];
-      tests.push({ file: rel, name: assertion.fullName ?? assertion.title ?? "", status, failureMessages: msgs });
-      if (rawFile !== rel) {
-        tests.push({ file: rawFile, name: assertion.fullName ?? assertion.title ?? "", status, failureMessages: msgs });
-      }
+      const entry: ObservedTest = {
+        file: rel,
+        name: assertion.fullName ?? assertion.title ?? "",
+        status: mapAssertionStatus(assertion.status),
+        failureMessages: assertion.failureMessages ?? [],
+      };
+      tests.push(entry);
+      if (rawFile !== rel) tests.push({ ...entry, file: rawFile });
     }
   }
   return { success: parsed.success === true, tests };
@@ -246,6 +247,44 @@ export interface ReproduceRedInput {
   readonly atBase: (file: string) => string | undefined;
 }
 
+function verifyReproducedResult(
+  input: ReproduceRedInput,
+  worktreeDir: string,
+  observed: readonly ObservedTest[],
+  expected: RedEvidence["results"][number],
+): string[] {
+  const target = parseProofTarget(expected.proof);
+  if (!target) return [];
+  const matched = observed.filter((t) => t.file === target.file && matchesSelector(t.name, target.selector));
+  if (matched.length === 0) return [`${input.planFile}: independent RED reproduction found no executed test for ${expected.criterionId}`];
+  if (matched.some((t) => t.status === "skipped" || t.status === "pending")) {
+    return [`${input.planFile}: independent RED reproduction observed skipped/pending test for ${expected.criterionId}`];
+  }
+  if (expected.status === "passed" && expected.alreadySatisfied && expected.falsifierRejected) {
+    if (!matched.every((t) => t.status === "passed")) {
+      return [`${input.planFile}: already-satisfied criterion ${expected.criterionId} did not pass on unmodified base snapshot`];
+    }
+    const run = executeFalsifierForCriterion(
+      { cwd: worktreeDir, toolRoot: input.toolRoot, testFiles: input.proofFiles, productionFiles: input.prodTouches, criteria: [] },
+      input.toolRoot,
+      { id: expected.criterionId, statement: "", proof: expected.proof },
+      expected.falsifierRejected,
+    );
+    return run.outcome === "failed_as_expected" && run.mutatedProduction && run.failureKind === "assertion"
+      ? []
+      : [`${input.planFile}: already-satisfied criterion ${expected.criterionId} did not reject falsifier ${expected.falsifierRejected} against base snapshot`];
+  }
+  if (expected.status !== "failed") return [];
+  const failed = matched.filter((t) => t.status === "failed");
+  if (failed.length === 0) return [`${input.planFile}: independent RED reproduction failed because ${expected.criterionId} did not fail against base snapshot`];
+  const kind = classifyFailureKind(failed.flatMap((t) => t.failureMessages));
+  if (kind === "infrastructure") return [`${input.planFile}: independent RED reproduction observed infrastructure failure for ${expected.criterionId}`];
+  if (kind === "compile_error" && expected.failureKind !== "expected_compile_error") {
+    return [`${input.planFile}: independent RED reproduction observed unexpected compile error for ${expected.criterionId}`];
+  }
+  return [];
+}
+
 /** Independently reproduces RED execution in an isolated git worktree at base with RED proof snapshot overlaid. */
 export function reproduceRedAgainstBase(input: ReproduceRedInput): string[] {
   const tmpDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "amy-red-repro-")));
@@ -255,8 +294,7 @@ export function reproduceRedAgainstBase(input: ReproduceRedInput): string[] {
       cwd: input.repo,
       stdio: ["ignore", "pipe", "pipe"],
     });
-    const overlayFiles = new Set([...input.proofFiles, ...(input.extraRedFiles ?? [])]);
-    for (const pf of overlayFiles) {
+    for (const pf of new Set([...input.proofFiles, ...(input.extraRedFiles ?? [])])) {
       const srcPath = path.isAbsolute(pf) ? pf : path.join(input.repo, pf);
       if (!fs.existsSync(srcPath)) continue;
       const dest = path.join(worktreeDir, pf);
@@ -264,56 +302,7 @@ export function reproduceRedAgainstBase(input: ReproduceRedInput): string[] {
       fs.copyFileSync(srcPath, dest);
     }
     const observed = runVitest(worktreeDir, input.toolRoot, input.proofFiles, process.env);
-    const problems: string[] = [];
-    for (const expected of input.redEvidence.results) {
-      const target = parseProofTarget(expected.proof);
-      if (!target) continue;
-      const matched = observed.tests.filter((t) => t.file === target.file && matchesSelector(t.name, target.selector));
-      if (matched.length === 0) {
-        problems.push(`${input.planFile}: independent RED reproduction found no executed test for ${expected.criterionId}`);
-        continue;
-      }
-      const skipped = matched.filter((t) => t.status === "skipped" || t.status === "pending");
-      if (skipped.length > 0) {
-        problems.push(`${input.planFile}: independent RED reproduction observed skipped/pending test for ${expected.criterionId}`);
-        continue;
-      }
-      if (expected.status === "passed" && expected.alreadySatisfied && expected.falsifierRejected) {
-        if (!matched.every((t) => t.status === "passed")) {
-          problems.push(`${input.planFile}: already-satisfied criterion ${expected.criterionId} did not pass on unmodified base snapshot`);
-          continue;
-        }
-        const run = executeFalsifierForCriterion(
-          {
-            cwd: worktreeDir,
-            toolRoot: input.toolRoot,
-            testFiles: input.proofFiles,
-            productionFiles: input.prodTouches,
-            criteria: [],
-          },
-          input.toolRoot,
-          { id: expected.criterionId, statement: "", proof: expected.proof },
-          expected.falsifierRejected,
-        );
-        if (run.outcome !== "failed_as_expected" || !run.mutatedProduction || run.failureKind !== "assertion") {
-          problems.push(`${input.planFile}: already-satisfied criterion ${expected.criterionId} did not reject falsifier ${expected.falsifierRejected} against base snapshot`);
-        }
-        continue;
-      }
-      if (expected.status !== "failed") continue;
-      const failed = matched.filter((t) => t.status === "failed");
-      if (failed.length === 0) {
-        problems.push(`${input.planFile}: independent RED reproduction failed because ${expected.criterionId} did not fail against base snapshot`);
-        continue;
-      }
-      const kind = classifyFailureKind(failed.flatMap((t) => t.failureMessages));
-      if (kind === "infrastructure") {
-        problems.push(`${input.planFile}: independent RED reproduction observed infrastructure failure for ${expected.criterionId}`);
-      } else if (kind === "compile_error" && expected.failureKind !== "expected_compile_error") {
-        problems.push(`${input.planFile}: independent RED reproduction observed unexpected compile error for ${expected.criterionId}`);
-      }
-    }
-    return problems;
+    return input.redEvidence.results.flatMap((expected) => verifyReproducedResult(input, worktreeDir, observed.tests, expected));
   } finally {
     try {
       execFileSync("git", ["worktree", "remove", "--force", worktreeDir], {
