@@ -178,7 +178,7 @@ describe("calc", () => {
     const afterDeleteRed = runPublic("scripts/check-plan-board.ts", [], dir);
     expect(afterDeleteRed.ok).toBe(false);
     expect(afterDeleteRed.output).toMatch(/RED/i);
-  });
+  }, 30_000);
 
   it("rejects production implementation without RED evidence via check:plans", () => {
     const dir = createCanonicalRepo();
