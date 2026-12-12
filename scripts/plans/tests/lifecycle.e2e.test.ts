@@ -376,4 +376,160 @@ describe("calc", () => {
     expect(res.ok).toBe(false);
     expect(res.output).toMatch(/artificial|production/i);
   });
+
+  it("reproduces RED faithfully when proof imports unchanged helper and production dependency not in touches", () => {
+    const dir = createCanonicalRepo();
+    git(dir, "checkout", "main");
+    fs.writeFileSync(path.join(dir, "src/helper.ts"), "export const ZERO = 0;\n");
+    fs.writeFileSync(path.join(dir, "src/calc.ts"), 'import { ZERO } from "./helper.js";\nexport function add(a: number, b: number): number { return ZERO; }\n');
+    fs.writeFileSync(path.join(dir, "tests/test-util.ts"), "export const EXPECTED_SUM = 5;\n");
+    git(dir, "add", ".");
+    git(dir, "commit", "-m", "base: add unchanged helper and test-util");
+    git(dir, "checkout", "-B", "feature/calc", "main");
+
+    fs.writeFileSync(path.join(dir, "plans/calc.md"), PLAN_TEXT);
+    fs.writeFileSync(path.join(dir, "plans/next-steps.md"), "# Next steps\n\n| 1 | [Calc](calc.md) |\n");
+    git(dir, "add", "plans/");
+    git(dir, "commit", "-m", "plans: groom calc");
+
+    fs.writeFileSync(
+      path.join(dir, "tests/calc.test.ts"),
+      `import { describe, expect, it } from "vitest";
+import { add } from "../src/calc.js";
+import { EXPECTED_SUM } from "./test-util.js";
+describe("calc", () => { it("A1: adds two numbers", () => { expect(add(2, 3)).toBe(EXPECTED_SUM); }); });
+`,
+    );
+    git(dir, "add", "tests/calc.test.ts");
+    git(dir, "commit", "-m", "test: calc RED importing unchanged helpers");
+
+    const red = runPublic("scripts/run-red-gate.ts", ["plans/calc.md"], dir);
+    expect(red.ok, red.output).toBe(true);
+    git(dir, "add", ".software-factory/proof-evidence/calc.red.json");
+    git(dir, "commit", "-m", "evidence: calc RED");
+
+    fs.writeFileSync(path.join(dir, "src/calc.ts"), "export function add(a: number, b: number): number { return a + b; }\n");
+    git(dir, "add", "src/calc.ts");
+    git(dir, "commit", "-m", "feat: implement add");
+
+    const res = runPublic("scripts/check-plan-board.ts", [], dir);
+    expect(res.ok, res.output).toBe(true);
+  });
+
+  it("rejects skipped RED test even when fabricated RED evidence claims status failed", () => {
+    const dir = createCanonicalRepo();
+    fs.writeFileSync(path.join(dir, "plans/calc.md"), PLAN_TEXT);
+    fs.writeFileSync(path.join(dir, "plans/next-steps.md"), "# Next steps\n\n| 1 | [Calc](calc.md) |\n");
+    git(dir, "add", "plans/");
+    git(dir, "commit", "-m", "plans: groom calc");
+
+    const testContent = `import { describe, expect, it } from "vitest";
+import { add } from "../src/calc.js";
+describe("calc", () => { it.skip("A1: skipped test", () => { expect(add(2, 3)).toBe(5); }); });
+`;
+    fs.writeFileSync(path.join(dir, "tests/calc.test.ts"), testContent);
+    git(dir, "add", "tests/calc.test.ts");
+    git(dir, "commit", "-m", "test: skipped RED test");
+
+    const sha256 = (s: string) => `sha256:${crypto.createHash("sha256").update(s).digest("hex")}`;
+    const baseSrc = fs.readFileSync(path.join(dir, "src/calc.ts"), "utf8");
+    fs.mkdirSync(path.join(dir, ".software-factory/proof-evidence"), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, ".software-factory/proof-evidence/calc.red.json"),
+      JSON.stringify({
+        plan: "plans/calc.md",
+        base: git(dir, "rev-parse", "main"),
+        proofDigests: { "tests/calc.test.ts": sha256(testContent) },
+        sourceDigests: { "src/calc.ts": sha256(baseSrc) },
+        results: [{ criterionId: "A1", proof: "test:tests/calc.test.ts#A1", status: "failed", failureKind: "assertion" }],
+      }),
+    );
+    git(dir, "add", ".software-factory/proof-evidence/calc.red.json");
+    git(dir, "commit", "-m", "evidence: fabricated RED for skipped test");
+
+    fs.writeFileSync(path.join(dir, "src/calc.ts"), "export function add(a: number, b: number): number { return a + b; }\n");
+    git(dir, "add", "src/calc.ts");
+    git(dir, "commit", "-m", "feat: implement add");
+
+    const res = runPublic("scripts/check-plan-board.ts", [], dir);
+    expect(res.ok).toBe(false);
+    expect(res.output).toMatch(/skipped|did not fail|reproduc/i);
+  });
+
+  it("rejects RED evidence first introduced after production implementation", () => {
+    const dir = createCanonicalRepo();
+    fs.writeFileSync(path.join(dir, "plans/calc.md"), PLAN_TEXT);
+    fs.writeFileSync(path.join(dir, "plans/next-steps.md"), "# Next steps\n\n| 1 | [Calc](calc.md) |\n");
+    git(dir, "add", "plans/");
+    git(dir, "commit", "-m", "plans: groom calc");
+
+    const testContent = `import { describe, expect, it } from "vitest";
+import { add } from "../src/calc.js";
+describe("calc", () => { it("A1: adds", () => { expect(add(2, 3)).toBe(5); }); });
+`;
+    fs.writeFileSync(path.join(dir, "tests/calc.test.ts"), testContent);
+    git(dir, "add", "tests/calc.test.ts");
+    git(dir, "commit", "-m", "test: calc proof");
+
+    const sha256 = (s: string) => `sha256:${crypto.createHash("sha256").update(s).digest("hex")}`;
+    const baseSrc = fs.readFileSync(path.join(dir, "src/calc.ts"), "utf8");
+
+    // Implement production BEFORE recording RED evidence!
+    fs.writeFileSync(path.join(dir, "src/calc.ts"), "export function add(a: number, b: number): number { return a + b; }\n");
+    git(dir, "add", "src/calc.ts");
+    git(dir, "commit", "-m", "feat: implement add before RED evidence");
+
+    // Retrospectively add RED evidence after production commit
+    fs.mkdirSync(path.join(dir, ".software-factory/proof-evidence"), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, ".software-factory/proof-evidence/calc.red.json"),
+      JSON.stringify({
+        plan: "plans/calc.md",
+        base: git(dir, "rev-parse", "main"),
+        proofDigests: { "tests/calc.test.ts": sha256(testContent) },
+        sourceDigests: { "src/calc.ts": sha256(baseSrc) },
+        results: [{ criterionId: "A1", proof: "test:tests/calc.test.ts#A1", status: "failed", failureKind: "assertion" }],
+      }),
+    );
+    git(dir, "add", ".software-factory/proof-evidence/calc.red.json");
+    git(dir, "commit", "-m", "evidence: retrospective RED evidence");
+
+    const res = runPublic("scripts/check-plan-board.ts", [], dir);
+    expect(res.ok).toBe(false);
+    expect(res.output).toMatch(/after production|before production|retrospective/i);
+  });
+
+  it("rejects stale GREEN evidence via check:delivered when source changes after check:proofs", () => {
+    const dir = createCanonicalRepo();
+    fs.writeFileSync(path.join(dir, "plans/calc.md"), PLAN_TEXT);
+    fs.writeFileSync(
+      path.join(dir, "src/calc.ts"),
+      `export function add(a: number, b: number): number {
+  if (process.env.SF_FALSIFIER === "return_zero_instead_of_sum") return 0;
+  return a + b;
+}
+`,
+    );
+    fs.writeFileSync(
+      path.join(dir, "tests/calc.test.ts"),
+      `import { describe, expect, it } from "vitest";
+import { add } from "../src/calc.js";
+describe("calc", () => { it("A1: adds", () => { expect(add(2, 3)).toBe(5); }); });
+`,
+    );
+    const proofs = runPublic("scripts/run-proof-gate.ts", ["plans/calc.md"], dir);
+    expect(proofs.ok, proofs.output).toBe(true);
+
+    const deliveredText = PLAN_TEXT
+      .replace('proof: "deferred:test:tests/calc.test.ts#A1"', 'proof: "test:tests/calc.test.ts#A1"\n    done: true')
+      .replace('proof: "deferred:A1"', 'proof: "A1"');
+    fs.rmSync(path.join(dir, "plans/calc.md"));
+    fs.writeFileSync(path.join(dir, "docs/design/calc.md"), deliveredText);
+
+    // Mutate source after GREEN evidence was produced
+    fs.writeFileSync(path.join(dir, "src/calc.ts"), "export function add(a: number, b: number): number { return a + b + 1; }\n");
+    const stale = runPublic("scripts/check-delivered-plans.ts", [], dir);
+    expect(stale.ok).toBe(false);
+    expect(stale.output).toMatch(/stale|digest/i);
+  });
 });
