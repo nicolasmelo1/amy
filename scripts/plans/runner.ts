@@ -279,6 +279,10 @@ export function reproduceRedAgainstBase(input: ReproduceRedInput): string[] {
         continue;
       }
       if (expected.status === "passed" && expected.alreadySatisfied && expected.falsifierRejected) {
+        if (!matched.every((t) => t.status === "passed")) {
+          problems.push(`${input.planFile}: already-satisfied criterion ${expected.criterionId} did not pass on unmodified base snapshot`);
+          continue;
+        }
         const run = executeFalsifierForCriterion(
           {
             cwd: worktreeDir,
@@ -291,7 +295,7 @@ export function reproduceRedAgainstBase(input: ReproduceRedInput): string[] {
           { id: expected.criterionId, statement: "", proof: expected.proof },
           expected.falsifierRejected,
         );
-        if (run.outcome !== "failed_as_expected" || !run.mutatedProduction) {
+        if (run.outcome !== "failed_as_expected" || !run.mutatedProduction || run.failureKind !== "assertion") {
           problems.push(`${input.planFile}: already-satisfied criterion ${expected.criterionId} did not reject falsifier ${expected.falsifierRejected} against base snapshot`);
         }
         continue;
