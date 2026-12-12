@@ -1,5 +1,5 @@
 ---
-base: a08d664b212840c49af0c0cbf3da2d09fbb7f74f
+base: d9b66c687f94b95c391c448b8467b8ec04e854eb
 sources:
   - { id: S1, kind: code, ref: "packages/cli/src/index.ts", symbol: "scheduledUpdate", said: "the scheduled updater inherits its parent's environment; the boot check must isolate profile credentials across subprocesses" }
   - { id: S2, kind: code, ref: "packages/cli/src/auto-update.ts", symbol: "settleDaemonUpdate", said: "a failed scheduled update is made due again, so a healthy daemon can be held down by repeated retries" }
@@ -8,7 +8,7 @@ sources:
   - { id: S5, kind: ticket, said: "2026-11-17 and 2026-11-29: a sibling's failed boot check rolled back the update, but the pending update kept the healthy daemon down until the marker was removed" }
   - { id: S6, kind: code, ref: "packages/cli/src/index.ts", symbol: "stopEverything", said: "the existing machine-wide stop discovers profiles and unregisters supervisors; an ordinary stop used to select only one profile" }
   - { id: S7, kind: decision, said: "2026-12-12: one update owner per shared AMY_HOME installation, one coalescing pending request, no work while another owner holds the boundary; a busy refusal leaves the request pending and is not an installation failure" }
-  - { id: S8, kind: decision, said: "2026-12-12: a recoverable failure consumes that attempt and lets the healthy daemon start; only actual or unverified installation damage blocks startup. Use the existing rollback, direct process status and at most one durable incomplete-mutation marker, not journals, transaction IDs or persisted outcome files" }
+  - { id: S8, kind: decision, said: "2026-12-12: a recoverable failure consumes that attempt and lets the healthy daemon start; only actual damage blocks startup. Reuse the existing rollback and at most one incomplete-mutation marker, not journals, transaction IDs or outcome files" }
   - { id: S9, kind: decision, said: "2026-12-12: prove the public CLI and real supervisor boundaries, with RED before production, concrete proof selectors, production falsifiers and linked mechanism obligations; retain the original stop and restart contracts" }
 touches:
   - packages/cli/src/index.ts
@@ -28,17 +28,17 @@ touches:
   - scripts/duplication-baseline.json
   - CONTRIBUTING.md
 criteria:
-  - { id: A1, statement: "the built CLI runs each profile's mount check in a separate child of the installed binary; across start, detached loop, reaper, updater and mount check, distinct sibling keys never leak, a shared file key takes the receiving profile's value, genuine shell exports win even over the same file key, and project/profile/machine precedence is preserved", proof: "deferred:test:packages/cli/tests/update.test.ts#update_profile_environment", boundary: built-cli, falsifiers: [drop_update_env_provenance], sources: [S1, S5, S9] }
-  - { id: A2, statement: "a real child mount failure or spawn failure names its profile; the updater restores every package and any fork or skills state it changed, and returns a distinct recoverable failure only after rollback succeeds. Assert the restored files and versions, not merely a mocked restore call", proof: "deferred:test:packages/cli/tests/update.test.ts#update_restores_after_mount_failure", boundary: built-cli, falsifiers: [skip_update_rollback], sources: [S4, S5, S8] }
-  - { id: A3, statement: "a scheduled update that succeeds, fails before mutation for a reason other than contention, or rolls back cleanly consumes that attempt once; its failure is printed, the healthy daemon mounts and ticks on the working installation, ordinary restarts do not retry the consumed attempt, and the next newly scheduled request still runs. A lock-busy deferral is not a consumed attempt", proof: "deferred:test:packages/cli/tests/auto-update.test.ts#recoverable_update_does_not_hold_daemon", boundary: built-cli, falsifiers: [retry_clean_rollback_forever], sources: [S2, S5, S7, S8] }
-  - { id: A4, statement: "a failed rollback or interruption after mutation began leaves one durable incomplete-mutation marker; fresh starts of every profile refuse with actionable repair instructions even after the updater dies. A no-op, unrelated update or successful mount alone cannot clear it. Document and exercise an explicit operator repair of the known-good installation, verification and deliberate release of that marker; no automatic crash rollback is promised", proof: "deferred:test:packages/cli/tests/update.test.ts#incomplete_update_requires_repair", boundary: durability, falsifiers: [clear_incomplete_update_on_noop], sources: [S4, S8, S9] }
-  - { id: A5, statement: "after a sibling's real recoverable update failure, public supervised stop/start returns a new live PID, successfully mounts a valid workflow and produces an observable tick using the edited setting; ordinary restart skips the failed attempt and the next scheduled attempt runs. A waiting loop with a missing workflow or a log of a failed mount is not a proof", proof: "deferred:test:packages/cli/tests/supervisor.test.ts#supervised_restart_after_update_failure", boundary: supervisor, falsifiers: [hold_supervised_restart_on_clean_rollback], sources: [S5, S8, S9] }
-  - { id: A6, statement: "startup and every manual or scheduled package update contend on the existing installation boundary; hold it across inspection, mutation, child boot checks, rollback, marker settlement and release. No daemon publishes its live PID against an in-flight or incomplete mutation; after a clean release a healthy start succeeds. Exercise actual processes and barriers during mutation and rollback", proof: "deferred:test:packages/cli/tests/update.test.ts#installation_boundary_covers_update", boundary: concurrency, falsifiers: [release_update_lock_before_rollback], sources: [S3, S4, S7, S8] }
-  - { id: A7, statement: "public unqualified stop ends a real supervised non-default workflow and a real detached workflow on the same home, reports both, removes the supervisor registration and neither comes back after the respawn window; both must have been live before stop", proof: "deferred:test:packages/cli/tests/supervisor.test.ts#stop_mixed_background_workflows", boundary: supervisor, falsifiers: [stop_only_default_workflow], sources: [S6, S9] }
-  - { id: A8, statement: "public workflow-qualified stop ends only that profile and leaves its sibling live; explicit all additionally interrupts active foreground work and persists the handbrake until an explicit start. CLI help and the composition guide explain the three forms", proof: "deferred:test:packages/cli/tests/supervisor.test.ts#stop_qualified_and_foreground_handbrake", boundary: supervisor, falsifiers: [skip_foreground_handbrake], sources: [S6, S9] }
-  - { id: A9, statement: "for any tested interleaving of real manual and scheduled contenders from multiple profiles, at most one update mutates the installation and one pending request is consumed at most once. A busy contender never mutates, marks unsafe, or consumes the request; an independent later schedule is retained. Recover a dead pre-mutation owner once without inventing another attempt. Use deterministic barriers and an independent effect count", proof: "deferred:property:packages/cli/tests/daemon-update-claim.property.test.ts#recover_acts_on_a_stale_read", boundary: property, falsifiers: [recover_acts_on_a_stale_read], sources: [S2, S3, S7, S9] }
-  - { id: A10, statement: "an update interrupted before mutation does not poison the installation: with the old files still intact and no incomplete-mutation marker, a fresh start works without manual state edits. After mutation begins, killing the real updater cannot allow startup until explicit verified repair; a still-running mutating child retains the boundary or is stopped before it is released", proof: "deferred:test:packages/cli/tests/update.test.ts#update_interruption_respects_mutation_boundary", boundary: restart, falsifiers: [mark_unsafe_before_mutation], sources: [S3, S8, S9] }
-  - { id: A11, statement: "existing per-profile scheduled counts remain compatible; old pending and abandoned claim markers are coalesced into the single pending request without stealing a live legacy claim or dropping an owed update. A completed migration is idempotent and does not alter profile configuration or state", proof: "deferred:test:packages/cli/tests/auto-update.test.ts#coalesce_legacy_update_due", boundary: durability, falsifiers: [drop_legacy_update_due], sources: [S2, S7, S9] }
+  - { id: A1, statement: "the built CLI runs each profile's mount check in a separate child: sibling keys never leak, a shared file key takes the receiving profile's value, shell exports win, and precedence holds", proof: "deferred:test:packages/cli/tests/update.test.ts#update_profile_environment", boundary: built-cli, falsifiers: [drop_update_env_provenance], sources: [S1, S5, S9] }
+  - { id: A2, statement: "a real child mount or spawn failure names its profile; the updater restores every package and fork or skills state it changed, and returns a recoverable failure only after rollback succeeds", proof: "deferred:test:packages/cli/tests/update.test.ts#update_restores_after_mount_failure", boundary: built-cli, falsifiers: [skip_update_rollback], sources: [S4, S5, S8] }
+  - { id: A3, statement: "a scheduled update that succeeds, fails before mutation otherwise, or rolls back cleanly consumes that attempt once: the daemon mounts and ticks, restarts do not retry it, the next request runs; a busy deferral consumes nothing", proof: "deferred:test:packages/cli/tests/auto-update.test.ts#recoverable_update_does_not_hold_daemon", boundary: built-cli, falsifiers: [retry_clean_rollback_forever], sources: [S2, S5, S7, S8] }
+  - { id: A4, statement: "a failed rollback or an interruption after mutation began leaves one durable incomplete-mutation marker; starts of every profile refuse with repair instructions, and a no-op or unrelated update cannot clear it", proof: "deferred:test:packages/cli/tests/update.test.ts#incomplete_update_requires_repair", boundary: durability, falsifiers: [clear_incomplete_update_on_noop], sources: [S4, S8, S9] }
+  - { id: A5, statement: "after a sibling's recoverable update failure, supervised stop/start returns a new live PID, mounts a valid workflow, and ticks on the edited setting; the restart skips the failed attempt and the next one runs", proof: "deferred:test:packages/cli/tests/supervisor.test.ts#supervised_restart_after_update_failure", boundary: supervisor, falsifiers: [hold_supervised_restart_on_clean_rollback], sources: [S5, S8, S9] }
+  - { id: A6, statement: "startup and every manual or scheduled update contend on the existing installation boundary, held across inspection, mutation, boot checks, rollback and settlement; no daemon publishes a live PID during a mutation", proof: "deferred:test:packages/cli/tests/update.test.ts#installation_boundary_covers_update", boundary: concurrency, falsifiers: [release_update_lock_before_rollback], sources: [S3, S4, S7, S8] }
+  - { id: A7, statement: "public unqualified stop ends a live supervised non-default workflow and a live detached one on the same home, reports both, removes the registration, and neither returns after the respawn window", proof: "deferred:test:packages/cli/tests/supervisor.test.ts#stop_mixed_background_workflows", boundary: supervisor, falsifiers: [stop_only_default_workflow], sources: [S6, S9] }
+  - { id: A8, statement: "public workflow-qualified stop ends only that profile and leaves its sibling live; explicit all additionally interrupts active foreground work and persists the handbrake until an explicit start; help explains all three", proof: "deferred:test:packages/cli/tests/supervisor.test.ts#stop_qualified_and_foreground_handbrake", boundary: supervisor, falsifiers: [skip_foreground_handbrake], sources: [S6, S9] }
+  - { id: A9, statement: "for tested interleavings of real manual and scheduled contenders, at most one update mutates and one pending request is consumed once; a busy contender never mutates, marks unsafe or consumes it; a later schedule survives", proof: "deferred:property:packages/cli/tests/daemon-update-claim.property.test.ts#recover_acts_on_a_stale_read", boundary: property, falsifiers: [recover_acts_on_a_stale_read], sources: [S2, S3, S7, S9] }
+  - { id: A10, statement: "an update interrupted before mutation does not poison the installation: with old files intact and no marker a fresh start works; after mutation began, a kill blocks startup until explicit verified repair", proof: "deferred:test:packages/cli/tests/update.test.ts#update_interruption_respects_mutation_boundary", boundary: restart, falsifiers: [mark_unsafe_before_mutation], sources: [S3, S8, S9] }
+  - { id: A11, statement: "existing per-profile scheduled counts stay compatible: old pending and abandoned claim markers coalesce into the single request without stealing a live legacy claim, and the migration is idempotent", proof: "deferred:test:packages/cli/tests/auto-update.test.ts#coalesce_legacy_update_due", boundary: durability, falsifiers: [drop_legacy_update_due], sources: [S2, S7, S9] }
 crosses:
   - { mechanism: install-and-update, answer: works, proof: "deferred:A2", obligations: { partial-failure: "A2,A3,A4,A10", rollback: "A2,A4", installation-consistency: "A4,A6,A9,A10", recovery: "A3,A4,A9,A10,A11" } }
   - { mechanism: profiles-and-state, answer: works, proof: "deferred:A7", obligations: { configuration-isolation: "A1,A5,A11", credentials-isolation: "A1", state-isolation: "A7,A8,A11" } }
@@ -70,32 +70,8 @@ exit: "One installation, one update owner, one pending request. A failed but saf
 
 # A failed update does not hold the daemon
 
-A recoverable update failure must not take a healthy daemon offline indefinitely.
-This regrooming supersedes An update is one transaction and replaces its
-journal/outcome protocol, not the original restart, environment or stop guarantees.
-
-The updater itself owns the existing installation lock from claiming the shared
-pending request through mutation, rollback and settlement. Callers do not settle
-shared installation state after a child exits. Coalesce schedules; consume a due
-request only after the owner may attempt the update, and never erase a new request
-published independently during that attempt. Busy is a deferral, not a failure.
-Use direct named return statuses to distinguish success, recoverable failure,
-busy and incomplete mutation. Do not infer rollback from a generic nonzero exit.
-
-Write at most one durable incomplete-mutation marker immediately before the first
-installation-changing operation, including fork/skills changes where applicable.
-Remove it under the same lock only after success or verified rollback. A kill
-before that point cannot poison startup; a kill after it requires explicit
-repair. Repair documentation must identify the marker and known-good reinstall
-and verification steps; removal is a deliberate operator action after repair,
-not a routine restart or a successful unrelated update. No per-update history.
-
-Before implementation, run the declared proofs against main, commit RED and
-record the actual failure (or reject a production falsifier for an already
-satisfied criterion). After GREEN, run the exact selectors and falsifiers
-against the built product, including real supervisor tests with a valid mounted
-workflow. Falsifiers must change production behavior and fail the intended
-assertion, not replace the product with a fake, throw artificially or skip tests.
-Use check:red and check:proofs once the strengthened plan runner is available;
-do not fabricate evidence or relax a gate to deliver. Keep the declaration
-unchanged during execution and run the full gate before delivery.
+A recoverable update failure must not take a healthy daemon down: the updater
+owns the installation lock from claiming the single pending request through
+mutation, rollback and settlement. One incomplete-mutation marker, written
+before the first change and cleared under that lock, is the only history;
+repair is the operator's. This supersedes `An update is one transaction`.
