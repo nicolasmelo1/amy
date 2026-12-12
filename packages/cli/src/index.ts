@@ -125,7 +125,7 @@ import { exportWorkflow, inspectWorkflow, localWorkflow, workflowsDirectory, wri
 import { addWorkflowInto } from "./workflow-add.js";
 import { ForkTarget, applyForkUpdates, treeDigest, forkTargets, mergeForks, prepareForks, profileForkDirectories, readRecord, readTree, writeMarkedMerges, writeRecord, writeTree } from "./fork.js";
 import { aboveRelease, belowRelease, compareVersions, Copy, firstParty, firstPartyCopies, Held, isRange, line, localRoot, migrateSettingsFile, move, Release, restore, Root, roots, survey } from "./update.js";
-import { beginAutoUpdateInvocation, beginInstallationUpdate, clearUnsafeInstallation, clearUpdateResult, finishInstallationUpdate, hasDaemonUpdate, installationJournal, markDaemonUpdate, recordUnsafeInstallation, recordUpdateResult, ROLLBACK_FAILED, runWithAutoUpdate, settleClaimedDaemonUpdate, settleDaemonUpdate, takeDaemonUpdate, unsafeInstallation, unsafeInstallationMessage, UPDATE_UNFINISHED, updateExitStatus, type Settlement, type UpdateOutcome } from "./auto-update.js";
+import { beginAutoUpdateInvocation, beginInstallationUpdate, carriedUpdateTransaction, clearVerifiedInstallation, finishInstallationUpdate, hasDaemonUpdate, installationJournal, markDaemonUpdate, recordUnsafeInstallation, recordUpdateResult, ROLLBACK_FAILED, runWithAutoUpdate, settleClaimedDaemonUpdate, settleDaemonUpdate, takeDaemonUpdate, unsafeInstallation, unsafeInstallationMessage, UPDATE_TRANSACTION, UPDATE_UNFINISHED, updateExitStatus, type Settlement, type UpdateOutcome } from "./auto-update.js";
 import { keepSkills, locateSkill, ownSkillRoot, recordWrite, skillRoots, writeSkills } from "./skills-record.js";
 
 // One amy per machine, not one per directory: it is reached from whichever
@@ -138,6 +138,9 @@ const runner = new NodeCommandRunner();
 const stamp = installedStamp();
 const build = stampId(stamp);
 const stopSwitch = new FileStopSwitch(paths(home).stop);
+
+/** The name this process tells its children its file-read keys by. */
+const ENV_FROM_FILES = "AMY_ENV_FROM_FILES";
 
 // Before anything reads process.env, so a key kept in .env is picked up. The
 // project first, then the profile, then the machine: the first file that has
@@ -164,6 +167,43 @@ const envFromFiles = [...new Set([...carriedFromFiles(), ...loadEnvFiles(envFile
   cwd: process.cwd(),
   ...(process.env.AMY_PROJECT_ENV ? { project: process.env.AMY_PROJECT_ENV } : {}),
 }))])];
+
+/**
+ * Starts one profile's loop detached, on its own log, and publishes its record.
+ *
+ * Detached rather than in this process: the point of starting it is that it
+ * outlives the session that started it. Its environment is the profile's own,
+ * carrying the names this process read from files.
+ */
+function startDetachedLoop(profile: Profile, every: string): { readonly pid?: number; readonly log: string } {
+  const place = profilePaths(home, profile);
+  fs.mkdirSync(path.dirname(place.pid), { recursive: true });
+  const log = path.join(path.dirname(place.pid), "daemon.log");
+  const out = fs.openSync(log, "a");
+  const child = spawn(
+    process.execPath,
+    [process.argv[1]!, "--workflow", profile.name, "daemon", "--scheduled", "--every", every],
+    { detached: true, stdio: ["ignore", out, out], env: childEnvironment(profile.name) },
+  );
+  child.unref();
+  fs.closeSync(out);
+  writeDaemon(place.pid, { pid: child.pid ?? 0, workflow: profile.name, startedAt: new Date().toISOString() });
+  return { pid: child.pid, log };
+}
+
+/**
+ * The environment one profile's child process is given.
+ *
+ * The values are the profile's own; the carry says which of them came from a
+ * file, because a child inherits values and not their provenance. Without it a
+ * grandchild's boot check reads a sibling's credential as the shell's own.
+ */
+function childEnvironment(profile: string): Record<string, string> {
+  return definedEnvironment({
+    ...environmentFor(home, profile, { base: process.env, fromFiles: envFromFiles }),
+    [ENV_FROM_FILES]: JSON.stringify(envFromFiles),
+  });
+}
 
 /**
  * The profile this invocation was asked for, from the one word that chooses
@@ -277,14 +317,16 @@ function assembleLoaded(profile: Profile, config: AmyConfig, readOnly = false): 
 }
 
 /** Runs this executable's update command and returns its exact exit status. */
-function scheduledUpdate(): Promise<number> {
+function scheduledUpdate(transaction: string): Promise<number> {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [process.argv[1]!, "update"], {
       stdio: "inherit",
       // The update child recomputes its own files, but a key this process
       // already loaded must stay a file key, or a sibling's value is read as
-      // the shell's and survives into another profile's boot check.
-      env: { ...process.env, AMY_ENV_FROM_FILES: JSON.stringify(envFromFiles) },
+      // the shell's and survives into another profile's boot check. It also
+      // publishes its outcome under the transaction named here, so the
+      // settlement that asked for it reads that outcome and no other.
+      env: { ...process.env, [ENV_FROM_FILES]: JSON.stringify(envFromFiles), [UPDATE_TRANSACTION]: transaction },
     });
     child.once("error", (error) => {
       console.error(`could not start amy update: ${error.message}`);
@@ -770,7 +812,6 @@ program
   .action(async (options: { every: string; detached?: boolean }) => {
     const config = configFor(selected());
     const profile = selected(config);
-    const place = profilePaths(home, profile);
     refuseInstallationState("start");
     // A block the LaunchAgent cannot honour is refused before the handbrake is
     // released: a start that fails is not a machine running again, and the
@@ -834,34 +875,22 @@ program
         return;
       }
 
-      // Detached, with its output on a file rather than this terminal: the
-      // point of starting it is that it outlives the session that started it.
-      fs.mkdirSync(path.dirname(place.pid), { recursive: true });
-      const out = fs.openSync(path.join(path.dirname(place.pid), "daemon.log"), "a");
-      const child = spawn(
-        process.execPath,
-        [process.argv[1]!, "--workflow", profile.name, "daemon", "--scheduled", "--every", options.every],
-        { detached: true, stdio: ["ignore", out, out], env: environmentFor(home, profile.name, { base: process.env, fromFiles: envFromFiles }) },
-      );
-      child.unref();
-      writeDaemon(place.pid, {
-        pid: child.pid ?? 0,
-        workflow: profile.name,
-        startedAt: new Date().toISOString(),
-      });
+      const child = startDetachedLoop(profile, options.every);
 
       if (schedule.due && schedule.timing === "after") {
         markDaemonUpdate(home, profile.name);
+        const out = fs.openSync(child.log, "a");
         const reaper = spawn(
           process.execPath,
           [process.argv[1]!, "after-daemon", String(child.pid), profile.name],
-          { detached: true, stdio: ["ignore", out, out], env: environmentFor(home, profile.name, { base: process.env, fromFiles: envFromFiles }) },
+          { detached: true, stdio: ["ignore", out, out], env: childEnvironment(profile.name) },
         );
         reaper.unref();
+        fs.closeSync(out);
       }
 
       console.log(`started ${profile.name}: pid ${child.pid}`);
-      console.log(`Watch it: tail -f ${path.join(path.dirname(place.pid), "daemon.log")}`);
+      console.log(`Watch it: tail -f ${child.log}`);
     } finally {
       release();
     }
@@ -1371,15 +1400,7 @@ async function remountedElsewhere(profile: Profile, options: { every: string; sc
     console.log(`${new Date().toISOString()} the source changed and mounts: exiting for the supervisor to start it`);
     return true;
   }
-  const place = profilePaths(home, profile);
-  const out = fs.openSync(path.join(path.dirname(place.pid), "daemon.log"), "a");
-  const child = spawn(
-    process.execPath,
-    [process.argv[1]!, "--workflow", profile.name, "daemon", "--scheduled", "--every", options.every],
-    { detached: true, stdio: ["ignore", out, out], env: environmentFor(home, profile.name, { base: process.env, fromFiles: envFromFiles }) },
-  );
-  child.unref();
-  writeDaemon(place.pid, { pid: child.pid ?? 0, workflow: profile.name, startedAt: new Date().toISOString() });
+  const child = startDetachedLoop(profile, options.every);
   console.log(`${new Date().toISOString()} the source changed: remounted as pid ${child.pid}`);
   return true;
 }
@@ -2623,19 +2644,11 @@ export async function updateCommand(
 ): Promise<number> {
   const told: { outcome: UpdateOutcome } = { outcome: "refused" };
   if (check) return updateCommandBody(home, runner, pkg, check, deps, told, "");
-  const id = randomUUID();
-  let release: (() => void) | undefined;
+  // A caller that named this update before spawning it: the outcome is
+  // published under that name, and the settlement that asked reads it back.
+  const id = carriedUpdateTransaction() ?? randomUUID();
+  const release = updateBoundary(home);
   try {
-    release = updateBoundary(home);
-  } catch (error) {
-    // Refused before it touched a package: say so, bound to this attempt.
-    recordUpdateResult(home, "refused", error instanceof Error ? error.message : String(error), id);
-    throw error;
-  }
-  try {
-    // The boundary is held, so no other updater can publish over this
-    // transaction; the previous outcome is no longer evidence.
-    if (installationJournal(home) === undefined) clearUpdateResult(home);
     const code = await updateCommandBody(home, runner, pkg, check, deps, told, id);
     recordUpdateResult(home, told.outcome, undefined, id);
     return code;
@@ -2796,7 +2809,7 @@ async function rollBackAfterThrow(
       console.error(`\nthe update threw after moving packages; every move is rolled back: ${why}`);
       return 1;
     }
-    recordUnsafeInstallation(home, `the update threw after moving packages and could not roll back: ${why}`);
+    recordUnsafeInstallation(home, `the update threw after moving packages and could not roll back: ${why}`, id);
     console.error(`\nthe update threw after moving packages and a rollback failed: ${why}`);
     return ROLLBACK_FAILED;
 }
@@ -2805,11 +2818,11 @@ async function rollBackAfterThrow(
 function settleInstallationState(home: string, code: number, hadUnsafe: boolean, id: string): void {
     if (code === 0) {
       finishInstallationUpdate(home, id);
-      if (hadUnsafe) clearUnsafeInstallation(home);
+      if (hadUnsafe) clearVerifiedInstallation(home);
     } else if (code === 1) {
       finishInstallationUpdate(home, id);
     } else {
-      recordUnsafeInstallation(home, code === ROLLBACK_FAILED ? "a rollback failed" : "the update did not finish");
+      recordUnsafeInstallation(home, code === ROLLBACK_FAILED ? "a rollback failed" : "the update did not finish", id);
     }
 }
 
@@ -2825,10 +2838,14 @@ function installationVersion(one: { name: string; root: "plugins" | "install" },
     }
 }
 
-/** Clears an unsafe installation only when every touched package is back and it boots. */
+/**
+ * Clears an unsafe installation only when every touched package is back and it
+ * boots. What it clears is the evidence it just verified, never a record that
+ * names another transaction: an id mismatch is left for its own settlement.
+ */
 async function recoverUnsafeInstallation(
     home: string,
-    unsafe: { reason: string; restore: readonly string[] },
+    unsafe: { id?: string; reason: string; restore: readonly string[] },
     journal: { moving: readonly { name: string; have: string; root: "plugins" | "install" }[] } | undefined,
     pluginsRoot: string,
     installRoot: Root | undefined,
@@ -2852,7 +2869,7 @@ async function recoverUnsafeInstallation(
       return ROLLBACK_FAILED;
     }
     for (const line of said) console.log(line);
-    clearUnsafeInstallation(home);
+    clearVerifiedInstallation(home);
     console.log("recovered: every package the interrupted update touched is back at the version that booted.");
     return 0;
 }
@@ -3363,13 +3380,18 @@ function bootCheckEnvironment(deps: BootCheckDeps, profile: string): Record<stri
   const carriedEnv = deps.base?.AMY_ENV_FROM_FILES !== undefined ? deps.base : process.env;
   const carried = carriedEnv.AMY_ENV_FROM_FILES;
   const files = deps.fromFiles ?? (carried === undefined ? envFromFiles : carriedFromFiles(carriedEnv));
-  return definedEnvironment(environmentFor(deps.home, profile, {
-    base: deps.base ?? process.env,
-    // A spawn carries the names it inherited; this process's own load is the
-    // fallback when no parent said.
-    fromFiles: files,
-    ...(deps.cwd ? { cwd: deps.cwd } : {}),
-  }));
+  return definedEnvironment({
+    ...environmentFor(deps.home, profile, {
+      base: deps.base ?? process.env,
+      // A spawn carries the names it inherited; this process's own load is the
+      // fallback when no parent said.
+      fromFiles: files,
+      ...(deps.cwd ? { cwd: deps.cwd } : {}),
+    }),
+    // The mount check is one hop of the chain too: what it was handed came
+    // from files or from the shell, and anything it runs must know which.
+    [ENV_FROM_FILES]: JSON.stringify(files),
+  });
 }
 
 /** What one failed child said, with its profile named on every line. */

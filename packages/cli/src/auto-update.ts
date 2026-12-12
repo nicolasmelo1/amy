@@ -39,7 +39,7 @@ export interface AutoUpdateInvocation {
   home: string;
   profile: string;
   config: AmyConfig;
-  update: () => Promise<number>;
+  update: UpdateRunner;
   work: () => Promise<void>;
 }
 
@@ -165,44 +165,90 @@ export interface Settlement {
   readonly code: number;
 }
 
-/** The one sequence a claimed update runs: update, then finish or retry. */
-type Verdict = "stale" | "unsafe" | "refused" | "settled" | "unknown";
+/**
+ * One update attempt: the caller names the transaction, and the updater it runs
+ * publishes its outcome under that same name.
+ */
+export type UpdateRunner = (transaction: string) => Promise<number>;
 
-/** What a child's exit and the installation it left say, together. */
-function classifyOutcome(home: string): { verdict: Verdict; result?: UpdateResult; journal?: InstallationJournal } {
-  const journal = installationJournal(home);
-  const result = updateResult(home);
-  if (result !== undefined && journal !== undefined && result.id !== undefined && result.id !== journal.id) {
-    return { verdict: "stale", result, journal };
-  }
-  if (result?.outcome === "unsafe") return { verdict: "unsafe", result, journal };
-  if (result?.outcome === "refused") return { verdict: "refused", result, journal };
-  if (result?.outcome === "updated" || result?.outcome === "rolled-back" || result?.outcome === "clean") {
-    return { verdict: "settled", result, journal };
-  }
-  return { verdict: "unknown", result, journal };
+/** The name a caller hands the updater the transaction it named it by. */
+export const UPDATE_TRANSACTION = "AMY_UPDATE_TRANSACTION";
+
+/** A transaction id for a caller that is about to run an updater. */
+function newUpdateTransaction(): string {
+  return randomUUID();
 }
 
-/** The one sequence a claimed update runs: update, then finish or retry. */
+/** The transaction an updater was started for, when a caller named one. */
+export function carriedUpdateTransaction(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const named = env[UPDATE_TRANSACTION]?.trim();
+  return named === undefined || named === "" ? undefined : named;
+}
+
+/**
+ * The verdict a claimed update's durable evidence supports.
+ *
+ * `superseded` is a transaction that settled and then found the installation in
+ * somebody else's hands: its own outcome stands, and the other transaction's
+ * journal, restore list and unsafe record are theirs to settle.
+ */
+type Verdict = "settled" | "refused" | "unsafe" | "stale" | "unknown" | "superseded";
+
+/** The verdict a recorded outcome alone decides. */
+function verdictOf(outcome: UpdateOutcome): Verdict {
+  if (outcome === "unsafe") return "unsafe";
+  if (outcome === "refused") return "refused";
+  return "settled";
+}
+
+/**
+ * What a child's exit and the installation it left say, for one transaction.
+ *
+ * Only the outcome published under the id the caller named is this update's
+ * account of itself: a result carrying another id, an older amy's result with
+ * no id at all, or no result, is not evidence that this update rolled back.
+ * A journal naming another transaction is a move in flight, so it is read as
+ * one and never as this transaction's to remove.
+ */
+function classifyOutcome(home: string, transaction: string): { verdict: Verdict; result?: UpdateResult; journal?: InstallationJournal } {
+  const journal = installationJournal(home);
+  const result = readState<UpdateResult>(resultPath(home));
+  const ours = result !== undefined && result.id === transaction;
+  const foreignJournal = journal !== undefined && journal.id !== transaction;
+  if (!ours) {
+    if (foreignJournal) return { verdict: "unsafe", journal };
+    if (result === undefined) return { verdict: "unknown", journal };
+    return { verdict: "stale", result, journal };
+  }
+  const verdict = verdictOf(result.outcome);
+  if (verdict !== "settled") return { verdict, result, journal };
+  if (foreignJournal) return { verdict: "superseded", result, journal };
+  return { verdict, result, journal };
+}
+
+/** The one sequence a claimed update runs: name it, run it, settle it. */
 export async function settleClaimedDaemonUpdate(
   home: string,
   profile: string,
-  update: () => Promise<number>,
+  update: UpdateRunner,
 ): Promise<Settlement> {
+  // Named before the updater runs, so the outcome read afterwards can only be
+  // the one this update published.
+  const transaction = newUpdateTransaction();
   let code: number;
   try {
-    code = await update();
+    code = await update(transaction);
   } catch (error) {
     // An update that threw did not finish either: the claim must not stay
     // held by a process whose child is gone, and the due must not be lost.
     code = UPDATE_UNFINISHED;
-    recordUnsafeInstallation(home, `the update did not finish: ${error instanceof Error ? error.message : String(error)}`);
+    recordUnsafeInstallation(home, `the update did not finish: ${error instanceof Error ? error.message : String(error)}`, transaction);
   }
-  const { verdict, result, journal } = classifyOutcome(home);
+  const { verdict, result } = classifyOutcome(home, transaction);
   if (verdict === "settled") {
     finishDaemonUpdate(home, profile);
-    if (result?.outcome === "updated") clearUnsafeInstallation(home);
-    else finishInstallationUpdate(home, journal?.id);
+    if (result?.outcome === "updated") clearUnsafeInstallation(home, transaction);
+    else finishInstallationUpdate(home, transaction);
     return { ran: true, code };
   }
   if (verdict === "refused") {
@@ -210,16 +256,23 @@ export async function settleClaimedDaemonUpdate(
     retryDaemonUpdate(home, profile);
     return { ran: true, code: 1 };
   }
+  if (verdict === "superseded") {
+    // Another transaction owns the installation now, and its evidence is not
+    // this settlement's to remove. The due this one held was the update that
+    // transaction is running, so it is dropped rather than made due again.
+    finishDaemonUpdate(home, profile);
+    return { ran: true, code: code === 0 ? 0 : 1 };
+  }
   const why = verdict === "stale"
     ? "the update's outcome does not belong to the installation it left"
     : result?.reason ?? (code === ROLLBACK_FAILED ? "a rollback failed" : "the update did not say what it left");
-  recordUnsafeInstallation(home, why);
+  recordUnsafeInstallation(home, why, transaction);
   retryDaemonUpdate(home, profile);
   return { ran: true, code: code === ROLLBACK_FAILED ? ROLLBACK_FAILED : UPDATE_UNFINISHED };
 }
 
 /** Settles an interrupted after-daemon update before a new daemon starts. */
-export async function settleDaemonUpdate(home: string, profile: string, update: () => Promise<number>): Promise<boolean> {
+export async function settleDaemonUpdate(home: string, profile: string, update: UpdateRunner): Promise<boolean> {
   if (!hasDaemonUpdate(home, profile)) return true;
   // A stale staging claim can be the last marker. Recovery removes it, so a
   // failed take is settled when no due or claim marker remains to be claimed.
@@ -251,6 +304,8 @@ export interface InstallationJournal {
 
 /** Why the installation cannot be trusted, and the commands that put it back. */
 export interface UnsafeInstallation {
+  /** The transaction that left it unsafe, when the record names one. */
+  readonly id?: string;
   readonly at: string;
   readonly reason: string;
   readonly restore: readonly string[];
@@ -302,10 +357,17 @@ export function beginInstallationUpdate(home: string, moving: readonly Installat
   return id;
 }
 
-/** Removes the journal once its own transaction has settled safely. */
+/**
+ * Removes the journal one transaction wrote, and never another's.
+ *
+ * `id` is the transaction whose journal this is; only a verified recovery —
+ * which reads the journal it just checked and never acts for a transaction —
+ * passes nothing, because the evidence there is the versions on disk.
+ */
 export function finishInstallationUpdate(home: string, id?: string): void {
   const journal = installationJournal(home);
-  if (id !== undefined && journal !== undefined && journal.id !== id) return;
+  if (journal === undefined) return;
+  if (id !== undefined && journal.id !== id) return;
   fs.rmSync(journalPath(home), { force: true });
 }
 
@@ -315,11 +377,13 @@ export function installationJournal(home: string): InstallationJournal | undefin
 }
 
 /** Records an installation that cannot be trusted, once; its first reason wins. */
-export function recordUnsafeInstallation(home: string, reason: string): UnsafeInstallation {
+export function recordUnsafeInstallation(home: string, reason: string, id?: string): UnsafeInstallation {
   const recorded = readState<UnsafeInstallation>(unsafePath(home));
   if (recorded) return recorded;
   const journal = installationJournal(home);
+  const bound = id ?? journal?.id;
   const unsafe: UnsafeInstallation = {
+    ...(bound === undefined ? {} : { id: bound }),
     at: new Date().toISOString(),
     reason,
     restore: restoreOf(journal?.moving ?? []),
@@ -334,11 +398,25 @@ export function unsafeInstallation(home: string): UnsafeInstallation | undefined
   if (recorded) return recorded;
   const journal = installationJournal(home);
   if (!journal) return undefined;
-  return { at: journal.at, reason: "an update started and did not finish", restore: restoreOf(journal.moving) };
+  return { id: journal.id, at: journal.at, reason: "an update started and did not finish", restore: restoreOf(journal.moving) };
 }
 
-/** Clears both the unsafe record and its journal, after a verified recovery. */
-export function clearUnsafeInstallation(home: string): void {
+/** Clears this transaction's unsafe record and journal, and only its own. */
+function clearUnsafeInstallation(home: string, id: string): void {
+  const recorded = readState<UnsafeInstallation>(unsafePath(home));
+  if (recorded !== undefined && recorded.id !== id) return;
+  fs.rmSync(unsafePath(home), { force: true });
+  finishInstallationUpdate(home, id);
+}
+
+/**
+ * Clears the unsafe record and the journal a recovery just verified.
+ *
+ * The evidence here is the versions on disk and a mount, not the transaction
+ * that wrote them, so this is the one caller that removes the journal in hand
+ * whatever id it carries — an amy older than ids left one with none.
+ */
+export function clearVerifiedInstallation(home: string): void {
   fs.rmSync(unsafePath(home), { force: true });
   finishInstallationUpdate(home);
 }
@@ -366,19 +444,6 @@ export function recordUpdateResult(home: string, outcome: UpdateOutcome, reason?
   writeState(resultPath(home), { ...(bound === undefined ? {} : { id: bound }), at: new Date().toISOString(), outcome, ...(reason === undefined ? {} : { reason }) });
 }
 
-/** The last update's own outcome, when it belongs to the transaction asked for. */
-function updateResult(home: string, id?: string): UpdateResult | undefined {
-  const result = readState<UpdateResult>(resultPath(home));
-  if (result === undefined) return undefined;
-  if (id !== undefined && result.id !== undefined && result.id !== id) return undefined;
-  return result;
-}
-
-/** Forgets a previous run's outcome before a new update writes its own. */
-export function clearUpdateResult(home: string): void {
-  fs.rmSync(resultPath(home), { force: true });
-}
-
 /** The status an update's exit means: a signal is never a clean rollback. */
 export function updateExitStatus(code: number | null, signal: NodeJS.Signals | null): number {
   if (signal !== null) return UPDATE_UNFINISHED;
@@ -403,6 +468,6 @@ export async function runWithAutoUpdate({ home, profile, config, update, work }:
   if (schedule.due && schedule.timing === "after") await updateOrThrow(update);
 }
 
-async function updateOrThrow(update: () => Promise<number>): Promise<void> {
-  if (await update() !== 0) throw new Error("amy update failed");
+async function updateOrThrow(update: UpdateRunner): Promise<void> {
+  if (await update(newUpdateTransaction()) !== 0) throw new Error("amy update failed");
 }

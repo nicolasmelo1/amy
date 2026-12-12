@@ -27,7 +27,7 @@ import {
 } from "../src/update.js";
 import { readSkills, recordWrite, writeSkills } from "../src/skills-record.js";
 import { DEFAULT_CONFIG, type AmyConfig } from "../src/config.js";
-import { beginInstallationUpdate, clearUnsafeInstallation, installationJournal, recordUnsafeInstallation, ROLLBACK_FAILED, unsafeInstallation } from "../src/auto-update.js";
+import { beginInstallationUpdate, clearVerifiedInstallation, installationJournal, recordUnsafeInstallation, ROLLBACK_FAILED, unsafeInstallation } from "../src/auto-update.js";
 
 /**
  * A package on disk, laid out the way npm lays one out under a root.
@@ -2106,7 +2106,7 @@ describe("the unsafe installation", () => {
     const clean = await run({ ok: true, exitCode: 0 });
     expect(clean).toEqual({ code: 1, restored: true });
     expect(unsafeInstallation(home)).toBeUndefined();
-    clearUnsafeInstallation(home);
+    clearVerifiedInstallation(home);
 
     const half = await run({ ok: false, exitCode: 1 });
     expect(half).toEqual({ code: ROLLBACK_FAILED, restored: true });
@@ -2232,7 +2232,13 @@ describe("what every child in the update chain is handed (A1)", () => {
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
     }
-    fs.rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
+    // The chain's own children may still be writing: a directory they hold is
+    // not a red test, and the next case makes its own.
+    try {
+      fs.rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+    } catch {
+      // Left for the machine's own temp reaper rather than failing the run.
+    }
   });
 
   const profileEnv = (profile: string, text: string) => {
@@ -2308,6 +2314,13 @@ describe("what every child in the update chain is handed (A1)", () => {
     for (let attempt = 0; attempt < 600; attempt += 1) {
       const seen = records(log);
       if (hop(seen, "mount-check", "work") !== undefined) break;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+
+    // The update publishes its own outcome last: once it is there the chain
+    // has finished and nothing else is writing into this machine.
+    for (let attempt = 0; attempt < 600; attempt += 1) {
+      if (fs.existsSync(path.join(home, "installation-result.json"))) break;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
 

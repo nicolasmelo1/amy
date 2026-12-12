@@ -9,6 +9,7 @@ import {
   beginAutoUpdateInvocation,
   hasDaemonUpdate,
   beginInstallationUpdate,
+  clearVerifiedInstallation,
   finishInstallationUpdate,
   installationJournal,
   recordUnsafeInstallation,
@@ -237,9 +238,11 @@ describe("runWithAutoUpdate", () => {
     })).rejects.toThrow(/installation is unsafe: a rollback failed.*npm install @acme\/workflow-oncall@1\.0\.0/);
     expect(hasDaemonUpdate(root, "oncall")).toBe(true);
     expect(unsafeInstallation(root)).toMatchObject({ reason: "a rollback failed" });
-    // Only a later update that actually settles clears it.
+    // Only a later update that verifies the machine clears it: the record is
+    // another transaction's, so the settlement alone leaves it alone.
     expect(await settleDaemonUpdate(root, "oncall", async (transaction: string) => {
-      recordUpdateResult(root, "updated", undefined, transaction);
+      clearVerifiedInstallation(root);
+      recordUpdateResult(root, "clean", undefined, transaction);
       return 0;
     })).toBe(true);
     expect(hasDaemonUpdate(root, "oncall")).toBe(false);
@@ -343,13 +346,14 @@ describe("an installation transaction", () => {
     markDaemonUpdate(root, "oncall");
 
     await expect(settleDaemonUpdate(root, "oncall", async () => 0))
-      .rejects.toThrow(/installation is unsafe: the update did not say what it left/);
+      .rejects.toThrow(/installation is unsafe/);
     expect(hasDaemonUpdate(root, "oncall")).toBe(true);
-    expect(unsafeInstallation(root)?.reason).toBe("the update did not say what it left");
+    expect(unsafeInstallation(root)?.reason).toBe("the update's outcome does not belong to the installation it left");
   });
 
   it("keeps a journal another transaction wrote after its child exited (A3)", async () => {
     markDaemonUpdate(root, "oncall");
+    expect(takeDaemonUpdate(root, "oncall")).toBe(true);
 
     await settleClaimedDaemonUpdate(root, "oncall", async (transaction: string) => {
       recordUpdateResult(root, "updated", undefined, transaction);
