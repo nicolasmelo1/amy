@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "gate": "plugin-agent-relay",
-  "implementation_sha256": "eb5ecc80241136b045979c5e762d3cba6fd8b217a1143d0fd1bc5e506438249b",
+  "implementation_sha256": "ebf3359ab15fd033668b5d642a533cf113ff1be0139e0618724cc5eb0af89b95",
   "runs": [
     {
       "scenario": "plugin-agent-relay",

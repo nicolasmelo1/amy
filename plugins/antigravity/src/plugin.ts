@@ -1,5 +1,6 @@
+import path from "node:path";
 import { NodeCommandRunner, definePlugin } from "@amykit/core";
-import { contributeTiers, contributeUsage } from "@amykit/agent-kit";
+import { contributeSkillTarget, contributeTiers, contributeUsage } from "@amykit/agent-kit";
 import { AntigravityHarness } from "./AntigravityHarness.js";
 import { AntigravityUsageReader } from "./usage.js";
 import { configSchema } from "./config.js";
@@ -54,5 +55,10 @@ export const plugin = definePlugin<typeof configSchema>({
         quotaGroup: ctx.config.quotaGroup,
       }),
     );
+    contributeSkillTarget(registry, {
+      name: "antigravity",
+      marker: (home) => path.join(home, ".gemini", "antigravity-cli"),
+      skills: (home) => path.join(home, ".gemini", "antigravity-cli", "skills"),
+    });
   },
 });
