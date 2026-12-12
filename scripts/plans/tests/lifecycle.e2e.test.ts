@@ -279,9 +279,11 @@ describe("calc", () => { it("A1: passes on base", () => { expect(add(2, 3)).toBe
         results: [{ criterionId: "A1", proof: "test:tests/calc.test.ts#A1", status: "failed", failureKind: "assertion" }],
       }),
     );
+    git(dir, "add", ".software-factory/proof-evidence/calc.red.json");
+    git(dir, "commit", "-m", "evidence: exact-digest fabricated RED");
 
     fs.writeFileSync(path.join(dir, "src/calc.ts"), "export function add(a: number, b: number): number { return a + b; }\n");
-    git(dir, "add", ".");
+    git(dir, "add", "src/calc.ts");
     git(dir, "commit", "-m", "feat: implement with exact-digest fabricated RED");
 
     const res = runPublic("scripts/check-plan-board.ts", [], dir);
