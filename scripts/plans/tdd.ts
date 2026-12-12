@@ -58,8 +58,8 @@ function parseCriteria(planText: string): { criteria: DeclaredCriterion[]; proof
 }
 
 const PROOF_PREFIXES = [".software-factory/evidence/", "packages/test-fixtures/"];
-const INCIDENTAL_PREFIXES = [".changeset/", "registry/", ".software-factory/"];
-const INCIDENTAL_EXACT = new Set(["docs/manifest.json", "docs/changelog/index.md"]);
+const INCIDENTAL_PREFIXES = [".changeset/", "registry/", ".software-factory/locks/", ".software-factory/proof-evidence/"];
+const INCIDENTAL_EXACT = new Set(["docs/manifest.json", "docs/changelog/index.md", ".software-factory/catalog.lock.json"]);
 
 /** Classifies a path as grooming, proof infrastructure, incidental, or production behavior. */
 export function classifyPath(file: string, declaredProofFiles: ReadonlySet<string>): "grooming" | "proof" | "incidental" | "production" {
@@ -125,64 +125,65 @@ function validateCriterionResult(planFile: string, criterion: DeclaredCriterion,
   return [];
 }
 
+interface StepScan {
+  readonly firstProdIndex: number;
+  readonly firstProofIndex: number;
+  readonly firstRedEvidenceIndex: number;
+  readonly redEvidenceModifiedAfterProd: boolean;
+  readonly proofAfterProd: boolean;
+  readonly seenProofsBeforeProd: ReadonlySet<string>;
+}
+
+function scanSteps(steps: readonly Step[], proofFiles: ReadonlySet<string>, redEvidenceFile: string): StepScan {
+  const firstProdIndex = steps.findIndex((s) => s.files.some((f) => classifyPath(f, proofFiles) === "production"));
+  const firstProofIndex = steps.findIndex((s) => s.files.some((f) => classifyPath(f, proofFiles) === "proof"));
+  const firstRedEvidenceIndex = steps.findIndex((s) => s.files.includes(redEvidenceFile));
+  const afterProd = firstProdIndex < 0 ? [] : steps.slice(firstProdIndex + 1);
+  const beforeProd = firstProdIndex < 0 ? steps : steps.slice(0, firstProdIndex);
+  const redEvidenceModifiedAfterProd = afterProd.some((s) => s.files.includes(redEvidenceFile));
+  const proofAfterProd = afterProd.some((s) => s.files.some((f) => classifyPath(f, proofFiles) === "proof"));
+  const seenProofsBeforeProd = new Set(beforeProd.flatMap((s) => s.files.filter((f) => proofFiles.has(f))));
+
+  return { firstProdIndex, firstProofIndex, firstRedEvidenceIndex, redEvidenceModifiedAfterProd, proofAfterProd, seenProofsBeforeProd };
+}
+
+function productionGateProblems(planFile: string, scan: StepScan, proofFiles: ReadonlySet<string>, hasRedEvidence: boolean): string[] {
+  if (scan.firstProdIndex < 0) return [];
+  if (scan.firstProofIndex < 0) {
+    return [`${planFile}: production changes introduced before declared proofs were implemented`];
+  }
+  if (!hasRedEvidence) {
+    const msg = scan.firstProofIndex === scan.firstProdIndex
+      ? "production and proof changes are mixed without content-addressed RED evidence"
+      : "production changes require validated RED gate evidence";
+    return [`${planFile}: ${msg}`];
+  }
+  if (scan.firstProofIndex >= scan.firstProdIndex) return [];
+  return [...proofFiles]
+    .filter((file) => !scan.seenProofsBeforeProd.has(file))
+    .map((file) => `${planFile}: production changes began before all declared proofs were committed (missing ${file})`);
+}
+
+function orderingProblems(planFile: string, scan: StepScan, proofFiles: ReadonlySet<string>, hasRedEvidence: boolean): string[] {
+  const problems: string[] = [];
+  if (scan.firstRedEvidenceIndex >= 0 && scan.firstProdIndex >= 0 && scan.firstRedEvidenceIndex >= scan.firstProdIndex) {
+    problems.push(`${planFile}: RED evidence must be committed strictly before production implementation`);
+  }
+  if (scan.redEvidenceModifiedAfterProd) {
+    problems.push(`${planFile}: RED evidence was modified after production implementation; placeholder replacement is not accepted`);
+  }
+  if (scan.proofAfterProd) {
+    problems.push(`${planFile}: proof changes were introduced after production implementation; proofs must precede production code`);
+  }
+  return [...problems, ...productionGateProblems(planFile, scan, proofFiles, hasRedEvidence)];
+}
+
 /** Evaluates deterministic TDD ordering and RED gate evidence for a plan in execution. */
 export function tddProblems(input: TddInput): string[] {
   const { criteria, proofFiles } = parseCriteria(input.planText);
-  const problems: string[] = [];
-
-  let firstProdIndex = -1;
-  let firstProofIndex = -1;
-  let firstRedEvidenceIndex = -1;
-  let redEvidenceModifiedAfterProd = false;
-  let proofAfterProd = false;
-  const seenProofsBeforeProd = new Set<string>();
   const slug = input.planFile.split("/").pop()?.replace(/\.md$/, "") ?? "";
-  const redEvidenceFile = `.software-factory/proof-evidence/${slug}.red.json`;
-
-  input.steps.forEach((step, index) => {
-    const kinds = step.files.map((file) => classifyPath(file, proofFiles));
-    const hasProd = kinds.includes("production");
-    const hasProof = kinds.includes("proof");
-    if (hasProd && firstProdIndex < 0) firstProdIndex = index;
-    if (hasProof && firstProofIndex < 0) firstProofIndex = index;
-    if (step.files.includes(redEvidenceFile)) {
-      if (firstRedEvidenceIndex < 0) firstRedEvidenceIndex = index;
-      if (firstProdIndex >= 0 && index > firstProdIndex) redEvidenceModifiedAfterProd = true;
-    }
-    if (hasProof && firstProdIndex >= 0 && index > firstProdIndex) proofAfterProd = true;
-    if (firstProdIndex < 0) {
-      for (const file of step.files) {
-        if (proofFiles.has(file)) seenProofsBeforeProd.add(file);
-      }
-    }
-  });
-
-  if (firstRedEvidenceIndex >= 0 && firstProdIndex >= 0 && firstRedEvidenceIndex >= firstProdIndex) {
-    problems.push(`${input.planFile}: RED evidence must be committed strictly before production implementation`);
-  }
-  if (redEvidenceModifiedAfterProd) {
-    problems.push(`${input.planFile}: RED evidence was modified after production implementation; placeholder replacement is not accepted`);
-  }
-
-  if (proofAfterProd) {
-    problems.push(`${input.planFile}: proof changes were introduced after production implementation; proofs must precede production code`);
-  }
-
-  if (firstProdIndex >= 0) {
-    if (firstProofIndex < 0) {
-      problems.push(`${input.planFile}: production changes introduced before declared proofs were implemented`);
-    } else if (firstProofIndex === firstProdIndex && !input.redEvidence) {
-      problems.push(`${input.planFile}: production and proof changes are mixed without content-addressed RED evidence`);
-    } else if (!input.redEvidence) {
-      problems.push(`${input.planFile}: production changes require validated RED gate evidence`);
-    } else if (firstProofIndex < firstProdIndex) {
-      for (const file of proofFiles) {
-        if (!seenProofsBeforeProd.has(file)) {
-          problems.push(`${input.planFile}: production changes began before all declared proofs were committed (missing ${file})`);
-        }
-      }
-    }
-  }
+  const scan = scanSteps(input.steps, proofFiles, `.software-factory/proof-evidence/${slug}.red.json`);
+  const problems = orderingProblems(input.planFile, scan, proofFiles, Boolean(input.redEvidence));
 
   if (input.redEvidence) {
     problems.push(...validateEvidenceSnapshots(input, input.redEvidence, proofFiles));
