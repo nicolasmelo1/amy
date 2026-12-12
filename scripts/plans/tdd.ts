@@ -127,8 +127,11 @@ export function tddProblems(input: TddInput): string[] {
 
   let firstProdIndex = -1;
   let firstProofIndex = -1;
+  let firstRedEvidenceIndex = -1;
   let proofAfterProd = false;
   const seenProofsBeforeProd = new Set<string>();
+  const slug = input.planFile.split("/").pop()?.replace(/\.md$/, "") ?? "";
+  const redEvidenceFile = `.software-factory/proof-evidence/${slug}.red.json`;
 
   input.steps.forEach((step, index) => {
     const kinds = step.files.map((file) => classifyPath(file, proofFiles));
@@ -136,6 +139,7 @@ export function tddProblems(input: TddInput): string[] {
     const hasProof = kinds.includes("proof");
     if (hasProd && firstProdIndex < 0) firstProdIndex = index;
     if (hasProof && firstProofIndex < 0) firstProofIndex = index;
+    if (step.files.includes(redEvidenceFile) && firstRedEvidenceIndex < 0) firstRedEvidenceIndex = index;
     if (hasProof && firstProdIndex >= 0 && index > firstProdIndex) proofAfterProd = true;
     if (firstProdIndex < 0) {
       for (const file of step.files) {
@@ -143,6 +147,10 @@ export function tddProblems(input: TddInput): string[] {
       }
     }
   });
+
+  if (firstRedEvidenceIndex >= 0 && firstProdIndex >= 0 && firstRedEvidenceIndex > firstProdIndex) {
+    problems.push(`${input.planFile}: RED evidence was introduced after production implementation; retrospective RED evidence is not accepted`);
+  }
 
   if (proofAfterProd) {
     problems.push(`${input.planFile}: proof changes were introduced after production implementation; proofs must precede production code`);
