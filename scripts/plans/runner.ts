@@ -285,6 +285,8 @@ export function reproduceRedAgainstBase(input: ReproduceRedInput): string[] {
       const kind = classifyFailureKind(failed.flatMap((t) => t.failureMessages));
       if (kind === "infrastructure") {
         problems.push(`${input.planFile}: independent RED reproduction observed infrastructure failure for ${expected.criterionId}`);
+      } else if (kind === "compile_error" && expected.failureKind !== "expected_compile_error") {
+        problems.push(`${input.planFile}: independent RED reproduction observed unexpected compile error for ${expected.criterionId}`);
       }
     }
     return problems;

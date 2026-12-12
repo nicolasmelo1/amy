@@ -104,6 +104,11 @@ const INVALID_RED_KINDS = new Set(["infrastructure", "timeout", "unrelated"]);
 
 function validateCriterionResult(planFile: string, criterion: DeclaredCriterion, result: RedCriterionResult | undefined): string[] {
   if (!result) return [`${planFile}: RED evidence is missing criterion ${criterion.id}`];
+  const declaredProof = criterion.proof.replace(/\bdeferred:/g, "");
+  const recordedProof = result.proof.replace(/\bdeferred:/g, "");
+  if (recordedProof !== declaredProof) {
+    return [`${planFile}: RED evidence proof "${recordedProof}" does not match declared proof "${declaredProof}" for ${criterion.id}`];
+  }
   if (INVALID_RED_STATUSES.has(result.status)) {
     return [`${planFile}: criterion ${criterion.id} has ${result.status} RED test status`];
   }
@@ -128,6 +133,7 @@ export function tddProblems(input: TddInput): string[] {
   let firstProdIndex = -1;
   let firstProofIndex = -1;
   let firstRedEvidenceIndex = -1;
+  let redEvidenceModifiedAfterProd = false;
   let proofAfterProd = false;
   const seenProofsBeforeProd = new Set<string>();
   const slug = input.planFile.split("/").pop()?.replace(/\.md$/, "") ?? "";
@@ -139,7 +145,10 @@ export function tddProblems(input: TddInput): string[] {
     const hasProof = kinds.includes("proof");
     if (hasProd && firstProdIndex < 0) firstProdIndex = index;
     if (hasProof && firstProofIndex < 0) firstProofIndex = index;
-    if (step.files.includes(redEvidenceFile) && firstRedEvidenceIndex < 0) firstRedEvidenceIndex = index;
+    if (step.files.includes(redEvidenceFile)) {
+      if (firstRedEvidenceIndex < 0) firstRedEvidenceIndex = index;
+      if (firstProdIndex >= 0 && index > firstProdIndex) redEvidenceModifiedAfterProd = true;
+    }
     if (hasProof && firstProdIndex >= 0 && index > firstProdIndex) proofAfterProd = true;
     if (firstProdIndex < 0) {
       for (const file of step.files) {
@@ -148,8 +157,11 @@ export function tddProblems(input: TddInput): string[] {
     }
   });
 
-  if (firstRedEvidenceIndex >= 0 && firstProdIndex >= 0 && firstRedEvidenceIndex > firstProdIndex) {
-    problems.push(`${input.planFile}: RED evidence was introduced after production implementation; retrospective RED evidence is not accepted`);
+  if (firstRedEvidenceIndex >= 0 && firstProdIndex >= 0 && firstRedEvidenceIndex >= firstProdIndex) {
+    problems.push(`${input.planFile}: RED evidence must be committed strictly before production implementation`);
+  }
+  if (redEvidenceModifiedAfterProd) {
+    problems.push(`${input.planFile}: RED evidence was modified after production implementation; placeholder replacement is not accepted`);
   }
 
   if (proofAfterProd) {
