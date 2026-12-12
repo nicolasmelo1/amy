@@ -1942,6 +1942,32 @@ describe("the install boundary", () => {
 
   afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
 
+  it("does not publish a refusal over the outcome of the update that holds it (A1)", async () => {
+    const root = rootWith(home, { "@acme/workflow-oncall": "^1.0.0" });
+    packageAt(root, "@acme/workflow-oncall", "1.0.0", "export const plugin = {};");
+    const result = path.join(home, "installation-result.json");
+    const active = { id: "active", at: new Date().toISOString(), outcome: "updated" };
+    fs.writeFileSync(result, `${JSON.stringify(active)}\n`);
+    const { claimDaemonBoundary } = await import("../src/daemon.js");
+    // The updater that owns the installation, and the evidence of what it left.
+    const release = claimDaemonBoundary(path.join(home, "daemon.pid"));
+    expect(release).toBeDefined();
+
+    try {
+      const { updateCommand } = await import("../src/index.js");
+      await expect(updateCommand(home, new ScriptedRunner(), undefined, false, {
+        mountProfiles: async () => ({ ok: true as const }),
+        skillsInto: () => [],
+      })).rejects.toThrow(/amy update is already running/);
+    } finally {
+      release?.();
+    }
+
+    // A competing updater that never took the boundary says nothing: the
+    // outcome on disk is the active transaction's, not a refusal written over it.
+    expect(JSON.parse(fs.readFileSync(result, "utf-8"))).toEqual(active);
+  });
+
   it("stays held until the last move and boot check are done (A6)", async () => {
     const root = rootWith(home, { "@acme/workflow-oncall": "^1.0.0" });
     packageAt(root, "@acme/workflow-oncall", "1.0.0", "export const plugin = {};");
@@ -2180,4 +2206,147 @@ describe("a mount check that cannot be spawned", () => {
     expect(unsafeInstallation(home)).toBeUndefined();
     expect(runner.callsTo("npm").some((call) => call.args.at(-1) === "@acme/workflow-oncall@1.0.0")).toBe(true);
   });
+});
+
+/**
+ * The whole chain, as processes: `start`, the detached loop, the reaper it
+ * leaves, the scheduled update that reaper runs and the mount check that update
+ * spawns per profile. Every hop is this CLI, so the entry is a probe that
+ * records what it was handed and then becomes the CLI: what a child sees is
+ * exactly what its parent passed, not what a test believed it passed.
+ */
+describe("what every child in the update chain is handed (A1)", () => {
+  let home: string;
+  let daemonPid: number | undefined;
+  const cli = path.resolve(import.meta.dirname, "../dist/index.js");
+
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-env-chain-"));
+  });
+
+  afterEach(async () => {
+    if (daemonPid !== undefined) {
+      try { process.kill(daemonPid, "SIGTERM"); } catch { /* already gone */ }
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        try { process.kill(daemonPid, 0); } catch { break; }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    }
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
+  });
+
+  const profileEnv = (profile: string, text: string) => {
+    const file = path.join(home, "profiles", profile, ".env");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `${text}\n`);
+  };
+
+  interface Observed { readonly argv: readonly string[]; readonly env: Record<string, string> }
+
+  const records = (log: string): Observed[] =>
+    (fs.existsSync(log) ? fs.readFileSync(log, "utf-8") : "")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as Observed);
+
+  /** The record one hop of the chain wrote, by the command it was run as. */
+  const hop = (all: readonly Observed[], command: string, workflow?: string): Observed | undefined =>
+    all.find((one) => one.argv.includes(command)
+      && (workflow === undefined || one.argv[one.argv.indexOf("--workflow") + 1] === workflow));
+
+  it("carries its own credentials, no sibling's, and the shell's own override, hop after hop", async () => {
+    fs.writeFileSync(path.join(home, "config.yaml"), [
+      "workflows:",
+      "  oncall:",
+      '    workflow: "@acme/missing-oncall"',
+      "  work:",
+      '    workflow: "@acme/missing-work"',
+      "autoUpdate:",
+      "  enabled: true",
+      "  everyRuns: 1",
+      "  timing: after",
+      "defaultWorkflow: oncall",
+      "",
+    ].join("\n"));
+    profileEnv("oncall", "ONCALL_KEY=oncall\nSHARED_FILE_KEY=oncall");
+    profileEnv("work", "WORK_KEY=work\nSHARED_FILE_KEY=work");
+    fs.writeFileSync(path.join(home, ".env"), "MACHINE_KEY=machine\n");
+
+    const log = path.join(home, "env.log");
+    const probe = path.join(home, "probe.mjs");
+    fs.writeFileSync(probe, [
+      'import fs from "node:fs";',
+      `const entry = ${JSON.stringify(cli)};`,
+      "const log = process.env.AMY_ENV_PROBE;",
+      'if (log) fs.appendFileSync(log, JSON.stringify({ argv: process.argv.slice(2), env: process.env }) + "\\n");',
+      "await import(entry);",
+      "",
+    ].join("\n"));
+
+    const started = spawnSync(process.execPath, [probe, "start"], {
+      cwd: home,
+      env: {
+        ...process.env,
+        AMY_HOME: home,
+        AMY_SUPERVISOR: "none",
+        AMY_ENV_PROBE: log,
+        // A key the operator exported: the shell is the first word in every
+        // process, whatever a profile's file says the name means.
+        SHARED_KEY: "shell",
+      },
+      encoding: "utf-8",
+      timeout: 120_000,
+      input: "",
+    });
+    expect(started.status).toBe(0);
+    const record = (() => {
+      try { return JSON.parse(fs.readFileSync(path.join(home, "daemon.pid"), "utf-8")) as { pid: number }; } catch { return undefined; }
+    })();
+    daemonPid = record?.pid;
+
+    // The reaper runs the scheduled update once the loop it was left for ends.
+    for (let attempt = 0; attempt < 600; attempt += 1) {
+      const seen = records(log);
+      if (hop(seen, "mount-check", "work") !== undefined) break;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+
+    const seen = records(log);
+    const command = (name: string, workflow?: string) => {
+      const found = hop(seen, name, workflow);
+      expect(found, `${name}${workflow === undefined ? "" : ` ${workflow}`} ran`).toBeDefined();
+      return found!.env;
+    };
+
+    // The command typed by the operator, and the loop and reaper it left.
+    expect(command("start").SHARED_KEY).toBe("shell");
+    expect(command("daemon").ONCALL_KEY).toBe("oncall");
+    expect(command("daemon").WORK_KEY).toBeUndefined();
+    expect(command("after-daemon").ONCALL_KEY).toBe("oncall");
+    expect(command("after-daemon").WORK_KEY).toBeUndefined();
+
+    // One child per profile, each with its own file, the shared name read from
+    // that profile's file, and nothing of its sibling's.
+    const oncall = command("mount-check", "oncall");
+    expect(oncall.ONCALL_KEY).toBe("oncall");
+    expect(oncall.WORK_KEY).toBeUndefined();
+    expect(oncall.SHARED_FILE_KEY).toBe("oncall");
+    expect(oncall.SHARED_KEY).toBe("shell");
+    expect(oncall.MACHINE_KEY).toBe("machine");
+
+    const work = command("mount-check", "work");
+    expect(work.WORK_KEY).toBe("work");
+    expect(work.ONCALL_KEY).toBeUndefined();
+    expect(work.SHARED_FILE_KEY).toBe("work");
+    expect(work.SHARED_KEY).toBe("shell");
+    expect(work.MACHINE_KEY).toBe("machine");
+
+    // The update a reaper started knows which keys it inherited came from a
+    // file: without that, a sibling's credential looks like the shell's own.
+    const update = command("update");
+    expect(JSON.parse(update.AMY_ENV_FROM_FILES ?? "[]")).toEqual(
+      expect.arrayContaining(["ONCALL_KEY", "SHARED_FILE_KEY", "MACHINE_KEY"]),
+    );
+
+  }, 180_000);
 });

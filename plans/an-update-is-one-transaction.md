@@ -1,5 +1,5 @@
 ---
-base: f24aacfc328828bdf5edeb047e191ee61ca9ed24
+base: f921e219e572515696fea1316b88e99fdfd37c2e
 sources:
   - { id: S1, kind: code, ref: "packages/cli/src/auto-update.ts", symbol: "settleClaimedDaemonUpdate", said: "the reaper settles a claimed due by reading the outcome file on disk, with no transaction to compare it to, so a child killed before it published reads the previous transaction's success as its own" }
   - { id: S2, kind: code, ref: "packages/cli/src/index.ts", symbol: "updateCommand", said: "an updater that cannot take the installation boundary still reports a refusal, which must not be written over the outcome the active transaction published" }
@@ -17,6 +17,7 @@ touches:
   - packages/cli/tests/supervisor.test.ts
   - packages/cli/tests/daemon-update-claim.property.test.ts
   - registry/cli.json
+  - scripts/duplication-baseline.json
 criteria:
   - { id: A1, statement: "an updater that cannot take the installation boundary publishes nothing, so the outcome the active transaction recorded is still the one on disk", proof: "test:packages/cli/tests/update.test.ts", sources: [S2, S6], done: true }
   - { id: A2, statement: "a scheduled update interrupted before it published is settled as unknown, never on the previous transaction's successful result", proof: "test:packages/cli/tests/auto-update.test.ts", sources: [S1, S3, S6, S7], done: true }
@@ -48,8 +49,9 @@ exit: "One due runs one update, settled only by evidence published under the tra
 
 # An update is one transaction
 
-A scheduled update is settled by whoever claimed its due, after the updater has
-exited. That reader has to be certain the outcome it finds belongs to the update
-it claimed: with a shared result file and an id invented inside the updater, a
-killed child reads the previous success, and a settlement clears a journal that
-a competing transaction has just written.
+A claimed due is settled after the updater exits, by a reader that has to be
+certain the outcome belongs to the update it claimed. With one shared result
+file and an id invented inside the updater, a killed child reads the previous
+success, and a settlement clears a journal a competing transaction just wrote.
+The repair finishes the existing transaction model: the caller names it, the
+child publishes under that name, and only matching evidence settles it.

@@ -115,7 +115,7 @@ describe("runWithAutoUpdate", () => {
     // cannot clear the dead daemon record and lose this due update.
     expect(hasDaemonUpdate(root, "oncall")).toBe(true);
     expect(takeDaemonUpdate(root, "oncall")).toBe(false);
-    await settleClaimedDaemonUpdate(root, "oncall", async () => { recordUpdateResult(root, "updated"); return 0; });
+    await settleClaimedDaemonUpdate(root, "oncall", async (transaction: string) => { recordUpdateResult(root, "updated", undefined, transaction); return 0; });
     expect(hasDaemonUpdate(root, "oncall")).toBe(false);
     // A delayed reaper that observed the old due marker must not manufacture
     // another claim after the first owner has settled it.
@@ -196,7 +196,7 @@ describe("runWithAutoUpdate", () => {
     const root = home();
     markDaemonUpdate(root, "oncall");
 
-    expect(await settleDaemonUpdate(root, "oncall", async () => { recordUpdateResult(root, "updated"); return 0; })).toBe(true);
+    expect(await settleDaemonUpdate(root, "oncall", async (transaction: string) => { recordUpdateResult(root, "updated", undefined, transaction); return 0; })).toBe(true);
     expect(hasDaemonUpdate(root, "oncall")).toBe(false);
   });
 
@@ -217,7 +217,7 @@ describe("runWithAutoUpdate", () => {
     markDaemonUpdate(root, "oncall");
     let updates = 0;
 
-    expect(await settleDaemonUpdate(root, "oncall", async () => { updates += 1; recordUpdateResult(root, "clean"); return 1; })).toBe(true);
+    expect(await settleDaemonUpdate(root, "oncall", async (transaction: string) => { updates += 1; recordUpdateResult(root, "clean", undefined, transaction); return 1; })).toBe(true);
     expect(updates).toBe(1);
     expect(hasDaemonUpdate(root, "oncall")).toBe(false);
     // The next ordinary start has nothing to retry; the next scheduled
@@ -231,15 +231,15 @@ describe("runWithAutoUpdate", () => {
     markDaemonUpdate(root, "oncall");
     beginInstallationUpdate(root, [{ name: "@acme/workflow-oncall", have: "1.0.0", root: "plugins" }]);
 
-    await expect(settleDaemonUpdate(root, "oncall", async () => {
-      recordUpdateResult(root, "unsafe", "a rollback failed");
+    await expect(settleDaemonUpdate(root, "oncall", async (transaction: string) => {
+      recordUpdateResult(root, "unsafe", "a rollback failed", transaction);
       return ROLLBACK_FAILED;
     })).rejects.toThrow(/installation is unsafe: a rollback failed.*npm install @acme\/workflow-oncall@1\.0\.0/);
     expect(hasDaemonUpdate(root, "oncall")).toBe(true);
     expect(unsafeInstallation(root)).toMatchObject({ reason: "a rollback failed" });
     // Only a later update that actually settles clears it.
-    expect(await settleDaemonUpdate(root, "oncall", async () => {
-      recordUpdateResult(root, "updated");
+    expect(await settleDaemonUpdate(root, "oncall", async (transaction: string) => {
+      recordUpdateResult(root, "updated", undefined, transaction);
       return 0;
     })).toBe(true);
     expect(hasDaemonUpdate(root, "oncall")).toBe(false);
@@ -259,8 +259,8 @@ describe("runWithAutoUpdate", () => {
     markDaemonUpdate(root, "oncall");
     beginInstallationUpdate(root, [{ name: "@acme/workflow-oncall", have: "1.0.0", root: "plugins" }]);
 
-    await expect(settleDaemonUpdate(root, "oncall", async () => {
-      recordUpdateResult(root, "unsafe", "the update did not finish");
+    await expect(settleDaemonUpdate(root, "oncall", async (transaction: string) => {
+      recordUpdateResult(root, "unsafe", "the update did not finish", transaction);
       return UPDATE_UNFINISHED;
     })).rejects.toThrow(/installation is unsafe: the update did not finish/);
     expect(hasDaemonUpdate(root, "oncall")).toBe(true);
@@ -331,6 +331,51 @@ describe("an installation transaction", () => {
     await expect(settleDaemonUpdate(root, "oncall", async () => 0))
       .rejects.toThrow(/installation is unsafe/);
     expect(hasDaemonUpdate(root, "oncall")).toBe(true);
+  });
+
+  it("does not settle an update interrupted before it published on the last one's success (A3)", async () => {
+    // The previous transaction succeeded and said so; this one was killed
+    // before it could publish anything of its own.
+    fs.writeFileSync(
+      path.join(root, "installation-result.json"),
+      JSON.stringify({ id: "earlier", at: new Date().toISOString(), outcome: "updated" }),
+    );
+    markDaemonUpdate(root, "oncall");
+
+    await expect(settleDaemonUpdate(root, "oncall", async () => 0))
+      .rejects.toThrow(/installation is unsafe: the update did not say what it left/);
+    expect(hasDaemonUpdate(root, "oncall")).toBe(true);
+    expect(unsafeInstallation(root)?.reason).toBe("the update did not say what it left");
+  });
+
+  it("keeps a journal another transaction wrote after its child exited (A3)", async () => {
+    markDaemonUpdate(root, "oncall");
+
+    await settleClaimedDaemonUpdate(root, "oncall", async (transaction: string) => {
+      recordUpdateResult(root, "updated", undefined, transaction);
+      // A competing updater took the boundary the moment this child released
+      // it, and is moving packages now.
+      beginInstallationUpdate(root, [move("@acme/other")], "another");
+      return 0;
+    });
+
+    expect(installationJournal(root)?.id).toBe("another");
+    expect(hasDaemonUpdate(root, "oncall")).toBe(false);
+  });
+
+  it("keeps another transaction's unsafe record when this one settles (A3)", async () => {
+    beginInstallationUpdate(root, [move("@acme/other")], "another");
+    recordUnsafeInstallation(root, "a rollback failed", "another");
+    const before = unsafeInstallation(root);
+    markDaemonUpdate(root, "oncall");
+
+    await settleClaimedDaemonUpdate(root, "oncall", async (transaction: string) => {
+      recordUpdateResult(root, "updated", undefined, transaction);
+      return 0;
+    });
+
+    expect(unsafeInstallation(root)).toEqual(before);
+    expect(installationJournal(root)?.id).toBe("another");
   });
 });
 

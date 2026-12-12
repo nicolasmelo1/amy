@@ -11,19 +11,31 @@ const PROFILE = "oncall";
 /** One starter, taking the due through the product and settling it. */
 const realStarter = `
 import fs from "node:fs";
-import { settleClaimedDaemonUpdate, takeDaemonUpdate } from ${JSON.stringify(path.join(process.cwd(), "packages/cli/src/auto-update.ts"))};
+import path from "node:path";
+import { recordUpdateResult, settleClaimedDaemonUpdate, takeDaemonUpdate } from ${JSON.stringify(path.join(process.cwd(), "packages/cli/src/auto-update.ts"))};
 const [home, profile, log] = process.argv.slice(2);
+const complaint = (what) => fs.appendFileSync(log, "contract " + what + "\\n");
 void (async () => {
   try {
     if (!takeDaemonUpdate(home, profile)) {
       fs.appendFileSync(log, "skipped " + process.pid + "\\n");
       return;
     }
-    const settled = await settleClaimedDaemonUpdate(home, profile, async () => {
+    let named;
+    const settled = await settleClaimedDaemonUpdate(home, profile, async (transaction) => {
+      named = transaction;
       fs.appendFileSync(log, "ran\\n");
       await new Promise((resolve) => setTimeout(resolve, 40));
+      // The caller names the transaction before the updater runs, and the
+      // outcome is published under that same name.
+      if (typeof transaction !== "string" || transaction === "") complaint("no-transaction");
+      else recordUpdateResult(home, "updated", undefined, transaction);
       return 0;
     });
+    if (named !== undefined) {
+      const result = JSON.parse(fs.readFileSync(path.join(home, "installation-result.json"), "utf-8"));
+      if (result.id !== named) complaint("outcome-not-bound");
+    }
     fs.appendFileSync(log, (settled ? "took " : "lost ") + process.pid + "\\n");
   } catch (error) {
     fs.appendFileSync(log, "threw " + String(error) + "\\n");
@@ -96,6 +108,10 @@ async function starters(one: Machine, count: number): Promise<number> {
   const codes = await Promise.all(running);
   expect(codes).toEqual(Array.from({ length: count }, () => 0));
   const log = fs.readFileSync(one.log, "utf-8");
+  // The transaction the caller named is the one the outcome is published
+  // under: a settlement that cannot say which update it ran read the wrong
+  // evidence, whatever the run count says.
+  expect(log.split("\n").filter((line) => line.startsWith("contract "))).toEqual([]);
   return log.split("\n").filter((line) => line === "ran").length;
 }
 
