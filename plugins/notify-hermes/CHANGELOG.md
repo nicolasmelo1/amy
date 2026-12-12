@@ -1,5 +1,15 @@
 # @amykit/plugin-notify-hermes
 
+## 0.11.0
+
+### Patch Changes
+
+- Updated dependencies [cb05525]
+- Updated dependencies [265315f]
+- Updated dependencies [d4e9dda]
+  - @amykit/core@0.11.0
+  - @amykit/plugin-notify-fanout@0.11.0
+
 ## 0.10.0
 
 ### Patch Changes

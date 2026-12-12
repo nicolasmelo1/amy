@@ -1,5 +1,37 @@
 # @amykit/cli
 
+## 0.11.0
+
+### Minor Changes
+
+- cb05525: **A diagram is written as it is read: the core gains `writeDiagram`, and `amy workflow export --yaml` prints the shape as data.**
+  
+  `writeDiagram` turns a `Diagram` back into Mermaid for the subset the reader accepts, drawing each line where it stood: a state keeps the place the first line naming it gave it, an arrow the edit added is drawn after the last transition, and a state the edit removed takes its lines with it. Every line amy does not read — front matter, comments, `classDef`, `styles`, accessibility descriptions, classes of somebody else's and notes — is carried from the text the diagram was read from, as it stood: a note is prose whole, body and all, whatever Mermaid syntax it quotes. It refuses, naming it, a state name the subset could not draw, a reserved word, a duplicated state, a class naming a state no line draws, a diagram with nowhere for the work to end, a description carrying a double quote or a newline, a label on two lines, labelled empty or with a space at either edge, and fork metadata its transitions do not draw — so an editor never writes a file the reader would refuse, or one it would read back as a different diagram. `about.ports` now prints the ports the declaration needs, not only the ones a catalogued action runs on, so a workflow that only reads through a port shows it. The printed view exists only as that output: no file is written, `workflow.mmd` stays the only authored topology, and `export --yaml` prints states with their labels and classes, the initial and terminal states, every transition with its prose label or the event it names, calls, forks and an `about` block of the workflow's name, ports, phases and brief sections.
+
+### Patch Changes
+
+- 220b93c: Make the macOS LaunchAgent process type configurable per workflow profile with `macos.processType`. Set it to `Standard` for a profile that runs time-sensitive subprocesses.
+- fbffe02: Allow harness plugins to contribute their skill target via `contributeSkillTarget` / `SKILL_TARGET_COLLECTION` and add Antigravity skill target discovery to `amy skills`.
+- ba8b725: Teach the workflow skill to prefer operation bindings and action steps before handwritten decisions, and to test each outcome against the Mermaid diagram.
+- Updated dependencies [cb05525]
+- Updated dependencies [fbffe02]
+- Updated dependencies [265315f]
+- Updated dependencies [d4e9dda]
+  - @amykit/core@0.11.0
+  - @amykit/agent-kit@0.11.0
+  - @amykit/model-specs@0.11.0
+  - @amykit/services@0.11.0
+  - @amykit/workflow-setup@0.11.0
+  - @amykit/plugin-file-log@0.11.0
+  - @amykit/plugin-file-notes@0.11.0
+  - @amykit/plugin-file-queue@0.11.0
+  - @amykit/plugin-file-store@0.11.0
+  - @amykit/plugin-file-tasks@0.11.0
+  - @amykit/plugin-notify-fanout@0.11.0
+  - @amykit/plugin-serial-engine@0.11.0
+  - @amykit/plugin-terminal-conversation@0.11.0
+  - @amykit/ui@0.11.0
+
 ## 0.10.0
 
 ### Minor Changes

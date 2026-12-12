@@ -1093,46 +1093,6 @@
           "slug": "coming-next"
         },
         {
-          "depth": 3,
-          "title": "**A diagram is written as it is read: the core gains writeDiagram, and amy workflow export --yaml prints the shape as data.**",
-          "slug": "a-diagram-is-written-as-it-is-read-the-core-gains-writediagram-and-amy-workflow-export---yaml-prints-the-shape-as-data"
-        },
-        {
-          "depth": 3,
-          "title": "Update Codex CLI protocol compatibility pin to 0.177.x and add automated harness refresh job in .github/workflows/contracts.yml.",
-          "slug": "update-codex-cli-protocol-compatibility-pin-to-0177x-and-add-automated-harness-refresh-job-in-githubworkflowscontractsyml"
-        },
-        {
-          "depth": 3,
-          "title": "Make the macOS LaunchAgent process type configurable per workflow profile with macos.processType. Set it to Standard for a profile that runs time-sensitive subprocesses.",
-          "slug": "make-the-macos-launchagent-process-type-configurable-per-workflow-profile-with-macosprocesstype-set-it-to-standard-for-a-profile-that-runs-time-sensitive-subprocesses"
-        },
-        {
-          "depth": 3,
-          "title": "Upstream @amykit/plugin-antigravity to drive the Antigravity CLI (agy) as an Amy agent harness and usage reader.",
-          "slug": "upstream-amykitplugin-antigravity-to-drive-the-antigravity-cli-agy-as-an-amy-agent-harness-and-usage-reader"
-        },
-        {
-          "depth": 3,
-          "title": "Allow harness plugins to contribute their skill target via contributeSkillTarget / SKILL_TARGET_COLLECTION and add Antigravity skill target discovery to amy skills.",
-          "slug": "allow-harness-plugins-to-contribute-their-skill-target-via-contributeskilltarget-skilltargetcollection-and-add-antigravity-skill-target-discovery-to-amy-skills"
-        },
-        {
-          "depth": 3,
-          "title": "Test the step-folding guarantees where they are declared.",
-          "slug": "test-the-step-folding-guarantees-where-they-are-declared"
-        },
-        {
-          "depth": 3,
-          "title": "Support NotATry deferral in foldStep(), optional static input on step(), and explicit anywhere interrupt edges in destinationsOf().",
-          "slug": "support-notatry-deferral-in-foldstep-optional-static-input-on-step-and-explicit-anywhere-interrupt-edges-in-destinationsof"
-        },
-        {
-          "depth": 3,
-          "title": "Teach the workflow skill to prefer operation bindings and action steps before handwritten decisions, and to test each outcome against the Mermaid diagram.",
-          "slug": "teach-the-workflow-skill-to-prefer-operation-bindings-and-action-steps-before-handwritten-decisions-and-to-test-each-outcome-against-the-mermaid-diagram"
-        },
-        {
           "depth": 2,
           "title": "Released",
           "slug": "released"
@@ -8594,7 +8554,7 @@
     "shipped": [
       {
         "name": "@amykit/agent-kit",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "library",
         "description": "What every agent does the same way: the ladders, the handoffs, and steps built on ask that never touch git.",
         "directory": "packages/agent-kit",
@@ -8608,7 +8568,7 @@
       },
       {
         "name": "@amykit/cli",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "cli",
         "description": "The amy command line: one install per machine, reached from any harness.",
         "directory": "packages/cli",
@@ -8629,7 +8589,7 @@
       },
       {
         "name": "@amykit/core",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "library",
         "description": "Plugin contracts, the action catalogue, the registry and the loader. Knows no domain.",
         "directory": "packages/core",
@@ -8643,7 +8603,7 @@
       },
       {
         "name": "@amykit/model-specs",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "library",
         "description": "What each model costs per token, vendored and versioned.",
         "directory": "packages/model-specs",
@@ -8657,7 +8617,7 @@
       },
       {
         "name": "@amykit/plugin-agent-browser",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "Drives a web page through agent-browser: open, snapshot, act on refs, diff, and a UI check that settles on structure, then pixels, then an agent.",
         "directory": "plugins/agent-browser",
@@ -8693,7 +8653,7 @@
       },
       {
         "name": "@amykit/plugin-agent-desktop",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "Drives a desktop app through agent-desktop: snapshot its accessibility tree and act on its refs.",
         "directory": "plugins/agent-desktop",
@@ -8722,7 +8682,7 @@
       },
       {
         "name": "@amykit/plugin-agent-relay",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "One agent made of several: swaps harness on a quota, escalates model on a failure.",
         "directory": "plugins/agent-relay",
@@ -8781,7 +8741,7 @@
       },
       {
         "name": "@amykit/plugin-antigravity",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "The Antigravity CLI (agy) as the agent, over its stream-json event stream.",
         "directory": "plugins/antigravity",
@@ -8851,7 +8811,7 @@
       },
       {
         "name": "@amykit/plugin-claude",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "The claude CLI as the agent, over its JSON envelope.",
         "directory": "plugins/claude",
@@ -8914,7 +8874,7 @@
       },
       {
         "name": "@amykit/plugin-codex",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "The codex CLI as the agent, over its JSONL event stream.",
         "directory": "plugins/codex",
@@ -8965,7 +8925,7 @@
       },
       {
         "name": "@amykit/plugin-command",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "Any command line tool, reached by a name the config allows.",
         "directory": "plugins/command",
@@ -9002,7 +8962,7 @@
       },
       {
         "name": "@amykit/plugin-command-gate",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "A gate that runs the target repository's own commands.",
         "directory": "plugins/command-gate",
@@ -9047,7 +9007,7 @@
       },
       {
         "name": "@amykit/plugin-concurrent-engine",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "Advances one work item per tick, moving every lane of a fork at once.",
         "directory": "plugins/concurrent-engine",
@@ -9090,7 +9050,7 @@
       },
       {
         "name": "@amykit/plugin-file-brief-store",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "Briefs kept as one file per item.",
         "directory": "plugins/file-brief-store",
@@ -9114,7 +9074,7 @@
       },
       {
         "name": "@amykit/plugin-file-log",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "library",
         "description": "The event log kept as one JSON Lines file per day.",
         "directory": "plugins/file-log",
@@ -9128,7 +9088,7 @@
       },
       {
         "name": "@amykit/plugin-file-notes",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "Friction as a directory of notes: written by hand, by a hook, or by a tick that failed.",
         "directory": "plugins/file-notes",
@@ -9166,7 +9126,7 @@
       },
       {
         "name": "@amykit/plugin-file-queue",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "A queue kept as one file per item, claimed by rename.",
         "directory": "plugins/file-queue",
@@ -9211,7 +9171,7 @@
       },
       {
         "name": "@amykit/plugin-file-store",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "Work records kept as one file per item.",
         "directory": "plugins/file-store",
@@ -9241,7 +9201,7 @@
       },
       {
         "name": "@amykit/plugin-file-tasks",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "Tasks as a directory of files: written by `amy btw`, by an editor, or by a hook.",
         "directory": "plugins/file-tasks",
@@ -9272,7 +9232,7 @@
       },
       {
         "name": "@amykit/plugin-file-worktree",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "One isolated checkout per piece of work, created or reused, pruned by retention.",
         "directory": "plugins/file-worktree",
@@ -9353,7 +9313,7 @@
       },
       {
         "name": "@amykit/plugin-github",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "GitHub as the code host, through the gh CLI.",
         "directory": "plugins/github",
@@ -9377,7 +9337,7 @@
       },
       {
         "name": "@amykit/plugin-hermes-agent",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "Hermes as the agent, over its one-shot mode and usage report.",
         "directory": "plugins/hermes-agent",
@@ -9443,7 +9403,7 @@
       },
       {
         "name": "@amykit/plugin-linear",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "Linear as the tracker, over its GraphQL API.",
         "directory": "plugins/linear",
@@ -9498,7 +9458,7 @@
       },
       {
         "name": "@amykit/plugin-next-steps",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "A next-steps table as the tracker: a row is a work item, its plan the body, read from the base branch.",
         "directory": "plugins/next-steps",
@@ -9556,7 +9516,7 @@
       },
       {
         "name": "@amykit/plugin-notify-fanout",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "Posts announcements to a mounted conversation, or fans them out through configured channels when no conversation is mounted.",
         "directory": "plugins/notify-fanout",
@@ -9572,7 +9532,7 @@
       },
       {
         "name": "@amykit/plugin-notify-hermes",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "Announcements over Hermes, which already owns the messaging credentials.",
         "directory": "plugins/notify-hermes",
@@ -9600,7 +9560,7 @@
       },
       {
         "name": "@amykit/plugin-notify-inbox",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "Announcements as a file on disk plus a desktop notification.",
         "directory": "plugins/notify-inbox",
@@ -9627,7 +9587,7 @@
       },
       {
         "name": "@amykit/plugin-plan-check",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "The quality bar for a drafted plan: the repository's own check, run in its checkout.",
         "directory": "plugins/plan-check",
@@ -9676,7 +9636,7 @@
       },
       {
         "name": "@amykit/plugin-prove",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "workflow",
         "description": "Proves a phase against the real system: one workflow walks the scenario each brief settled, through the operations the mounted plugins offer.",
         "directory": "plugins/prove",
@@ -9745,7 +9705,7 @@
       },
       {
         "name": "@amykit/plugin-serial-engine",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "Advances one work item by one move per tick.",
         "directory": "plugins/serial-engine",
@@ -9788,7 +9748,7 @@
       },
       {
         "name": "@amykit/plugin-slack",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "A Slack thread per piece of work, over the Web API, as the conversation port.",
         "directory": "plugins/slack",
@@ -9865,7 +9825,7 @@
       },
       {
         "name": "@amykit/plugin-telegram",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "A topic per piece of work in the operator's private chat with a Telegram bot, as the conversation port.",
         "directory": "plugins/telegram",
@@ -9911,7 +9871,7 @@
       },
       {
         "name": "@amykit/plugin-terminal",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "Drives an interactive terminal program through terminal-use: run it, type, press keys, wait for text and read the screen.",
         "directory": "plugins/terminal",
@@ -9947,7 +9907,7 @@
       },
       {
         "name": "@amykit/plugin-terminal-conversation",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "plugin",
         "description": "The person's terminal as an amy conversation: asks post to stdout, and answers come back as a line or a number.",
         "directory": "plugins/terminal-conversation",
@@ -9963,7 +9923,7 @@
       },
       {
         "name": "@amykit/services",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "library",
         "description": "amy's own domains: every operation declared once, with its documentation, and the OpenAPI document every door is read from.",
         "directory": "packages/services",
@@ -9977,7 +9937,7 @@
       },
       {
         "name": "@amykit/ui",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "library",
         "description": "A view is data: a closed vocabulary of primitives, JSX without React, diff and patch, a text renderer, and the closed frame every renderer is measured against.",
         "directory": "packages/ui",
@@ -9991,7 +9951,7 @@
       },
       {
         "name": "@amykit/ui-conformance",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "library",
         "description": "The frame's conformance script: drives a renderer by keys, by a remapped keymap and by the mouse, and holds what it laid out to the frame, to the other renderers and to the approved golden.",
         "directory": "packages/ui-conformance",
@@ -10005,7 +9965,7 @@
       },
       {
         "name": "@amykit/workflow-errand",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "workflow",
         "description": "Something said in passing becomes work: capture it, do it, say what happened.",
         "directory": "examples/workflow-errand",
@@ -10081,7 +10041,7 @@
       },
       {
         "name": "@amykit/workflow-feature-grooming",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "workflow",
         "description": "Feature grooming against read-only base-branch source snapshots.",
         "directory": "examples/workflow-feature-grooming",
@@ -10128,7 +10088,7 @@
       },
       {
         "name": "@amykit/workflow-look-check",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "workflow",
         "description": "The look-check workflow: a page is compared with its design, and the pixel difference it reports is classified before the look ships.",
         "directory": "examples/workflow-look-check",
@@ -10155,7 +10115,7 @@
       },
       {
         "name": "@amykit/workflow-note-to-plan",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "workflow",
         "description": "The note-to-plan workflow: friction becomes a plan in the repository it is about.",
         "directory": "examples/workflow-note-to-plan",
@@ -10241,7 +10201,7 @@
       },
       {
         "name": "@amykit/workflow-pull-request",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "workflow",
         "description": "A workflow other workflows call: open a pull request for a branch, through whichever code host is mounted.",
         "directory": "examples/workflow-pull-request",
@@ -10275,7 +10235,7 @@
       },
       {
         "name": "@amykit/workflow-setup",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "workflow",
         "description": "Onboarding as an amy workflow: amy setup walks a fresh machine through harness, workflow and channels, one ask at a time.",
         "directory": "packages/workflow-setup",
@@ -10302,7 +10262,7 @@
       },
       {
         "name": "@amykit/workflow-testkit",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "library",
         "description": "The tests every workflow needs and nobody writes, driven against a world its author supplies.",
         "directory": "packages/workflow-testkit",
@@ -10316,7 +10276,7 @@
       },
       {
         "name": "@amykit/workflow-ticket-to-qa",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "kind": "workflow",
         "description": "The ticket-to-QA workflow: its states, its typed port contracts, and a pure plan().",
         "directory": "examples/workflow-ticket-to-qa",
@@ -12355,132 +12315,7 @@
   },
   "changelog": {
     "releases": [],
-    "unreleased": [
-      {
-        "id": "a-diagram-is-written-as-it-is-read",
-        "title": "**A diagram is written as it is read: the core gains `writeDiagram`, and `amy workflow export --yaml` prints the shape as data.**",
-        "body": "`writeDiagram` turns a `Diagram` back into Mermaid for the subset the reader accepts, drawing each line where it stood: a state keeps the place the first line naming it gave it, an arrow the edit added is drawn after the last transition, and a state the edit removed takes its lines with it. Every line amy does not read — front matter, comments, `classDef`, `styles`, accessibility descriptions, classes of somebody else's and notes — is carried from the text the diagram was read from, as it stood: a note is prose whole, body and all, whatever Mermaid syntax it quotes. It refuses, naming it, a state name the subset could not draw, a reserved word, a duplicated state, a class naming a state no line draws, a diagram with nowhere for the work to end, a description carrying a double quote or a newline, a label on two lines, labelled empty or with a space at either edge, and fork metadata its transitions do not draw — so an editor never writes a file the reader would refuse, or one it would read back as a different diagram. `about.ports` now prints the ports the declaration needs, not only the ones a catalogued action runs on, so a workflow that only reads through a port shows it. The printed view exists only as that output: no file is written, `workflow.mmd` stays the only authored topology, and `export --yaml` prints states with their labels and classes, the initial and terminal states, every transition with its prose label or the event it names, calls, forks and an `about` block of the workflow's name, ports, phases and brief sections.",
-        "bumps": [
-          {
-            "package": "@amykit/cli",
-            "level": "minor"
-          },
-          {
-            "package": "@amykit/core",
-            "level": "minor"
-          }
-        ],
-        "level": "minor"
-      },
-      {
-        "id": "codex-latest-protocol",
-        "title": "Update Codex CLI protocol compatibility pin to `0.177.x` and add automated harness refresh job in `.github/workflows/contracts.yml`.",
-        "body": "",
-        "bumps": [
-          {
-            "package": "@amykit/plugin-codex",
-            "level": "patch"
-          }
-        ],
-        "level": "patch"
-      },
-      {
-        "id": "macos-launch-agent-process-type",
-        "title": "Make the macOS LaunchAgent process type configurable per workflow profile with `macos.processType`. Set it to `Standard` for a profile that runs time-sensitive subprocesses.",
-        "body": "",
-        "bumps": [
-          {
-            "package": "@amykit/cli",
-            "level": "patch"
-          }
-        ],
-        "level": "patch"
-      },
-      {
-        "id": "plugin-antigravity",
-        "title": "Upstream `@amykit/plugin-antigravity` to drive the Antigravity CLI (`agy`) as an Amy agent harness and usage reader.",
-        "body": "",
-        "bumps": [
-          {
-            "package": "@amykit/plugin-antigravity",
-            "level": "minor"
-          }
-        ],
-        "level": "minor"
-      },
-      {
-        "id": "plugin-skill-targets",
-        "title": "Allow harness plugins to contribute their skill target via `contributeSkillTarget` / `SKILL_TARGET_COLLECTION` and add Antigravity skill target discovery to `amy skills`.",
-        "body": "",
-        "bumps": [
-          {
-            "package": "@amykit/agent-kit",
-            "level": "minor"
-          },
-          {
-            "package": "@amykit/cli",
-            "level": "patch"
-          },
-          {
-            "package": "@amykit/plugin-antigravity",
-            "level": "patch"
-          },
-          {
-            "package": "@amykit/plugin-claude",
-            "level": "patch"
-          },
-          {
-            "package": "@amykit/plugin-codex",
-            "level": "patch"
-          },
-          {
-            "package": "@amykit/plugin-hermes-agent",
-            "level": "patch"
-          }
-        ],
-        "level": "minor"
-      },
-      {
-        "id": "step-folding-regressions",
-        "title": "Test the step-folding guarantees where they are declared.",
-        "body": "A hook that reports an outcome the bound step also declares can neither establish\nnor overwrite that step's result, and three concurrent lanes keep the folds of the\nlanes beside a lane whose outcome cannot be folded.",
-        "bumps": [
-          {
-            "package": "@amykit/core",
-            "level": "patch"
-          },
-          {
-            "package": "@amykit/plugin-concurrent-engine",
-            "level": "patch"
-          }
-        ],
-        "level": "patch"
-      },
-      {
-        "id": "steps-notatry-input-anywhere",
-        "title": "Support `NotATry` deferral in `foldStep()`, optional static `input` on `step()`, and explicit `anywhere` interrupt edges in `destinationsOf()`.",
-        "body": "",
-        "bumps": [
-          {
-            "package": "@amykit/core",
-            "level": "patch"
-          }
-        ],
-        "level": "patch"
-      },
-      {
-        "id": "workflow-skill-steps-first",
-        "title": "Teach the workflow skill to prefer operation bindings and action steps before handwritten decisions, and to test each outcome against the Mermaid diagram.",
-        "body": "",
-        "bumps": [
-          {
-            "package": "@amykit/cli",
-            "level": "patch"
-          }
-        ],
-        "level": "patch"
-      }
-    ],
+    "unreleased": [],
     "changelogs": [
       {
         "name": "@amykit/agent-kit",
@@ -12529,6 +12364,10 @@
       {
         "name": "@amykit/plugin-agent-relay",
         "file": "plugins/agent-relay/CHANGELOG.md"
+      },
+      {
+        "name": "@amykit/plugin-antigravity",
+        "file": "plugins/antigravity/CHANGELOG.md"
       },
       {
         "name": "@amykit/plugin-claude",

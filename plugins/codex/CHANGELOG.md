@@ -1,5 +1,19 @@
 # @amykit/plugin-codex
 
+## 0.11.0
+
+### Patch Changes
+
+- 3c0cfa7: Update Codex CLI protocol compatibility pin to `0.177.x` and add automated harness refresh job in `.github/workflows/contracts.yml`.
+- fbffe02: Allow harness plugins to contribute their skill target via `contributeSkillTarget` / `SKILL_TARGET_COLLECTION` and add Antigravity skill target discovery to `amy skills`.
+- Updated dependencies [cb05525]
+- Updated dependencies [fbffe02]
+- Updated dependencies [265315f]
+- Updated dependencies [d4e9dda]
+  - @amykit/core@0.11.0
+  - @amykit/agent-kit@0.11.0
+  - @amykit/model-specs@0.11.0
+
 ## 0.10.0
 
 ### Patch Changes

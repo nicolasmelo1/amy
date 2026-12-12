@@ -1,5 +1,20 @@
 # @amykit/plugin-concurrent-engine
 
+## 0.11.0
+
+### Patch Changes
+
+- 265315f: Test the step-folding guarantees where they are declared.
+  
+  A hook that reports an outcome the bound step also declares can neither establish
+  nor overwrite that step's result, and three concurrent lanes keep the folds of the
+  lanes beside a lane whose outcome cannot be folded.
+- Updated dependencies [cb05525]
+- Updated dependencies [265315f]
+- Updated dependencies [d4e9dda]
+  - @amykit/core@0.11.0
+  - @amykit/plugin-serial-engine@0.11.0
+
 ## 0.10.0
 
 ### Patch Changes
