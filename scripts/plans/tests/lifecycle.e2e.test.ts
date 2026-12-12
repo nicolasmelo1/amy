@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -245,5 +246,134 @@ describe("calc", () => { it("A1: adds", () => { expect(add(2, 3)).toBe(5); }); }
     const res = runPublic("scripts/check-plan-board.ts", [], dir);
     expect(res.ok).toBe(false);
     expect(res.output).toMatch(/digest|snapshot|RED/i);
+  });
+
+  it("rejects fabricated RED evidence with exact real SHA-256 digests when independent execution does not confirm failure", () => {
+    const dir = createCanonicalRepo();
+    fs.writeFileSync(path.join(dir, "plans/calc.md"), PLAN_TEXT);
+    fs.writeFileSync(path.join(dir, "plans/next-steps.md"), "# Next steps\n\n| 1 | [Calc](calc.md) |\n");
+    git(dir, "add", "plans/");
+    git(dir, "commit", "-m", "plans: groom calc");
+
+    // Write a test that actually PASSES against the base implementation (add returns 0)
+    const testContent = `import { describe, expect, it } from "vitest";
+import { add } from "../src/calc.js";
+describe("calc", () => { it("A1: passes on base", () => { expect(add(2, 3)).toBe(0); }); });
+`;
+    fs.writeFileSync(path.join(dir, "tests/calc.test.ts"), testContent);
+    git(dir, "add", "tests/calc.test.ts");
+    git(dir, "commit", "-m", "test: passing test on base");
+
+    const sha256 = (s: string) => `sha256:${crypto.createHash("sha256").update(s).digest("hex")}`;
+    const baseSrc = fs.readFileSync(path.join(dir, "src/calc.ts"), "utf8");
+
+    // Fabricate RED evidence with EXACT real digests claiming status: "failed"
+    fs.mkdirSync(path.join(dir, ".software-factory/proof-evidence"), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, ".software-factory/proof-evidence/calc.red.json"),
+      JSON.stringify({
+        plan: "plans/calc.md",
+        base: git(dir, "rev-parse", "main"),
+        proofDigests: { "tests/calc.test.ts": sha256(testContent) },
+        sourceDigests: { "src/calc.ts": sha256(baseSrc) },
+        results: [{ criterionId: "A1", proof: "test:tests/calc.test.ts#A1", status: "failed", failureKind: "assertion" }],
+      }),
+    );
+
+    fs.writeFileSync(path.join(dir, "src/calc.ts"), "export function add(a: number, b: number): number { return a + b; }\n");
+    git(dir, "add", ".");
+    git(dir, "commit", "-m", "feat: implement with exact-digest fabricated RED");
+
+    const res = runPublic("scripts/check-plan-board.ts", [], dir);
+    expect(res.ok).toBe(false);
+    expect(res.output).toMatch(/independent|reproduc|passed|falsifier/i);
+  });
+
+  it("does not activate an unrelated pending plan sharing src/calc.ts when only calc.md is explicitly executed", () => {
+    const dir = createCanonicalRepo(true);
+    // Add a second unrelated pending plan on main that also touches src/calc.ts
+    git(dir, "checkout", "main");
+    const otherPlan = PLAN_TEXT.replace("# Calc", "# Other Calc").replace("tests/calc.test.ts", "tests/other.test.ts");
+    fs.writeFileSync(path.join(dir, "plans/other.md"), otherPlan);
+    fs.writeFileSync(
+      path.join(dir, "plans/next-steps.md"),
+      "# Next steps\n\n| 1 | [Calc](calc.md) |\n| 2 | [Other](other.md) |\n",
+    );
+    git(dir, "add", "plans/");
+    git(dir, "commit", "-m", "plans: add unrelated pending plan sharing src/calc.ts");
+    git(dir, "checkout", "-B", "feature/calc", "main");
+
+    // Execute ONLY plans/calc.md legitimately
+    fs.writeFileSync(
+      path.join(dir, "tests/calc.test.ts"),
+      `import { describe, expect, it } from "vitest";
+import { add } from "../src/calc.js";
+describe("calc", () => { it("A1: adds two numbers", () => { expect(add(2, 3)).toBe(5); }); });
+`,
+    );
+    git(dir, "add", "tests/calc.test.ts");
+    git(dir, "commit", "-m", "test: calc RED proof");
+
+    const red = runPublic("scripts/run-red-gate.ts", ["plans/calc.md"], dir);
+    expect(red.ok, red.output).toBe(true);
+    git(dir, "add", ".software-factory/proof-evidence/calc.red.json");
+    git(dir, "commit", "-m", "evidence: calc RED");
+
+    fs.writeFileSync(path.join(dir, "src/calc.ts"), "export function add(a: number, b: number): number { return a + b; }\n");
+    git(dir, "add", "src/calc.ts");
+    git(dir, "commit", "-m", "feat: implement calc");
+
+    const res = runPublic("scripts/check-plan-board.ts", [], dir);
+    expect(res.ok, res.output).toBe(true);
+  });
+
+  it("rejects RED test failing due to infrastructure error (ECONNREFUSED) rather than assertion", () => {
+    const dir = createCanonicalRepo();
+    fs.writeFileSync(path.join(dir, "plans/calc.md"), PLAN_TEXT);
+    fs.writeFileSync(path.join(dir, "plans/next-steps.md"), "# Next steps\n\n| 1 | [Calc](calc.md) |\n");
+    git(dir, "add", "plans/");
+    git(dir, "commit", "-m", "plans: groom calc");
+
+    fs.writeFileSync(
+      path.join(dir, "tests/calc.test.ts"),
+      `import { describe, it } from "vitest";
+describe("calc", () => {
+  it("A1: adds two numbers", () => { throw new Error("connect ECONNREFUSED 127.0.0.1:9999"); });
+});
+`,
+    );
+    git(dir, "add", "tests/calc.test.ts");
+    git(dir, "commit", "-m", "test: infra failure in RED");
+
+    const red = runPublic("scripts/run-red-gate.ts", ["plans/calc.md"], dir);
+    expect(red.ok).toBe(false);
+    expect(red.output).toMatch(/infrastructure/i);
+  });
+
+  it("rejects falsifier name appearing only in a production comment", () => {
+    const dir = createCanonicalRepo();
+    fs.writeFileSync(path.join(dir, "plans/calc.md"), PLAN_TEXT);
+    fs.writeFileSync(
+      path.join(dir, "src/calc.ts"),
+      `// return_zero_instead_of_sum
+export function add(a: number, b: number): number { return a + b; }
+`,
+    );
+    fs.writeFileSync(
+      path.join(dir, "tests/calc.test.ts"),
+      `import { describe, expect, it } from "vitest";
+import { add } from "../src/calc.js";
+describe("calc", () => {
+  it("A1: adds two numbers", () => {
+    if (process.env.SF_FALSIFIER === "return_zero_instead_of_sum") throw new Error("fake");
+    expect(add(2, 3)).toBe(5);
+  });
+});
+`,
+    );
+
+    const res = runPublic("scripts/run-proof-gate.ts", ["plans/calc.md"], dir);
+    expect(res.ok).toBe(false);
+    expect(res.output).toMatch(/artificial|production/i);
   });
 });
