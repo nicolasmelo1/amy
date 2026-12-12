@@ -8557,10 +8557,6 @@
     ],
     "environment": [
       {
-        "variable": "AMY_ENV_FROM_FILES",
-        "package": "@amykit/cli"
-      },
-      {
         "variable": "AMY_PROJECT_ENV",
         "package": "@amykit/cli"
       },
@@ -8644,7 +8640,6 @@
         "contributes": [],
         "settings": [],
         "environment": [
-          "AMY_ENV_FROM_FILES",
           "AMY_PROJECT_ENV",
           "AMY_SUPERVISOR",
           "LANG",

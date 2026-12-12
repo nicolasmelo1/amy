@@ -93,5 +93,6 @@ The next foundation after An action acts is composable MAD: durable outcomes, op
 | 79 | [A reply is said where the config names it](a-reply-is-said-where-the-config-names-it.md) |
 
 
-| 82 | [A lockfile moves with the advisory](a-lockfile-moves-with-the-advisory.md) |
-| 83 | [A terminal knows what the work is doing](a-terminal-knows-what-the-work-is-doing.md) |
+| 83 | [A lockfile moves with the advisory](a-lockfile-moves-with-the-advisory.md) |
+| 84 | [A terminal knows what the work is doing](a-terminal-knows-what-the-work-is-doing.md) |
+| 85 | [A runner keeps the environment it is given](a-runner-keeps-the-environment-it-is-given.md) |
