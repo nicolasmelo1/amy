@@ -300,6 +300,11 @@
           "description": ""
         },
         {
+          "title": "A failed update does not hold the daemon",
+          "path": "/design/a-failed-update-does-not-hold-the-daemon",
+          "description": ""
+        },
+        {
           "title": "A harness shows what is left",
           "path": "/design/a-harness-shows-what-is-left",
           "description": ""
@@ -1096,6 +1101,11 @@
           "depth": 3,
           "title": "**A diagram is written as it is read: the core gains writeDiagram, and amy workflow export --yaml prints the shape as data.**",
           "slug": "a-diagram-is-written-as-it-is-read-the-core-gains-writediagram-and-amy-workflow-export---yaml-prints-the-shape-as-data"
+        },
+        {
+          "depth": 3,
+          "title": "A failed scheduled update no longer holds the daemon: a clean rollback drops its marker and the loop starts on the version that booted, while a half-moved install keeps being refused by name. The update's boot check mounts each profile in its own child with that profile's environment, and an unqualified amy stop ends every background workflow, not only the default.",
+          "slug": "a-failed-scheduled-update-no-longer-holds-the-daemon-a-clean-rollback-drops-its-marker-and-the-loop-starts-on-the-version-that-booted-while-a-half-moved-install-keeps-being-refused-by-name-the-updates-boot-check-mounts-each-profile-in-its-own-child-with-that-profiles-environment-and-an-unqualified-amy-stop-ends-every-background-workflow-not-only-the-default"
         },
         {
           "depth": 3,
@@ -2014,6 +2024,17 @@
           "slug": "portability-is-the-constraint"
         }
       ]
+    },
+    {
+      "path": "/design/a-failed-update-does-not-hold-the-daemon",
+      "file": "docs/design/a-failed-update-does-not-hold-the-daemon.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-failed-update-does-not-hold-the-daemon.md",
+      "title": "A failed update does not hold the daemon",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
     },
     {
       "path": "/design/a-harness-shows-what-is-left",
@@ -8072,7 +8093,7 @@
           "path": [
             "stop"
           ],
-          "description": "Stop the background loop; --all pulls the machine's handbrake",
+          "description": "Stop every background workflow; --workflow stops one, --all pulls the machine's handbrake",
           "arguments": [],
           "options": [
             {
@@ -12371,6 +12392,18 @@
           }
         ],
         "level": "minor"
+      },
+      {
+        "id": "a-failed-update-does-not-hold-the-daemon",
+        "title": "A failed scheduled update no longer holds the daemon: a clean rollback drops its marker and the loop starts on the version that booted, while a half-moved install keeps being refused by name. The update's boot check mounts each profile in its own child with that profile's environment, and an unqualified `amy stop` ends every background workflow, not only the default.",
+        "body": "",
+        "bumps": [
+          {
+            "package": "@amykit/cli",
+            "level": "patch"
+          }
+        ],
+        "level": "patch"
       },
       {
         "id": "codex-latest-protocol",

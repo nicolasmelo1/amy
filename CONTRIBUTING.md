@@ -105,7 +105,7 @@ Some of it is worth understanding rather than obeying:
   that replants it:
   [every claim and every path agrees](docs/design/every-claim-and-path-agrees.md).
   A failed scheduled update after a clean rollback no longer holds a healthy
-  daemon: [a failed update does not hold the daemon](plans/a-failed-update-does-not-hold-the-daemon.md).
+  daemon: [a failed update does not hold the daemon](docs/design/a-failed-update-does-not-hold-the-daemon.md).
 - **`briefOf`** resolves the brief a unit is worked against: the one its
   project groomed under the unit's own id first, the tracker's parent
   `briefId` after. The GROOMED gate, `amy brief` and every ticket step read

@@ -64,7 +64,7 @@ See [Workflows and profiles](../start/workflows-and-profiles.md).
 | [`amy skills`](#amy-skills) | Install amy's skills into ~/.amy/skills and the harnesses on this machine |
 | [`amy start`](#amy-start) | Start the loop under the machine's supervisor, which keeps it running |
 | [`amy status`](#amy-status) | Show where every piece of work stands and what the queue holds |
-| [`amy stop`](#amy-stop) | Stop the background loop; --all pulls the machine's handbrake |
+| [`amy stop`](#amy-stop) | Stop every background workflow; --workflow stops one, --all pulls the machine's handbrake |
 | [`amy tick`](#amy-tick) | Advance one piece of work by one move, discovering first |
 | [`amy update`](#amy-update) | Move this install forward: both roots, refusing to leave the machine half-updated |
 | [`amy workflow`](#amy-workflow) | What this install can drive, and what it keeps |
@@ -361,7 +361,7 @@ amy status [options]
 
 ### `amy stop`
 
-Stop the background loop; --all pulls the machine's handbrake
+Stop every background workflow; --workflow stops one, --all pulls the machine's handbrake
 
 ```sh
 amy stop [options]

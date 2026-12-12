@@ -169,8 +169,11 @@ defaultWorkflow: tickets
 
 Each profile keeps its records and queue under `~/.amy/<profile>/` and runs its
 own loop: `amy --workflow oncall start`. All profiles share the event log, the
-budget and the handbrake, so `amy stop --all` stops every loop. A profile mounts
-the [plugins](../concepts/glossary.md#plugin) its root and every callee need; the callees are not listed.
+budget and the handbrake. `amy stop` ends every background workflow, whichever
+profile the default names; `amy --workflow oncall stop` ends only that one; and
+`amy stop --all` also holds the handbrake, so no loop or foreground run starts
+until `amy start`. A profile mounts the [plugins](../concepts/glossary.md#plugin)
+its root and every callee need; the callees are not listed.
 
 A [project](../concepts/glossary.md#project) is a composition amy draws for
 you. Name one of its `brief/`, `workflow/` or `prove/` folders as a profile's

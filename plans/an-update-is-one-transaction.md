@@ -49,8 +49,9 @@ exit: "One due runs one update, settled only by evidence published under the tra
 
 # An update is one transaction
 
-A scheduled update is settled by whoever claimed its due, after the updater has
-exited. That reader has to be certain the outcome it finds belongs to the update
-it claimed: with a shared result file and an id invented inside the updater, a
-killed child reads the previous success, and a settlement clears a journal that
-a competing transaction has just written.
+A claimed due is settled after the updater exits, by a reader that has to be
+certain the outcome belongs to the update it claimed. With one shared result
+file and an id invented inside the updater, a killed child reads the previous
+success, and a settlement clears a journal a competing transaction just wrote.
+The repair finishes the existing transaction model: the caller names it, the
+child publishes under that name, and only matching evidence settles it.

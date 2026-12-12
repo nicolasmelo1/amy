@@ -597,3 +597,233 @@ describe.runIf(REAL && process.platform !== "darwin")("a macOS block no supervis
     expect(started.stdout).toMatch(/under (?:systemd|task-scheduler): pid \d+/);
   }, 120_000);
 });
+
+/**
+ * The boundary itself, against this machine's supervisor (A5, A7, A8): a stop
+ * that only ends a record, a start that only writes a plist, or an update that
+ * only decides it failed prove nothing. Each test builds its own machine, so a
+ * refusal, a stop or a restart leaves nothing the next test reads as its own.
+ */
+describe.runIf(REAL)("the stop and start boundary, against this machine's supervisor (A5, A7, A8)", () => {
+  const machines: string[] = [];
+
+  afterEach(() => {
+    for (const home of machines.splice(0)) {
+      for (const args of [["stop"], ["stop", "--all"]]) {
+        spawnSync(process.execPath, [CLI, ...args], { env: envFor(home), encoding: "utf-8", timeout: 120_000, cwd: home });
+      }
+      fs.rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
+    }
+  });
+
+  function envFor(home: string): Record<string, string> {
+    const env = { ...process.env, AMY_HOME: home } as Record<string, string>;
+    delete env.AMY_SUPERVISOR;
+    delete env.AMY_ENV_FROM_FILES;
+    return env;
+  }
+
+  interface Spec {
+    /** The phase directory to name instead of the profile's own, for an edited setting. */
+    readonly workflow?: string;
+  }
+
+  interface Machine {
+    readonly home: string;
+    amy: (...args: string[]) => ReturnType<typeof spawnSync>;
+    pidOf: (name: string) => number | undefined;
+    logOf: (name: string) => string;
+    log: (name: string) => string;
+    rewrite: (specs: Record<string, Spec>, extra?: string) => void;
+  }
+
+  /**
+   * A machine of its own.
+   *
+   * Every profile names a phase directory of its own and that is not there, so
+   * each loop keeps its own daemon record and waits for its workflow instead of
+   * exiting: a supervised loop with nothing to mount is a loop that is running,
+   * and a loop that mounts needs the whole recommended plugin set built, which
+   * this runner does not do. A machine-level profile would write the one record
+   * the whole machine shares, and two of those cannot run at once.
+   */
+  function aMachine(specs: Record<string, Spec>, extra = ""): Machine {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-stop-every-"));
+    machines.push(home);
+    const write = (next: Record<string, Spec>, more = extra) => {
+      const blocks = Object.entries(next)
+        .map(([name, spec]) => `  ${name}:\n    workflow: ${JSON.stringify(spec.workflow ?? path.join(home, `${name}-project`, "workflow"))}`)
+        .join("\n");
+      fs.writeFileSync(path.join(home, "config.yaml"), [
+        "workflows:",
+        blocks,
+        `defaultWorkflow: ${Object.keys(next)[0]}`,
+        more,
+        "",
+      ].join("\n"));
+    };
+    write(specs);
+    return {
+      home,
+      amy: (...args) => spawnSync(process.execPath, [CLI, ...args], { env: envFor(home), encoding: "utf-8", timeout: 120_000, cwd: home }),
+      pidOf: (name) => recordedPid(home, name),
+      logOf: (name) => path.join(path.dirname(pidFileOf(home, name)), "daemon.log"),
+      log: (name) => readLog(home, name),
+      rewrite: write,
+    };
+  }
+
+  function pidFileOf(home: string, name: string): string {
+    const resolved = resolveProfile(loadConfig(home), name, home);
+    if (!resolved.ok) throw new Error(resolved.problem);
+    return profilePaths(home, resolved.profile).pid;
+  }
+
+  function recordedPid(home: string, name: string): number | undefined {
+    try {
+      return (JSON.parse(fs.readFileSync(pidFileOf(home, name), "utf-8")) as { pid: number }).pid;
+    } catch {
+      return undefined;
+    }
+  }
+
+  function readLog(home: string, name: string): string {
+    try {
+      return fs.readFileSync(path.join(path.dirname(pidFileOf(home, name)), "daemon.log"), "utf-8");
+    } catch {
+      return "";
+    }
+  }
+
+  const alive = (pid: number | undefined) => {
+    if (pid === undefined) return false;
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code === "EPERM";
+    }
+  };
+
+  const until = async (what: () => boolean, ms: number) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      if (what()) return true;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    return what();
+  };
+
+  const registered = async (home: string, name: string): Promise<boolean> => {
+    const found = await findSupervisor({ platform: process.platform, runner: new NodeCommandRunner(), home: os.homedir(), user: os.userInfo().username, uid: process.getuid?.() ?? 0, env: process.env });
+    return found.ok ? found.supervisor.installed(labelFor(home, name)) : false;
+  };
+
+  /** A workflow that is not there, as a project's phase directory, so its profile keeps its own daemon record. */
+  const phaseUnder = (home: string, name: string): string => path.join(home, `${name}-project`, "workflow");
+
+  it("ends every supervised background workflow, whatever the default, and none comes back (A7)", async () => {
+    // Two supervised loops, one of them not the default: what an unqualified
+    // stop has to end is every background workflow the machine runs, not the
+    // one `defaultWorkflow` names. A detached loop's own end is
+    // `daemon.test.ts`'s fixture — a real process, signalled, with its record.
+    const machine = aMachine({ probe: {}, side: {} });
+    const first = machine.amy("--workflow", "probe", "start", "--every", "1");
+    expect(first.status).toBe(0);
+    expect(`${first.stdout}${first.stderr}`).toMatch(/under [\w-]+: pid \d+/);
+    const second = machine.amy("--workflow", "side", "start", "--every", "1");
+    expect(second.status).toBe(0);
+    expect(`${second.stdout}${second.stderr}`).toMatch(/under [\w-]+: pid \d+/);
+
+    const probePid = machine.pidOf("probe");
+    const sidePid = machine.pidOf("side");
+    expect(alive(probePid)).toBe(true);
+    expect(alive(sidePid)).toBe(true);
+    expect(await registered(machine.home, "probe")).toBe(true);
+    expect(await registered(machine.home, "side")).toBe(true);
+
+    // Unqualified: every background workflow, whatever the default is.
+    const stopped = machine.amy("stop");
+    expect(stopped.status).toBe(0);
+    expect(stopped.stdout).toMatch(/probe/);
+    expect(stopped.stdout).toMatch(/side/);
+    expect(await until(() => !alive(probePid), 30_000)).toBe(true);
+    expect(await until(() => !alive(sidePid), 30_000)).toBe(true);
+    expect(await registered(machine.home, "probe")).toBe(false);
+    expect(await registered(machine.home, "side")).toBe(false);
+
+    // Longer than either supervisor waits to start a loop that died: the
+    // registration is what cannot respawn it, not the pid being dead.
+    await new Promise((resolve) => setTimeout(resolve, process.platform === "win32" ? 80_000 : 40_000));
+    expect(alive(machine.pidOf("probe"))).toBe(false);
+    expect(alive(machine.pidOf("side"))).toBe(false);
+  }, 360_000);
+
+  it("ends only the workflow a stop names, and --all still holds the machine (A8)", async () => {
+    const machine = aMachine({ probe: {}, side: {} });
+    const first = machine.amy("--workflow", "probe", "start", "--every", "1");
+    expect(first.status).toBe(0);
+    expect(`${first.stdout}${first.stderr}`).toMatch(/under [\w-]+: pid \d+/);
+    const second = machine.amy("--workflow", "side", "start", "--every", "1");
+    expect(second.status).toBe(0);
+    const probePid = machine.pidOf("probe");
+    const sidePid = machine.pidOf("side");
+    expect(alive(probePid)).toBe(true);
+    expect(alive(sidePid)).toBe(true);
+
+    const stopped = machine.amy("--workflow", "side", "stop");
+    expect(stopped.status).toBe(0);
+    expect(stopped.stdout).toMatch(/stopped side/);
+    expect(await until(() => !alive(sidePid), 30_000)).toBe(true);
+    expect(await registered(machine.home, "side")).toBe(false);
+    // The other loop is untouched: neither stopped nor de-registered.
+    expect(machine.pidOf("probe")).toBe(probePid);
+    expect(alive(probePid)).toBe(true);
+    expect(await registered(machine.home, "probe")).toBe(true);
+
+    const all = machine.amy("stop", "--all");
+    expect(all.status).toBe(0);
+    expect(all.stdout).toMatch(/Nothing starts until `amy start`/);
+    expect(await until(() => !alive(probePid), 30_000)).toBe(true);
+    expect(fs.existsSync(path.join(machine.home, "PAUSED"))).toBe(true);
+    expect(await registered(machine.home, "probe")).toBe(false);
+  }, 300_000);
+
+  it("restarts a supervised loop after a sibling's recoverable update failure, without retrying it (A5)", async () => {
+    const machine = aMachine({ probe: {}, work: {} });
+    // The due a previous daemon left: the loop settles it at its own boot, so
+    // it runs a real update, whose boot check fails on both profiles.
+    fs.mkdirSync(path.join(machine.home, "workflows", "work"), { recursive: true });
+    fs.writeFileSync(path.join(machine.home, "workflows", "work", "auto-update-daemon"), "due\n");
+
+    const first = machine.amy("start", "--every", "5");
+    expect(first.status).toBe(0);
+    expect(first.stdout).toMatch(/under [\w-]+: pid \d+/);
+    expect(await until(() => machine.log("probe").includes("the scheduled update for work failed (exit 1)"), 60_000)).toBe(true);
+    const firstPid = machine.pidOf("probe");
+    expect(alive(firstPid)).toBe(true);
+    // Dropped, not left due: the failed update is not retried by the next start.
+    expect(fs.existsSync(path.join(machine.home, "workflows", "work", "auto-update-daemon"))).toBe(false);
+
+    // An ordinary restart loads what the edited config names.
+    expect(machine.amy("--workflow", "probe", "stop").status).toBe(0);
+    fs.writeFileSync(machine.logOf("probe"), "");
+    const edited = phaseUnder(machine.home, "edited");
+    machine.rewrite({ probe: { workflow: edited }, work: {} });
+    const second = machine.amy("start", "--every", "5");
+    expect(second.status).toBe(0);
+    const secondPid = machine.pidOf("probe");
+    expect(secondPid).not.toBe(firstPid);
+    expect(alive(secondPid)).toBe(true);
+    expect(await until(() => machine.log("probe").includes(edited), 60_000)).toBe(true);
+    expect(machine.log("probe")).not.toContain("the scheduled update for work failed");
+
+    // The next genuinely scheduled attempt is its own due, and still runs.
+    expect(machine.amy("--workflow", "probe", "stop").status).toBe(0);
+    fs.writeFileSync(machine.logOf("probe"), "");
+    machine.rewrite({ probe: { workflow: edited }, work: {} }, "autoUpdate:\n  enabled: true\n  everyRuns: 1\n  timing: before");
+    const third = machine.amy("start", "--every", "5");
+    expect(third.status).toBe(0);
+    expect(await until(() => machine.log("probe").includes("the scheduled update failed (exit 1)"), 60_000)).toBe(true);
+  }, 360_000);
+});
