@@ -27,6 +27,7 @@ touches:
   - registry/cli.json
   - scripts/duplication-baseline.json
   - CONTRIBUTING.md
+  - docs/design/a-failed-update-does-not-hold-the-daemon.md
 criteria:
   - { id: A1, statement: "the built CLI runs each profile's mount check in a separate child: sibling keys never leak, a shared file key takes the receiving profile's value, shell exports win, and precedence holds", proof: "deferred:test:packages/cli/tests/update.test.ts#update_profile_environment", boundary: built-cli, falsifiers: [drop_update_env_provenance], sources: [S1, S5, S9] }
   - { id: A2, statement: "a real child mount or spawn failure names its profile; the updater restores every package and fork or skills state it changed, and returns a recoverable failure only after rollback succeeds", proof: "deferred:test:packages/cli/tests/update.test.ts#update_restores_after_mount_failure", boundary: built-cli, falsifiers: [skip_update_rollback], sources: [S4, S5, S8] }
