@@ -662,4 +662,102 @@ describe("calc", () => { it("A1: adds", () => { expect(add(2, 3)).toBe(5); }); }
     expect(res.ok).toBe(false);
     expect(res.output).toMatch(/placeholder|modified after production|retrospective/i);
   });
+
+  it("reproduces RED when proof imports a newly introduced RED helper file", () => {
+    const dir = createCanonicalRepo();
+    fs.writeFileSync(path.join(dir, "plans/calc.md"), PLAN_TEXT);
+    fs.writeFileSync(path.join(dir, "plans/next-steps.md"), "# Next steps\n\n| 1 | [Calc](calc.md) |\n");
+    git(dir, "add", "plans/");
+    git(dir, "commit", "-m", "plans: groom calc");
+
+    // Introduce a brand-new RED test helper alongside the RED proof
+    fs.writeFileSync(path.join(dir, "tests/red-helper.ts"), "export const PAIR = [2, 3] as const;\n");
+    fs.writeFileSync(
+      path.join(dir, "tests/calc.test.ts"),
+      `import { describe, expect, it } from "vitest";
+import { add } from "../src/calc.js";
+import { PAIR } from "./red-helper.js";
+describe("calc", () => { it("A1: adds", () => { expect(add(PAIR[0], PAIR[1])).toBe(5); }); });
+`,
+    );
+    git(dir, "add", "tests/");
+    git(dir, "commit", "-m", "test: add calc RED proof and new helper");
+
+    const red = runPublic("scripts/run-red-gate.ts", ["plans/calc.md"], dir);
+    expect(red.ok, red.output).toBe(true);
+    git(dir, "add", ".software-factory/proof-evidence/calc.red.json");
+    git(dir, "commit", "-m", "evidence: calc RED");
+
+    fs.writeFileSync(path.join(dir, "src/calc.ts"), "export function add(a: number, b: number): number { return a + b; }\n");
+    git(dir, "add", "src/calc.ts");
+    git(dir, "commit", "-m", "feat: implement add");
+
+    const res = runPublic("scripts/check-plan-board.ts", [], dir);
+    expect(res.ok, res.output).toBe(true);
+  });
+
+  it("verifies already-satisfied criterion passes on base and rejects its declared falsifier", () => {
+    const dir = createCanonicalRepo();
+    git(dir, "checkout", "main");
+    fs.writeFileSync(
+      path.join(dir, "src/calc.ts"),
+      `export function add(a: number, b: number): number {
+  if (process.env.SF_FALSIFIER === "return_zero_instead_of_sum") return 0;
+  return a + b;
+}
+`,
+    );
+    git(dir, "add", "src/calc.ts");
+    git(dir, "commit", "-m", "base: add already works with falsifier");
+    git(dir, "checkout", "-B", "feature/calc", "main");
+
+    fs.writeFileSync(path.join(dir, "plans/calc.md"), PLAN_TEXT);
+    fs.writeFileSync(path.join(dir, "plans/next-steps.md"), "# Next steps\n\n| 1 | [Calc](calc.md) |\n");
+    git(dir, "add", "plans/");
+    git(dir, "commit", "-m", "plans: groom calc");
+
+    const testContent = `import { describe, expect, it } from "vitest";
+import { add } from "../src/calc.js";
+describe("calc", () => { it("A1: adds", () => { expect(add(2, 3)).toBe(5); }); });
+`;
+    fs.writeFileSync(path.join(dir, "tests/calc.test.ts"), testContent);
+    git(dir, "add", "tests/calc.test.ts");
+    git(dir, "commit", "-m", "test: calc proof for already-satisfied behavior");
+
+    const sha256 = (s: string) => `sha256:${crypto.createHash("sha256").update(s).digest("hex")}`;
+    const baseSrc = fs.readFileSync(path.join(dir, "src/calc.ts"), "utf8");
+    fs.mkdirSync(path.join(dir, ".software-factory/proof-evidence"), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, ".software-factory/proof-evidence/calc.red.json"),
+      JSON.stringify({
+        plan: "plans/calc.md",
+        base: git(dir, "rev-parse", "main"),
+        proofDigests: { "tests/calc.test.ts": sha256(testContent) },
+        sourceDigests: { "src/calc.ts": sha256(baseSrc) },
+        results: [{
+          criterionId: "A1",
+          proof: "test:tests/calc.test.ts#A1",
+          status: "passed",
+          alreadySatisfied: true,
+          falsifierRejected: "return_zero_instead_of_sum",
+        }],
+      }),
+    );
+    git(dir, "add", ".software-factory/proof-evidence/calc.red.json");
+    git(dir, "commit", "-m", "evidence: already-satisfied RED with falsifier");
+
+    fs.writeFileSync(
+      path.join(dir, "src/calc.ts"),
+      `export function add(a: number, b: number): number {
+  if (process.env.SF_FALSIFIER === "return_zero_instead_of_sum") return 0;
+  return a + b; // touched
+}
+`,
+    );
+    git(dir, "add", "src/calc.ts");
+    git(dir, "commit", "-m", "feat: touch calc");
+
+    const res = runPublic("scripts/check-plan-board.ts", [], dir);
+    expect(res.ok, res.output).toBe(true);
+  });
 });
