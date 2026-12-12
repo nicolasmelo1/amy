@@ -247,6 +247,26 @@ export interface ReproduceRedInput {
   readonly atBase: (file: string) => string | undefined;
 }
 
+function verifyAlreadySatisfied(
+  input: ReproduceRedInput,
+  worktreeDir: string,
+  matched: readonly ObservedTest[],
+  expected: RedEvidence["results"][number],
+): string[] {
+  if (!matched.every((t) => t.status === "passed")) {
+    return [`${input.planFile}: already-satisfied criterion ${expected.criterionId} did not pass on unmodified base snapshot`];
+  }
+  const run = executeFalsifierForCriterion(
+    { cwd: worktreeDir, toolRoot: input.toolRoot, testFiles: input.proofFiles, productionFiles: input.prodTouches, criteria: [] },
+    input.toolRoot,
+    { id: expected.criterionId, statement: "", proof: expected.proof },
+    expected.falsifierRejected!,
+  );
+  return run.outcome === "failed_as_expected" && run.mutatedProduction && run.failureKind === "assertion"
+    ? []
+    : [`${input.planFile}: already-satisfied criterion ${expected.criterionId} did not reject falsifier ${expected.falsifierRejected} against base snapshot`];
+}
+
 function verifyReproducedResult(
   input: ReproduceRedInput,
   worktreeDir: string,
@@ -261,18 +281,7 @@ function verifyReproducedResult(
     return [`${input.planFile}: independent RED reproduction observed skipped/pending test for ${expected.criterionId}`];
   }
   if (expected.status === "passed" && expected.alreadySatisfied && expected.falsifierRejected) {
-    if (!matched.every((t) => t.status === "passed")) {
-      return [`${input.planFile}: already-satisfied criterion ${expected.criterionId} did not pass on unmodified base snapshot`];
-    }
-    const run = executeFalsifierForCriterion(
-      { cwd: worktreeDir, toolRoot: input.toolRoot, testFiles: input.proofFiles, productionFiles: input.prodTouches, criteria: [] },
-      input.toolRoot,
-      { id: expected.criterionId, statement: "", proof: expected.proof },
-      expected.falsifierRejected,
-    );
-    return run.outcome === "failed_as_expected" && run.mutatedProduction && run.failureKind === "assertion"
-      ? []
-      : [`${input.planFile}: already-satisfied criterion ${expected.criterionId} did not reject falsifier ${expected.falsifierRejected} against base snapshot`];
+    return verifyAlreadySatisfied(input, worktreeDir, matched, expected);
   }
   if (expected.status !== "failed") return [];
   const failed = matched.filter((t) => t.status === "failed");

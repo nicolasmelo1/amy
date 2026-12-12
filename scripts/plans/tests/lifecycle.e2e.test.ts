@@ -747,4 +747,41 @@ describe("calc", () => { it("A1: adds", () => { expect(add(2, 3)).toBe(5); }); }
     const res = runPublic("scripts/check-plan-board.ts", [], dir);
     expect(res.ok, res.output).toBe(true);
   }, 30_000);
+
+  it("does not falsely activate a pending plan when only incidental lock or registry files change, but still enforces TDD on production edits", () => {
+    const dir = createCanonicalRepo();
+    git(dir, "checkout", "main");
+    fs.mkdirSync(path.join(dir, ".software-factory/locks"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "registry"), { recursive: true });
+    fs.writeFileSync(path.join(dir, ".software-factory/locks/dependencies.lock.json"), "{}\n");
+    fs.writeFileSync(path.join(dir, "registry/cli.json"), "{}\n");
+    const pendingWithIncidental = PLAN_TEXT.replace(
+      "  - tests/calc.test.ts",
+      "  - tests/calc.test.ts\n  - .software-factory/locks/dependencies.lock.json\n  - registry/cli.json",
+    );
+    fs.writeFileSync(path.join(dir, "plans/calc.md"), pendingWithIncidental);
+    fs.writeFileSync(path.join(dir, "plans/next-steps.md"), "# Next steps\n\n| 1 | [Calc](calc.md) |\n");
+    git(dir, "add", ".");
+    git(dir, "commit", "-m", "base: add pending plan with lock and registry touches");
+    git(dir, "checkout", "feature/calc");
+    git(dir, "merge", "--ff-only", "main");
+
+    // Touching only incidental lock and registry files must NOT falsely activate plans/calc.md
+    fs.writeFileSync(path.join(dir, ".software-factory/locks/dependencies.lock.json"), '{"v":2}\n');
+    fs.writeFileSync(path.join(dir, "registry/cli.json"), '{"v":2}\n');
+    git(dir, "add", ".");
+    git(dir, "commit", "-m", "chore: update lock and registry only");
+
+    const incidentalOnly = runPublic("scripts/check-plan-board.ts", [], dir);
+    expect(incidentalOnly.ok, incidentalOnly.output).toBe(true);
+
+    // Touching the actual production file MUST still enforce TDD and reject without RED evidence
+    fs.writeFileSync(path.join(dir, "src/calc.ts"), "export function add(a: number, b: number): number { return a + b; }\n");
+    git(dir, "add", "src/calc.ts");
+    git(dir, "commit", "-m", "feat: edit production without RED");
+
+    const withProd = runPublic("scripts/check-plan-board.ts", [], dir);
+    expect(withProd.ok).toBe(false);
+    expect(withProd.output).toMatch(/RED|proof/i);
+  });
 });
