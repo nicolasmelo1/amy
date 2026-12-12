@@ -12,6 +12,7 @@ import { COMMAND_SOURCES, COMMAND_SPELLING, commandsOf, operationsOf } from "./p
 import { heldProblems } from "./plans/held.js";
 import { readChange } from "./plans/history.js";
 import { obligationProblems, type MechanismCatalogEntry } from "./plans/obligations.js";
+import { reproduceRedAgainstBase } from "./plans/runner.js";
 import { classifyPath, tddProblems, type RedEvidence } from "./plans/tdd.js";
 
 const toolRoot = path.resolve(import.meta.dirname, "..");
@@ -112,19 +113,24 @@ const SHARED_FILES = new Set(["CONTRIBUTING.md", "README.md", "package.json", "p
 const isSharedFile = (file: string) => SHARED_FILES.has(file) || file.startsWith("docs/");
 
 const changedFiles = new Set(change.steps.flatMap((step) => step.files));
-const inFlightNames = new Set<string>(held.groomed);
-for (const plan of planFiles) {
-  if (plan === "plans/next-steps.md") continue;
-  const decl = declarations[plan] as { touches?: unknown } | undefined;
-  const touches = Array.isArray(decl?.touches) ? decl.touches.filter((t): t is string => typeof t === "string") : [];
-  if (touches.some((t) => !isSharedFile(t) && changedFiles.has(t))) {
-    inFlightNames.add(path.basename(plan));
-  }
-}
+const explicitNames = new Set<string>(held.groomed);
 for (const step of change.steps) {
   for (const f of step.files) {
     if (f.startsWith("docs/design/") && f.endsWith(".md") && step.files.includes(`plans/${path.basename(f)}`)) {
-      inFlightNames.add(path.basename(f));
+      explicitNames.add(path.basename(f));
+    }
+    const redMatch = /^\.software-factory\/proof-evidence\/([^/]+)\.red\.json$/.exec(f);
+    if (redMatch) explicitNames.add(`${redMatch[1]!}.md`);
+  }
+}
+const inFlightNames = new Set<string>(explicitNames);
+if (explicitNames.size === 0) {
+  for (const plan of planFiles) {
+    if (plan === "plans/next-steps.md") continue;
+    const decl = declarations[plan] as { touches?: unknown } | undefined;
+    const touches = Array.isArray(decl?.touches) ? decl.touches.filter((t): t is string => typeof t === "string") : [];
+    if (touches.some((t) => !isSharedFile(t) && changedFiles.has(t))) {
+      inFlightNames.add(path.basename(plan));
     }
   }
 }
@@ -168,7 +174,7 @@ const tdd = [...inFlightNames].flatMap((name) => {
     if (baseText !== undefined) baseSourceDigests[src] = sha256Text(baseText);
   }
 
-  return tddProblems({
+  const staticProblems = tddProblems({
     planFile: plan,
     planText,
     base: change.base,
@@ -176,6 +182,16 @@ const tdd = [...inFlightNames].flatMap((name) => {
     redEvidence,
     currentProofDigests,
     baseSourceDigests,
+  });
+  if (staticProblems.length > 0 || !redEvidence) return staticProblems;
+  return reproduceRedAgainstBase({
+    repo,
+    toolRoot,
+    planFile: plan,
+    redEvidence,
+    proofFiles: [...proofFiles],
+    prodTouches,
+    atBase: change.atBase,
   });
 });
 
