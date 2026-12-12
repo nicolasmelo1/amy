@@ -65,8 +65,12 @@ function unprovenIn(at: string, proof: string, input: DeliveredInput): string[] 
       problems.push(`${at} cites a ${kind} proof, so it was delivered without one — build it, or move the criterion to a plan in plans/`);
     } else if (kind === "assertion" && !input.requiredAssertions.has(cited)) {
       problems.push(`${at} cites the assertion ${cited}, and no gate requires it, so nothing proves it`);
-    } else if (kind === "test" && !input.exists(cited)) {
-      problems.push(`${at} cites ${cited}, which does not exist`);
+    } else if (kind === "test") {
+      const hash = cited.lastIndexOf("#");
+      const filePath = hash < 0 ? cited : cited.slice(0, hash);
+      if (!input.exists(filePath)) {
+        problems.push(`${at} cites ${filePath}, which does not exist`);
+      }
     } else if (kind === "property") {
       problems.push(...unprovenProperty(at, cited, input));
     }

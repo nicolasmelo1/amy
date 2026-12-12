@@ -32,12 +32,20 @@ interface ProofEvidenceFile {
 
 for (const [notePath, text] of Object.entries(notes)) {
   const slug = path.basename(notePath, ".md");
-  const evidencePath = path.join(root, `.software-factory/proof-evidence/${slug}.json`);
-  if (!fs.existsSync(evidencePath)) continue;
-  const evidence = JSON.parse(fs.readFileSync(evidencePath, "utf8")) as ProofEvidenceFile;
   const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
   const parsed = match ? (yaml.parse(match[1]!) as { criteria?: Array<ProofCriterion & FalsifierCriterion> } | null) : null;
   const criteria = Array.isArray(parsed?.criteria) ? parsed.criteria : [];
+  const requiresEvidence = criteria.some(
+    (c) => (typeof c.proof === "string" && /\btest:[^\s#,;"]*#/.test(c.proof)) || (Array.isArray(c.falsifiers) && c.falsifiers.length > 0),
+  );
+  const evidencePath = path.join(root, `.software-factory/proof-evidence/${slug}.json`);
+  if (!fs.existsSync(evidencePath)) {
+    if (requiresEvidence) {
+      problems.push(`${notePath}: missing mandatory GREEN/falsification proof evidence at .software-factory/proof-evidence/${slug}.json`);
+    }
+    continue;
+  }
+  const evidence = JSON.parse(fs.readFileSync(evidencePath, "utf8")) as ProofEvidenceFile;
   const currentDigests: Record<string, string> = {};
   for (const file of Object.keys(evidence.evidenceDigests ?? {})) {
     const abs = path.join(root, file);
