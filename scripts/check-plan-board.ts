@@ -10,6 +10,7 @@ import { authoredProblems } from "./plans/authored.js";
 import { COMMAND_SOURCES, COMMAND_SPELLING, commandsOf, operationsOf } from "./plans/contributed.js";
 import { heldProblems } from "./plans/held.js";
 import { readChange } from "./plans/history.js";
+import { obligationProblems, type MechanismCatalogEntry } from "./plans/obligations.js";
 
 const repo = path.resolve(import.meta.dirname, "..");
 const file = (relative: string) => path.join(repo, relative);
@@ -81,11 +82,27 @@ const cli = cliFactsOf(change.atBase("packages/cli/src/index.ts") ?? "", { requi
 // at the base rather than any machine's mounts: a plan is about the
 // repository, not one machine's config.
 const operations = operationsOf(change.grepBase(COMMAND_SPELLING, COMMAND_SOURCES), change.atBase);
+const catalog = (yaml.parse(fs.readFileSync(file("docs/mechanisms.yaml"), "utf8")) as { mechanisms?: MechanismCatalogEntry[] })?.mechanisms ?? [];
 const authored = held.groomed.flatMap((name) => {
   const plan = [`plans/${name}`, `docs/design/${name}`].find((one) => fs.existsSync(file(one)));
   if (!plan) return [];
   const text = fs.readFileSync(file(plan), "utf8");
-  return authoredProblems({ file: plan, text, baseFiles: change.baseFiles, cli: { ...cli, commands: [...cli.commands, ...commandsOf(operations, text)] } });
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
+  const parsed = match ? (yaml.parse(match[1]!) as Record<string, unknown> | null) : null;
+  const obligations = parsed
+    ? obligationProblems({
+        planFile: plan,
+        touches: Array.isArray(parsed.touches) ? (parsed.touches as string[]) : [],
+        criteria: Array.isArray(parsed.criteria) ? (parsed.criteria as Array<{ id: string; proof?: string }>) : [],
+        crosses: Array.isArray(parsed.crosses) ? (parsed.crosses as Array<{ mechanism: string; answer: string; proof?: string; why?: string; obligations?: Record<string, string> }>) : [],
+        failures: Array.isArray(parsed.failures) ? (parsed.failures as Array<{ step: string; when: string; goes_to: string; criteria?: string[] }>) : [],
+        catalog,
+      })
+    : [];
+  return [
+    ...authoredProblems({ file: plan, text, baseFiles: change.baseFiles, cli: { ...cli, commands: [...cli.commands, ...commandsOf(operations, text)] } }),
+    ...obligations,
+  ];
 });
 
 if (held.problems.length > 0 || authored.length > 0) {
