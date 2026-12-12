@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -124,7 +125,7 @@ import { exportWorkflow, inspectWorkflow, localWorkflow, workflowsDirectory, wri
 import { addWorkflowInto } from "./workflow-add.js";
 import { ForkTarget, applyForkUpdates, treeDigest, forkTargets, mergeForks, prepareForks, profileForkDirectories, readRecord, readTree, writeMarkedMerges, writeRecord, writeTree } from "./fork.js";
 import { aboveRelease, belowRelease, compareVersions, Copy, firstParty, firstPartyCopies, Held, isRange, line, localRoot, migrateSettingsFile, move, Release, restore, Root, roots, survey } from "./update.js";
-import { beginAutoUpdateInvocation, beginInstallationUpdate, clearUnsafeInstallation, clearUpdateResult, finishInstallationUpdate, hasDaemonUpdate, installationJournal, markDaemonUpdate, recordUnsafeInstallation, recordUpdateResult, ROLLBACK_FAILED, runWithAutoUpdate, settleClaimedDaemonUpdate, settleDaemonUpdate, takeDaemonUpdate, unsafeInstallation, unsafeInstallationMessage, UPDATE_UNFINISHED, updateExitStatus, type Settlement } from "./auto-update.js";
+import { beginAutoUpdateInvocation, beginInstallationUpdate, clearUnsafeInstallation, clearUpdateResult, finishInstallationUpdate, hasDaemonUpdate, installationJournal, markDaemonUpdate, recordUnsafeInstallation, recordUpdateResult, ROLLBACK_FAILED, runWithAutoUpdate, settleClaimedDaemonUpdate, settleDaemonUpdate, takeDaemonUpdate, unsafeInstallation, unsafeInstallationMessage, UPDATE_UNFINISHED, updateExitStatus, type Settlement, type UpdateOutcome } from "./auto-update.js";
 import { keepSkills, locateSkill, ownSkillRoot, recordWrite, skillRoots, writeSkills } from "./skills-record.js";
 
 // One amy per machine, not one per directory: it is reached from whichever
@@ -280,7 +281,10 @@ function scheduledUpdate(): Promise<number> {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [process.argv[1]!, "update"], {
       stdio: "inherit",
-      env: process.env,
+      // The update child recomputes its own files, but a key this process
+      // already loaded must stay a file key, or a sibling's value is read as
+      // the shell's and survives into another profile's boot check.
+      env: { ...process.env, AMY_ENV_FROM_FILES: JSON.stringify(envFromFiles) },
     });
     child.once("error", (error) => {
       console.error(`could not start amy update: ${error.message}`);
@@ -2617,15 +2621,72 @@ export async function updateCommand(
   check: boolean,
   deps: UpdateDeps,
 ): Promise<number> {
-  if (check) return updateCommandBody(home, runner, pkg, check, deps);
-  clearUpdateResult(home);
+  const told: { outcome: UpdateOutcome } = { outcome: "refused" };
+  if (check) return updateCommandBody(home, runner, pkg, check, deps, told, "");
+  const id = randomUUID();
+  let release: (() => void) | undefined;
   try {
-    const code = await updateCommandBody(home, runner, pkg, check, deps);
-    recordUpdateResult(home, code === 0 || code === 1 ? "clean" : "unsafe", code === 3 ? "a rollback failed" : code > 1 ? "the update did not finish" : undefined);
+    release = updateBoundary(home);
+  } catch (error) {
+    // Refused before it touched a package: say so, bound to this attempt.
+    recordUpdateResult(home, "refused", error instanceof Error ? error.message : String(error), id);
+    throw error;
+  }
+  try {
+    // The boundary is held, so no other updater can publish over this
+    // transaction; the previous outcome is no longer evidence.
+    if (installationJournal(home) === undefined) clearUpdateResult(home);
+    const code = await updateCommandBody(home, runner, pkg, check, deps, told, id);
+    recordUpdateResult(home, told.outcome, undefined, id);
     return code;
   } catch (error) {
-    recordUpdateResult(home, "unsafe", error instanceof Error ? error.message : String(error));
+    recordUpdateResult(home, "unsafe", error instanceof Error ? error.message : String(error), id);
     throw error;
+  } finally {
+    release();
+  }
+}
+
+/** The outcome a command's exit status stands for. */
+function outcomeOf(code: number): UpdateOutcome {
+  return code === 0 ? "updated" : code === 1 ? "rolled-back" : "unsafe";
+}
+
+/** Verifies an unsafe installation before a new move; its status when it cannot. */
+async function recoverBeforeMoves(
+  home: string,
+  unsafe: { reason: string; restore: readonly string[] } | undefined,
+  journal: { moving: readonly { name: string; have: string; root: "plugins" | "install" }[] } | undefined,
+  where: { plugins: string; install: Root | undefined },
+  deps: { mountProfiles: () => Promise<{ ok: true } | { ok: false; problems: string[] }>; skillsInto: () => string[] },
+): Promise<number | undefined> {
+  if (unsafe === undefined) return undefined;
+  const code = await recoverUnsafeInstallation(home, unsafe, journal, where.plugins, where.install, deps);
+  return code === 0 ? undefined : code;
+}
+
+/** Writes the journal, moves, and settles, holding the caller's boundary. */
+async function applyMoves(
+  home: string,
+  runner: CommandRunner,
+  where: { plugins: string; install: Root | undefined },
+  moving: readonly Held[],
+  deps: MountProfiles & SkillsInto,
+  release: ReturnType<typeof releaseAfterUpdate>,
+  told: { outcome: UpdateOutcome },
+  id: string,
+  targets: ReturnType<typeof forkTargets>,
+): Promise<number> {
+  beginInstallationUpdate(home, moving.map((one) => ({ name: one.name, have: one.have, root: one.root, ...(one.spec === undefined ? {} : { spec: one.spec }) })), id);
+  try {
+    const code = await withForksMerged(runner, targets, () => moveEverything(home, runner, where.plugins, where.install, moving, deps, release));
+    settleInstallationState(home, code, true, id);
+    told.outcome = outcomeOf(code);
+    return code;
+  } catch (error) {
+    const code = await rollBackAfterThrow(home, runner, where.plugins, where.install, moving, error, id);
+    told.outcome = outcomeOf(code);
+    return code;
   }
 }
 
@@ -2636,9 +2697,9 @@ async function updateCommandBody(
   pkg: string | undefined,
   check: boolean,
   deps: UpdateDeps,
+  told: { outcome: UpdateOutcome },
+  id: string,
 ): Promise<number> {
-    const release = updateBoundary(home);
-    try {
     // Migrate old settings before parsing their new homes, but check legacy
     // profile PIDs first so a refusal leaves each live profile selectable.
     if (!check) {
@@ -2680,22 +2741,19 @@ async function updateCommandBody(
     if (moving.length === 0) {
       // A no-op leaves an unsafe machine unsafe unless it can verify every
       // package the interrupted update touched is back where it booted.
-      return await settleNoMoves(home, unsafe, journal, where.plugins, installRoot, deps, pinned);
+      const settled = await settleNoMoves(home, unsafe, journal, where.plugins, installRoot, deps, pinned);
+      told.outcome = outcomeOf(settled);
+      return settled;
     }
-    beginInstallationUpdate(home, moving.map((one) => ({ name: one.name, have: one.have, root: one.root, ...(one.spec === undefined ? {} : { spec: one.spec }) })));
-    try {
-      // Awaited: the boundary covers every move, fork update, boot check and
-      // rollback. Returning the promise unawaited releases it in the finally
-      // before any of that has run.
-      const code = await withForksMerged(runner, targets, () => moveEverything(home, runner, where.plugins, installRoot, moving, deps, releaseAfterUpdate(everything, release)));
-      settleInstallationState(home, code, unsafe !== undefined);
-      return code;
-    } catch (error) {
-      return await rollBackAfterThrow(home, runner, where.plugins, installRoot, moving, error);
+    const recovered = await recoverBeforeMoves(home, unsafe, journal, { plugins: where.plugins, install: installRoot }, deps);
+    if (recovered !== undefined) {
+      told.outcome = outcomeOf(recovered);
+      return recovered;
     }
-    } finally {
-      release();
-    }
+    // Awaited: the boundary covers every move, fork update, boot check and
+    // rollback. Returning the promise unawaited releases it in the finally
+    // before any of that has run.
+    return await applyMoves(home, runner, { plugins: where.plugins, install: installRoot }, moving, deps, releaseAfterUpdate(everything, release), told, id, targets);
 }
 
 /** The release a move is judged against, named once for `moveEverything`. */
@@ -2729,11 +2787,12 @@ async function rollBackAfterThrow(
     installRoot: Root | undefined,
     moving: readonly Held[],
     error: unknown,
+    id: string,
 ): Promise<number> {
     const restored = await rollBackAll(runner, pluginsRoot, installRoot, moving);
     const why = error instanceof Error ? error.message : String(error);
     if (restored) {
-      finishInstallationUpdate(home);
+      finishInstallationUpdate(home, id);
       console.error(`\nthe update threw after moving packages; every move is rolled back: ${why}`);
       return 1;
     }
@@ -2743,12 +2802,12 @@ async function rollBackAfterThrow(
 }
 
 /** What to keep after a claimed update's exit, by its outcome. */
-function settleInstallationState(home: string, code: number, hadUnsafe: boolean): void {
+function settleInstallationState(home: string, code: number, hadUnsafe: boolean, id: string): void {
     if (code === 0) {
-      finishInstallationUpdate(home);
+      finishInstallationUpdate(home, id);
       if (hadUnsafe) clearUnsafeInstallation(home);
     } else if (code === 1) {
-      finishInstallationUpdate(home);
+      finishInstallationUpdate(home, id);
     } else {
       recordUnsafeInstallation(home, code === ROLLBACK_FAILED ? "a rollback failed" : "the update did not finish");
     }
@@ -3301,12 +3360,14 @@ function definedEnvironment(env: NodeJS.ProcessEnv): Record<string, string> {
 
 /** The environment one profile's mount-check child is given. */
 function bootCheckEnvironment(deps: BootCheckDeps, profile: string): Record<string, string> {
-  const carried = process.env.AMY_ENV_FROM_FILES;
+  const carriedEnv = deps.base?.AMY_ENV_FROM_FILES !== undefined ? deps.base : process.env;
+  const carried = carriedEnv.AMY_ENV_FROM_FILES;
+  const files = deps.fromFiles ?? (carried === undefined ? envFromFiles : carriedFromFiles(carriedEnv));
   return definedEnvironment(environmentFor(deps.home, profile, {
     base: deps.base ?? process.env,
     // A spawn carries the names it inherited; this process's own load is the
     // fallback when no parent said.
-    fromFiles: deps.fromFiles ?? (carried === undefined ? envFromFiles : carriedFromFiles()),
+    fromFiles: files,
     ...(deps.cwd ? { cwd: deps.cwd } : {}),
   }));
 }

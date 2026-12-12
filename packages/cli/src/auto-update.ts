@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { createExclusively, processAlive, takeLock, writeAtomically } from "@amykit/core";
 import type { HeldLock } from "@amykit/core";
 import { AmyConfig } from "./config.js";
@@ -165,6 +166,24 @@ export interface Settlement {
 }
 
 /** The one sequence a claimed update runs: update, then finish or retry. */
+type Verdict = "stale" | "unsafe" | "refused" | "settled" | "unknown";
+
+/** What a child's exit and the installation it left say, together. */
+function classifyOutcome(home: string): { verdict: Verdict; result?: UpdateResult; journal?: InstallationJournal } {
+  const journal = installationJournal(home);
+  const result = updateResult(home);
+  if (result !== undefined && journal !== undefined && result.id !== undefined && result.id !== journal.id) {
+    return { verdict: "stale", result, journal };
+  }
+  if (result?.outcome === "unsafe") return { verdict: "unsafe", result, journal };
+  if (result?.outcome === "refused") return { verdict: "refused", result, journal };
+  if (result?.outcome === "updated" || result?.outcome === "rolled-back" || result?.outcome === "clean") {
+    return { verdict: "settled", result, journal };
+  }
+  return { verdict: "unknown", result, journal };
+}
+
+/** The one sequence a claimed update runs: update, then finish or retry. */
 export async function settleClaimedDaemonUpdate(
   home: string,
   profile: string,
@@ -179,28 +198,22 @@ export async function settleClaimedDaemonUpdate(
     code = UPDATE_UNFINISHED;
     recordUnsafeInstallation(home, `the update did not finish: ${error instanceof Error ? error.message : String(error)}`);
   }
-  if (code === 0) {
-    const result = updateResult(home);
-    if (result?.outcome === "unsafe") {
-      recordUnsafeInstallation(home, result.reason ?? "the update left the installation unsafe");
-      retryDaemonUpdate(home, profile);
-      return { ran: true, code: UPDATE_UNFINISHED };
-    }
+  const { verdict, result, journal } = classifyOutcome(home);
+  if (verdict === "settled") {
     finishDaemonUpdate(home, profile);
-    finishInstallationUpdate(home);
+    if (result?.outcome === "updated") clearUnsafeInstallation(home);
+    else finishInstallationUpdate(home, journal?.id);
     return { ran: true, code };
   }
-  const result = updateResult(home);
-  if (code === 1 && result?.outcome === "clean") {
-    // The update itself said it put every move back; only that is a clean
-    // rollback. A bare nonzero is not evidence of one.
-    finishDaemonUpdate(home, profile);
-    finishInstallationUpdate(home);
-    return { ran: true, code };
+  if (verdict === "refused") {
+    // Refused before it moved anything: the due is still owed.
+    retryDaemonUpdate(home, profile);
+    return { ran: true, code: 1 };
   }
-  // Half-moved, unknown, or an exit that did not say: none is a version that
-  // booted. Keep the due so the next start refuses for the same reason.
-  recordUnsafeInstallation(home, result?.reason ?? (code === ROLLBACK_FAILED ? "a rollback failed" : "the update did not finish"));
+  const why = verdict === "stale"
+    ? "the update's outcome does not belong to the installation it left"
+    : result?.reason ?? (code === ROLLBACK_FAILED ? "a rollback failed" : "the update did not say what it left");
+  recordUnsafeInstallation(home, why);
   retryDaemonUpdate(home, profile);
   return { ran: true, code: code === ROLLBACK_FAILED ? ROLLBACK_FAILED : UPDATE_UNFINISHED };
 }
@@ -231,6 +244,7 @@ export interface InstallationMove {
 
 /** What an update wrote before it began moving packages, so a kill leaves a trace. */
 export interface InstallationJournal {
+  readonly id: string;
   readonly at: string;
   readonly moving: readonly InstallationMove[];
 }
@@ -271,13 +285,27 @@ function restoreOf(moving: readonly InstallationMove[]): string[] {
   return moving.map((one) => `npm install ${one.name}@${one.have}`);
 }
 
-/** Writes the journal before the first package moves, so a signal leaves a trace. */
-export function beginInstallationUpdate(home: string, moving: readonly InstallationMove[]): void {
-  writeState(journalPath(home), { at: new Date().toISOString(), moving });
+/**
+ * Writes the journal before the first package moves, so a signal leaves a trace.
+ *
+ * It refuses while an unsafe installation or an unfinished journal is there:
+ * a later, unrelated update must not replace the evidence of what is still
+ * broken, nor the package list a recovery has to check.
+ */
+export function beginInstallationUpdate(home: string, moving: readonly InstallationMove[], id: string = randomUUID()): string {
+  const unsafe = unsafeInstallation(home);
+  if (unsafe !== undefined) throw new Error(unsafeInstallationMessage(unsafe));
+  if (installationJournal(home) !== undefined) {
+    throw new Error("an update is already in progress; settle it before starting another");
+  }
+  writeState(journalPath(home), { id, at: new Date().toISOString(), moving });
+  return id;
 }
 
-/** Removes the journal once the update has settled safely, either way. */
-export function finishInstallationUpdate(home: string): void {
+/** Removes the journal once its own transaction has settled safely. */
+export function finishInstallationUpdate(home: string, id?: string): void {
+  const journal = installationJournal(home);
+  if (id !== undefined && journal !== undefined && journal.id !== id) return;
   fs.rmSync(journalPath(home), { force: true });
 }
 
@@ -316,9 +344,12 @@ export function clearUnsafeInstallation(home: string): void {
 }
 
 /** What an update process itself recorded before it exited. */
+export type UpdateOutcome = "refused" | "updated" | "rolled-back" | "clean" | "unsafe";
+
 interface UpdateResult {
+  readonly id?: string;
   readonly at: string;
-  readonly outcome: "clean" | "unsafe";
+  readonly outcome: UpdateOutcome;
   readonly reason?: string;
 }
 
@@ -326,14 +357,21 @@ function resultPath(home: string): string {
   return path.join(home, "installation-result.json");
 }
 
-/** Records the update's own outcome; a signal kill leaves no result at all. */
-export function recordUpdateResult(home: string, outcome: "clean" | "unsafe", reason?: string): void {
-  writeState(resultPath(home), { at: new Date().toISOString(), outcome, ...(reason === undefined ? {} : { reason }) });
+/** Records the update's own outcome, bound to the journal it belongs to. */
+export function recordUpdateResult(home: string, outcome: UpdateOutcome, reason?: string, id?: string): void {
+  const journal = installationJournal(home);
+  // A recovery attempt writes under its own id; the reader refuses a result
+  // whose id does not name the journal it is settling.
+  const bound = id ?? journal?.id;
+  writeState(resultPath(home), { ...(bound === undefined ? {} : { id: bound }), at: new Date().toISOString(), outcome, ...(reason === undefined ? {} : { reason }) });
 }
 
-/** The last update's own outcome, if it got far enough to write one. */
-function updateResult(home: string): UpdateResult | undefined {
-  return readState<UpdateResult>(resultPath(home));
+/** The last update's own outcome, when it belongs to the transaction asked for. */
+function updateResult(home: string, id?: string): UpdateResult | undefined {
+  const result = readState<UpdateResult>(resultPath(home));
+  if (result === undefined) return undefined;
+  if (id !== undefined && result.id !== undefined && result.id !== id) return undefined;
+  return result;
 }
 
 /** Forgets a previous run's outcome before a new update writes its own. */

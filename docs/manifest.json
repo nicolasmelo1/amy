@@ -8557,10 +8557,6 @@
     ],
     "environment": [
       {
-        "variable": "AMY_ENV_FROM_FILES",
-        "package": "@amykit/cli"
-      },
-      {
         "variable": "AMY_PROJECT_ENV",
         "package": "@amykit/cli"
       },
@@ -8644,7 +8640,6 @@
         "contributes": [],
         "settings": [],
         "environment": [
-          "AMY_ENV_FROM_FILES",
           "AMY_PROJECT_ENV",
           "AMY_SUPERVISOR",
           "LANG",
@@ -12163,11 +12158,6 @@
               ".changeset/*.md",
               "docs/changelog/index.md",
               "docs/manifest.json",
-              "docs/reference/configuration.md",
-              "docs/start/installation.md",
-              "packages/cli/tests/config-layers.property.test.ts",
-              "vitest.config.ts",
-              "plugins/prove/tests/lease.property.test.ts",
               "packages/test-fixtures/contracts/**"
             ]
           }

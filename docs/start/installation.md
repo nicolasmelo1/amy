@@ -197,7 +197,6 @@ Which variables matter depends on which plugins you mount:
 
 | Variable | Read by |
 | :-- | :-- |
-| `AMY_ENV_FROM_FILES` | `@amykit/cli` |
 | `AMY_PROJECT_ENV` | `@amykit/cli` |
 | `AMY_SUPERVISOR` | `@amykit/cli` |
 | `CODEX_HOME` | `@amykit/plugin-codex` |

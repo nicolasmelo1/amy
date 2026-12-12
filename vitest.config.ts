@@ -9,9 +9,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 // shape.
 export default defineConfig({
   test: {
-    // The suite is larger and runs files in parallel; a test that touches the
-    // filesystem can wait behind another worker on a loaded machine.
-    testTimeout: 30_000,
     include: ["packages/*/tests/**/*.test.ts", "plugins/*/tests/**/*.test.ts", "examples/*/tests/**/*.test.ts", "scripts/docs/tests/**/*.test.ts", "scripts/plans/tests/**/*.test.ts", "scripts/tests/**/*.test.ts"],
     // fast-check runs from a fixed seed, so a property a plan cites is
     // deterministic. See CONTRIBUTING.md, on `property:` proofs.
