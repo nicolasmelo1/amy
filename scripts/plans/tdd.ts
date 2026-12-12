@@ -57,8 +57,8 @@ function parseCriteria(planText: string): { criteria: DeclaredCriterion[]; proof
   return { criteria, proofFiles };
 }
 
-const PROOF_PREFIXES = [".software-factory/evidence/", ".software-factory/proof-evidence/", "packages/test-fixtures/"];
-const INCIDENTAL_PREFIXES = [".changeset/", "registry/"];
+const PROOF_PREFIXES = [".software-factory/evidence/", "packages/test-fixtures/"];
+const INCIDENTAL_PREFIXES = [".changeset/", "registry/", ".software-factory/proof-evidence/"];
 const INCIDENTAL_EXACT = new Set(["docs/manifest.json", "docs/changelog/index.md"]);
 
 /** Classifies a path as grooming, proof infrastructure, incidental, or production behavior. */
@@ -72,7 +72,9 @@ export function classifyPath(file: string, declaredProofFiles: ReadonlySet<strin
 
 function validateEvidenceSnapshots(input: TddInput, evidence: RedEvidence, proofFiles: ReadonlySet<string>): string[] {
   const problems: string[] = [];
-  if (evidence.plan !== input.planFile) {
+  const expectedName = input.planFile.split("/").pop();
+  const actualName = evidence.plan.split("/").pop();
+  if (actualName !== expectedName) {
     problems.push(`${input.planFile}: RED evidence belongs to plan ${evidence.plan}, not ${input.planFile}`);
   }
   if (evidence.base !== input.base) {

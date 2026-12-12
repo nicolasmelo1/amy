@@ -72,6 +72,7 @@ function createCanonicalRepo(withExistingPendingPlan = false): string {
   fs.mkdirSync(path.join(dir, "docs/design"), { recursive: true });
   fs.mkdirSync(path.join(dir, ".software-factory"), { recursive: true });
 
+  fs.writeFileSync(path.join(dir, ".gitignore"), "node_modules/\n");
   fs.writeFileSync(path.join(dir, ".software-factory/policy.yaml"), "gates: {}\n");
   fs.writeFileSync(
     path.join(dir, "docs/mechanisms.yaml"),

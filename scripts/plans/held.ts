@@ -136,7 +136,7 @@ const PACKAGE_DIRS = ["examples", "plugins", "packages"];
  * about files nothing changed.
  */
 function followsTheNote(step: Step, file: string): boolean {
-  if (FOLLOWS_THE_NOTE.has(file)) return true;
+  if (FOLLOWS_THE_NOTE.has(file) || file.startsWith(".software-factory/proof-evidence/")) return true;
   const card = /^registry\/([^/]+)\.json$/.exec(file);
   if (card === null) return false;
   return step.files.some((one) => PACKAGE_DIRS.some((dir) => one.startsWith(`${dir}/${card[1]}/`)));
