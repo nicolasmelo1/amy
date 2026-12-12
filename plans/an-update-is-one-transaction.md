@@ -1,5 +1,5 @@
 ---
-base: f24aacfc328828bdf5edeb047e191ee61ca9ed24
+base: f921e219e572515696fea1316b88e99fdfd37c2e
 sources:
   - { id: S1, kind: code, ref: "packages/cli/src/auto-update.ts", symbol: "settleClaimedDaemonUpdate", said: "the reaper settles a claimed due by reading the outcome file on disk, with no transaction to compare it to, so a child killed before it published reads the previous transaction's success as its own" }
   - { id: S2, kind: code, ref: "packages/cli/src/index.ts", symbol: "updateCommand", said: "an updater that cannot take the installation boundary still reports a refusal, which must not be written over the outcome the active transaction published" }
@@ -17,6 +17,7 @@ touches:
   - packages/cli/tests/supervisor.test.ts
   - packages/cli/tests/daemon-update-claim.property.test.ts
   - registry/cli.json
+  - scripts/duplication-baseline.json
 criteria:
   - { id: A1, statement: "an updater that cannot take the installation boundary publishes nothing, so the outcome the active transaction recorded is still the one on disk", proof: "test:packages/cli/tests/update.test.ts", sources: [S2, S6], done: true }
   - { id: A2, statement: "a scheduled update interrupted before it published is settled as unknown, never on the previous transaction's successful result", proof: "test:packages/cli/tests/auto-update.test.ts", sources: [S1, S3, S6, S7], done: true }
