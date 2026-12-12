@@ -198,3 +198,184 @@ export async function runWithAutoUpdate({ home, profile, config, update, work }:
 async function updateOrThrow(update: () => Promise<number>): Promise<void> {
   if (await update() !== 0) throw new Error("amy update failed");
 }
+
+/** What an update attempt ended as: nothing left, nothing moved, or something unknown. */
+export const UPDATE_OK = 0;
+/** The update failed and left nothing behind: the next attempt may start over. */
+export const UPDATE_RECOVERABLE = 1;
+/** Somebody else holds the installation; this attempt moved nothing. */
+export const UPDATE_BUSY = 2;
+/** The installation may have moved and no verified state replaced the files. */
+export const UPDATE_INCOMPLETE = 3;
+
+/** The one request every scheduler defers to, machine-wide. */
+export function pendingUpdatePath(home: string): string {
+  return path.join(home, "update-pending");
+}
+
+/** The claim on that request, taken before an attempt touches anything. */
+function pendingClaimPath(home: string): string {
+  return `${pendingUpdatePath(home)}.claim`;
+}
+
+/** What a machine that may have moved something records, until it is verified. */
+export function incompletePath(home: string): string {
+  return path.join(home, "installation-incomplete");
+}
+
+export interface IncompleteInstallation {
+  /** When the mutation began, so an operator can tell how old the unknown is. */
+  readonly at: string;
+  /** What was about to move; empty when the record is unreadable but present. */
+  readonly moved: readonly { readonly name: string; readonly have: string; readonly root: "plugins" | "install" }[];
+}
+
+/**
+ * Asks for one update, whoever asks and whatever they were told.
+ *
+ * A request is a file, not a count: many schedulers may arrive here in the
+ * same tick, and one attempt serves all of them. Writing it twice is writing
+ * it once, which is the whole reason the request is shared.
+ */
+export function markPendingUpdate(home: string): void {
+  try {
+    createExclusively(pendingUpdatePath(home), JSON.stringify({ at: new Date().toISOString() }) + "\n");
+  } catch {
+    // Already asked for. The request is a state, not an event.
+  }
+}
+
+/** Whether an attempt is owed, claimed, or standing incomplete evidence. */
+export function hasPendingUpdate(home: string): boolean {
+  return fs.existsSync(pendingUpdatePath(home)) || fs.existsSync(pendingClaimPath(home));
+}
+
+/**
+ * Takes the one request, or answers why this process may not.
+ *
+ * The claim is the same exclusive lock the installation boundary uses, so two
+ * attempts cannot both hold it and neither can overwrite the other's answer:
+ * the loser is told it lost, and leaves the request exactly where it found it.
+ */
+export function takePendingUpdate(home: string): string | undefined {
+  coalescePendingUpdate(home);
+  if (!fs.existsSync(pendingUpdatePath(home)) && !fs.existsSync(pendingClaimPath(home))) return undefined;
+  const claim = takeLock(pendingClaimPath(home));
+  if (!claim) return undefined;
+  claims.set(pendingClaimPath(home), claim);
+  return pendingClaimPath(home);
+}
+
+/** Ends the attempt: the request is taken exactly once, whether or not it worked. */
+export function finishPendingUpdate(home: string, claim: string | undefined): void {
+  if (claim === undefined) return;
+  claims.get(claim)?.release();
+  claims.delete(claim);
+  fs.rmSync(pendingUpdatePath(home), { force: true });
+}
+
+/**
+ * Folds what an older amy left behind into the one request.
+ *
+ * Older versions marked a due per profile, and a claim of their own beside it.
+ * Both are the same intent as the shared request, so they become it — except a
+ * claim a live process still holds, which is that process's attempt to finish.
+ */
+export function coalescePendingUpdate(home: string): void {
+  const root = path.join(home, "workflows");
+  let entries: string[];
+  try {
+    entries = fs.readdirSync(root);
+  } catch {
+    return;
+  }
+  let due = false;
+  for (const profile of entries) {
+    const marker = daemonUpdatePath(home, profile);
+    const claimed = `${marker}.claimed`;
+    const taking = `${marker}.claiming`;
+    const live = fs.existsSync(taking) || (fs.existsSync(claimed) && claimIsLive(claimed));
+    if (live) continue;
+    if (fs.existsSync(marker) || fs.existsSync(claimed)) {
+      fs.rmSync(marker, { force: true });
+      fs.rmSync(claimed, { force: true });
+      due = true;
+    }
+  }
+  if (due) markPendingUpdate(home);
+}
+
+/** Whether the process named in a claim file still runs. */
+function claimIsLive(file: string): boolean {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as { pid?: unknown };
+    return typeof parsed.pid === "number" && processAlive(parsed.pid);
+  } catch {
+    return false;
+  }
+}
+
+/** Records that the installation is about to move, before it does. */
+export function markIncompleteMutation(
+  home: string,
+  moved: readonly { readonly name: string; readonly have: string; readonly root: "plugins" | "install" }[],
+): void {
+  fs.mkdirSync(home, { recursive: true });
+  const state: IncompleteInstallation = { at: new Date().toISOString(), moved };
+  fs.writeFileSync(incompletePath(home), JSON.stringify(state) + "\n", { flush: true });
+}
+
+/** Reads the unknown, or nothing when the last attempt ended in a known state. */
+export function incompleteInstallation(home: string): IncompleteInstallation | undefined {
+  let body: string;
+  try {
+    body = fs.readFileSync(incompletePath(home), "utf8");
+  } catch {
+    return undefined;
+  }
+  try {
+    const parsed = JSON.parse(body) as { at?: unknown; moved?: unknown };
+    return {
+      at: typeof parsed.at === "string" ? parsed.at : "unknown",
+      moved: Array.isArray(parsed.moved)
+        ? (parsed.moved as IncompleteInstallation["moved"])
+        : [],
+    };
+  } catch {
+    // Present but unreadable is still present: it says a mutation began.
+    return { at: "unknown", moved: [] };
+  }
+}
+
+/** Called only when the files are known good again, never to quiet a warning. */
+export function clearIncompleteMutation(home: string): void {
+  fs.rmSync(incompletePath(home), { force: true });
+}
+
+/**
+ * Releases a machine that may have moved, by testing it rather than believing it.
+ *
+ * The repair is the same check an update is held to: every configured profile
+ * mounts, or the unknown stays recorded. Nothing else clears it — not a no-op
+ * update, not a restart, not a new release.
+ */
+export async function repairIncompleteInstallation(
+  home: string,
+  deps: { mountProfiles: () => Promise<{ ok: true } | { ok: false; problems: string[] }> },
+): Promise<number> {
+  const state = incompleteInstallation(home);
+  if (state === undefined) {
+    console.log("nothing to repair: the last update ended in a verified state");
+    return 0;
+  }
+  const booted = await deps.mountProfiles();
+  if (!booted.ok) {
+    console.error(`the installation still does not boot, so it stays recorded as incomplete (since ${state.at}):`);
+    for (const problem of booted.problems) console.error(`  ${problem}`);
+    console.error("\nrestore the named packages, then run `amy update --repair` again.");
+    return 1;
+  }
+  clearIncompleteMutation(home);
+  console.log(`the installation mounts every profile again; released the record from ${state.at}`);
+  return 0;
+}

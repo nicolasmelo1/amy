@@ -124,7 +124,7 @@ import { exportWorkflow, inspectWorkflow, localWorkflow, workflowsDirectory, wri
 import { addWorkflowInto } from "./workflow-add.js";
 import { ForkTarget, applyForkUpdates, treeDigest, forkTargets, mergeForks, prepareForks, profileForkDirectories, readRecord, readTree, writeMarkedMerges, writeRecord, writeTree } from "./fork.js";
 import { aboveRelease, belowRelease, compareVersions, Copy, firstParty, firstPartyCopies, Held, isRange, line, localRoot, migrateSettingsFile, move, Release, restore, Root, roots, survey } from "./update.js";
-import { beginAutoUpdateInvocation, hasDaemonUpdate, markDaemonUpdate, runWithAutoUpdate, settleClaimedDaemonUpdate, settleDaemonUpdate, takeDaemonUpdate } from "./auto-update.js";
+import { beginAutoUpdateInvocation, clearIncompleteMutation, hasDaemonUpdate, repairIncompleteInstallation, incompleteInstallation, markDaemonUpdate, markIncompleteMutation, runWithAutoUpdate, settleClaimedDaemonUpdate, settleDaemonUpdate, takeDaemonUpdate, UPDATE_BUSY, UPDATE_INCOMPLETE } from "./auto-update.js";
 import { keepSkills, locateSkill, ownSkillRoot, recordWrite, skillRoots, writeSkills } from "./skills-record.js";
 
 // One amy per machine, not one per directory: it is reached from whichever
@@ -646,6 +646,16 @@ program
   .option("--every <seconds>", "how long to wait after finding nothing to do", "60")
   .option("--detached", "start it detached instead: nothing brings it back if it stops")
   .action(async (options: { every: string; detached?: boolean }) => {
+    // A machine whose last update may have moved something is not started:
+    // the files are of unknown provenance, and only a test of them says
+    // otherwise. The refusal names the repair, not a flag to silence it.
+    const unfinished = incompleteInstallation(home);
+    if (unfinished !== undefined) {
+      console.error(`an update may have moved the installation at ${unfinished.at} and no verified state replaced the files.
+Run \`amy update --repair\`: it tests every profile and releases the machine only if they mount.`);
+      process.exitCode = 1;
+      return;
+    }
     const config = configFor(selected());
     const profile = selected(config);
     const place = profilePaths(home, profile);
@@ -2464,9 +2474,14 @@ program
   .command("update")
   .description("Move this install forward: both roots, refusing to leave the machine half-updated")
   .option("--check", "name every package that would move, and to what, without moving anything")
+  .option("--repair", "test the profiles and release an installation that may have moved")
   .argument("[package]", "one package to update, by the name the root's manifest carries")
-  .action(async (pkg: string | undefined, options: { check?: boolean }) => {
+  .action(async (pkg: string | undefined, options: { check?: boolean; repair?: boolean }) => {
     try {
+      if (options.repair === true) {
+        process.exitCode = await repairIncompleteInstallation(home, { mountProfiles: assembleProfiles });
+        return;
+      }
       const code = await updateCommand(home, runner, pkg, options.check === true, {
         mountProfiles: assembleProfiles,
         skillsInto: rewriteSkillsInto,
@@ -2491,10 +2506,8 @@ function migrationSays(home: string): void {
 }
 
 /** Claims package mutation before inspecting the daemon state. */
-function updateBoundary(home: string): () => void {
-  const release = claimDaemonBoundary(paths(home).pid);
-  if (release) return release;
-  throw new Error("the loop is starting or amy update is already running; try again when it finishes");
+function updateBoundary(home: string): (() => void) | undefined {
+  return claimDaemonBoundary(paths(home).pid) ?? undefined;
 }
 
 /** The update's command body, kept apart from its declaration so a test can drive it. */
@@ -2513,6 +2526,19 @@ export async function updateCommand(
   },
 ): Promise<number> {
     const release = updateBoundary(home);
+    // Somebody else is starting a loop or updating: this attempt moves
+    // nothing, so it must not report an outcome over theirs.
+    if (release === undefined) {
+      console.error("the loop is starting or amy update is already running; try again when it finishes");
+      return UPDATE_BUSY;
+    }
+    const unfinished = incompleteInstallation(home);
+    if (unfinished !== undefined) {
+      console.error(`the installation may have moved at ${unfinished.at} and no verified state replaced the files:`);
+      for (const one of unfinished.moved) console.error(`  ${one.name}@${one.have}  (${one.root})`);
+      console.error("\nrepair it with `amy update --repair`, which tests the profiles and releases the machine only if they mount.");
+      return UPDATE_INCOMPLETE;
+    }
     try {
     // Migrate old settings before parsing their new homes, but check legacy
     // profile PIDs first so a refusal leaves each live profile selectable.
@@ -2578,13 +2604,19 @@ async function moveEverything(
     deps: MountProfiles & SkillsInto,
     release?: { version: string; heldPast: ReadonlySet<string> },
 ): Promise<number> {
+    // Before the first file moves, the machine records that it may have
+    // moved: everything below may be interrupted, and what is left is only
+    // knowable by testing it again.
+    markIncompleteMutation(home, moving);
     const movedList = await moveEach(runner, pluginsRoot, installRoot, moving);
     if (movedList.failed > 0) {
       // A refusal partway through the list leaves the earlier moves in
       // place: a machine of mixed versions is not the "versions that boot
       // are still in place" the message promises, so everything that moved
       // is put back before the command fails.
-      await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved);
+      const restored = await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved);
+      if (!restored) return UPDATE_INCOMPLETE;
+      clearIncompleteMutation(home);
       console.error(`\n${movedList.failed} package(s) refused to move; every move is rolled back.`);
       return 1;
     }
@@ -2597,7 +2629,8 @@ async function moveEverything(
       if (strays.length > 0) {
         console.error(`\nthe moves left first-party copies past the release ${release.version}:`);
         for (const stray of strays) console.error(`  ${stray.name}@${stray.version}  ${stray.at}`);
-        await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved);
+        if (!(await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved))) return UPDATE_INCOMPLETE;
+        clearIncompleteMutation(home);
         console.error("every move is rolled back; publish the release's dependencies at one version, or set the intent to the newest.");
         return 1;
       }
@@ -2611,7 +2644,7 @@ async function moveEverything(
     //
     // Kept first, so a release that does not boot takes away what only it shipped.
     const putBack = keepSkills(home, (name) => harnesses().find((harness) => harness.name === name)?.skills);
-    const rewrite = await rewriteSkillsOrRollBack(runner, pluginsRoot, installRoot, movedList.moved, deps);
+    const rewrite = await rewriteSkillsOrRollBack(home, runner, pluginsRoot, installRoot, movedList.moved, deps);
     if (rewrite !== undefined) return rewrite;
 
     // Every configured profile mounts before the update is called done: an
@@ -2620,17 +2653,21 @@ async function moveEverything(
     const booted = await deps.mountProfiles();
     if (!booted.ok) {
       reportUnbootable(booted.problems);
-      await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved);
+      if (!(await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved))) return UPDATE_INCOMPLETE;
       // The skills written were the moved CLI's: they are put back as they
       // were, a skill only it shipped taken away, and the one installed again
       // writes its own over them, so none describe a CLI that did not stay.
       putBack();
       if (deps.skillsInto().length === 0) console.error("\nthe rolled-back CLI could not rewrite its skills; run `amy skills --recorded`.");
+      clearIncompleteMutation(home);
       return 1;
     }
     for (const line of rewriteSkillsSaid) console.log(line);
 
     if (release !== undefined) reportHeldBelow(belowRelease(copiesOnDisk(pluginsRoot, installRoot), release.version), release.version);
+    // Every move is back or forward, the skills are the CLI's own, and every
+    // profile mounts: the machine is in a state somebody verified.
+    clearIncompleteMutation(home);
     console.log(`\n${movedList.moved.length} package(s) moved; every configured profile mounts. Run \`amy doctor\`, then \`amy start\`.`);
     return 0;
 }
@@ -2649,6 +2686,7 @@ async function moveEverything(
 let rewriteSkillsSaid: string[] = [];
 
 async function rewriteSkillsOrRollBack(
+    home: string,
     runner: CommandRunner,
     pluginsRoot: string,
     installRoot: Root | undefined,
@@ -2659,7 +2697,8 @@ async function rewriteSkillsOrRollBack(
     rewriteSkillsSaid = said;
     if (said.length > 0) return undefined;
     console.error("\nthe updated CLI could not rewrite its skills; rolling the CLI move back.");
-    await rollBackAll(runner, pluginsRoot, installRoot, moved);
+    if (!(await rollBackAll(runner, pluginsRoot, installRoot, moved))) return UPDATE_INCOMPLETE;
+    clearIncompleteMutation(home);
     return 1;
 }
 
@@ -3018,12 +3057,18 @@ async function rollBackAll(
     pluginsRoot: string,
     installRoot: Root | undefined,
     moved: readonly Held[],
-): Promise<void> {
+): Promise<boolean> {
+    let every = true;
     for (const one of moved) {
       const root = one.root === "plugins" ? localRoot(pluginsRoot) : installRoot!;
       const rolledBack = await restore(runner, root, one.name, one.have, one.spec);
+      if (!rolledBack.ok) every = false;
       console.log(rolledBack.ok ? `rolled back ${one.name} to ${one.have}` : `rollback failed for ${one.name} — restore by hand with ${rolledBack.command}`);
     }
+    // A rollback that failed leaves the machine in a state nobody verified,
+    // so the caller must not report the update as merely failed.
+    if (!every) console.error("\nsome package(s) did not go back; the installation is not in a verified state.");
+    return every;
 }
 
 /**

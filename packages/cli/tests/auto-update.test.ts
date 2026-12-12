@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, beforeEach } from "vitest";
+import { ScriptedRunner } from "@amykit/test-fixtures";
 import { DEFAULT_CONFIG, type AmyConfig } from "../src/config.js";
 import {
   autoUpdatePath,
