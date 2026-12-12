@@ -1359,6 +1359,9 @@ rules:
         - "docs/manifest.json"
         - "docs/reference/configuration.md"
         - "docs/start/installation.md"
+        - "packages/cli/tests/config-layers.property.test.ts"
+        - "vitest.config.ts"
+        - "plugins/prove/tests/lease.property.test.ts"
         - "packages/test-fixtures/contracts/**"
   # L4 — New top-level files are declared before they appear
   L4.ROOT_FILES_ARE_DECLARED:

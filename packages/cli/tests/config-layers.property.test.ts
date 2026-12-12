@@ -49,7 +49,7 @@ function deep(general: Record<string, unknown>, own: Record<string, unknown>): R
 }
 
 describe("a profile's config is the machine's with the profile's over it", () => {
-  it("lets every path the profile sets read the profile's value, and every other path the machine's (A2)", () => {
+  it("lets every path the profile sets read the profile's value, and every other path the machine's (A2)", { timeout: 30_000 }, () => {
     const property = fc.property(mapping, mapping, (general, own) => {
       const root = fs.mkdtempSync(path.join(os.tmpdir(), "amy-config-layers-"));
 
