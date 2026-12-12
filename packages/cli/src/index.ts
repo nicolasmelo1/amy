@@ -646,16 +646,6 @@ program
   .option("--every <seconds>", "how long to wait after finding nothing to do", "60")
   .option("--detached", "start it detached instead: nothing brings it back if it stops")
   .action(async (options: { every: string; detached?: boolean }) => {
-    // A machine whose last update may have moved something is not started:
-    // the files are of unknown provenance, and only a test of them says
-    // otherwise. The refusal names the repair, not a flag to silence it.
-    const unfinished = incompleteInstallation(home);
-    if (unfinished !== undefined) {
-      console.error(`an update may have moved the installation at ${unfinished.at} and no verified state replaced the files.
-Run \`amy update --repair\`: it tests every profile and releases the machine only if they mount.`);
-      process.exitCode = 1;
-      return;
-    }
     const config = configFor(selected());
     const profile = selected(config);
     const place = profilePaths(home, profile);
@@ -671,11 +661,7 @@ Run \`amy update --repair\`: it tests every profile and releases the machine onl
       stopSwitch.clear();
       console.log("released the handbrake");
     }
-    const already = runningProfileDaemon(profile);
-    if (already) {
-      console.log(`already running: pid ${already.record.pid}, driving ${already.record.workflow}`);
-      return;
-    }
+    if (refuseStart(home, profile)) return;
 
     const problems = configuredAutoUpdateProblems(config);
     if (problems.length > 0) throw new Error(problems.join("; "));
@@ -2505,6 +2491,53 @@ function migrationSays(home: string): void {
   if (said.movedTo !== undefined) console.log(`kept   ${said.movedTo}`);
 }
 
+/**
+ * The two reasons a start says nothing and starts nothing.
+ *
+ * A machine whose last update may have moved it has files of unknown
+ * provenance, and only a test of them says otherwise: the refusal names the
+ * repair, not a flag to silence it. A loop already driving the profile is
+ * the other answer, and it is the record's, not this command's.
+ */
+function refuseStart(home: string, profile: Profile): boolean {
+  const unfinished = incompleteInstallation(home);
+  if (unfinished !== undefined) {
+    console.error(`an update may have moved the installation at ${unfinished.at} and no verified state replaced the files.
+Run \`amy update --repair\`: it tests every profile and releases the machine only if they mount.`);
+    process.exitCode = 1;
+    return true;
+  }
+  const already = runningProfileDaemon(profile);
+  if (already === undefined) return false;
+  console.log(`already running: pid ${already.record.pid}, driving ${already.record.workflow}`);
+  return true;
+}
+
+/**
+ * Takes the installation, or answers why this attempt may not run.
+ *
+ * Somebody else starting a loop or updating means this attempt moves
+ * nothing, so it must not report an outcome over theirs. A machine that may
+ * already have moved is not updated again either: the repair is what turns
+ * unknown files into verified ones.
+ */
+function beginUpdate(home: string): { release: () => void } | number {
+  const release = updateBoundary(home);
+  if (release === undefined) {
+    console.error("the loop is starting or amy update is already running; try again when it finishes");
+    return UPDATE_BUSY;
+  }
+  const unfinished = incompleteInstallation(home);
+  if (unfinished !== undefined) {
+    release();
+    console.error(`the installation may have moved at ${unfinished.at} and no verified state replaced the files:`);
+    for (const one of unfinished.moved) console.error(`  ${one.name}@${one.have}  (${one.root})`);
+    console.error("\nrepair it with `amy update --repair`, which tests the profiles and releases the machine only if they mount.");
+    return UPDATE_INCOMPLETE;
+  }
+  return { release };
+}
+
 /** Claims package mutation before inspecting the daemon state. */
 function updateBoundary(home: string): (() => void) | undefined {
   return claimDaemonBoundary(paths(home).pid) ?? undefined;
@@ -2525,20 +2558,9 @@ export async function updateCommand(
     installRoot?: string | Root;
   },
 ): Promise<number> {
-    const release = updateBoundary(home);
-    // Somebody else is starting a loop or updating: this attempt moves
-    // nothing, so it must not report an outcome over theirs.
-    if (release === undefined) {
-      console.error("the loop is starting or amy update is already running; try again when it finishes");
-      return UPDATE_BUSY;
-    }
-    const unfinished = incompleteInstallation(home);
-    if (unfinished !== undefined) {
-      console.error(`the installation may have moved at ${unfinished.at} and no verified state replaced the files:`);
-      for (const one of unfinished.moved) console.error(`  ${one.name}@${one.have}  (${one.root})`);
-      console.error("\nrepair it with `amy update --repair`, which tests the profiles and releases the machine only if they mount.");
-      return UPDATE_INCOMPLETE;
-    }
+    const begun = beginUpdate(home);
+    if (typeof begun === "number") return begun;
+    const release = begun.release;
     try {
     // Migrate old settings before parsing their new homes, but check legacy
     // profile PIDs first so a refusal leaves each live profile selectable.
@@ -2625,15 +2647,8 @@ async function moveEverything(
     // the release inside its minor. A machine holding two versions of the
     // group is not on the release, whatever the installs said.
     if (release !== undefined && movedList.moved.some((one) => firstParty(one.name))) {
-      const strays = aboveRelease(copiesOnDisk(pluginsRoot, installRoot), release.version, release.heldPast);
-      if (strays.length > 0) {
-        console.error(`\nthe moves left first-party copies past the release ${release.version}:`);
-        for (const stray of strays) console.error(`  ${stray.name}@${stray.version}  ${stray.at}`);
-        if (!(await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved))) return UPDATE_INCOMPLETE;
-        clearIncompleteMutation(home);
-        console.error("every move is rolled back; publish the release's dependencies at one version, or set the intent to the newest.");
-        return 1;
-      }
+      const refused = await refuseStrays(home, runner, pluginsRoot, installRoot, movedList.moved, release);
+      if (refused !== undefined) return refused;
     }
 
     // Every update writes the skills: the CLI moved or not, amy's own root
@@ -2651,17 +2666,7 @@ async function moveEverything(
     // update that leaves a config that cannot boot has not worked, and
     // finding that out at the next tick means finding it out from the daemon.
     const booted = await deps.mountProfiles();
-    if (!booted.ok) {
-      reportUnbootable(booted.problems);
-      if (!(await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved))) return UPDATE_INCOMPLETE;
-      // The skills written were the moved CLI's: they are put back as they
-      // were, a skill only it shipped taken away, and the one installed again
-      // writes its own over them, so none describe a CLI that did not stay.
-      putBack();
-      if (deps.skillsInto().length === 0) console.error("\nthe rolled-back CLI could not rewrite its skills; run `amy skills --recorded`.");
-      clearIncompleteMutation(home);
-      return 1;
-    }
+    if (!booted.ok) return settleUnbootable(home, runner, pluginsRoot, installRoot, movedList.moved, deps, putBack, booted.problems);
     for (const line of rewriteSkillsSaid) console.log(line);
 
     if (release !== undefined) reportHeldBelow(belowRelease(copiesOnDisk(pluginsRoot, installRoot), release.version), release.version);
@@ -3087,6 +3092,56 @@ async function assembleProfiles(): Promise<{ ok: true } | { ok: false; problems:
     if (!booted.ok) problems.push(...booted.problems.map((problem) => `${profile.name}: ${problem}`));
   }
   return problems.length > 0 ? { ok: false, problems } : { ok: true };
+}
+
+/**
+ * Rolls back moves that left first-party copies past the release they claim.
+ *
+ * The refusal is the point: a machine holding two versions of the group is
+ * not on the release, whatever the installs said, so every move is undone
+ * instead of reported as a partial success.
+ */
+async function refuseStrays(
+    home: string,
+    runner: CommandRunner,
+    pluginsRoot: string,
+    installRoot: Root | undefined,
+    moved: readonly Held[],
+    release: { version: string; heldPast: ReadonlySet<string> },
+): Promise<number | undefined> {
+    const strays = aboveRelease(copiesOnDisk(pluginsRoot, installRoot), release.version, release.heldPast);
+    if (strays.length === 0) return undefined;
+    console.error(`\nthe moves left first-party copies past the release ${release.version}:`);
+    for (const stray of strays) console.error(`  ${stray.name}@${stray.version}  ${stray.at}`);
+    if (!(await rollBackAll(runner, pluginsRoot, installRoot, moved))) return UPDATE_INCOMPLETE;
+    clearIncompleteMutation(home);
+    console.error("every move is rolled back; publish the release's dependencies at one version, or set the intent to the newest.");
+    return 1;
+}
+
+/**
+ * Puts back a release that does not boot, and says what the machine is now.
+ *
+ * The skills written were the moved CLI's: they are put back as they were, a
+ * skill only it shipped taken away, and the one installed again writes its
+ * own over them, so none describe a CLI that did not stay.
+ */
+async function settleUnbootable(
+    home: string,
+    runner: CommandRunner,
+    pluginsRoot: string,
+    installRoot: Root | undefined,
+    moved: readonly Held[],
+    deps: MountProfiles & SkillsInto,
+    putBack: () => void,
+    problems: readonly string[],
+): Promise<number> {
+    reportUnbootable(problems);
+    if (!(await rollBackAll(runner, pluginsRoot, installRoot, moved))) return UPDATE_INCOMPLETE;
+    putBack();
+    if (deps.skillsInto().length === 0) console.error("\nthe rolled-back CLI could not rewrite its skills; run `amy skills --recorded`.");
+    clearIncompleteMutation(home);
+    return 1;
 }
 
 /** Rewrites the skills into the harnesses and directories the record names. */
