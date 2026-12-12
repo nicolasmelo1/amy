@@ -1,6 +1,7 @@
 // Checks that delivered work is proved by durable design notes, while
 // plans/ remains an honest list of unfinished work whose every plan
 // declares what it crosses and what it does not hold against.
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -11,6 +12,7 @@ import { COMMAND_SOURCES, COMMAND_SPELLING, commandsOf, operationsOf } from "./p
 import { heldProblems } from "./plans/held.js";
 import { readChange } from "./plans/history.js";
 import { obligationProblems, type MechanismCatalogEntry } from "./plans/obligations.js";
+import { tddProblems, type RedEvidence } from "./plans/tdd.js";
 
 const repo = path.resolve(import.meta.dirname, "..");
 const file = (relative: string) => path.join(repo, relative);
@@ -105,9 +107,40 @@ const authored = held.groomed.flatMap((name) => {
   ];
 });
 
-if (held.problems.length > 0 || authored.length > 0) {
+const tdd = held.groomed.flatMap((name) => {
+  const plan = [`plans/${name}`, `docs/design/${name}`].find((one) => fs.existsSync(file(one)));
+  if (!plan) return [];
+  const slug = path.basename(plan, ".md");
+  const redPath = file(`.software-factory/proof-evidence/${slug}.red.json`);
+  if (!fs.existsSync(redPath)) return [];
+  const redEvidence = JSON.parse(fs.readFileSync(redPath, "utf8")) as RedEvidence;
+  const currentProofDigests: Record<string, string> = {};
+  for (const p of Object.keys(redEvidence.proofDigests ?? {})) {
+    if (fs.existsSync(file(p))) {
+      currentProofDigests[p] = `sha256:${crypto.createHash("sha256").update(fs.readFileSync(file(p), "utf8")).digest("hex")}`;
+    }
+  }
+  const baseSourceDigests: Record<string, string> = {};
+  for (const s of Object.keys(redEvidence.sourceDigests ?? {})) {
+    const baseText = change.atBase(s);
+    if (baseText !== undefined) {
+      baseSourceDigests[s] = `sha256:${crypto.createHash("sha256").update(baseText).digest("hex")}`;
+    }
+  }
+  return tddProblems({
+    planFile: plan,
+    planText: fs.readFileSync(file(plan), "utf8"),
+    base: change.base,
+    steps: change.steps,
+    redEvidence,
+    currentProofDigests,
+    baseSourceDigests,
+  });
+});
+
+if (held.problems.length > 0 || authored.length > 0 || tdd.length > 0) {
   console.error(`A plan is not held to what it said (read against ${change.base.slice(0, 8)}):\n`);
-  for (const problem of [...held.problems, ...authored]) console.error(`  ${problem}`);
+  for (const problem of [...held.problems, ...authored, ...tdd]) console.error(`  ${problem}`);
   process.exit(1);
 }
 

@@ -70,14 +70,21 @@ export function classifyPath(file: string, declaredProofFiles: ReadonlySet<strin
   return "production";
 }
 
-function validateEvidenceSnapshots(input: TddInput, evidence: RedEvidence): string[] {
+function validateEvidenceSnapshots(input: TddInput, evidence: RedEvidence, proofFiles: ReadonlySet<string>): string[] {
   const problems: string[] = [];
+  if (evidence.plan !== input.planFile) {
+    problems.push(`${input.planFile}: RED evidence belongs to plan ${evidence.plan}, not ${input.planFile}`);
+  }
   if (evidence.base !== input.base) {
     problems.push(`${input.planFile}: RED evidence base ${evidence.base} does not match current base ${input.base} (stale snapshot)`);
   }
-  for (const [file, digest] of Object.entries(input.currentProofDigests)) {
+  if (proofFiles.size > 0 && Object.keys(input.currentProofDigests).length === 0) {
+    problems.push(`${input.planFile}: missing proof digest snapshot for declared proofs`);
+  }
+  for (const file of proofFiles) {
+    const current = input.currentProofDigests[file];
     const recorded = evidence.proofDigests[file];
-    if (recorded === undefined || recorded !== digest) {
+    if (current === undefined || recorded === undefined || recorded !== current) {
       problems.push(`${input.planFile}: RED evidence proof digest for ${file} does not match current snapshot`);
     }
   }
@@ -119,6 +126,7 @@ export function tddProblems(input: TddInput): string[] {
   let firstProdIndex = -1;
   let firstProofIndex = -1;
   let proofAfterProd = false;
+  const seenProofsBeforeProd = new Set<string>();
 
   input.steps.forEach((step, index) => {
     const kinds = step.files.map((file) => classifyPath(file, proofFiles));
@@ -127,6 +135,11 @@ export function tddProblems(input: TddInput): string[] {
     if (hasProd && firstProdIndex < 0) firstProdIndex = index;
     if (hasProof && firstProofIndex < 0) firstProofIndex = index;
     if (hasProof && firstProdIndex >= 0 && index > firstProdIndex) proofAfterProd = true;
+    if (firstProdIndex < 0) {
+      for (const file of step.files) {
+        if (proofFiles.has(file)) seenProofsBeforeProd.add(file);
+      }
+    }
   });
 
   if (proofAfterProd) {
@@ -140,11 +153,17 @@ export function tddProblems(input: TddInput): string[] {
       problems.push(`${input.planFile}: production and proof changes are mixed without content-addressed RED evidence`);
     } else if (!input.redEvidence) {
       problems.push(`${input.planFile}: production changes require validated RED gate evidence`);
+    } else if (firstProofIndex < firstProdIndex) {
+      for (const file of proofFiles) {
+        if (!seenProofsBeforeProd.has(file)) {
+          problems.push(`${input.planFile}: production changes began before all declared proofs were committed (missing ${file})`);
+        }
+      }
     }
   }
 
   if (input.redEvidence) {
-    problems.push(...validateEvidenceSnapshots(input, input.redEvidence));
+    problems.push(...validateEvidenceSnapshots(input, input.redEvidence, proofFiles));
     const byId = new Map(input.redEvidence.results.map((r) => [r.criterionId, r]));
     for (const criterion of criteria) {
       problems.push(...validateCriterionResult(input.planFile, criterion, byId.get(criterion.id)));

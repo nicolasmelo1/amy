@@ -43,7 +43,7 @@ function checkSingleObligation(
   mechanism: string,
   obligation: string,
   mapping: string | undefined,
-  criterionIds: ReadonlySet<string>,
+  criterionProofs: ReadonlyMap<string, string>,
 ): string[] {
   if (!mapping || mapping.trim() === "") {
     return [`${planFile}: mechanism ${mechanism} requires obligation "${obligation}" to map to a criterion or justified n/a`];
@@ -53,17 +53,22 @@ function checkSingleObligation(
       ? []
       : [`${planFile}: obligation "${obligation}" on ${mechanism} has an unexplained n/a justification`];
   }
-  return mapping
-    .split(/[\s,]+/)
-    .filter((ref) => ref !== "" && !criterionIds.has(ref))
-    .map((ref) => `${planFile}: obligation "${obligation}" on ${mechanism} references unknown criterion ${ref}`);
+  const problems: string[] = [];
+  for (const ref of mapping.split(/[\s,]+/).filter(Boolean)) {
+    if (!criterionProofs.has(ref)) {
+      problems.push(`${planFile}: obligation "${obligation}" on ${mechanism} references unknown criterion ${ref}`);
+    } else if (criterionProofs.get(ref) === "") {
+      problems.push(`${planFile}: obligation "${obligation}" on ${mechanism} maps to criterion ${ref} which has no valid proof`);
+    }
+  }
+  return problems;
 }
 
 function checkCrossingObligations(
   planFile: string,
   crossing: CrossingDeclaration,
   entry: MechanismCatalogEntry,
-  criterionIds: ReadonlySet<string>,
+  criterionProofs: ReadonlyMap<string, string>,
 ): string[] {
   if (crossing.answer === "n/a") {
     return isValidJustification(crossing.why)
@@ -73,19 +78,23 @@ function checkCrossingObligations(
   if (!entry.obligations || entry.obligations.length === 0) return [];
   const declared = crossing.obligations ?? {};
   return entry.obligations.flatMap((obligation) =>
-    checkSingleObligation(planFile, crossing.mechanism, obligation, declared[obligation], criterionIds),
+    checkSingleObligation(planFile, crossing.mechanism, obligation, declared[obligation], criterionProofs),
   );
 }
 
 /** Validates mechanism crossings, applicable obligations, n/a justifications, and failure-to-criterion links. */
 export function obligationProblems(input: ObligationInput): string[] {
   const problems: string[] = [];
-  const criterionIds = new Set(input.criteria.map((c) => c.id));
+  const criterionProofs = new Map(input.criteria.map((c) => [c.id, (c.proof ?? "").trim()]));
   const catalogById = new Map(input.catalog.map((m) => [m.id, m]));
 
   for (const failure of input.failures) {
-    for (const id of failure.criteria ?? []) {
-      if (!criterionIds.has(id)) {
+    if (!failure.criteria || failure.criteria.length === 0) {
+      problems.push(`${input.planFile}: failure "${failure.step}" must declare criteria linking it to executable acceptance criteria`);
+      continue;
+    }
+    for (const id of failure.criteria) {
+      if (!criterionProofs.has(id)) {
         problems.push(`${input.planFile}: failure "${failure.step}" references nonexistent criterion ${id}`);
       }
     }
@@ -96,7 +105,7 @@ export function obligationProblems(input: ObligationInput): string[] {
     if (!entry) continue;
     const touched = input.touches.some((file) => entry.paths.some((pattern) => path.posix.matchesGlob(file, pattern)));
     if (touched || crossing.answer === "n/a") {
-      problems.push(...checkCrossingObligations(input.planFile, crossing, entry, criterionIds));
+      problems.push(...checkCrossingObligations(input.planFile, crossing, entry, criterionProofs));
     }
   }
 
