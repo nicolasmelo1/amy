@@ -1,0 +1,209 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
+const TSX_BIN = path.join(REPO_ROOT, "node_modules/.bin/tsx");
+const tempDirs: string[] = [];
+
+function makeTempDir(prefix: string): string {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+  tempDirs.push(dir);
+  return dir;
+}
+
+function runScript(scriptRel: string, args: string[], cwd: string): { ok: boolean; output: string } {
+  try {
+    const out = execFileSync(TSX_BIN, [path.join(REPO_ROOT, scriptRel), ...args], {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    return { ok: true, output: out };
+  } catch (err) {
+    const e = err as { stdout?: string; stderr?: string };
+    return { ok: false, output: `${e.stdout ?? ""}\n${e.stderr ?? ""}` };
+  }
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop()!;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe("E2E CLI: mandatory delivery enforcement (check-delivered-plans.ts)", () => {
+  it("rejects delivery of a selector-based criterion when GREEN/falsification evidence is missing", () => {
+    const dir = makeTempDir("amy-delivered-e2e-");
+    fs.mkdirSync(path.join(dir, "docs/design"), { recursive: true });
+    fs.mkdirSync(path.join(dir, ".software-factory"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "tests"), { recursive: true });
+    fs.writeFileSync(path.join(dir, ".software-factory/policy.yaml"), "gates: {}\n");
+    fs.writeFileSync(path.join(dir, "tests/feature.test.ts"), "export {};\n");
+    fs.writeFileSync(
+      path.join(dir, "docs/design/new-feature.md"),
+      `---
+criteria:
+  - { id: A1, statement: "preserves state", proof: "test:tests/feature.test.ts#A1", falsifiers: [drop_state], done: true }
+---
+# New feature
+`,
+    );
+
+    const res = runScript("scripts/check-delivered-plans.ts", [], dir);
+    expect(res.ok).toBe(false);
+    expect(res.output).toMatch(/missing.*evidence|proof-evidence/i);
+  });
+});
+
+describe("E2E CLI: real falsifier execution (run-proof-gate.ts)", () => {
+  it("rejects a mutation that leaves the target test passing while an unrelated test fails", () => {
+    const dir = makeTempDir("amy-falsifier-unrelated-");
+    const prodFile = path.join(dir, "calc.ts");
+    const testFile = path.join(dir, "calc.test.ts");
+    const planFile = path.join(dir, "plan.md");
+
+    fs.writeFileSync(
+      prodFile,
+      `export function add(a: number, b: number) { return a + b; }
+export function sub(a: number, b: number) {
+  if (process.env.SF_FALSIFIER === "break_unrelated_sub") return 999;
+  return a - b;
+}
+`,
+    );
+    fs.writeFileSync(
+      testFile,
+      `import { describe, expect, it } from "vitest";
+import { add, sub } from "./calc.js";
+
+describe("calc", () => {
+  it("A1: adds two numbers", () => { expect(add(2, 3)).toBe(5); });
+  it("A2: subtracts two numbers", () => { expect(sub(5, 2)).toBe(3); });
+});
+`,
+    );
+    fs.writeFileSync(
+      planFile,
+      `---
+criteria:
+  - { id: A1, statement: "adds", proof: "test:${testFile}#A1", falsifiers: [break_unrelated_sub] }
+---
+# Plan
+`,
+    );
+
+    const res = runScript("scripts/run-proof-gate.ts", [planFile], REPO_ROOT);
+    expect(res.ok).toBe(false);
+    expect(res.output).toMatch(/break_unrelated_sub.*passing|target/i);
+  });
+
+  it("rejects a declared falsifier that does not exist in production code", () => {
+    const dir = makeTempDir("amy-falsifier-missing-");
+    const prodFile = path.join(dir, "calc.ts");
+    const testFile = path.join(dir, "calc.test.ts");
+    const planFile = path.join(dir, "plan.md");
+
+    fs.writeFileSync(prodFile, `export function add(a: number, b: number) { return a + b; }\n`);
+    fs.writeFileSync(
+      testFile,
+      `import { describe, expect, it } from "vitest";
+import { add } from "./calc.js";
+describe("calc", () => {
+  it("A1: adds", () => { expect(add(2, 3)).toBe(5); });
+});
+`,
+    );
+    fs.writeFileSync(
+      planFile,
+      `---
+criteria:
+  - { id: A1, statement: "adds", proof: "test:${testFile}#A1", falsifiers: [nonexistent_mutant] }
+---
+# Plan
+`,
+    );
+
+    const res = runScript("scripts/run-proof-gate.ts", [planFile], REPO_ROOT);
+    expect(res.ok).toBe(false);
+    expect(res.output).toMatch(/nonexistent_mutant/i);
+  });
+
+  it("rejects a mutation that only artificially fails inside the test file", () => {
+    const dir = makeTempDir("amy-falsifier-artificial-");
+    const prodFile = path.join(dir, "calc.ts");
+    const testFile = path.join(dir, "calc.test.ts");
+    const planFile = path.join(dir, "plan.md");
+
+    fs.writeFileSync(prodFile, `export function add(a: number, b: number) { return a + b; }\n`);
+    fs.writeFileSync(
+      testFile,
+      `import { describe, expect, it } from "vitest";
+import { add } from "./calc.js";
+describe("calc", () => {
+  it("A1: adds", () => {
+    if (process.env.SF_FALSIFIER === "fake_test_throw") throw new Error("artificial");
+    expect(add(2, 3)).toBe(5);
+  });
+});
+`,
+    );
+    fs.writeFileSync(
+      planFile,
+      `---
+criteria:
+  - { id: A1, statement: "adds", proof: "test:${testFile}#A1", falsifiers: [fake_test_throw] }
+---
+# Plan
+`,
+    );
+
+    const res = runScript("scripts/run-proof-gate.ts", [planFile], REPO_ROOT);
+    expect(res.ok).toBe(false);
+    expect(res.output).toMatch(/artificial|production/i);
+  });
+
+  it("accepts a real production mutation that causes the exact target proof to fail", () => {
+    const dir = makeTempDir("amy-falsifier-good-");
+    const prodFile = path.join(dir, "calc.ts");
+    const testFile = path.join(dir, "calc.test.ts");
+    const planFile = path.join(dir, "plan.md");
+
+    fs.writeFileSync(
+      prodFile,
+      `export function add(a: number, b: number) {
+  if (process.env.SF_FALSIFIER === "return_zero_instead_of_sum") return 0;
+  return a + b;
+}
+`,
+    );
+    fs.writeFileSync(
+      testFile,
+      `import { describe, expect, it } from "vitest";
+import { add } from "./calc.js";
+describe("calc", () => {
+  it("A1: adds two numbers", () => { expect(add(2, 3)).toBe(5); });
+});
+`,
+    );
+    fs.writeFileSync(
+      planFile,
+      `---
+touches:
+  - ${prodFile}
+  - ${testFile}
+criteria:
+  - { id: A1, statement: "adds", proof: "test:${testFile}#A1", falsifiers: [return_zero_instead_of_sum] }
+---
+# Plan
+`,
+    );
+
+    const res = runScript("scripts/run-proof-gate.ts", [planFile], REPO_ROOT);
+    expect(res.ok).toBe(true);
+    expect(res.output).toMatch(/proof gate:.*passed/i);
+  });
+});

@@ -66,7 +66,7 @@ function checkBoundary(planFile: string, criterion: ProofCriterion, env: Executi
   return problems;
 }
 
-function matchesSelector(testName: string, selector: string): boolean {
+export function matchesSelector(testName: string, selector: string): boolean {
   if (selector === "") return true;
   const idx = testName.indexOf(selector);
   if (idx < 0) return false;

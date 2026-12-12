@@ -3,11 +3,12 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { falsifierProblems, type FalsifierCriterion, type FalsifierRun } from "./falsifiers.js";
-import { proofExecutionProblems, type ExecutedTest, type ProofCriterion } from "./proofs.js";
+import { matchesSelector, proofExecutionProblems, type ExecutedTest, type ProofCriterion } from "./proofs.js";
 
 export interface RunProofGateInput {
   readonly cwd: string;
   readonly testFiles: readonly string[];
+  readonly productionFiles?: readonly string[];
   readonly criteria: readonly (ProofCriterion & FalsifierCriterion)[];
   readonly planFile?: string;
   readonly observedBoundaries?: readonly string[];
@@ -23,6 +24,7 @@ interface VitestAssertionResult {
   readonly fullName?: string;
   readonly title?: string;
   readonly status?: string;
+  readonly failureMessages?: readonly string[];
 }
 
 interface VitestSuiteResult {
@@ -35,15 +37,19 @@ interface VitestJsonReport {
   readonly testResults?: readonly VitestSuiteResult[];
 }
 
+interface ObservedTest extends ExecutedTest {
+  readonly failureMessages: readonly string[];
+}
+
 function sha256File(filePath: string): string {
   return `sha256:${crypto.createHash("sha256").update(fs.readFileSync(filePath, "utf8")).digest("hex")}`;
 }
 
-function parseVitestJson(raw: string, cwd: string): { success: boolean; tests: ExecutedTest[] } {
+function parseVitestJson(raw: string, cwd: string): { success: boolean; tests: ObservedTest[] } {
   const start = raw.indexOf("{");
   if (start < 0) return { success: false, tests: [] };
   const parsed = JSON.parse(raw.slice(start)) as VitestJsonReport;
-  const tests: ExecutedTest[] = [];
+  const tests: ObservedTest[] = [];
   for (const suite of parsed.testResults ?? []) {
     const rawFile = suite.name ?? "";
     const rel = rawFile.startsWith(cwd) ? path.relative(cwd, rawFile) : rawFile;
@@ -55,24 +61,17 @@ function parseVitestJson(raw: string, cwd: string): { success: boolean; tests: E
           : assertion.status === "pending"
             ? "pending"
             : "skipped";
-      tests.push({
-        file: rel,
-        name: assertion.fullName ?? assertion.title ?? "",
-        status,
-      });
+      const msgs = assertion.failureMessages ?? [];
+      tests.push({ file: rel, name: assertion.fullName ?? assertion.title ?? "", status, failureMessages: msgs });
       if (rawFile !== rel) {
-        tests.push({
-          file: rawFile,
-          name: assertion.fullName ?? assertion.title ?? "",
-          status,
-        });
+        tests.push({ file: rawFile, name: assertion.fullName ?? assertion.title ?? "", status, failureMessages: msgs });
       }
     }
   }
   return { success: parsed.success === true, tests };
 }
 
-function runVitest(cwd: string, testFiles: readonly string[], env: NodeJS.ProcessEnv): { success: boolean; tests: ExecutedTest[] } {
+function runVitest(cwd: string, testFiles: readonly string[], env: NodeJS.ProcessEnv): { success: boolean; tests: ObservedTest[] } {
   const bin = path.join(cwd, "node_modules/.bin/vitest");
   const first = testFiles[0];
   const outside = Boolean(first && path.isAbsolute(first) && !first.startsWith(cwd));
@@ -91,6 +90,79 @@ function runVitest(cwd: string, testFiles: readonly string[], env: NodeJS.Proces
     const stdout = (err as { stdout?: string }).stdout ?? "";
     return parseVitestJson(stdout, cwd);
   }
+}
+
+function parseProofTarget(proof: string): { file: string; selector: string } | undefined {
+  const match = /\b(?:test|property):(\S+)/.exec(proof);
+  if (!match || !match[1]) return undefined;
+  const raw = match[1].replace(/[,.;"]+$/, "");
+  const hash = raw.lastIndexOf("#");
+  if (hash < 0) return { file: raw.replace(/[.]+$/, ""), selector: "" };
+  return { file: raw.slice(0, hash).replace(/[.]+$/, ""), selector: raw.slice(hash + 1) };
+}
+
+function classifyFailureKind(messages: readonly string[]): "assertion" | "compile_error" | "infrastructure" {
+  const joined = messages.join("\n");
+  if (/SyntaxError|Cannot find module|Transform failed|TS\d{4}/i.test(joined)) return "compile_error";
+  if (/ECONNREFUSED|ENOENT|ETIMEDOUT|EADDRINUSE/i.test(joined)) return "infrastructure";
+  return "assertion";
+}
+
+function detectMutationLocation(
+  falsifier: string,
+  cwd: string,
+  testFiles: readonly string[],
+  productionFiles: readonly string[],
+): { mutatedProduction: boolean; artificialTestFailure: boolean } {
+  const inTest = testFiles.some((f) => {
+    const abs = path.isAbsolute(f) ? f : path.join(cwd, f);
+    return fs.existsSync(abs) && fs.readFileSync(abs, "utf8").includes(falsifier);
+  });
+  const candidateProdFiles = productionFiles.length > 0
+    ? productionFiles
+    : testFiles.flatMap((f) => {
+        const dir = path.dirname(path.isAbsolute(f) ? f : path.join(cwd, f));
+        if (!fs.existsSync(dir)) return [];
+        return fs.readdirSync(dir)
+          .filter((name) => /\.(ts|js|mjs)$/.test(name) && !/\.(test|spec)\.(ts|js|mjs)$/.test(name))
+          .map((name) => path.join(dir, name));
+      });
+  const inProd = candidateProdFiles.some((f) => {
+    const abs = path.isAbsolute(f) ? f : path.join(cwd, f);
+    return fs.existsSync(abs) && fs.readFileSync(abs, "utf8").includes(falsifier);
+  });
+  return { mutatedProduction: inProd, artificialTestFailure: inTest && !inProd };
+}
+
+function executeFalsifierForCriterion(
+  input: RunProofGateInput,
+  criterion: ProofCriterion & FalsifierCriterion,
+  falsifier: string,
+): FalsifierRun {
+  const mutated = runVitest(input.cwd, input.testFiles, { ...process.env, SF_FALSIFIER: falsifier });
+  const target = parseProofTarget(criterion.proof);
+  const targetTests = target
+    ? mutated.tests.filter((t) => t.file === target.file && matchesSelector(t.name, target.selector))
+    : mutated.tests;
+  const failedTargets = targetTests.filter((t) => t.status === "failed");
+  const { mutatedProduction, artificialTestFailure } = detectMutationLocation(
+    falsifier,
+    input.cwd,
+    input.testFiles,
+    input.productionFiles ?? [],
+  );
+  const failureKind = failedTargets.length > 0
+    ? classifyFailureKind(failedTargets.flatMap((t) => t.failureMessages))
+    : undefined;
+
+  return {
+    criterionId: criterion.id,
+    falsifier,
+    outcome: failedTargets.length > 0 ? "failed_as_expected" : "passed_unexpectedly",
+    failureKind,
+    mutatedProduction,
+    artificialTestFailure,
+  };
 }
 
 /** Executes real vitest runs (unmodified + SF_FALSIFIER mutations) and validates proofs and falsifiers. */
@@ -119,7 +191,7 @@ export function runProofGate(input: RunProofGateInput): RunProofGateResult {
     environment: {
       ci: Boolean(process.env.CI),
       env: process.env,
-      builtDist: true,
+      builtDist: fs.existsSync(path.join(input.cwd, "packages/cli/dist")),
       observedBoundaries: input.observedBoundaries ?? [],
     },
   });
@@ -127,15 +199,7 @@ export function runProofGate(input: RunProofGateInput): RunProofGateResult {
   const falsifierRuns: FalsifierRun[] = [];
   for (const criterion of input.criteria) {
     for (const falsifier of criterion.falsifiers ?? []) {
-      const mutated = runVitest(input.cwd, input.testFiles, { ...process.env, SF_FALSIFIER: falsifier });
-      const failed = !mutated.success || mutated.tests.some((t) => t.status === "failed");
-      falsifierRuns.push({
-        criterionId: criterion.id,
-        falsifier,
-        outcome: failed ? "failed_as_expected" : "passed_unexpectedly",
-        failureKind: "assertion",
-        mutatedProduction: true,
-      });
+      falsifierRuns.push(executeFalsifierForCriterion(input, criterion, falsifier));
     }
   }
 
