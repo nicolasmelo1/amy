@@ -772,7 +772,7 @@ describe.runIf(REAL)("the stop and start boundary, against this machine's superv
     // and the machine-wide one the detached loop writes must still be free.
     const supervised = machine.amy("--workflow", "side", "start", "--every", "1");
     expect(supervised.status).toBe(0);
-    expect(`${supervised.stdout}${supervised.stderr}`).toMatch(/under \w+: pid \d+/);
+    expect(`${supervised.stdout}${supervised.stderr}`).toMatch(/under [\w-]+: pid \d+/);
     const detached = machine.amy("--workflow", "probe", "start", "--detached", "--every", "1");
     expect(detached.status).toBe(0);
     expect(detached.stdout).toMatch(/started probe: pid \d+/);
@@ -804,7 +804,7 @@ describe.runIf(REAL)("the stop and start boundary, against this machine's superv
     const machine = aMachine({ probe: { workflow: "", mounts: true }, side: { workflow: path.join(os.tmpdir(), "amy-nowhere", "workflow") } });
     // Supervised first, so it holds only its own record; see A7 above.
     const supervised = machine.amy("--workflow", "side", "start", "--every", "1");
-    expect(`${supervised.stdout}${supervised.stderr}`).toMatch(/under \w+: pid \d+/);
+    expect(`${supervised.stdout}${supervised.stderr}`).toMatch(/under [\w-]+: pid \d+/);
     const detached = machine.amy("--workflow", "probe", "start", "--detached", "--every", "1");
     expect(detached.status).toBe(0);
     expect(await until(() => machine.log("probe").includes("loop up as pid"), 60_000)).toBe(true);
@@ -838,7 +838,7 @@ describe.runIf(REAL)("the stop and start boundary, against this machine's superv
 
     const first = machine.amy("start", "--every", "5");
     expect(first.status).toBe(0);
-    expect(first.stdout).toMatch(/under \w+: pid \d+/);
+    expect(first.stdout).toMatch(/under [\w-]+: pid \d+/);
     expect(await until(() => machine.log("probe").includes("the scheduled update for work failed (exit 1)"), 60_000)).toBe(true);
     const firstPid = machine.pidOf("probe");
     expect(alive(firstPid)).toBe(true);
