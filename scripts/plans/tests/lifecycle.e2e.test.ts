@@ -303,7 +303,8 @@ describe("calc", () => { it("A1: passes on base", () => { expect(add(2, 3)).toBe
     );
     git(dir, "add", "plans/");
     git(dir, "commit", "-m", "plans: add unrelated pending plan sharing src/calc.ts");
-    git(dir, "checkout", "-B", "feature/calc", "main");
+    git(dir, "checkout", "feature/calc");
+    git(dir, "merge", "--ff-only", "main");
 
     // Execute ONLY plans/calc.md legitimately
     fs.writeFileSync(
@@ -387,7 +388,8 @@ describe("calc", () => {
     fs.writeFileSync(path.join(dir, "tests/test-util.ts"), "export const EXPECTED_SUM = 5;\n");
     git(dir, "add", ".");
     git(dir, "commit", "-m", "base: add unchanged helper and test-util");
-    git(dir, "checkout", "-B", "feature/calc", "main");
+    git(dir, "checkout", "feature/calc");
+    git(dir, "merge", "--ff-only", "main");
 
     fs.writeFileSync(path.join(dir, "plans/calc.md"), PLAN_TEXT);
     fs.writeFileSync(path.join(dir, "plans/next-steps.md"), "# Next steps\n\n| 1 | [Calc](calc.md) |\n");
@@ -709,7 +711,8 @@ describe("calc", () => { it("A1: adds", () => { expect(add(PAIR[0], PAIR[1])).to
     );
     git(dir, "add", "src/calc.ts");
     git(dir, "commit", "-m", "base: add already works with falsifier");
-    git(dir, "checkout", "-B", "feature/calc", "main");
+    git(dir, "checkout", "feature/calc");
+    git(dir, "merge", "--ff-only", "main");
 
     fs.writeFileSync(path.join(dir, "plans/calc.md"), PLAN_TEXT);
     fs.writeFileSync(path.join(dir, "plans/next-steps.md"), "# Next steps\n\n| 1 | [Calc](calc.md) |\n");
@@ -724,25 +727,9 @@ describe("calc", () => { it("A1: adds", () => { expect(add(2, 3)).toBe(5); }); }
     git(dir, "add", "tests/calc.test.ts");
     git(dir, "commit", "-m", "test: calc proof for already-satisfied behavior");
 
-    const sha256 = (s: string) => `sha256:${crypto.createHash("sha256").update(s).digest("hex")}`;
-    const baseSrc = fs.readFileSync(path.join(dir, "src/calc.ts"), "utf8");
-    fs.mkdirSync(path.join(dir, ".software-factory/proof-evidence"), { recursive: true });
-    fs.writeFileSync(
-      path.join(dir, ".software-factory/proof-evidence/calc.red.json"),
-      JSON.stringify({
-        plan: "plans/calc.md",
-        base: git(dir, "rev-parse", "main"),
-        proofDigests: { "tests/calc.test.ts": sha256(testContent) },
-        sourceDigests: { "src/calc.ts": sha256(baseSrc) },
-        results: [{
-          criterionId: "A1",
-          proof: "test:tests/calc.test.ts#A1",
-          status: "passed",
-          alreadySatisfied: true,
-          falsifierRejected: "return_zero_instead_of_sum",
-        }],
-      }),
-    );
+    // Run actual check:red — observes passing base, executes falsifier, produces already-satisfied RED evidence
+    const red = runPublic("scripts/run-red-gate.ts", ["plans/calc.md"], dir);
+    expect(red.ok, red.output).toBe(true);
     git(dir, "add", ".software-factory/proof-evidence/calc.red.json");
     git(dir, "commit", "-m", "evidence: already-satisfied RED with falsifier");
 

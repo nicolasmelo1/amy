@@ -7,6 +7,7 @@ import path from "node:path";
 import yaml from "yaml";
 import { readChange } from "./plans/history.js";
 import { matchesSelector } from "./plans/proofs.js";
+import { runProofGate } from "./plans/runner.js";
 import { classifyPath, tddProblems, type RedCriterionResult, type RedEvidence } from "./plans/tdd.js";
 
 const planArg = process.argv[2];
@@ -27,7 +28,7 @@ if (!match) {
 
 const parsed = yaml.parse(match[1]!) as {
   touches?: string[];
-  criteria?: Array<{ id?: string; proof?: string }>;
+  criteria?: Array<{ id?: string; proof?: string; falsifiers?: string[] }>;
 } | null;
 const criteria = Array.isArray(parsed?.criteria) ? parsed.criteria : [];
 const touches = Array.isArray(parsed?.touches) ? parsed.touches : [];
@@ -93,7 +94,7 @@ function classifyRedFailure(messages: readonly string[]): "assertion" | "infrast
 }
 
 const results: RedCriterionResult[] = criteria
-  .filter((c): c is { id: string; proof: string } => typeof c.id === "string" && typeof c.proof === "string")
+  .filter((c): c is { id: string; proof: string; falsifiers?: string[] } => typeof c.id === "string" && typeof c.proof === "string")
   .map((c) => {
     const m = /\b(?:test|property):(\S+)/.exec(c.proof);
     const raw = (m?.[1] ?? "").replace(/[,.;"]+$/, "");
@@ -116,6 +117,28 @@ const results: RedCriterionResult[] = criteria
         status: "failed" as const,
         failureKind: classifyRedFailure(failed.flatMap((a) => a.failureMessages ?? [])),
       };
+    }
+    const falsifiers = Array.isArray(c.falsifiers) ? c.falsifiers : [];
+    if (falsifiers.length > 0) {
+      const prodFiles = touches.filter((t) => classifyPath(t, proofFiles) === "production");
+      const gate = runProofGate({
+        cwd: repo,
+        toolRoot,
+        planFile: planArg,
+        testFiles: [file],
+        productionFiles: prodFiles,
+        criteria: [{ id: c.id, statement: "", proof: c.proof.replace(/\bdeferred:/g, ""), falsifiers }],
+      });
+      const rejected = gate.falsifierRuns.find((r) => r.outcome === "failed_as_expected" && r.mutatedProduction && r.failureKind === "assertion");
+      if (rejected) {
+        return {
+          criterionId: c.id,
+          proof: c.proof,
+          status: "passed" as const,
+          alreadySatisfied: true,
+          falsifierRejected: rejected.falsifier,
+        };
+      }
     }
     return { criterionId: c.id, proof: c.proof, status: "passed" as const };
   });
