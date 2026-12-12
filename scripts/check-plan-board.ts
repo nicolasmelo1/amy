@@ -184,12 +184,14 @@ const tdd = [...inFlightNames].flatMap((name) => {
     baseSourceDigests,
   });
   if (staticProblems.length > 0 || !redEvidence) return staticProblems;
+  const extraRedFiles = [...changedFiles].filter((f) => classifyPath(f, proofFiles) === "proof" && !proofFiles.has(f));
   return reproduceRedAgainstBase({
     repo,
     toolRoot,
     planFile: plan,
     redEvidence,
     proofFiles: [...proofFiles],
+    extraRedFiles,
     prodTouches,
     atBase: change.atBase,
   });

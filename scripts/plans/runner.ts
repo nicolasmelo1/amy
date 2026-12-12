@@ -241,11 +241,12 @@ export interface ReproduceRedInput {
   readonly planFile: string;
   readonly redEvidence: RedEvidence;
   readonly proofFiles: readonly string[];
+  readonly extraRedFiles?: readonly string[];
   readonly prodTouches: readonly string[];
   readonly atBase: (file: string) => string | undefined;
 }
 
-/** Independently reproduces RED execution in an isolated git worktree at base with proof files overlaid. */
+/** Independently reproduces RED execution in an isolated git worktree at base with RED proof snapshot overlaid. */
 export function reproduceRedAgainstBase(input: ReproduceRedInput): string[] {
   const tmpDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "amy-red-repro-")));
   const worktreeDir = path.join(tmpDir, "wt");
@@ -254,7 +255,8 @@ export function reproduceRedAgainstBase(input: ReproduceRedInput): string[] {
       cwd: input.repo,
       stdio: ["ignore", "pipe", "pipe"],
     });
-    for (const pf of input.proofFiles) {
+    const overlayFiles = new Set([...input.proofFiles, ...(input.extraRedFiles ?? [])]);
+    for (const pf of overlayFiles) {
       const srcPath = path.isAbsolute(pf) ? pf : path.join(input.repo, pf);
       if (!fs.existsSync(srcPath)) continue;
       const dest = path.join(worktreeDir, pf);
@@ -264,7 +266,6 @@ export function reproduceRedAgainstBase(input: ReproduceRedInput): string[] {
     const observed = runVitest(worktreeDir, input.toolRoot, input.proofFiles, process.env);
     const problems: string[] = [];
     for (const expected of input.redEvidence.results) {
-      if (expected.status !== "failed") continue;
       const target = parseProofTarget(expected.proof);
       if (!target) continue;
       const matched = observed.tests.filter((t) => t.file === target.file && matchesSelector(t.name, target.selector));
@@ -277,6 +278,25 @@ export function reproduceRedAgainstBase(input: ReproduceRedInput): string[] {
         problems.push(`${input.planFile}: independent RED reproduction observed skipped/pending test for ${expected.criterionId}`);
         continue;
       }
+      if (expected.status === "passed" && expected.alreadySatisfied && expected.falsifierRejected) {
+        const run = executeFalsifierForCriterion(
+          {
+            cwd: worktreeDir,
+            toolRoot: input.toolRoot,
+            testFiles: input.proofFiles,
+            productionFiles: input.prodTouches,
+            criteria: [],
+          },
+          input.toolRoot,
+          { id: expected.criterionId, statement: "", proof: expected.proof },
+          expected.falsifierRejected,
+        );
+        if (run.outcome !== "failed_as_expected" || !run.mutatedProduction) {
+          problems.push(`${input.planFile}: already-satisfied criterion ${expected.criterionId} did not reject falsifier ${expected.falsifierRejected} against base snapshot`);
+        }
+        continue;
+      }
+      if (expected.status !== "failed") continue;
       const failed = matched.filter((t) => t.status === "failed");
       if (failed.length === 0) {
         problems.push(`${input.planFile}: independent RED reproduction failed because ${expected.criterionId} did not fail against base snapshot`);
