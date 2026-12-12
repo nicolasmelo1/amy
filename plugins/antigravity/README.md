@@ -4,7 +4,7 @@
 
 The Antigravity CLI (agy) as the agent, over its stream-json event stream.
 
-A plugin for [amy](https://github.com/nicolasmelo1/amy). It provides `antigravity` in the `harness` collection and `Antigravity` in the `usage` collection.
+A plugin for [amy](https://github.com/nicolasmelo1/amy). It provides `antigravity` in the `agent.skillTargets` collection, `antigravity` in the `harness` collection and `Antigravity` in the `usage` collection.
 
 Use it when the agent should be Antigravity, run through the agy CLI. It contributes a harness and a usage reader to agent-relay, which must be installed beside it. Antigravity reports no cost of its own, so a ceiling in money needs the price table to carry the model.
 

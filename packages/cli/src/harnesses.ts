@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { writeAtomically } from "@amykit/core";
+import type { SkillTarget } from "@amykit/agent-kit";
 
 /**
  * A harness this machine has, and where it looks for skills.
@@ -18,17 +19,26 @@ export interface Harness {
   readonly skills: string;
 }
 
-export function harnesses(home: string = os.homedir()): Harness[] {
-  return [
+export function harnesses(
+  home: string = os.homedir(),
+  contributed: readonly SkillTarget[] = [],
+): Harness[] {
+  const defaults: Harness[] = [
     { name: "claude", marker: path.join(home, ".claude"), skills: path.join(home, ".claude", "skills") },
     { name: "codex", marker: path.join(home, ".codex"), skills: path.join(home, ".codex", "skills") },
     { name: "hermes", marker: path.join(home, ".hermes"), skills: path.join(home, ".hermes", "skills") },
+    { name: "antigravity", marker: path.join(home, ".gemini", "antigravity-cli"), skills: path.join(home, ".gemini", "antigravity-cli", "skills") },
   ];
+  const byName = new Map<string, Harness>(defaults.map((h) => [h.name, h]));
+  for (const target of contributed) {
+    byName.set(target.name, { name: target.name, marker: target.marker(home), skills: target.skills(home) });
+  }
+  return [...byName.values()];
 }
 
 /** The ones actually on this machine, which is what a menu should offer. */
-export function installedHarnesses(home?: string): Harness[] {
-  return harnesses(home).filter((harness) => fs.existsSync(harness.marker));
+export function installedHarnesses(home?: string, contributed?: readonly SkillTarget[]): Harness[] {
+  return harnesses(home, contributed).filter((harness) => fs.existsSync(harness.marker));
 }
 
 /**

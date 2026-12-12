@@ -1,5 +1,6 @@
+import path from "node:path";
 import { NodeCommandRunner, definePlugin } from "@amykit/core";
-import { contributeTiers, contributeUsage } from "@amykit/agent-kit";
+import { contributeSkillTarget, contributeTiers, contributeUsage } from "@amykit/agent-kit";
 import { ClaudeHarness, writingMode } from "./ClaudeHarness.js";
 import { configSchema } from "./config.js";
 import { ClaudeUsageReader } from "./usage.js";
@@ -49,5 +50,10 @@ export const plugin = definePlugin<typeof configSchema>({
     // A usage read is an inspection, not a run: it gets the probe's own short
     // deadline rather than the run timeout, so a hung CLI cannot hold status.
     contributeUsage(registry, new ClaudeUsageReader(ctx.runner));
+    contributeSkillTarget(registry, {
+      name: "claude",
+      marker: (home) => path.join(home, ".claude"),
+      skills: (home) => path.join(home, ".claude", "skills"),
+    });
   },
 });

@@ -1,5 +1,6 @@
+import path from "node:path";
 import { NodeCommandRunner, definePlugin } from "@amykit/core";
-import { contributeTiers, contributeUsage } from "@amykit/agent-kit";
+import { contributeSkillTarget, contributeTiers, contributeUsage } from "@amykit/agent-kit";
 import { HermesHarness } from "./HermesHarness.js";
 import { configSchema } from "./config.js";
 import { amySkillRoot, checkProfile, prepareProfile } from "./profile.js";
@@ -53,5 +54,10 @@ export const plugin = definePlugin<typeof configSchema>({
         timeoutMs: ctx.config.timeoutMs,
       }),
     );
+    contributeSkillTarget(registry, {
+      name: "hermes",
+      marker: (home) => path.join(home, ".hermes"),
+      skills: (home) => path.join(home, ".hermes", "skills"),
+    });
   },
 });
