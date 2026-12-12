@@ -608,6 +608,24 @@ describe.runIf(REAL)("the stop and start boundary, against this machine's superv
   const machines: string[] = [];
   const repo = path.resolve(import.meta.dirname, "../../..");
 
+  /**
+   * The workflow this machine mounts needs two plugins the runner does not
+   * build: CI compiles `packages/cli` alone, so their `dist` is absent and the
+   * mount refuses with "could not be imported". Build only what is missing, and
+   * with `--force`, because a leftover `.tsbuildinfo` reads as up to date.
+   */
+  let theMountIsBuilt = false;
+  function buildWhatTheMountNeeds(): void {
+    if (theMountIsBuilt) return;
+    const packages = ["file-worktree", "agent-relay"].map((one) => path.join(repo, "plugins", one));
+    const missing = packages.filter((one) => !fs.existsSync(path.join(one, "dist", "index.js")));
+    if (missing.length > 0) {
+      const built = spawnSync(process.execPath, [path.join(repo, "node_modules", "typescript", "bin", "tsc"), "--build", "--force", ...missing], { cwd: repo, encoding: "utf-8", timeout: 900_000 });
+      if (built.status !== 0) throw new Error(`could not build the plugins the mount needs: ${built.stdout}${built.stderr}`);
+    }
+    theMountIsBuilt = true;
+  }
+
   /** One workflow that mounts on this machine, in the shape the loop needs. */
   const PLUGINS = [
     "@amykit/plugin-file-queue", "@amykit/plugin-file-store", "@amykit/plugin-file-notes",
@@ -650,6 +668,7 @@ describe.runIf(REAL)("the stop and start boundary, against this machine's superv
    * that names one keeps its own daemon record.
    */
   function aMachine(specs: Record<string, Spec>, extra = ""): Machine {
+    buildWhatTheMountNeeds();
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-stop-every-"));
     machines.push(home);
     fs.mkdirSync(path.join(home, "plugins", "node_modules"), { recursive: true });
