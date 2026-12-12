@@ -10,6 +10,9 @@ import {
   hasDaemonUpdate,
   beginInstallationUpdate,
   clearUnsafeInstallation,
+  finishInstallationUpdate,
+  installationJournal,
+  recordUnsafeInstallation,
   markDaemonUpdate,
   recordUpdateResult,
   ROLLBACK_FAILED,
@@ -274,6 +277,52 @@ describe("runWithAutoUpdate", () => {
     })).rejects.toThrow("amy update failed");
 
     expect(worked).toBe(false);
+  });
+});
+
+describe("an installation transaction", () => {
+  let root: string;
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "amy-transaction-"));
+  });
+
+  afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const move = (name: string) => ({ name, have: "1.0.0", root: "plugins" as const });
+
+  it("refuses to replace an unsafe installation's journal with an unrelated update (A4)", () => {
+    beginInstallationUpdate(root, [move("@acme/a")]);
+    recordUnsafeInstallation(root, "a rollback failed");
+    const before = installationJournal(root);
+
+    expect(() => beginInstallationUpdate(root, [move("@acme/b")])).toThrow(/installation is unsafe/);
+    expect(installationJournal(root)).toEqual(before);
+  });
+
+  it("binds a recorded outcome to the transaction that wrote it (A3)", () => {
+    const id = beginInstallationUpdate(root, [move("@acme/a")]);
+
+    expect(() => recordUpdateResult(root, "updated", undefined, "another" as never)).toThrow(/transaction/);
+    expect(installationJournal(root)?.id).toBe(id);
+  });
+
+  it("does not finish a journal a different transaction owns (A3)", () => {
+    const id = beginInstallationUpdate(root, [move("@acme/a")]);
+
+    finishInstallationUpdate(root, "another" as never);
+    expect(installationJournal(root)).toBeDefined();
+    expect(installationJournal(root)?.id).toBe(id);
+  });
+
+  it("does not read another transaction's result as this one's (A3)", async () => {
+    beginInstallationUpdate(root, [move("@acme/a")]);
+    recordUpdateResult(root, "clean", undefined, "another" as never);
+    markDaemonUpdate(root, "oncall");
+
+    await expect(settleClaimedDaemonUpdate(root, "oncall", async () => 0))
+      .rejects.toThrow(/installation is unsafe/);
+    expect(hasDaemonUpdate(root, "oncall")).toBe(true);
   });
 });
 
