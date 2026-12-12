@@ -7,24 +7,29 @@ mechanisms:
   - id: record-migration
     says: a record an older version saved is read, planned and moved by this one
     paths: ["examples/workflow-*/src/machine.ts", "examples/workflow-*/src/record.ts", "packages/core/src/work.ts"]
+    obligations: ["persistence", "compatibility", "restart"]
   - id: calls
     says: a workflow calls another, and the call nests to any depth
     paths: ["packages/core/src/calls.ts", "packages/core/src/define-workflow.ts", "packages/core/src/expand.ts"]
   - id: hooks
     says: a workflow's before, after and interrupt run around every plan
     paths: ["packages/core/src/define-workflow.ts"]
+    obligations: ["outcome-ownership", "unintended-effects"]
   - id: diagram
     says: workflow.mmd is the state machine, read and refused at mount
     paths: ["packages/core/src/diagram.ts", "packages/*/workflow.mmd", "examples/*/workflow.mmd"]
+    obligations: ["round-trip", "ordering", "preservation", "independent-oracle"]
   - id: engines
     says: the serial and the concurrent engine end in the same record
     paths: ["plugins/serial-engine/src/**", "plugins/concurrent-engine/src/**"]
+    obligations: ["safety", "liveness", "retries", "duplicate-effects"]
   - id: budget-and-evidence
     says: an agent run passes the budget check, and a run that adds no evidence counts toward the ceiling
     paths: ["packages/core/src/budget.ts", "packages/core/src/budget-config.ts", "plugins/serial-engine/src/Worker.ts"]
   - id: attempts-and-waits
     says: an attempt is charged before a run, and a wait or a usage limit gives it back
     paths: ["packages/core/src/agent-run.ts", "packages/core/src/runtime.ts", "packages/core/src/work.ts", "packages/agent-kit/src/**"]
+    obligations: ["retry", "deferral", "budget", "not-a-try"]
   - id: agent-replies
     says: an agent's reply can be empty, partial, rate-limited or formatted, and is read as data
     paths: ["packages/agent-kit/src/**", "examples/workflow-ticket-to-qa/src/agent-steps.ts", "plugins/claude/src/**", "plugins/codex/src/**", "plugins/hermes-agent/src/**", "plugins/agent-relay/src/**"]
@@ -34,6 +39,7 @@ mechanisms:
   - id: process-locks
     says: one process at a time holds a file lock, and a dead or stale owner's lock is taken over by exactly one other
     paths: ["packages/core/src/process-lock.ts"]
+    obligations: ["mutual-exclusion", "lock-lifetime", "interruption", "release"]
   - id: mount-and-capabilities
     says: boot reads every binding, and a workflow reaches only the writes it claims
     paths: ["packages/core/src/mount.ts", "packages/core/src/action-ports.ts", "packages/core/src/actions.ts", "packages/core/src/dispatch.ts", "packages/core/src/plugin.ts", "packages/cli/src/assemble.ts"]
@@ -46,12 +52,15 @@ mechanisms:
   - id: profiles-and-state
     says: each profile and phase has its own state, PID and log, and nothing writes another's
     paths: ["packages/cli/src/profiles.ts", "packages/cli/src/paths.ts", "packages/cli/src/daemon.ts", "packages/cli/src/home.ts"]
+    obligations: ["configuration-isolation", "credentials-isolation", "state-isolation"]
   - id: install-and-update
     says: plugins are installed, updated and removed without a running daemon losing its code
     paths: ["packages/cli/src/install.ts", "packages/cli/src/update.ts", "packages/cli/src/auto-update.ts", "packages/cli/src/add.ts", "packages/cli/src/remove.ts", "packages/cli/src/loader.ts", "packages/cli/src/workflow-add.ts"]
+    obligations: ["partial-failure", "rollback", "installation-consistency", "recovery"]
   - id: config
     says: config.yaml and each plugin's slice are typed from a schema and refused when wrong
     paths: ["packages/core/src/config-schema.ts", "packages/cli/src/config.ts", "packages/cli/src/config-template.ts", "packages/cli/src/env.ts"]
+    obligations: ["precedence", "rejection", "absence-of-side-effects"]
   - id: workflow-tooling
     says: amy workflow check and the testkit walk every state and edge a diagram draws
     paths: ["packages/cli/src/workflow.ts", "packages/cli/src/drawn.ts", "packages/workflow-testkit/src/**"]
