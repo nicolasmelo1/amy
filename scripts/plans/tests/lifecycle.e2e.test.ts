@@ -532,4 +532,132 @@ describe("calc", () => { it("A1: adds", () => { expect(add(2, 3)).toBe(5); }); }
     expect(stale.ok).toBe(false);
     expect(stale.output).toMatch(/stale|digest/i);
   });
+
+  it("rejects RED evidence introduced in the same commit as production implementation", () => {
+    const dir = createCanonicalRepo();
+    fs.writeFileSync(path.join(dir, "plans/calc.md"), PLAN_TEXT);
+    fs.writeFileSync(path.join(dir, "plans/next-steps.md"), "# Next steps\n\n| 1 | [Calc](calc.md) |\n");
+    git(dir, "add", "plans/");
+    git(dir, "commit", "-m", "plans: groom calc");
+
+    const testContent = `import { describe, expect, it } from "vitest";
+import { add } from "../src/calc.js";
+describe("calc", () => { it("A1: adds", () => { expect(add(2, 3)).toBe(5); }); });
+`;
+    fs.writeFileSync(path.join(dir, "tests/calc.test.ts"), testContent);
+    git(dir, "add", "tests/calc.test.ts");
+    git(dir, "commit", "-m", "test: calc proof");
+
+    const sha256 = (s: string) => `sha256:${crypto.createHash("sha256").update(s).digest("hex")}`;
+    const baseSrc = fs.readFileSync(path.join(dir, "src/calc.ts"), "utf8");
+    fs.mkdirSync(path.join(dir, ".software-factory/proof-evidence"), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, ".software-factory/proof-evidence/calc.red.json"),
+      JSON.stringify({
+        plan: "plans/calc.md",
+        base: git(dir, "rev-parse", "main"),
+        proofDigests: { "tests/calc.test.ts": sha256(testContent) },
+        sourceDigests: { "src/calc.ts": sha256(baseSrc) },
+        results: [{ criterionId: "A1", proof: "test:tests/calc.test.ts#A1", status: "failed", failureKind: "assertion" }],
+      }),
+    );
+    // Commit RED evidence in the SAME commit as production implementation
+    fs.writeFileSync(path.join(dir, "src/calc.ts"), "export function add(a: number, b: number): number { return a + b; }\n");
+    git(dir, "add", ".");
+    git(dir, "commit", "-m", "feat: implement add together with RED evidence");
+
+    const res = runPublic("scripts/check-plan-board.ts", [], dir);
+    expect(res.ok).toBe(false);
+    expect(res.output).toMatch(/strictly before|same commit|before production/i);
+  });
+
+  it("rejects RED evidence referencing selector A2 when frozen criterion requires A1", () => {
+    const dir = createCanonicalRepo();
+    fs.writeFileSync(path.join(dir, "plans/calc.md"), PLAN_TEXT);
+    fs.writeFileSync(path.join(dir, "plans/next-steps.md"), "# Next steps\n\n| 1 | [Calc](calc.md) |\n");
+    git(dir, "add", "plans/");
+    git(dir, "commit", "-m", "plans: groom calc");
+
+    const testContent = `import { describe, expect, it } from "vitest";
+import { add } from "../src/calc.js";
+describe("calc", () => {
+  it("A1: adds", () => { expect(add(2, 3)).toBe(5); });
+  it("A2: other", () => { expect(add(2, 3)).toBe(5); });
+});
+`;
+    fs.writeFileSync(path.join(dir, "tests/calc.test.ts"), testContent);
+    git(dir, "add", "tests/calc.test.ts");
+    git(dir, "commit", "-m", "test: calc proof");
+
+    const sha256 = (s: string) => `sha256:${crypto.createHash("sha256").update(s).digest("hex")}`;
+    const baseSrc = fs.readFileSync(path.join(dir, "src/calc.ts"), "utf8");
+    fs.mkdirSync(path.join(dir, ".software-factory/proof-evidence"), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, ".software-factory/proof-evidence/calc.red.json"),
+      JSON.stringify({
+        plan: "plans/calc.md",
+        base: git(dir, "rev-parse", "main"),
+        proofDigests: { "tests/calc.test.ts": sha256(testContent) },
+        sourceDigests: { "src/calc.ts": sha256(baseSrc) },
+        results: [{ criterionId: "A1", proof: "test:tests/calc.test.ts#A2", status: "failed", failureKind: "assertion" }],
+      }),
+    );
+    git(dir, "add", ".software-factory/proof-evidence/calc.red.json");
+    git(dir, "commit", "-m", "evidence: wrong selector in RED");
+
+    fs.writeFileSync(path.join(dir, "src/calc.ts"), "export function add(a: number, b: number): number { return a + b; }\n");
+    git(dir, "add", "src/calc.ts");
+    git(dir, "commit", "-m", "feat: implement add");
+
+    const res = runPublic("scripts/check-plan-board.ts", [], dir);
+    expect(res.ok).toBe(false);
+    expect(res.output).toMatch(/A2|proof.*mismatch|declared/i);
+  });
+
+  it("rejects placeholder RED evidence committed before implementation and replaced afterward", () => {
+    const dir = createCanonicalRepo();
+    fs.writeFileSync(path.join(dir, "plans/calc.md"), PLAN_TEXT);
+    fs.writeFileSync(path.join(dir, "plans/next-steps.md"), "# Next steps\n\n| 1 | [Calc](calc.md) |\n");
+    git(dir, "add", "plans/");
+    git(dir, "commit", "-m", "plans: groom calc");
+
+    const testContent = `import { describe, expect, it } from "vitest";
+import { add } from "../src/calc.js";
+describe("calc", () => { it("A1: adds", () => { expect(add(2, 3)).toBe(5); }); });
+`;
+    fs.writeFileSync(path.join(dir, "tests/calc.test.ts"), testContent);
+    git(dir, "add", "tests/calc.test.ts");
+    git(dir, "commit", "-m", "test: calc proof");
+
+    // Commit placeholder RED evidence before production
+    fs.mkdirSync(path.join(dir, ".software-factory/proof-evidence"), { recursive: true });
+    fs.writeFileSync(path.join(dir, ".software-factory/proof-evidence/calc.red.json"), "{}\n");
+    git(dir, "add", ".software-factory/proof-evidence/calc.red.json");
+    git(dir, "commit", "-m", "evidence: placeholder RED");
+
+    const sha256 = (s: string) => `sha256:${crypto.createHash("sha256").update(s).digest("hex")}`;
+    const baseSrc = fs.readFileSync(path.join(dir, "src/calc.ts"), "utf8");
+
+    fs.writeFileSync(path.join(dir, "src/calc.ts"), "export function add(a: number, b: number): number { return a + b; }\n");
+    git(dir, "add", "src/calc.ts");
+    git(dir, "commit", "-m", "feat: implement add");
+
+    // Replace placeholder with valid RED evidence AFTER production
+    fs.writeFileSync(
+      path.join(dir, ".software-factory/proof-evidence/calc.red.json"),
+      JSON.stringify({
+        plan: "plans/calc.md",
+        base: git(dir, "rev-parse", "main"),
+        proofDigests: { "tests/calc.test.ts": sha256(testContent) },
+        sourceDigests: { "src/calc.ts": sha256(baseSrc) },
+        results: [{ criterionId: "A1", proof: "test:tests/calc.test.ts#A1", status: "failed", failureKind: "assertion" }],
+      }),
+    );
+    git(dir, "add", ".software-factory/proof-evidence/calc.red.json");
+    git(dir, "commit", "-m", "evidence: replace placeholder RED after prod");
+
+    const res = runPublic("scripts/check-plan-board.ts", [], dir);
+    expect(res.ok).toBe(false);
+    expect(res.output).toMatch(/placeholder|modified after production|retrospective/i);
+  });
 });
