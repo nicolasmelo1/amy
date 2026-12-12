@@ -151,8 +151,14 @@ where the answer can be written down as a source.
 ## The check cannot see everything
 
 `amy brief check` runs every phase's check against the stored brief and the
-operations the mounted plugins offer. What it cannot see, close by hand
-before calling it done:
+operations the mounted plugins offer. When grooming a plan or brief, define:
+
+- concrete acceptance criteria with identifiable proof selectors (`test:PATH#SELECTOR` or `property:PATH#FALSIFIER`);
+- relevant counterexamples and falsifiers that violate production guarantees;
+- applicable mechanism obligations and justified `n/a` declarations;
+- explicit proof boundaries (such as `supervisor`, `built-cli`, `restart`, `durability`, or `concurrency`).
+
+What the check cannot see, close by hand before calling it done:
 
 - every path the brief names exists at the pinned commit, or is meant to be
   new;
