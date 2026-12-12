@@ -245,25 +245,23 @@ export interface ReproduceRedInput {
   readonly atBase: (file: string) => string | undefined;
 }
 
-/** Independently reproduces RED execution by running proofs against base production snapshots in an isolated temp dir. */
+/** Independently reproduces RED execution in an isolated git worktree at base with proof files overlaid. */
 export function reproduceRedAgainstBase(input: ReproduceRedInput): string[] {
   const tmpDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "amy-red-repro-")));
+  const worktreeDir = path.join(tmpDir, "wt");
   try {
-    for (const src of input.prodTouches) {
-      const baseText = input.atBase(src);
-      if (baseText === undefined) continue;
-      const dest = path.join(tmpDir, src);
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.writeFileSync(dest, baseText);
-    }
+    execFileSync("git", ["worktree", "add", "--detach", worktreeDir, input.redEvidence.base], {
+      cwd: input.repo,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
     for (const pf of input.proofFiles) {
       const srcPath = path.isAbsolute(pf) ? pf : path.join(input.repo, pf);
       if (!fs.existsSync(srcPath)) continue;
-      const dest = path.join(tmpDir, pf);
+      const dest = path.join(worktreeDir, pf);
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       fs.copyFileSync(srcPath, dest);
     }
-    const observed = runVitest(tmpDir, input.toolRoot, input.proofFiles, process.env);
+    const observed = runVitest(worktreeDir, input.toolRoot, input.proofFiles, process.env);
     const problems: string[] = [];
     for (const expected of input.redEvidence.results) {
       if (expected.status !== "failed") continue;
@@ -272,12 +270,33 @@ export function reproduceRedAgainstBase(input: ReproduceRedInput): string[] {
       const matched = observed.tests.filter((t) => t.file === target.file && matchesSelector(t.name, target.selector));
       if (matched.length === 0) {
         problems.push(`${input.planFile}: independent RED reproduction found no executed test for ${expected.criterionId}`);
-      } else if (matched.every((t) => t.status === "passed")) {
-        problems.push(`${input.planFile}: independent RED reproduction failed because ${expected.criterionId} passed against base snapshot`);
+        continue;
+      }
+      const skipped = matched.filter((t) => t.status === "skipped" || t.status === "pending");
+      if (skipped.length > 0) {
+        problems.push(`${input.planFile}: independent RED reproduction observed skipped/pending test for ${expected.criterionId}`);
+        continue;
+      }
+      const failed = matched.filter((t) => t.status === "failed");
+      if (failed.length === 0) {
+        problems.push(`${input.planFile}: independent RED reproduction failed because ${expected.criterionId} did not fail against base snapshot`);
+        continue;
+      }
+      const kind = classifyFailureKind(failed.flatMap((t) => t.failureMessages));
+      if (kind === "infrastructure") {
+        problems.push(`${input.planFile}: independent RED reproduction observed infrastructure failure for ${expected.criterionId}`);
       }
     }
     return problems;
   } finally {
+    try {
+      execFileSync("git", ["worktree", "remove", "--force", worktreeDir], {
+        cwd: input.repo,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+    } catch {
+      // ignore cleanup errors if worktree add failed
+    }
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 }
