@@ -12,9 +12,10 @@ import { COMMAND_SOURCES, COMMAND_SPELLING, commandsOf, operationsOf } from "./p
 import { heldProblems } from "./plans/held.js";
 import { readChange } from "./plans/history.js";
 import { obligationProblems, type MechanismCatalogEntry } from "./plans/obligations.js";
-import { tddProblems, type RedEvidence } from "./plans/tdd.js";
+import { classifyPath, tddProblems, type RedEvidence } from "./plans/tdd.js";
 
-const repo = path.resolve(import.meta.dirname, "..");
+const toolRoot = path.resolve(import.meta.dirname, "..");
+const repo = process.cwd();
 const file = (relative: string) => path.join(repo, relative);
 
 interface PolicyGate {
@@ -22,13 +23,13 @@ interface PolicyGate {
   required_assertions?: string[];
 }
 
-if (!fs.existsSync(file("packages/cli/dist/plan-board.js"))) {
+if (!fs.existsSync(path.join(toolRoot, "packages/cli/dist/plan-board.js"))) {
   console.error("packages/cli/dist/plan-board.js is not built. Run `npm run build` first.");
   process.exit(1);
 }
 
 const { checkPlanBoard }: typeof import("../packages/cli/src/plan-board.js") = await import(
-  pathToFileURL(file("packages/cli/dist/plan-board.js")).href
+  pathToFileURL(path.join(toolRoot, "packages/cli/dist/plan-board.js")).href
 );
 const policy: { gates?: Record<string, PolicyGate> } = yaml.parse(fs.readFileSync(file(".software-factory/policy.yaml"), "utf8"));
 const nextSteps = fs.readFileSync(file("plans/next-steps.md"), "utf8");
@@ -107,29 +108,69 @@ const authored = held.groomed.flatMap((name) => {
   ];
 });
 
-const tdd = held.groomed.flatMap((name) => {
+const SHARED_FILES = new Set(["CONTRIBUTING.md", "README.md", "package.json", "package-lock.json"]);
+const isSharedFile = (file: string) => SHARED_FILES.has(file) || file.startsWith("docs/");
+
+const changedFiles = new Set(change.steps.flatMap((step) => step.files));
+const inFlightNames = new Set<string>(held.groomed);
+for (const plan of planFiles) {
+  if (plan === "plans/next-steps.md") continue;
+  const decl = declarations[plan] as { touches?: unknown } | undefined;
+  const touches = Array.isArray(decl?.touches) ? decl.touches.filter((t): t is string => typeof t === "string") : [];
+  if (touches.some((t) => !isSharedFile(t) && changedFiles.has(t))) {
+    inFlightNames.add(path.basename(plan));
+  }
+}
+for (const step of change.steps) {
+  for (const f of step.files) {
+    if (f.startsWith("docs/design/") && f.endsWith(".md") && step.files.includes(`plans/${path.basename(f)}`)) {
+      inFlightNames.add(path.basename(f));
+    }
+  }
+}
+
+const sha256Text = (content: string) =>
+  `sha256:${crypto.createHash("sha256").update(content).digest("hex")}`;
+
+const PROOF_PATH = /\b(?:test|property):([^\s#,;"]*)/g;
+
+const tdd = [...inFlightNames].flatMap((name) => {
   const plan = [`plans/${name}`, `docs/design/${name}`].find((one) => fs.existsSync(file(one)));
   if (!plan) return [];
+  const planText = fs.readFileSync(file(plan), "utf8");
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(planText);
+  const parsed = match ? (yaml.parse(match[1]!) as { touches?: string[]; criteria?: Array<{ proof?: string }> } | null) : null;
+  const touches = Array.isArray(parsed?.touches) ? parsed.touches : [];
+  const proofFiles = new Set<string>();
+  for (const c of Array.isArray(parsed?.criteria) ? parsed.criteria : []) {
+    if (typeof c?.proof !== "string") continue;
+    for (const [, cited] of c.proof.matchAll(PROOF_PATH)) {
+      if (cited) proofFiles.add(cited.replace(/[.]+$/, ""));
+    }
+  }
+  const prodTouches = touches.filter((t) => !isSharedFile(t) && classifyPath(t, proofFiles) === "production");
+  const touchedProd = prodTouches.some((t) => changedFiles.has(t));
+  if (!touchedProd) return [];
+
   const slug = path.basename(plan, ".md");
   const redPath = file(`.software-factory/proof-evidence/${slug}.red.json`);
-  if (!fs.existsSync(redPath)) return [];
-  const redEvidence = JSON.parse(fs.readFileSync(redPath, "utf8")) as RedEvidence;
+  const redEvidence = fs.existsSync(redPath)
+    ? (JSON.parse(fs.readFileSync(redPath, "utf8")) as RedEvidence)
+    : undefined;
+
   const currentProofDigests: Record<string, string> = {};
-  for (const p of Object.keys(redEvidence.proofDigests ?? {})) {
-    if (fs.existsSync(file(p))) {
-      currentProofDigests[p] = `sha256:${crypto.createHash("sha256").update(fs.readFileSync(file(p), "utf8")).digest("hex")}`;
-    }
+  for (const pf of proofFiles) {
+    if (fs.existsSync(file(pf))) currentProofDigests[pf] = sha256Text(fs.readFileSync(file(pf), "utf8"));
   }
   const baseSourceDigests: Record<string, string> = {};
-  for (const s of Object.keys(redEvidence.sourceDigests ?? {})) {
-    const baseText = change.atBase(s);
-    if (baseText !== undefined) {
-      baseSourceDigests[s] = `sha256:${crypto.createHash("sha256").update(baseText).digest("hex")}`;
-    }
+  for (const src of prodTouches) {
+    const baseText = change.atBase(src);
+    if (baseText !== undefined) baseSourceDigests[src] = sha256Text(baseText);
   }
+
   return tddProblems({
     planFile: plan,
-    planText: fs.readFileSync(file(plan), "utf8"),
+    planText,
     base: change.base,
     steps: change.steps,
     redEvidence,
