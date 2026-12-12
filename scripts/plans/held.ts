@@ -136,7 +136,7 @@ const PACKAGE_DIRS = ["examples", "plugins", "packages"];
  * about files nothing changed.
  */
 function followsTheNote(step: Step, file: string): boolean {
-  if (FOLLOWS_THE_NOTE.has(file)) return true;
+  if (FOLLOWS_THE_NOTE.has(file) || file.startsWith(".software-factory/proof-evidence/")) return true;
   const card = /^registry\/([^/]+)\.json$/.exec(file);
   if (card === null) return false;
   return step.files.some((one) => PACKAGE_DIRS.some((dir) => one.startsWith(`${dir}/${card[1]}/`)));
@@ -188,26 +188,14 @@ function declarationOf(text: string | undefined): string | undefined {
 }
 
 /**
- * What a plan is held to whatever else moves: its criteria as written and its
- * scope. Proofs are how a criterion is shown, not what it asks for, so delivery
- * may tick them; the wording is the plan's word and may not change in flight.
+ * What a plan is held to whatever else moves: its criteria as written, its
+ * declared proofs, falsifiers, boundaries, and its scope. Delivery may drop
+ * `deferred:` and tick `done: true`, never silently weaken a proof or rewrite
+ * criteria in flight.
  */
 function held(declaration: string | undefined): string {
   if (declaration === undefined) return "";
-  try {
-    const parsed = JSON.parse(declaration) as Record<string, unknown>;
-    const criteria = Array.isArray(parsed.criteria) ? parsed.criteria : [];
-    return JSON.stringify({
-      ...parsed,
-      criteria: criteria.map((one) => {
-        const criterion = one as Record<string, unknown>;
-        const { proof: _proof, ...rest } = criterion;
-        return rest;
-      }),
-    });
-  } catch {
-    return declaration;
-  }
+  return declaration;
 }
 
 /**

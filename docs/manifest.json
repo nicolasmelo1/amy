@@ -1129,6 +1129,11 @@
         },
         {
           "depth": 3,
+          "title": "Document proof selectors, falsifiers, proof boundaries, and mechanism obligations in the amy-groom skill so grooming specifies executable verification contracts before implementation.",
+          "slug": "document-proof-selectors-falsifiers-proof-boundaries-and-mechanism-obligations-in-the-amy-groom-skill-so-grooming-specifies-executable-verification-contracts-before-implementation"
+        },
+        {
+          "depth": 3,
           "title": "Teach the workflow skill to prefer operation bindings and action steps before handwritten decisions, and to test each outcome against the Mermaid diagram.",
           "slug": "teach-the-workflow-skill-to-prefer-operation-bindings-and-action-steps-before-handwritten-decisions-and-to-test-each-outcome-against-the-mermaid-diagram"
         },
@@ -12463,6 +12468,18 @@
         "bumps": [
           {
             "package": "@amykit/core",
+            "level": "patch"
+          }
+        ],
+        "level": "patch"
+      },
+      {
+        "id": "strengthen-plan-execution-proofs",
+        "title": "Document proof selectors, falsifiers, proof boundaries, and mechanism obligations in the `amy-groom` skill so grooming specifies executable verification contracts before implementation.",
+        "body": "",
+        "bumps": [
+          {
+            "package": "@amykit/cli",
             "level": "patch"
           }
         ],

@@ -304,9 +304,27 @@ A plan is held to what it said. Grooming is a commit that touches only
 delivered note reworded is groomed again, in a commit of its own. The first commit touching anything else
 starts execution, and from then on a plan's declaration moves only
 mechanically: to `docs/design/`, a criterion marked `done`, `deferred:`
-dropped from a proof, a source pointed at a delivered note. Anything more (a
-new `touches` entry, a `deviations` line, a reworded criterion) is grooming
-again, from main. Why: [a plan is held to what it said](docs/design/a-plan-is-held-to-what-it-said.md). A plan groomed in the change is checked at its
+dropped from a proof, a source pointed at a delivered note. Declared proofs,
+falsifiers and boundaries are frozen during execution. Anything more (a
+new `touches` entry, a `deviations` line, a reworded criterion, or a weakened
+proof) is grooming again, from main. Why: [a plan is held to what it said](docs/design/a-plan-is-held-to-what-it-said.md).
+
+Execution follows the enforced lifecycle:
+
+1. **GROOMING**: define acceptance criteria with concrete proof selectors
+   (`deferred:test:PATH#SELECTOR` or `deferred:property:PATH#FALSIFIER`),
+   relevant falsifiers, proof boundaries (`supervisor`, `built-cli`, `restart`,
+   `durability`, `concurrency`), and mechanism obligations in `crosses`.
+2. **RED & RED GATE**: implement all declared proofs before modifying production
+   code and record content-addressed RED evidence. Already-satisfied criteria
+   must reject a relevant falsifier.
+3. **GREEN & FALSIFY**: implement production behavior so all proofs pass, then
+   exercise every declared falsifier to prove each violation fails its target
+   proof for the expected reason.
+4. **VERIFY & DELIVERY**: run `npm run gate`, produce fresh evidence, and
+   deliver the unchanged contract.
+
+A plan groomed in the change is checked at its
 base too: its `touches` are exact paths, never `**` and never twice; each
 proof's file exists there or is touched; and every command named in
 backticks, `` `amy workflow add ./w --into mine` ``, is one the CLI declares

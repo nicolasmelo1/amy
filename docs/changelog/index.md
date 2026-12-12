@@ -66,6 +66,12 @@ lanes beside a lane whose outcome cannot be folded.
 
 
 
+### Document proof selectors, falsifiers, proof boundaries, and mechanism obligations in the `amy-groom` skill so grooming specifies executable verification contracts before implementation.
+
+`patch` · `@amykit/cli`
+
+
+
 ### Teach the workflow skill to prefer operation bindings and action steps before handwritten decisions, and to test each outcome against the Mermaid diagram.
 
 `patch` · `@amykit/cli`

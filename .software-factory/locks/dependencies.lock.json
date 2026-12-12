@@ -15,7 +15,7 @@
     "examples/workflow-note-to-plan/package.json": "3585499355f8313c6133824cca5f323512af7ebf75f69bfc639469cd796aebd9",
     "examples/workflow-pull-request/package.json": "78c7e40af0b82488900b82d16006bba4d649b3f2eee3ef083ce56faf4faf4e98",
     "examples/workflow-ticket-to-qa/package.json": "d6dd07bc441154eed813684d32922fbc351a05ea0050b0db693a7913e9e5f67e",
-    "package.json": "77c032ff734e7414e883cd929d456d22d444562ce0a258be63bc3dfa024df35a",
+    "package.json": "d9f50650b5b5296df18af61152dd222c966fb92dbd48e383fbed47346869c29e",
     "packages/agent-kit/package.json": "6c906097f14a8bf5ed4b35b41d44d665f3f70684a5a29b88c86f68eb48fa1e94",
     "packages/cli/package.json": "8765a22e382900a28ece209237d07dba704e96242c0dbf5ad4afb35f34a84173",
     "packages/core/package.json": "1fd924b19b306886d005fa0c06d8e4e06a2089613d1d3f0db7a9a7e977edddeb",
