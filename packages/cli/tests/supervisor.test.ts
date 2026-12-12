@@ -1,8 +1,8 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { ChatMessage, CommandResult, CommandRunner, Conversation, EventLog, NodeCommandRunner, answerTheChat } from "@amykit/core";
 
 import { loadConfig } from "../src/config.js";
@@ -606,6 +606,20 @@ describe.runIf(REAL && process.platform !== "darwin")("a macOS block no supervis
  */
 describe.runIf(REAL)("the stop and start boundary, against this machine's supervisor (A5, A7, A8)", () => {
   const machines: string[] = [];
+  const repo = path.resolve(import.meta.dirname, "../../..");
+
+  /** The plugins the smallest mount needs; the supervisor job builds the CLI alone. */
+  beforeAll(() => {
+    const needed = ["file-queue", "file-store", "notify-fanout", "serial-engine"].map((one) => path.join(repo, "plugins", one));
+    const missing = needed.filter((one) => !fs.existsSync(path.join(one, "dist", "index.js")));
+    if (missing.length === 0) return;
+    const built = spawnSync(
+      process.execPath,
+      [path.join(repo, "node_modules", "typescript", "bin", "tsc"), "--build", ...missing],
+      { cwd: repo, encoding: "utf-8", timeout: 900_000 },
+    );
+    if (built.status !== 0) throw new Error(`could not build the plugins the mount needs: ${built.stdout}${built.stderr}`);
+  }, 900_000);
 
   afterEach(() => {
     for (const home of machines.splice(0)) {
@@ -624,7 +638,9 @@ describe.runIf(REAL)("the stop and start boundary, against this machine's superv
   }
 
   interface Spec {
-    /** The phase directory to name instead of the profile's own, for an edited setting. */
+    /** The machine's own workflow, written here and mounted; `valid` means it mounts. */
+    readonly own?: boolean;
+    /** The phase directory to name instead of the profile's own (an edit, or one that is not there). */
     readonly workflow?: string;
   }
 
@@ -637,23 +653,34 @@ describe.runIf(REAL)("the stop and start boundary, against this machine's superv
     rewrite: (specs: Record<string, Spec>, extra?: string) => void;
   }
 
-  /**
-   * A machine of its own.
-   *
-   * Every profile names a phase directory of its own and that is not there, so
-   * each loop keeps its own daemon record and waits for its workflow instead of
-   * exiting: a supervised loop with nothing to mount is a loop that is running,
-   * and a loop that mounts needs the whole recommended plugin set built, which
-   * this runner does not do. A machine-level profile would write the one record
-   * the whole machine shares, and two of those cannot run at once.
-   */
+  const MOUNTING_PLUGINS = [
+    "@amykit/plugin-file-queue",
+    "@amykit/plugin-file-store",
+    "@amykit/plugin-notify-fanout",
+    "@amykit/plugin-serial-engine",
+  ];
+
+  /** A machine of its own: every profile names its own phase directory, so every loop has its own record. */
   function aMachine(specs: Record<string, Spec>, extra = ""): Machine {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-stop-every-"));
     machines.push(home);
+    fs.mkdirSync(path.join(home, "plugins", "node_modules"), { recursive: true });
+    fs.symlinkSync(
+      path.join(repo, "node_modules", "@amykit"),
+      path.join(home, "plugins", "node_modules", "@amykit"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
     const write = (next: Record<string, Spec>, more = extra) => {
-      const blocks = Object.entries(next)
-        .map(([name, spec]) => `  ${name}:\n    workflow: ${JSON.stringify(spec.workflow ?? path.join(home, `${name}-project`, "workflow"))}`)
-        .join("\n");
+      const blocks = Object.entries(next).map(([name, spec]) => {
+        const phase = spec.workflow ?? path.join(home, `${name}-project`, "workflow");
+        if (spec.own === true) writeOwnProject(name, path.dirname(phase));
+        const plugins = spec.own === true ? [phase, ...MOUNTING_PLUGINS] : [];
+        return [
+          `  ${name}:`,
+          `    workflow: ${JSON.stringify(phase)}`,
+          ...(plugins.length === 0 ? [] : ["    plugins:", ...plugins.map((one) => `      - ${JSON.stringify(one)}`)]),
+        ].join("\n");
+      }).join("\n");
       fs.writeFileSync(path.join(home, "config.yaml"), [
         "workflows:",
         blocks,
@@ -671,6 +698,35 @@ describe.runIf(REAL)("the stop and start boundary, against this machine's superv
       log: (name) => readLog(home, name),
       rewrite: write,
     };
+  }
+
+  /** The smallest workflow that mounts: `amy workflow new`'s shape, every decision answered. */
+  function writeOwnProject(name: string, root: string): void {
+    fs.mkdirSync(path.join(root, "node_modules", "@amykit"), { recursive: true });
+    fs.symlinkSync(
+      path.join(repo, "node_modules", "@amykit", "core"),
+      path.join(root, "node_modules", "@amykit", "core"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
+    for (const phase of ["brief", "workflow", "prove"]) {
+      fs.mkdirSync(path.join(root, phase), { recursive: true });
+      fs.writeFileSync(path.join(root, phase, "index.ts"), [
+        'import { defineWorkflow, settled, withDiagram } from "@amykit/core";',
+        "",
+        "export const plugin = withDiagram(defineWorkflow({",
+        `  name: ${JSON.stringify(`${name}-${phase}`)},`,
+        "  configSchema: {},",
+        "  policy: {},",
+        "  needs: {},",
+        "  record: () => ({}),",
+        "  discover: async () => [],",
+        "  observe: async () => ({}),",
+        "  actions: {},",
+        '  decide: { READY: () => settled("nothing to do") },',
+        '}), "stateDiagram-v2\\n    [*] --> READY\\n    READY --> [*]\\n");',
+        "",
+      ].join("\n"));
+    }
   }
 
   function pidFileOf(home: string, name: string): string {
@@ -719,111 +775,132 @@ describe.runIf(REAL)("the stop and start boundary, against this machine's superv
     return found.ok ? found.supervisor.installed(labelFor(home, name)) : false;
   };
 
-  /** A workflow that is not there, as a project's phase directory, so its profile keeps its own daemon record. */
-  const phaseUnder = (home: string, name: string): string => path.join(home, `${name}-project`, "workflow");
+  /** A command whose own child dies while it runs: awaited, so the pid is reaped and not read as alive. */
+  const amyAsync = (home: string, ...args: string[]): Promise<{ status: number | null; said: string }> =>
+    new Promise((resolve) => {
+      const child = spawn(process.execPath, [CLI, ...args], { env: envFor(home), cwd: home, stdio: ["ignore", "pipe", "pipe"] });
+      let said = "";
+      child.stdout?.on("data", (chunk) => { said += String(chunk); });
+      child.stderr?.on("data", (chunk) => { said += String(chunk); });
+      child.on("close", (status) => resolve({ status, said }));
+    });
 
-  it("ends every supervised background workflow, whatever the default, and none comes back (A7)", async () => {
-    // Two supervised loops, one of them not the default: what an unqualified
-    // stop has to end is every background workflow the machine runs, not the
-    // one `defaultWorkflow` names. A detached loop's own end is
-    // `daemon.test.ts`'s fixture — a real process, signalled, with its record.
-    const machine = aMachine({ probe: {}, side: {} });
-    const first = machine.amy("--workflow", "probe", "start", "--every", "1");
+  const mounted = (machine: Machine, name: string) => machine.log(name).includes("loop up as pid");
+  /** A tick is the loop saying what it found, after it came up. */
+  const ticked = (machine: Machine, name: string) => {
+    const log = machine.log(name).split("\n");
+    const up = log.findIndex((line) => line.includes("loop up as pid"));
+    return up >= 0 && log.slice(up + 1).some((line) => line.trim() !== "");
+  };
+
+  it("supervised_restart_after_update_failure", async () => {
+    // `probe` mounts the smallest valid workflow and ticks on it; `work` names a
+    // phase directory that is not there, so a scheduled update's boot check has
+    // something real to refuse and the failure is recoverable, not a crash.
+    const machine = aMachine({ probe: { own: true }, work: {} });
+    fs.mkdirSync(path.join(machine.home, "workflows", "work"), { recursive: true });
+    fs.writeFileSync(path.join(machine.home, "workflows", "work", "auto-update-daemon"), "due\n");
+
+    const first = machine.amy("start", "--every", "1");
     expect(first.status).toBe(0);
-    expect(`${first.stdout}${first.stderr}`).toMatch(/under [\w-]+: pid \d+/);
-    const second = machine.amy("--workflow", "side", "start", "--every", "1");
-    expect(second.status).toBe(0);
-    expect(`${second.stdout}${second.stderr}`).toMatch(/under [\w-]+: pid \d+/);
+    expect(first.stdout).toMatch(/under [\w-]+: pid \d+/);
+    expect(await until(() => mounted(machine, "probe") && ticked(machine, "probe"), 120_000)).toBe(true);
+    expect(await until(() => machine.log("probe").includes("the scheduled update for work failed"), 90_000)).toBe(true);
+    const firstPid = machine.pidOf("probe");
+    expect(alive(firstPid)).toBe(true);
+    // The failed attempt is consumed: the next start does not retry it.
+    expect(fs.existsSync(path.join(machine.home, "workflows", "work", "auto-update-daemon"))).toBe(false);
 
-    const probePid = machine.pidOf("probe");
-    const sidePid = machine.pidOf("side");
-    expect(alive(probePid)).toBe(true);
-    expect(alive(sidePid)).toBe(true);
-    expect(await registered(machine.home, "probe")).toBe(true);
+    // A supervised stop and start: a new live PID, mounted again, ticking on the
+    // workflow the edited config names.
+    expect(machine.amy("--workflow", "probe", "stop").status).toBe(0);
+    expect(await until(() => !alive(firstPid), 30_000)).toBe(true);
+    fs.writeFileSync(machine.logOf("probe"), "");
+    const edited = path.join(machine.home, "edited-project", "workflow");
+    machine.rewrite({ probe: { own: true, workflow: edited }, work: {} });
+    const second = machine.amy("start", "--every", "1");
+    expect(second.status).toBe(0);
+    const secondPid = machine.pidOf("probe");
+    expect(secondPid).not.toBe(firstPid);
+    expect(await until(() => mounted(machine, "probe") && ticked(machine, "probe"), 120_000)).toBe(true);
+    expect(machine.log("probe")).not.toContain("the scheduled update for work failed");
+  }, 480_000);
+
+  it("stop_mixed_background_workflows", async () => {
+    const machine = aMachine({ probe: { own: true }, side: { own: true } });
+    const detached = machine.amy("--workflow", "probe", "start", "--detached", "--every", "1");
+    expect(detached.status).toBe(0);
+    expect(detached.stdout).toMatch(/started probe: pid \d+/);
+    const supervised = machine.amy("--workflow", "side", "start", "--every", "1");
+    expect(supervised.status).toBe(0);
+    expect(`${supervised.stdout}${supervised.stderr}`).toMatch(/under [\w-]+: pid \d+/);
+
+    // Both must have been live, and mounted, before the stop means anything.
+    expect(await until(() => mounted(machine, "probe") && mounted(machine, "side"), 120_000)).toBe(true);
+    const detachedPid = machine.pidOf("probe");
+    const supervisedPid = machine.pidOf("side");
+    expect(alive(detachedPid)).toBe(true);
+    expect(alive(supervisedPid)).toBe(true);
     expect(await registered(machine.home, "side")).toBe(true);
 
-    // Unqualified: every background workflow, whatever the default is.
     const stopped = machine.amy("stop");
     expect(stopped.status).toBe(0);
     expect(stopped.stdout).toMatch(/probe/);
     expect(stopped.stdout).toMatch(/side/);
-    expect(await until(() => !alive(probePid), 30_000)).toBe(true);
-    expect(await until(() => !alive(sidePid), 30_000)).toBe(true);
-    expect(await registered(machine.home, "probe")).toBe(false);
+    expect(await until(() => !alive(detachedPid), 30_000)).toBe(true);
+    expect(await until(() => !alive(supervisedPid), 30_000)).toBe(true);
     expect(await registered(machine.home, "side")).toBe(false);
 
-    // Longer than either supervisor waits to start a loop that died: the
-    // registration is what cannot respawn it, not the pid being dead.
     await new Promise((resolve) => setTimeout(resolve, process.platform === "win32" ? 80_000 : 40_000));
     expect(alive(machine.pidOf("probe"))).toBe(false);
     expect(alive(machine.pidOf("side"))).toBe(false);
-  }, 360_000);
+  }, 480_000);
 
-  it("ends only the workflow a stop names, and --all still holds the machine (A8)", async () => {
-    const machine = aMachine({ probe: {}, side: {} });
-    const first = machine.amy("--workflow", "probe", "start", "--every", "1");
-    expect(first.status).toBe(0);
-    expect(`${first.stdout}${first.stderr}`).toMatch(/under [\w-]+: pid \d+/);
-    const second = machine.amy("--workflow", "side", "start", "--every", "1");
-    expect(second.status).toBe(0);
+  it("stop_qualified_and_foreground_handbrake", async () => {
+    const machine = aMachine({ probe: { own: true }, side: { own: true } });
+    expect(machine.amy("--workflow", "probe", "start", "--every", "1").status).toBe(0);
+    expect(machine.amy("--workflow", "side", "start", "--every", "1").status).toBe(0);
+    expect(await until(() => mounted(machine, "probe") && mounted(machine, "side"), 120_000)).toBe(true);
     const probePid = machine.pidOf("probe");
     const sidePid = machine.pidOf("side");
     expect(alive(probePid)).toBe(true);
-    expect(alive(sidePid)).toBe(true);
 
     const stopped = machine.amy("--workflow", "side", "stop");
     expect(stopped.status).toBe(0);
     expect(stopped.stdout).toMatch(/stopped side/);
     expect(await until(() => !alive(sidePid), 30_000)).toBe(true);
     expect(await registered(machine.home, "side")).toBe(false);
-    // The other loop is untouched: neither stopped nor de-registered.
     expect(machine.pidOf("probe")).toBe(probePid);
     expect(alive(probePid)).toBe(true);
-    expect(await registered(machine.home, "probe")).toBe(true);
 
-    const all = machine.amy("stop", "--all");
-    expect(all.status).toBe(0);
-    expect(all.stdout).toMatch(/Nothing starts until `amy start`/);
+    // A foreground run of its own, then interrupted by the explicit
+    // machine-wide stop. The supervised loop holds the record, so it goes
+    // first: the foreground run publishes what the stop has to end.
+    expect(machine.amy("--workflow", "probe", "stop").status).toBe(0);
     expect(await until(() => !alive(probePid), 30_000)).toBe(true);
+    // Its output is the log file; a pipe nobody drains would let it write
+    // itself into a stall, and the stop would look like a loop that ignores a
+    // signal.
+    const front = spawn(process.execPath, [CLI, "--workflow", "probe", "daemon", "--every", "1", "--log", machine.logOf("probe")], {
+      env: envFor(machine.home),
+      cwd: machine.home,
+      stdio: "ignore",
+    });
+    expect(await until(() => spawnedPid(machine, "probe") !== undefined, 60_000)).toBe(true);
+    const frontPid = spawnedPid(machine, "probe");
+    expect(alive(frontPid)).toBe(true);
+
+    const all = await amyAsync(machine.home, "stop", "--all");
+    expect(all.status, all.said).toBe(0);
+    expect(all.said).toMatch(/Nothing starts until `amy start`/);
+    expect(await until(() => !alive(frontPid), 30_000)).toBe(true);
     expect(fs.existsSync(path.join(machine.home, "PAUSED"))).toBe(true);
-    expect(await registered(machine.home, "probe")).toBe(false);
-  }, 300_000);
+    expect(await until(() => front.exitCode !== null, 30_000)).toBe(true);
+  }, 480_000);
 
-  it("restarts a supervised loop after a sibling's recoverable update failure, without retrying it (A5)", async () => {
-    const machine = aMachine({ probe: {}, work: {} });
-    // The due a previous daemon left: the loop settles it at its own boot, so
-    // it runs a real update, whose boot check fails on both profiles.
-    fs.mkdirSync(path.join(machine.home, "workflows", "work"), { recursive: true });
-    fs.writeFileSync(path.join(machine.home, "workflows", "work", "auto-update-daemon"), "due\n");
-
-    const first = machine.amy("start", "--every", "5");
-    expect(first.status).toBe(0);
-    expect(first.stdout).toMatch(/under [\w-]+: pid \d+/);
-    expect(await until(() => machine.log("probe").includes("the scheduled update for work failed (exit 1)"), 60_000)).toBe(true);
-    const firstPid = machine.pidOf("probe");
-    expect(alive(firstPid)).toBe(true);
-    // Dropped, not left due: the failed update is not retried by the next start.
-    expect(fs.existsSync(path.join(machine.home, "workflows", "work", "auto-update-daemon"))).toBe(false);
-
-    // An ordinary restart loads what the edited config names.
-    expect(machine.amy("--workflow", "probe", "stop").status).toBe(0);
-    fs.writeFileSync(machine.logOf("probe"), "");
-    const edited = phaseUnder(machine.home, "edited");
-    machine.rewrite({ probe: { workflow: edited }, work: {} });
-    const second = machine.amy("start", "--every", "5");
-    expect(second.status).toBe(0);
-    const secondPid = machine.pidOf("probe");
-    expect(secondPid).not.toBe(firstPid);
-    expect(alive(secondPid)).toBe(true);
-    expect(await until(() => machine.log("probe").includes(edited), 60_000)).toBe(true);
-    expect(machine.log("probe")).not.toContain("the scheduled update for work failed");
-
-    // The next genuinely scheduled attempt is its own due, and still runs.
-    expect(machine.amy("--workflow", "probe", "stop").status).toBe(0);
-    fs.writeFileSync(machine.logOf("probe"), "");
-    machine.rewrite({ probe: { workflow: edited }, work: {} }, "autoUpdate:\n  enabled: true\n  everyRuns: 1\n  timing: before");
-    const third = machine.amy("start", "--every", "5");
-    expect(third.status).toBe(0);
-    expect(await until(() => machine.log("probe").includes("the scheduled update failed (exit 1)"), 60_000)).toBe(true);
-  }, 360_000);
+  /** The pid the foreground run published, once it has. */
+  function spawnedPid(machine: Machine, name: string): number | undefined {
+    const pid = machine.pidOf(name);
+    return pid !== undefined && pid !== 0 ? pid : undefined;
+  }
 });

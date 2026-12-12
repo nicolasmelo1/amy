@@ -67,12 +67,14 @@ cut:
   - "generic NodeCommandRunner changes; keep the separately groomed follow-up"
   - "changes to the plan runner or weakening existing gates, proofs, assertions or falsifiers"
 exit: "One installation, one update owner, one pending request. A failed but safely rolled-back update never holds a healthy daemon down. Real subprocess, supervisor and concurrency proofs reject the declared production falsifiers."
+
 ---
 
 # A failed update does not hold the daemon
 
-A recoverable update failure must not take a healthy daemon down: the updater
+A recoverable update failure must not take a healthy daemon down. The updater
 owns the installation lock from claiming the single pending request through
-mutation, rollback and settlement. One incomplete-mutation marker, written
-before the first change and cleared under that lock, is the only history;
-repair is the operator's. This supersedes `An update is one transaction`.
+mutation, rollback and settlement; nothing settles shared state afterwards.
+One incomplete-mutation marker, written before the first change and cleared
+under that lock, is the only history; repair is deliberate. Supersedes the
+transaction plan.

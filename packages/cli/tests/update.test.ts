@@ -27,7 +27,7 @@ import {
 } from "../src/update.js";
 import { readSkills, recordWrite, writeSkills } from "../src/skills-record.js";
 import { DEFAULT_CONFIG, type AmyConfig } from "../src/config.js";
-import { beginInstallationUpdate, clearVerifiedInstallation, installationJournal, recordUnsafeInstallation, ROLLBACK_FAILED, unsafeInstallation } from "../src/auto-update.js";
+import { beginInstallationUpdate, clearVerifiedInstallation, incompleteInstallation, installationJournal, markIncompleteMutation, recordUnsafeInstallation, repairIncompleteInstallation, ROLLBACK_FAILED, unsafeInstallation, UPDATE_INCOMPLETE } from "../src/auto-update.js";
 
 /**
  * A package on disk, laid out the way npm lays one out under a root.
@@ -1968,7 +1968,7 @@ describe("the install boundary", () => {
     expect(JSON.parse(fs.readFileSync(result, "utf-8"))).toEqual(active);
   });
 
-  it("stays held until the last move and boot check are done (A6)", async () => {
+  it("installation_boundary_covers_update", async () => {
     const root = rootWith(home, { "@acme/workflow-oncall": "^1.0.0" });
     packageAt(root, "@acme/workflow-oncall", "1.0.0", "export const plugin = {};");
     fs.writeFileSync(
@@ -2180,7 +2180,7 @@ describe("a mount check that cannot be spawned", () => {
 
   afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
 
-  it("fails the update by profile and rolls every move back (A2)", async () => {
+  it("update_restores_after_mount_failure", async () => {
     const root = rootWith(home, { "@acme/workflow-oncall": "^1.0.0" });
     packageAt(root, "@acme/workflow-oncall", "1.0.0", "export const plugin = {};");
     fs.writeFileSync(path.join(home, "config.yaml"), 'workflows:\n  oncall:\n    workflow: "@acme/workflow-oncall"\ndefaultWorkflow: oncall\n');
@@ -2260,7 +2260,7 @@ describe("what every child in the update chain is handed (A1)", () => {
     all.find((one) => one.argv.includes(command)
       && (workflow === undefined || one.argv[one.argv.indexOf("--workflow") + 1] === workflow));
 
-  it("carries its own credentials, no sibling's, and the shell's own override, hop after hop", async () => {
+  it("update_profile_environment", async () => {
     fs.writeFileSync(path.join(home, "config.yaml"), [
       "workflows:",
       "  oncall:",
@@ -2362,4 +2362,75 @@ describe("what every child in the update chain is handed (A1)", () => {
     );
 
   }, 180_000);
+});
+
+describe("an update that may have moved something", () => {
+  let home: string;
+
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-incomplete-"));
+  });
+
+  afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
+
+  const start = () => {
+    const cli = path.resolve(import.meta.dirname, "../dist/index.js");
+    return spawnSync(process.execPath, [cli, "--workflow", "oncall", "start"], {
+      env: { ...process.env, AMY_HOME: home, AMY_SUPERVISOR: "none", AMY_PROJECT_ENV: "" },
+      encoding: "utf-8",
+      timeout: 60_000,
+      input: "",
+    });
+  };
+
+  it("incomplete_update_requires_repair", async () => {
+    const root = rootWith(home, { "@acme/workflow-oncall": "^1.0.0" });
+    packageAt(root, "@acme/workflow-oncall", "1.0.0", "export const plugin = {};");
+    fs.writeFileSync(path.join(home, "config.yaml"), 'workflows:\n  oncall:\n    workflow: "@acme/workflow-oncall"\ndefaultWorkflow: oncall\n');
+    const { updateCommand } = await import("../src/index.js");
+    const runner = new ScriptedRunner([
+      { match: whenArgsInclude("view"), result: { stdout: '"2.0.0"\n' } },
+      { match: whenArgsInclude("install", "@acme/workflow-oncall@2.0.0"), result: { stdout: "ok\n" } },
+      { match: whenArgsInclude("install", "@acme/workflow-oncall@1.0.0"), result: { ok: false, exitCode: 1, stderr: "cannot restore" } },
+    ]);
+    const deps = {
+      mountProfiles: async () => ({ ok: false as const, problems: ["oncall: does not mount"] }),
+      skillsInto: () => ["amy: 7 skill(s) rewritten"],
+    };
+
+    // A rollback that fails leaves the one marker, and the exit says so.
+    expect(await updateCommand(home, runner, undefined, false, deps)).toBe(UPDATE_INCOMPLETE);
+    expect(incompleteInstallation(home)).toBeDefined();
+
+    // Every fresh start refuses with the repair it needs, and a no-op update
+    // cannot clear what it did not verify.
+    const refused = start();
+    expect(refused.status).toBe(1);
+    expect(`${refused.stdout}${refused.stderr}`).toMatch(/incomplete|repair/i);
+    const noop = await updateCommand(home, new ScriptedRunner([{ match: whenArgsInclude("view"), result: { stdout: '"1.0.0"\n' } }]), undefined, false, {
+      mountProfiles: async () => ({ ok: true as const }),
+      skillsInto: () => ["amy: 7 skill(s) rewritten"],
+    });
+    expect(noop).toBe(UPDATE_INCOMPLETE);
+    expect(incompleteInstallation(home)).toBeDefined();
+
+    // The operator's repair: verify the known-good installation, then release.
+    expect(await repairIncompleteInstallation(home, { mountProfiles: async () => ({ ok: true as const }) })).toBe(0);
+    expect(incompleteInstallation(home)).toBeUndefined();
+    expect(start().status).not.toBe(1);
+  }, 120_000);
+
+  it("update_interruption_respects_mutation_boundary", () => {
+    fs.writeFileSync(path.join(home, "config.yaml"), 'workflows:\n  oncall:\n    workflow: "@acme/missing"\ndefaultWorkflow: oncall\n');
+    // Killed before the marker: the old files are intact, so a fresh start runs.
+    expect(incompleteInstallation(home)).toBeUndefined();
+    const fresh = start();
+    expect(`${fresh.stdout}${fresh.stderr}`).not.toMatch(/incomplete|repair/i);
+
+    // Killed after it: nothing starts until somebody repairs it.
+    markIncompleteMutation(home, [{ name: "@acme/workflow-oncall", have: "1.0.0", root: "plugins" }]);
+    const blocked = start();
+    expect(blocked.status).toBe(1);
+    expect(`${blocked.stdout}${blocked.stderr}`).toMatch(/incomplete|repair/i);
+  }, 60_000);
 });

@@ -23,6 +23,12 @@ import {
   unsafeInstallation,
   UPDATE_UNFINISHED,
   updateExitStatus,
+  coalescePendingUpdate,
+  finishPendingUpdate,
+  hasPendingUpdate,
+  incompleteInstallation,
+  markPendingUpdate,
+  takePendingUpdate,
 } from "../src/auto-update.js";
 
 const config = (autoUpdate: Partial<AmyConfig["autoUpdate"]> = {}): AmyConfig => ({
@@ -618,4 +624,71 @@ describe("a healthy profile after a sibling's recoverable failure", () => {
     expect(third.status).toBe(0);
     expect(`${third.stdout}${third.stderr}`).toContain("the scheduled update failed (exit 1)");
   }, 300_000);
+});
+
+describe("the one pending update request", () => {
+  let root: string;
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "amy-pending-"));
+  });
+
+  afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const move = (name: string) => ({ name, have: "1.0.0", root: "plugins" as const });
+  const deps = () => ({
+    mountProfiles: async () => ({ ok: true as const }),
+    skillsInto: () => ["amy: 7 skill(s) rewritten"],
+  });
+
+  it("recoverable_update_does_not_hold_daemon", async () => {
+    const { updateCommand } = await import("../src/index.js");
+    const { claimDaemonBoundary } = await import("../src/daemon.js");
+    const { UPDATE_BUSY } = await import("../src/auto-update.js");
+    fs.writeFileSync(path.join(root, "config.yaml"), 'workflows:\n  oncall:\n    workflow: "@acme/missing"\ndefaultWorkflow: oncall\n');
+    markPendingUpdate(root);
+
+    // A contender that cannot take the boundary does not attempt, does not
+    // poison the installation, and does not consume the request.
+    const release = claimDaemonBoundary(path.join(root, "daemon.pid"));
+    expect(release).toBeDefined();
+    try {
+      expect(await updateCommand(root, new ScriptedRunner(), undefined, false, deps())).toBe(UPDATE_BUSY);
+    } finally {
+      release?.();
+    }
+    expect(incompleteInstallation(root)).toBeUndefined();
+    expect(hasPendingUpdate(root)).toBe(true);
+
+    // The owner's attempt is consumed once, whether it succeeded or rolled
+    // back cleanly, and a restart does not retry it.
+    const claim = takePendingUpdate(root);
+    expect(claim).toBeDefined();
+    finishPendingUpdate(root, claim!);
+    expect(hasPendingUpdate(root)).toBe(false);
+    expect(takePendingUpdate(root)).toBeUndefined();
+
+    // The next schedule is its own request.
+    markPendingUpdate(root);
+    expect(hasPendingUpdate(root)).toBe(true);
+  }, 60_000);
+
+  it("coalesce_legacy_update_due", () => {
+    // What an older amy left: a due per profile, and one already claimed.
+    markDaemonUpdate(root, "oncall");
+    markDaemonUpdate(root, "work");
+    const claimed = path.join(root, "workflows", "work", "auto-update-daemon.claimed");
+    fs.writeFileSync(claimed, `${JSON.stringify({ pid: process.pid, stamp: "live" })}\n`);
+
+    coalescePendingUpdate(root);
+
+    expect(hasPendingUpdate(root)).toBe(true);
+    expect(hasDaemonUpdate(root, "oncall")).toBe(false);
+    // A claim a live owner still holds is not stolen.
+    expect(fs.existsSync(claimed)).toBe(true);
+
+    // Coalescing again changes nothing.
+    coalescePendingUpdate(root);
+    expect(hasPendingUpdate(root)).toBe(true);
+  });
 });
