@@ -1,5 +1,17 @@
 # @amykit/plugin-agent-relay
 
+## 0.11.0
+
+### Patch Changes
+
+- Updated dependencies [cb05525]
+- Updated dependencies [fbffe02]
+- Updated dependencies [265315f]
+- Updated dependencies [d4e9dda]
+  - @amykit/core@0.11.0
+  - @amykit/agent-kit@0.11.0
+  - @amykit/model-specs@0.11.0
+
 ## 0.10.0
 
 ### Patch Changes
