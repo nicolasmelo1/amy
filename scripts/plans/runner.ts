@@ -316,15 +316,32 @@ function verifyReproducedResult(
   return [];
 }
 
+function prepareReproWorktree(input: ReproduceRedInput, worktreeDir: string): string | undefined {
+  const repoModules = path.join(input.repo, "node_modules");
+  const wtModules = path.join(worktreeDir, "node_modules");
+  let linkedModules: string | undefined;
+  if (fs.existsSync(repoModules) && !fs.existsSync(wtModules)) {
+    fs.symlinkSync(repoModules, wtModules, process.platform === "win32" ? "junction" : "dir");
+    linkedModules = wtModules;
+  }
+  const tscBin = path.join(input.toolRoot, "node_modules/.bin/tsc");
+  if (fs.existsSync(path.join(worktreeDir, "tsconfig.json")) && fs.existsSync(tscBin)) {
+    execFileSync(tscBin, ["--build"], { cwd: worktreeDir, stdio: ["ignore", "pipe", "pipe"] });
+  }
+  return linkedModules;
+}
+
 /** Independently reproduces RED execution in an isolated git worktree at base with RED proof snapshot overlaid. */
 export function reproduceRedAgainstBase(input: ReproduceRedInput): string[] {
   const tmpDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "amy-red-repro-")));
   const worktreeDir = path.join(tmpDir, "wt");
+  let linkedModules: string | undefined;
   try {
     execFileSync("git", ["worktree", "add", "--detach", worktreeDir, input.redEvidence.base], {
       cwd: input.repo,
       stdio: ["ignore", "pipe", "pipe"],
     });
+    linkedModules = prepareReproWorktree(input, worktreeDir);
     for (const pf of new Set([...input.proofFiles, ...(input.extraRedFiles ?? [])])) {
       const srcPath = path.isAbsolute(pf) ? pf : path.join(input.repo, pf);
       if (!fs.existsSync(srcPath)) continue;
@@ -335,6 +352,9 @@ export function reproduceRedAgainstBase(input: ReproduceRedInput): string[] {
     const observed = runVitest(worktreeDir, input.toolRoot, input.proofFiles, process.env);
     return input.redEvidence.results.flatMap((expected) => verifyReproducedResult(input, worktreeDir, observed.tests, expected));
   } finally {
+    if (linkedModules) {
+      try { fs.unlinkSync(linkedModules); } catch { /* ignore */ }
+    }
     try {
       execFileSync("git", ["worktree", "remove", "--force", worktreeDir], {
         cwd: input.repo,
