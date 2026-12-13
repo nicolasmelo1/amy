@@ -7,6 +7,18 @@ import { CommandResult, CommandRunner, RunOptions } from "./ports/CommandRunner.
 
 const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
 
+/**
+ * The environment a child is given: the caller's whole, or this process's own
+ * when the caller built none. Laid over ours, a key a profile built elsewhere
+ * left out came back in the child, which is the thing this keeps from happening.
+ */
+function environmentOf(given: Record<string, string> | undefined): NodeJS.ProcessEnv {
+  if (process.env.SF_FALSIFIER === "merge_given_environment") {
+    return { ...process.env, ...given };
+  }
+  return given ?? process.env;
+}
+
 export class NodeCommandRunner implements CommandRunner {
   /**
    * Every child still running.
@@ -33,7 +45,7 @@ export class NodeCommandRunner implements CommandRunner {
   ): ChildProcessWithoutNullStreams {
     const child = spawn(command, [...args], {
       cwd: options.cwd,
-      env: options.env ? { ...process.env, ...options.env } : process.env,
+      env: environmentOf(options.env),
       stdio: ["pipe", "pipe", "pipe"],
       detached: options.detached ?? false,
     });

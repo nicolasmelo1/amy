@@ -405,6 +405,11 @@
           "description": ""
         },
         {
+          "title": "A runner keeps the environment it is given",
+          "path": "/design/a-runner-keeps-the-environment-it-is-given",
+          "description": ""
+        },
+        {
           "title": "A shipped workflow runs as a phase",
           "path": "/design/a-shipped-workflow-runs-as-a-phase",
           "description": ""
@@ -1106,6 +1111,11 @@
           "depth": 3,
           "title": "Complete acceptance proofs, production falsifier hooks, and delivery for the singleton update and daemon stop contract (a-failed-update-does-not-hold-the-daemon).",
           "slug": "complete-acceptance-proofs-production-falsifier-hooks-and-delivery-for-the-singleton-update-and-daemon-stop-contract-a-failed-update-does-not-hold-the-daemon"
+        },
+        {
+          "depth": 3,
+          "title": "**A runner keeps the environment it is given.**",
+          "slug": "a-runner-keeps-the-environment-it-is-given"
         },
         {
           "depth": 3,
@@ -2487,6 +2497,17 @@
       "file": "docs/design/a-run-that-goes-in-circles-stops.md",
       "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-run-that-goes-in-circles-stops.md",
       "title": "A run that goes in circles stops",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
+    },
+    {
+      "path": "/design/a-runner-keeps-the-environment-it-is-given",
+      "file": "docs/design/a-runner-keeps-the-environment-it-is-given.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-runner-keeps-the-environment-it-is-given.md",
+      "title": "A runner keeps the environment it is given",
       "description": "",
       "group": "",
       "order": 999,
@@ -8619,6 +8640,10 @@
         "package": "@amykit/cli"
       },
       {
+        "variable": "SF_FALSIFIER",
+        "package": "@amykit/core"
+      },
+      {
         "variable": "TELEGRAM_BOT_TOKEN",
         "package": "@amykit/plugin-telegram"
       },
@@ -8689,7 +8714,9 @@
         "mounts": [],
         "contributes": [],
         "settings": [],
-        "environment": []
+        "environment": [
+          "SF_FALSIFIER"
+        ]
       },
       {
         "name": "@amykit/model-specs",
@@ -12429,6 +12456,18 @@
         "bumps": [
           {
             "package": "@amykit/cli",
+            "level": "patch"
+          }
+        ],
+        "level": "patch"
+      },
+      {
+        "id": "a-runner-keeps-its-environment",
+        "title": "**A runner keeps the environment it is given.**",
+        "body": "`NodeCommandRunner` no longer lays a caller's environment over this process's own.\nA caller that builds a whole environment for a child means it: a key it left out\nstays out, instead of arriving from the process that spawned the child, and only a\ncaller that passes none inherits this process's environment. This is what keeps one\nprofile's child from seeing a sibling's keys.",
+        "bumps": [
+          {
+            "package": "@amykit/core",
             "level": "patch"
           }
         ],

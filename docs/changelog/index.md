@@ -34,6 +34,16 @@ npm run docs:changelog     # refresh the cache from GitHub
 
 
 
+### **A runner keeps the environment it is given.**
+
+`patch` · `@amykit/core`
+
+`NodeCommandRunner` no longer lays a caller's environment over this process's own.
+A caller that builds a whole environment for a child means it: a key it left out
+stays out, instead of arriving from the process that spawned the child, and only a
+caller that passes none inherits this process's environment. This is what keeps one
+profile's child from seeing a sibling's keys.
+
 ### Update Codex CLI protocol compatibility pin to `0.177.x` and add automated harness refresh job in `.github/workflows/contracts.yml`.
 
 `patch` · `@amykit/plugin-codex`

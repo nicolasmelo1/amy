@@ -69,6 +69,9 @@ merge your pull requests. Why: [a workflow that claims no writes cannot reach on
 
 - They live in `~/.amy/.env`, never in `config.yaml`.
 - The environment beats the file, so exporting a key for one command works.
+- A child gets exactly the environment amy built for it: a key a profile leaves
+  out never arrives from the process that started the child. Why:
+  [a runner keeps the environment it is given](../design/a-runner-keeps-the-environment-it-is-given.md).
 - The loader **returns the names it set, never the values**, so a command can
   report what happened without printing a secret.
 - The event log records what a run cost, not what it was given.

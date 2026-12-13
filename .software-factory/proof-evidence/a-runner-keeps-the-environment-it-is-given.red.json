@@ -1,0 +1,21 @@
+{
+  "plan": "plans/a-runner-keeps-the-environment-it-is-given.md",
+  "base": "9bd2d6d08e7285450ad6f35de6ce4ca176e41dc7",
+  "proofDigests": {
+    "packages/core/tests/NodeCommandRunner.test.ts": "sha256:d386d16ef3001a0574b136276aa48aaa242c151b782b086d3256538bfc30efbb"
+  },
+  "sourceDigests": {
+    "packages/core/src/NodeCommandRunner.ts": "sha256:2c5bd218d40de6a8a8c15fb61368607b1ed46890b856097d7ba19be1031630de",
+    "docs/reference/configuration.md": "sha256:01be04875e153342a7642165d90a654c8cfca83b16ecbc5e0413c99121ec211c",
+    "docs/start/installation.md": "sha256:cccabe54c94801adec312dd86799a8812b5433b0feb96674d4d04b98dad182bc",
+    "docs/start/security.md": "sha256:1f76e614647e26720321f4f2dbf6a651aa44b9ac43e46316ce3e4b0f7baa41a2"
+  },
+  "results": [
+    {
+      "criterionId": "A1",
+      "proof": "deferred:test:packages/core/tests/NodeCommandRunner.test.ts#environment",
+      "status": "failed",
+      "failureKind": "assertion"
+    }
+  ]
+}
