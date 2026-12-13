@@ -806,4 +806,58 @@ describe("calc", () => { it("A1: adds", () => { expect(add(2, 3)).toBe(5); }); }
     const res = runPublic("scripts/check-plan-board.ts", [], dir);
     expect(res.ok, res.output).toBe(true);
   });
+
+  it("verifies already-satisfied criterion whose falsifier hook is wired on the branch rather than pre-planted on base", () => {
+    const dir = createCanonicalRepo();
+    git(dir, "checkout", "main");
+    fs.writeFileSync(path.join(dir, "src/calc.ts"), "export function add(a: number, b: number): number { return a + b; }\n");
+    git(dir, "add", "src/calc.ts");
+    git(dir, "commit", "-m", "base: add already works without pre-planted falsifier");
+    git(dir, "checkout", "feature/calc");
+    git(dir, "merge", "--ff-only", "main");
+
+    fs.writeFileSync(path.join(dir, "plans/calc.md"), PLAN_TEXT);
+    fs.writeFileSync(path.join(dir, "plans/next-steps.md"), "# Next steps\n\n| 1 | [Calc](calc.md) |\n");
+    git(dir, "add", "plans/");
+    git(dir, "commit", "-m", "plans: groom calc");
+
+    fs.writeFileSync(
+      path.join(dir, "tests/calc.test.ts"),
+      `import { describe, expect, it } from "vitest";
+import { add } from "../src/calc.js";
+describe("calc", () => { it("A1: adds", () => { expect(add(2, 3)).toBe(5); }); });
+`,
+    );
+    git(dir, "add", "tests/calc.test.ts");
+    git(dir, "commit", "-m", "test: calc proof");
+
+    const red = runPublic("scripts/run-red-gate.ts", ["plans/calc.md"], dir);
+    expect(red.ok, red.output).toBe(true);
+    git(dir, "add", ".software-factory/proof-evidence/calc.red.json");
+    git(dir, "commit", "-m", "evidence: calc RED");
+
+    // Without wiring the production falsifier hook, check:plans must reject it.
+    fs.writeFileSync(path.join(dir, "src/calc.ts"), "export function add(a: number, b: number): number { return a + b; }\n// touched\n");
+    git(dir, "add", "src/calc.ts");
+    git(dir, "commit", "-m", "feat: touch without falsifier");
+    const withoutHook = runPublic("scripts/check-plan-board.ts", [], dir);
+    expect(withoutHook.ok).toBe(false);
+
+    // Once the branch wires the production falsifier hook, check:plans and check:proofs pass.
+    fs.writeFileSync(
+      path.join(dir, "src/calc.ts"),
+      `export function add(a: number, b: number): number {
+  if (process.env.SF_FALSIFIER === "return_zero_instead_of_sum") return 0;
+  return a + b;
+}
+`,
+    );
+    git(dir, "add", "src/calc.ts");
+    git(dir, "commit", "-m", "feat: wire falsifier hook");
+
+    const withHook = runPublic("scripts/check-plan-board.ts", [], dir);
+    expect(withHook.ok, withHook.output).toBe(true);
+    const proofs = runPublic("scripts/run-proof-gate.ts", ["plans/calc.md"], dir);
+    expect(proofs.ok, proofs.output).toBe(true);
+  }, 30_000);
 });
