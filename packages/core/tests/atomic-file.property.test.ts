@@ -28,8 +28,15 @@ export { writeAtomically };
 
 /** One writer, in a process of its own: between-process loss is the defect. */
 const writerScript = `
+import fs from "node:fs";
 import { writeAtomically } from "./writer.ts";
-const [file, who, rounds] = process.argv.slice(2);
+const [file, who, rounds, gate] = process.argv.slice(2);
+// Say this writer booted, then leave together: a boot that lands later than
+// the others writes after their rename, and the shared name never collides.
+fs.writeFileSync(gate + "/ready-" + who, "");
+while (!fs.existsSync(gate + "/go")) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1);
+}
 for (let n = 0; n < Number(rounds); n += 1) {
   writeAtomically(file, JSON.stringify({ who, n, pad: "x".repeat(4000) }));
 }
@@ -53,6 +60,19 @@ function run(script: string, args: readonly string[]): Promise<Finished> {
   });
 }
 
+/** Releases every writer at once, once all of them have booted. */
+async function startTogether(directory: string, writers: number): Promise<void> {
+  const deadline = Date.now() + 30_000;
+  const booted = (who: number): boolean => fs.existsSync(path.join(directory, `ready-${who}`));
+  for (;;) {
+    const late = Array.from({ length: writers }, (_, who) => who).find((who) => !booted(who));
+    if (late === undefined) break;
+    if (Date.now() > deadline) throw new Error(`writer ${late} did not boot within 30s`);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  fs.writeFileSync(path.join(directory, "go"), "", "utf-8");
+}
+
 describe("writing one file from many processes", () => {
   it("one_temp_name_for_every_writer", async () => {
     await fc.assert(
@@ -64,7 +84,10 @@ describe("writing one file from many processes", () => {
 
         // Every writer starts at once, and the file is read while they run:
         // a rename that lands half a record would be caught here.
-        const running = Array.from({ length: writers }, (_, who) => run(path.join(directory, "run.ts"), [file, String(who), String(rounds)]));
+        const running = Array.from({ length: writers }, (_, who) =>
+          run(path.join(directory, "run.ts"), [file, String(who), String(rounds), directory]),
+        );
+        await startTogether(directory, writers);
         let torn = 0;
         for (let look = 0; look < 40; look += 1) {
           if (fs.existsSync(file)) {

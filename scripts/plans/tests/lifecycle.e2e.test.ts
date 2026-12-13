@@ -23,11 +23,11 @@ function git(cwd: string, ...args: string[]): string {
   }).trim();
 }
 
-function runPublic(scriptRel: string, args: string[], cwd: string): { ok: boolean; code: number; output: string } {
+function runPublic(scriptRel: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = {}): { ok: boolean; code: number; output: string } {
   try {
     const out = execFileSync(TSX_BIN, [path.join(REPO_ROOT, scriptRel), ...args], {
       cwd,
-      env: { ...process.env, PLANS_BASE: "main" },
+      env: { ...process.env, PLANS_BASE: "main", ...env },
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -861,7 +861,7 @@ describe("calc", () => { it("A1: adds", () => { expect(add(2, 3)).toBe(5); }); }
     expect(proofs.ok, proofs.output).toBe(true);
   }, 30_000);
 
-  it("reproduces RED in an isolated worktree that depends on repo node_modules", () => {
+  it("reproduces RED with repo node_modules without changing the hook index", () => {
     const dir = createCanonicalRepo();
     fs.mkdirSync(path.join(dir, "node_modules/fake-dep"), { recursive: true });
     fs.writeFileSync(path.join(dir, "node_modules/fake-dep/package.json"), '{"name":"fake-dep","type":"module","main":"./index.js"}\n');
@@ -899,7 +899,11 @@ describe("calc", () => { it("A1: adds", () => { expect(add(2, 3)).toBe(EXPECTED)
     git(dir, "add", "src/calc.ts");
     git(dir, "commit", "-m", "feat: implement add");
 
-    const board = runPublic("scripts/check-plan-board.ts", [], dir);
+    const index = path.join(git(dir, "rev-parse", "--absolute-git-dir"), "index");
+    const stagedBefore = git(dir, "write-tree");
+    const board = runPublic("scripts/check-plan-board.ts", [], dir, { GIT_INDEX_FILE: index });
     expect(board.ok, board.output).toBe(true);
+    expect(git(dir, "write-tree")).toBe(stagedBefore);
+    expect(git(dir, "status", "--porcelain")).toBe("");
   }, 30_000);
 });
