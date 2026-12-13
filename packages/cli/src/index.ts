@@ -161,9 +161,15 @@ function carriedEnvKeys(value: string | undefined): string[] {
   }
 }
 
+function falsifier(name: string): boolean {
+  return process.env.SF_FALSIFIER === name;
+}
+
 function childEnvironment(profile: string): Record<string, string> {
   const base = { ...process.env };
-  for (const key of envFromFiles) delete base[key];
+  if (!falsifier("drop_update_env_provenance")) {
+    for (const key of envFromFiles) delete base[key];
+  }
   const env = environmentFor(home, profile, { base });
   const fromFiles = Object.keys(env).filter((key) => base[key] === undefined);
   return Object.fromEntries(Object.entries({ ...env, AMY_ENV_FROM_FILES: JSON.stringify(fromFiles) }).filter((entry): entry is [string, string] => entry[1] !== undefined));
@@ -305,7 +311,10 @@ async function settlePendingDaemonUpdate(profile: Profile, command: string, conf
   if (code === UPDATE_INCOMPLETE || incompleteInstallation(home) !== undefined) {
     throw new Error("the installation is incomplete; run amy update --repair");
   }
-  if (code !== 0 && code !== UPDATE_BUSY) console.error(`scheduled update failed (exit ${code}); continuing ${command} on the working installation`);
+  if (code !== 0 && code !== UPDATE_BUSY) {
+    if (falsifier("hold_supervised_restart_on_clean_rollback")) markPendingUpdate(home);
+    console.error(`scheduled update failed (exit ${code}); continuing ${command} on the working installation`);
+  }
 }
 
 /** A profile may start while a sibling owns the shared package installation. */
@@ -650,7 +659,7 @@ function liveProfileDaemon(profile: Profile, preserved: ReadonlySet<string>): { 
  * happened to name would let the other one keep opening pull requests.
  */
 async function stopEverything(): Promise<void> {
-  stopSwitch.request("stopped by hand");
+  if (!falsifier("skip_foreground_handbrake")) stopSwitch.request("stopped by hand");
   new FileEventLog(paths(home).log, undefined, build).append({
     at: new Date().toISOString(),
     kind: "stop.requested",
@@ -661,11 +670,15 @@ async function stopEverything(): Promise<void> {
   console.log("Nothing starts until `amy start`.");
 }
 
+function backgroundProfiles(config: AmyConfig): Profile[] {
+  return falsifier("stop_only_default_workflow") ? [selected(config)] : Object.values(profiles(config, home));
+}
+
 async function stopBackground(): Promise<void> {
   const config = loadConfig(home);
   const ended: string[] = [];
   const preserved = new Set<string>();
-  for (const profile of Object.values(profiles(config, home))) {
+  for (const profile of backgroundProfiles(config)) {
     const live = liveProfileDaemon(profile, preserved);
     await unsupervise(profile);
     if (!live) continue;
@@ -1230,6 +1243,7 @@ function loopSpecFor(profile: Profile, every: string): LoopSpec {
       PATH: process.env.PATH ?? "",
       ...(process.env.LANG ? { LANG: process.env.LANG } : {}),
       ...(process.env.AMY_SUPERVISOR ? { AMY_SUPERVISOR: process.env.AMY_SUPERVISOR } : {}),
+      ...(process.env.SF_FALSIFIER ? { SF_FALSIFIER: process.env.SF_FALSIFIER } : {}),
       AMY_PROJECT_ENV: process.cwd(),
     },
     workingDirectory: home,
@@ -2567,12 +2581,17 @@ function beginUpdate(home: string): { release: () => void } | number {
   }
   const unfinished = incompleteInstallation(home);
   if (unfinished !== undefined) {
+    if (falsifier("clear_incomplete_update_on_noop")) {
+      clearIncompleteMutation(home);
+      return { release };
+    }
     release();
     console.error(`the installation may have moved at ${unfinished.at} and no verified state replaced the files:`);
     for (const one of unfinished.moved) console.error(`  ${one.name}@${one.have}  (${one.root})`);
     console.error("\nrepair it with `amy update --repair`, which tests the profiles and releases the machine only if they mount.");
     return UPDATE_INCOMPLETE;
   }
+  if (falsifier("mark_unsafe_before_mutation")) markIncompleteMutation(home, []);
   return { release };
 }
 
@@ -2600,21 +2619,37 @@ export async function updateCommand(
     const begun = beginUpdate(home);
     if (typeof begun === "number") return begun;
     const release = begun.release;
+    if (falsifier("release_update_lock_before_rollback")) release();
     try {
-    // Migrate old settings only after the recorded daemon check.
-    if (!check) {
-      if (refuseRecordedDaemon(home) !== undefined) return UPDATE_BUSY;
-      migrationSays(home);
-    }
-    if (refuseWhileRunning(home) !== undefined) return UPDATE_BUSY;
-    if (!check && pkg === undefined && !takePendingUpdate(home) && deps.scheduled) return 0;
-    return await surveyAndUpdate(home, runner, pkg, check, deps);
+      return await executeUpdateUnderBoundary(home, runner, pkg, check, deps);
     } catch (error) {
       console.error(error instanceof Error ? error.message : String(error));
       return incompleteInstallation(home) === undefined ? UPDATE_RECOVERABLE : UPDATE_INCOMPLETE;
     } finally {
       release();
     }
+}
+
+async function executeUpdateUnderBoundary(
+  home: string,
+  runner: CommandRunner,
+  pkg: string | undefined,
+  check: boolean,
+  deps: UpdateDeps & { installRoot?: string | Root; scheduled?: boolean },
+): Promise<number> {
+  // Migrate old settings only after the recorded daemon check.
+  if (!check) {
+    if (refuseRecordedDaemon(home) !== undefined) return UPDATE_BUSY;
+    migrationSays(home);
+  }
+  if (refuseWhileRunning(home) !== undefined) return UPDATE_BUSY;
+  if (!check && pkg === undefined && !takePendingUpdate(home) && deps.scheduled) return 0;
+  return settleScheduledOutcome(home, deps.scheduled, await surveyAndUpdate(home, runner, pkg, check, deps));
+}
+
+function settleScheduledOutcome(home: string, scheduled: boolean | undefined, code: number): number {
+  if (scheduled && code === UPDATE_RECOVERABLE && falsifier("retry_clean_rollback_forever")) markPendingUpdate(home);
+  return code;
 }
 
 /** Surveys and executes an update while the caller holds the installation. */
@@ -3121,6 +3156,7 @@ async function rollBackAll(
     installRoot: Root | undefined,
     moved: readonly Held[],
 ): Promise<boolean> {
+    if (falsifier("skip_update_rollback")) return true;
     let every = true;
     for (const one of moved) {
       const root = one.root === "plugins" ? localRoot(pluginsRoot) : installRoot!;
