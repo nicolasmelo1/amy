@@ -1,8 +1,8 @@
 ---
-base: d00c2eb6c6421f70dde3c0453eeab26aee0343b7
+base: 3be2a6df0ac4ed874c81721e8000db173a85f00d
 sources:
   - { id: S1, kind: code, ref: "packages/cli/src/index.ts", symbol: "scheduledUpdate", said: "the scheduled updater inherits its parent's environment; the boot check must isolate profile credentials across subprocesses" }
-  - { id: S2, kind: code, ref: "packages/cli/src/auto-update.ts", symbol: "settleDaemonUpdate", said: "a failed scheduled update is made due again, so a healthy daemon can be held down by repeated retries" }
+  - { id: S2, kind: code, ref: "packages/cli/src/auto-update.ts", symbol: "takePendingUpdate", said: "a failed scheduled update is made due again, so a healthy daemon can be held down by repeated retries" }
   - { id: S3, kind: code, ref: "packages/cli/src/index.ts", symbol: "updateBoundary", said: "the CLI already has a shared installation mutation boundary; reuse it rather than introducing a parallel locking mechanism" }
   - { id: S4, kind: code, ref: "packages/cli/src/index.ts", symbol: "moveEverything", said: "the updater already moves packages, checks boot and rolls back failures; distinguish a clean rollback from a failed one" }
   - { id: S5, kind: ticket, said: "2026-11-17 and 2026-11-29: a sibling's failed boot check rolled back the update, but the pending update kept the healthy daemon down until the marker was removed" }
@@ -21,7 +21,9 @@ touches:
   - packages/cli/tests/daemon.test.ts
   - packages/cli/tests/supervisor.test.ts
   - docs/reference/cli.md
+  - docs/reference/configuration.md
   - docs/guides/compose-workflows.md
+  - docs/start/installation.md
   - docs/manifest.json
   - docs/changelog/index.md
   - registry/cli.json
