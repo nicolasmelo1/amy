@@ -275,19 +275,48 @@ criteria:
 });
 
 describe("Development hooks", () => {
-  it.skipIf(process.platform === "win32")("allows a RED commit and runs the full gate only on push", () => {
+  it.skipIf(process.platform === "win32")("preserves static and architectural checks on RED commits and runs the full gate on push", () => {
     const dir = makeTempDir("amy-hooks-");
     const bin = path.join(dir, "bin");
     const log = path.join(dir, "hook.log");
     fs.mkdirSync(bin);
-    fs.writeFileSync(path.join(bin, "npm"), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$HOOK_LOG"\ncase "$*" in\n  "run check:private --silent"|"run check:toolchain --silent"|"run gate") exit 0;;\n  *) exit 1;;\nesac\n', { mode: 0o755 });
-    fs.writeFileSync(path.join(bin, "sf"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, "npm"), '#!/bin/sh\nprintf "npm %s\\n" "$*" >> "$HOOK_LOG"\n[ "$*" != "test --silent" ] && [ "$*" != "${HOOK_FAIL:-}" ]\n', { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, "sf"), '#!/bin/sh\nprintf "sf %s\\n" "$*" >> "$HOOK_LOG"\n[ "$*" != "${HOOK_FAIL:-}" ]\n', { mode: 0o755 });
     const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, HOOK_LOG: log };
-    execFileSync("git", ["init", "-b", "main"], { cwd: dir, env });
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, env, stdio: "pipe" });
+    git("init", "-b", "main");
+    git("config", "core.hooksPath", path.join(REPO_ROOT, ".githooks"));
+    git("config", "user.name", "Test");
+    git("config", "user.email", "test@example.test");
     fs.writeFileSync(path.join(dir, "red.test.ts"), "throw new Error('RED');\n");
-    execFileSync("git", ["add", "red.test.ts"], { cwd: dir, env });
-    execFileSync("git", ["-c", `core.hooksPath=${path.join(REPO_ROOT, ".githooks")}`, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "-m", "RED"], { cwd: dir, env });
-    execFileSync("sh", [path.join(REPO_ROOT, ".githooks/pre-push")], { cwd: dir, env });
-    expect(fs.readFileSync(log, "utf8").trim().split("\n")).toEqual(["run check:toolchain --silent", "run check:private --silent", "run gate"]);
+    git("add", "red.test.ts");
+    git("commit", "-m", "RED");
+    execFileSync("sh", [path.join(REPO_ROOT, ".githooks/pre-push")], { cwd: dir, env, stdio: "pipe" });
+    expect(fs.readFileSync(log, "utf8").trim().split("\n")).toEqual([
+      "npm run build --silent",
+      "npm run typecheck --silent",
+      "npm run check:toolchain --silent",
+      "npm run docs:check --silent",
+      "npm run check:plans --silent",
+      "npm run check:private --silent",
+      "npm run check:config --silent",
+      "npm run check:release --silent",
+      "npm run lint --silent",
+      "sf verify --allow-commands",
+      "sf check --allow-commands",
+      "npm run gate",
+    ]);
+    fs.writeFileSync(path.join(dir, "red.test.ts"), "throw new Error('still RED');\n");
+    git("add", "red.test.ts");
+    const before = git("rev-parse", "HEAD").toString().trim();
+    for (const fail of ["run typecheck --silent", "run lint --silent", "check --allow-commands"]) {
+      expect(() => execFileSync("git", ["commit", "-m", "must be rejected"], {
+        cwd: dir, env: { ...env, HOOK_FAIL: fail }, stdio: "pipe",
+      })).toThrow();
+      expect(git("rev-parse", "HEAD").toString().trim()).toBe(before);
+    }
+    expect(() => execFileSync("sh", [path.join(REPO_ROOT, ".githooks/pre-push")], {
+      cwd: dir, env: { ...env, HOOK_FAIL: "run gate" }, stdio: "pipe",
+    })).toThrow();
   });
 });
