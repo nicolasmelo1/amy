@@ -405,6 +405,11 @@
           "description": ""
         },
         {
+          "title": "A runner keeps the environment it is given",
+          "path": "/design/a-runner-keeps-the-environment-it-is-given",
+          "description": ""
+        },
+        {
           "title": "A shipped workflow runs as a phase",
           "path": "/design/a-shipped-workflow-runs-as-a-phase",
           "description": ""
@@ -2492,6 +2497,17 @@
       "file": "docs/design/a-run-that-goes-in-circles-stops.md",
       "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-run-that-goes-in-circles-stops.md",
       "title": "A run that goes in circles stops",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
+    },
+    {
+      "path": "/design/a-runner-keeps-the-environment-it-is-given",
+      "file": "docs/design/a-runner-keeps-the-environment-it-is-given.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-runner-keeps-the-environment-it-is-given.md",
+      "title": "A runner keeps the environment it is given",
       "description": "",
       "group": "",
       "order": 999,

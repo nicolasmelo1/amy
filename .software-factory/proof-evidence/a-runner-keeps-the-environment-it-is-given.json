@@ -162,7 +162,7 @@
     "packages/core/src/NodeCommandRunner.ts": "sha256:99d75ea1a465ddb511da886ff162d5e62e499ea8706464793903931c0011d09c",
     "docs/reference/configuration.md": "sha256:ae4268bbc8ce74d178cd1c24b26a949d548a3aabc17b390b6632f57d747d85ed",
     "docs/start/installation.md": "sha256:37e9c564b2494d2221061d88039a276ce0349945502e879cc62384db66d542f1",
-    "docs/start/security.md": "sha256:1f76e614647e26720321f4f2dbf6a651aa44b9ac43e46316ce3e4b0f7baa41a2"
+    "docs/start/security.md": "sha256:d2b166702c106c62379e6fd0e76fcfc0c91b4251d7f162ee2b1943e93bf294bd"
   },
   "observedBoundaries": [
     "built-cli"
