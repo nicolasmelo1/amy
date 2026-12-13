@@ -860,4 +860,46 @@ describe("calc", () => { it("A1: adds", () => { expect(add(2, 3)).toBe(5); }); }
     const proofs = runPublic("scripts/run-proof-gate.ts", ["plans/calc.md"], dir);
     expect(proofs.ok, proofs.output).toBe(true);
   }, 30_000);
+
+  it("reproduces RED in an isolated worktree that depends on repo node_modules", () => {
+    const dir = createCanonicalRepo();
+    fs.mkdirSync(path.join(dir, "node_modules/fake-dep"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "node_modules/fake-dep/package.json"), '{"name":"fake-dep","type":"module","main":"./index.js"}\n');
+    fs.writeFileSync(path.join(dir, "node_modules/fake-dep/index.js"), "export const EXPECTED = 5;\n");
+
+    fs.writeFileSync(path.join(dir, "plans/calc.md"), PLAN_TEXT);
+    fs.writeFileSync(path.join(dir, "plans/next-steps.md"), "# Next steps\n\n| 1 | [Calc](calc.md) |\n");
+    git(dir, "add", "plans/");
+    git(dir, "commit", "-m", "plans: groom calc");
+
+    fs.writeFileSync(
+      path.join(dir, "tests/calc.test.ts"),
+      `import { describe, expect, it } from "vitest";
+import { EXPECTED } from "fake-dep";
+import { add } from "../src/calc.js";
+describe("calc", () => { it("A1: adds", () => { expect(add(2, 3)).toBe(EXPECTED); }); });
+`,
+    );
+    git(dir, "add", "tests/calc.test.ts");
+    git(dir, "commit", "-m", "test: calc proof using node_modules");
+
+    const red = runPublic("scripts/run-red-gate.ts", ["plans/calc.md"], dir);
+    expect(red.ok, red.output).toBe(true);
+    git(dir, "add", ".software-factory/proof-evidence/calc.red.json");
+    git(dir, "commit", "-m", "evidence: calc RED");
+
+    fs.writeFileSync(
+      path.join(dir, "src/calc.ts"),
+      `export function add(a: number, b: number): number {
+  if (process.env.SF_FALSIFIER === "return_zero_instead_of_sum") return 0;
+  return a + b;
+}
+`,
+    );
+    git(dir, "add", "src/calc.ts");
+    git(dir, "commit", "-m", "feat: implement add");
+
+    const board = runPublic("scripts/check-plan-board.ts", [], dir);
+    expect(board.ok, board.output).toBe(true);
+  }, 30_000);
 });
