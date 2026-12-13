@@ -46,7 +46,7 @@ property rather than an oversight, and the reason this needs saying at all.
 
 | Hook | What it runs | Cost |
 | :-- | :-- | :-- |
-| `pre-commit` | staged diff, toolchain and private-reference checks | cheap checks, including on RED |
+| `pre-commit` | staged diff, build, typecheck, toolchain, docs, plans, private-reference, config, release, lint, `sf verify`, `sf check` | static and architectural checks |
 | `pre-push` | `npm run gate`, which is what CI runs | the whole gate |
 
 This repository is public and some of the work behind it is not. The
@@ -55,9 +55,11 @@ and reports where without spelling the word; the names are digests, and a
 short one is denied as a whole word. Why: [a short private name is a whole
 word](docs/design/a-short-private-name-is-a-whole-word.md).
 
-The RED proof and its evidence can be committed with the normal hook enabled.
-The full tests and plan reproduction belong to the final pre-push gate, not
-to an intermediate RED commit.
+The RED proof and its evidence can be committed with the normal hook enabled
+when the static and architectural checks pass. RED should fail by assertion;
+write a type-correct proof where possible. The full test suite runs at
+pre-push, not on every intermediate commit. Plan checks, including independent
+RED reproduction where required, still run at pre-commit.
 
 `pre-commit` reads the working tree rather than the staged content, so a
 deliberately partial commit is checked loosely. `pre-push` has the last word.
