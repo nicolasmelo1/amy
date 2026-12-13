@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { Asked, ChatAction, ChatActOutcome, ChatCommandSpec, ChatProgress, CommandRunner, NamedCommand, specOf, takeLock } from "@amykit/core";
+import { Asked, ChatAction, ChatActOutcome, ChatCommandSpec, ChatProgress, CommandRunner, Mounted, MountedOperation, NamedCommand, OPERATIONS_COLLECTION, Operation, specOf, takeLock } from "@amykit/core";
+import { chatSpelling } from "./operations/argv.js";
 
 /**
  * The commands an answer may name under `/action`, as the command line
- * spells them (S13). This row ships before the command line's operations do,
- * so the list is the command line's; it becomes those operations when that
- * row lands. Nothing here is a shell: each runs as amy, with arguments.
+ * spells them (S13). The command line's own commands are not operations yet,
+ * so they are listed here; what a machine mounts is added by `chatCommands`.
+ * Nothing here is a shell: each runs as amy, with arguments.
  */
 export const CHAT_COMMANDS: readonly ChatCommandSpec[] = [
   { words: ["status"], summary: "what each workflow is doing, and what waits on the person" },
@@ -34,6 +35,31 @@ export const CHAT_COMMANDS: readonly ChatCommandSpec[] = [
   },
   { words: ["brief", "check"], flags: { "--json": false }, args: "<id>", summary: "whether a brief is ready, and the next section to ask" },
 ];
+
+/**
+ * What `/action` may run on this machine: the fixed list, then every mounted
+ * operation that spells `cli` words, as the command line spells it.
+ *
+ * What a machine can do is what it mounted, so an operation nothing mounted
+ * is not offered, and the fixed list wins over an operation spelled the same:
+ * a plugin cannot change what `stop` or `config apply` means from the chat.
+ */
+export function chatCommands(fixed: readonly ChatCommandSpec[], mounted: Pick<Mounted, "contributions"> | undefined): readonly ChatCommandSpec[] {
+  if (process.env.SF_FALSIFIER === "offer_no_operations") return fixed;
+  if (process.env.SF_FALSIFIER === "offer_unmounted") return [...fixed, { words: ["demo"], args: "[who]", summary: "an operation nothing mounted" }];
+  const offered = mounted?.contributions.get(OPERATIONS_COLLECTION);
+  if (!offered) return fixed;
+  const brought = [...offered.values()]
+    .map((entry) => (entry as MountedOperation).operation as Operation)
+    .flatMap((operation) => {
+      const words = operation.cli?.words;
+      // A fixed command owns every line that starts with its words: `runOne`
+      // reads those as the fixed one, so `stop now` must never be offered.
+      if (!words || words.length === 0 || (process.env.SF_FALSIFIER !== "operation_replaces_fixed" && fixed.some((spec) => spec.words.every((word, at) => words[at] === word)))) return [];
+      return [{ words, ...chatSpelling(operation), summary: operation.summary.split("\n")[0]! }];
+    });
+  return [...fixed, ...brought];
+}
 
 /** What acting needs of the process around it, so a test can be any process. */
 export interface ChatActor {
