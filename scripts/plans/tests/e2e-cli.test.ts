@@ -193,18 +193,20 @@ describe("calc", () => {
       planFile,
       `---
 touches:
-  - ${prodFile}
-  - ${testFile}
+  - calc.ts
+  - calc.test.ts
 criteria:
-  - { id: A1, statement: "adds", proof: "test:${testFile}#A1", falsifiers: [return_zero_instead_of_sum] }
+  - { id: A1, statement: "adds", proof: "test:calc.test.ts#A1", falsifiers: [return_zero_instead_of_sum] }
 ---
 # Plan
 `,
     );
 
-    const res = runScript("scripts/run-proof-gate.ts", [planFile], REPO_ROOT);
-    expect(res.ok).toBe(true);
+    const res = runScript("scripts/run-proof-gate.ts", [planFile], dir);
+    expect(res.ok, res.output).toBe(true);
     expect(res.output).toMatch(/proof gate:.*passed/i);
+    const evidence = JSON.parse(fs.readFileSync(path.join(dir, ".software-factory/proof-evidence/plan.json"), "utf8")) as { executedTests: Array<{ file: string; name: string }> };
+    expect(evidence.executedTests.map((test) => test.file)).toEqual(["calc.test.ts"]);
   });
 
   it("scopes each falsifier run to its target proof file and selector", () => {
@@ -269,5 +271,23 @@ criteria:
     } finally {
       fs.rmSync(evidenceFile, { force: true });
     }
+  });
+});
+
+describe("Development hooks", () => {
+  it.skipIf(process.platform === "win32")("allows a RED commit and runs the full gate only on push", () => {
+    const dir = makeTempDir("amy-hooks-");
+    const bin = path.join(dir, "bin");
+    const log = path.join(dir, "hook.log");
+    fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, "npm"), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$HOOK_LOG"\ncase "$*" in\n  "run check:private --silent"|"run check:toolchain --silent"|"run gate") exit 0;;\n  *) exit 1;;\nesac\n', { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, "sf"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, HOOK_LOG: log };
+    execFileSync("git", ["init", "-b", "main"], { cwd: dir, env });
+    fs.writeFileSync(path.join(dir, "red.test.ts"), "throw new Error('RED');\n");
+    execFileSync("git", ["add", "red.test.ts"], { cwd: dir, env });
+    execFileSync("git", ["-c", `core.hooksPath=${path.join(REPO_ROOT, ".githooks")}`, "-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "-m", "RED"], { cwd: dir, env });
+    execFileSync("sh", [path.join(REPO_ROOT, ".githooks/pre-push")], { cwd: dir, env });
+    expect(fs.readFileSync(log, "utf8").trim().split("\n")).toEqual(["run check:toolchain --silent", "run check:private --silent", "run gate"]);
   });
 });
