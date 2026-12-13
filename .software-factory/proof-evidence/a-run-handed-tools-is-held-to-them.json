@@ -1,0 +1,962 @@
+{
+  "plan": "plans/a-run-handed-tools-is-held-to-them.md",
+  "unmodifiedPassed": true,
+  "executedTests": [
+    {
+      "file": "packages/agent-kit/tests/harness-conformance.test.ts",
+      "name": "a harness's writing and read-only runs conforms when the writing run may write and the read-only one may only read",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/agent-kit/tests/harness-conformance.test.ts",
+      "name": "a harness's writing and read-only runs fails a harness whose writing run is handed nothing, the way claude 0.7.1 passed no mode",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/agent-kit/tests/harness-conformance.test.ts",
+      "name": "a harness's writing and read-only runs fails a harness whose read-only run is handed a way to write",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/agent-kit/tests/harness-conformance.test.ts",
+      "name": "a harness's writing and read-only runs names the run that threw rather than calling it conforming",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/agent-kit/tests/harness-conformance.test.ts",
+      "name": "a skill turn on a harness that cannot take one (A8) fails a harness that answers it instead of refusing",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/agent-kit/tests/harness-conformance.test.ts",
+      "name": "a skill turn on a harness that cannot take one (A8) accepts a harness that refuses the skill turn it cannot take",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/agent-kit/tests/harness-conformance.test.ts",
+      "name": "a run handed tools (A6) asks every harness for a run held to the tools it was handed — conformance_tools",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/agent-kit/tests/harness-conformance.test.ts",
+      "name": "an empty tool list (A7) reads an empty or blank tool list as none, leaving every run unchanged — blank_tools_unchanged",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/agent-kit/tests/harness-conformance.test.ts",
+      "name": "a skill reaches every harness (A9) hands /amy-groom to claude, codex and hermes through each one's own CLI",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness hands a writing run a workspace it may write and a read-only run none, read off what reached the app-server",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness preserves app-server usage, computed pricing and completed outcome",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness preserves a failed app-server reply rather than manufacturing a completion",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness recognizes the structured usageLimitExceeded signal",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness recognizes the structured rateLimitExceeded signal",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness does not infer a limit from prose",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness uses actual app-server lifecycle and an isolated fresh CODEX_HOME",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness sends complete 0.166 requests with the expected methods and parameters",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness keeps its thirty-minute default when an optional timeout is undefined",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness preserves split multibyte stdout and stderr",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness keeps a streamed partial reply when a limited turn has no items",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness settles when a child ignores SIGTERM",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness keeps the app-server child on the runner cancellation lifecycle",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness keeps a handbrake terminal while the limited-turn reset lookup is pending",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness settles instead of hanging on missing executable",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness settles instead of hanging on premature child exit",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness settles instead of hanging on initialization timeout",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness settles instead of hanging on rate-limit lookup exit",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the captured protocol schema parses the captured 0.166.0 schema and retains every field the client sends",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "usage mapping subtracts cached input exactly once and says absent usage is absent",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "where the harness's own skills are (A6) follows the roots codex 0.166 reads, preferring ~/.agents/skills when it exists",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "lending a skill (A1, A2) links the skill under the fresh home and the link goes with the home",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "lending a skill (A1, A2) refuses a directory holding no SKILL.md before the turn starts",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "a run handed tools refuses it before the app-server starts, spending nothing — codex_refuses_tools",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/antigravity/tests/AntigravityHarness.test.ts",
+      "name": "AntigravityHarness parses stream-json response, usage tokens, and duration",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/antigravity/tests/AntigravityHarness.test.ts",
+      "name": "AntigravityHarness uses auto + dangerously-skip-permissions when not readOnly",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/antigravity/tests/AntigravityHarness.test.ts",
+      "name": "AntigravityHarness returns failed outcome on ERROR result event",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/antigravity/tests/AntigravityHarness.test.ts",
+      "name": "AntigravityHarness refuses a run handed tools before agy starts, spending nothing — antigravity_refuses_tools",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "how it calls the CLI asks for the stream, which is where a limit and its reset are said",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "how it calls the CLI selects the model with the long flag the CLI actually accepts",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "how it calls the CLI streams the prompt over stdin, in the directory it was handed",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "how it calls the CLI hands back the answer the envelope carried, and nothing of the envelope",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what it says the run took reads the token counts off the envelope",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what it says the run took trusts the cost the harness reported, because it knows the plan",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what it says the run took works the cost out from the table when the harness did not say",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what it says the run took leaves the cost absent for a model nothing can price",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what it says the run took reports the model the run actually used, decorations and all",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what it says the run took prefers the duration the envelope measured over the wall clock",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "how it classifies a run calls a clean envelope completed",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "how it classifies a run calls a 429 rate-limited, not failed",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "how it classifies a run calls an envelope that says it errored failed",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "how it classifies a run calls output that is not an envelope at all abandoned",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "how it classifies a run never touches git: answering is all a harness does",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "the stream the CLI prints gives a completed run the same account the json envelope gave",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "the stream the CLI prints calls a run its plan refused rate-limited, whatever its result line says, and waits until the reset",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "the stream the CLI prints hands the reset it was told to the relay",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "the stream the CLI prints calls a rejected event with no reset rate-limited, with the policy backoff to wait",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "the stream the CLI prints calls a rejected event whose reset already passed rate-limited, with the policy backoff to wait",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "the stream the CLI prints reads a stream with no result line and no rejected event as a missing envelope did",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "the stream the CLI prints keeps a run amy stop killed abandoned, and starts no next rung",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "the stream the CLI prints keeps a run that was refused before the kill rate-limited",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a step that must change nothing runs in plan mode, which the CLI enforces, only when the step asks to",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a run handed tools runs under dontAsk naming the readers and every tool it was handed, whatever the mode — tools_dont_ask",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a run handed tools stays in plan and names only the readers when the run is read-only too — tools_with_read_only",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a step that may write passes the configured writing mode, and conforms as a harness whatever writing mode is set",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a step that may write is refused at mount under a mode that is empty, unknown or cannot write, naming the setting and the writing modes",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a step that may write mounts with acceptEdits when nothing is set",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a run apart from the operator's own Claude loads only the repository's settings, no MCP server it was not given, and keeps no session",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a run apart from the operator's own Claude lends the step's skill, and only it, for the length of the run",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a run apart from the operator's own Claude links the skill by its absolute place, so a relative skill root still lends it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a run apart from the operator's own Claude lends nothing when the step names no skill",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a run apart from the operator's own Claude goes ahead without a skill whose directory is gone",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a run apart from the operator's own Claude returns the lent directory even when the run throws",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "where the harness's own skills are (A10) says ~/.claude/skills, where Claude Code installs them",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a skill is lent by place says it can be handed one, so the chat may address a skill to it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a run that goes in circles (A5, A11) is ended at the step that gave the sign, and reads as failed naming it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a run that gives no sign (A6, A8) accounts a clean stream exactly as an unread one",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a run that gives no sign (A6, A8) still reads a refused turn as rate-limited while it is watched",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a refused turn that never reached its result rate_limited_interrupted_run_preserves_reported_tokens",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a refused turn that never reached its result rate_limited_run_without_result_preserves_retry_after",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a refused turn that never reached its result reported_result_usage_is_not_double_counted_with_message_usage",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a run ended in circles that still reported its result circled_run_without_result_has_unknown_cost",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a run ended in circles that still reported its result circled_run_with_result_during_shutdown_preserves_reported_cost",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a run ended in circles that still reported its result circled_run_with_result_does_not_double_count_message_usage",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a mount that could not end a run (A7) is refused with a runner that cannot start a child, naming the setting",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a mount that could not end a run (A7) mounts with such a runner once the setting is off",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what a run is charged (A11) charges_assistant_messages_without_tool_calls",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what a run is charged (A11) charges_reported_subagent_usage_without_polluting_steps",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what a run is charged (A11) does_not_double_charge_repeated_or_aggregated_usage",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what a run is charged (A11) preserves_cache_token_accounting_when_interrupted",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what a run is charged (A11) interrupted_run_does_not_invent_a_monetary_cost",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what counts as a step (A10, A11) completes only when every call of the message has its result",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what counts as a step (A10, A11) merges_tool_uses_from_events_with_the_same_message_id",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what counts as a step (A10, A11) does_not_complete_a_step_while_any_tool_result_is_pending",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what counts as a step (A10, A11) matches_tool_results_independently_of_arrival_order",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what counts as a step (A10, A11) does_not_count_duplicate_assistant_events_as_new_steps",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what counts as a step (A10, A11) does_not_count_duplicate_tool_results_as_new_steps",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what counts as a step (A10, A11) is not a repeat when the message repeated a call but its answer moved",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what counts as a step (A10, A11) different_image_results_are_not_identical",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what counts as a step (A10, A11) different_structured_tool_results_are_not_identical",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what counts as a step (A10, A11) mixed_text_and_non_text_results_preserve_progress",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what counts as a step (A10, A11) unsupported_result_content_does_not_trigger_a_false_positive",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what counts as a step (A10, A11) fragmented_multi_tool_messages_with_changing_results_do_not_trigger_same_call",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what counts as a step (A10, A11) duplicate_tool_results_do_not_consume_early_result_capacity",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what counts as a step (A10, A11) reads a message that made two calls at the boundary the CLI prints",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what counts as a step (A10, A11) never joins a subagent's calls to the main run's steps",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "what counts as a step (A10, A11) charges a message's usage once, however many of its lines carry it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a watched run given up on (A5) watched_and_unwatched_timeout_preserve_the_same_diagnostic",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a watched run given up on (A5) timeout_does_not_resolve_more_than_once",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a watched run given up on (A5) interrupted_run_does_not_complete_before_child_termination",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a watched run given up on (A5) timeout_cleanup_does_not_race_with_the_next_attempt",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a watched run given up on (A5) forced_termination_clears_all_timers",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a watched run given up on (A5) late_stream_events_do_not_mutate_a_settled_run",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a watched run given up on (A5) shutdown_fallback_is_bounded_when_child_never_closes",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a watched run given up on (A5) shutdown_fallback_reports_unconfirmed_termination",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a watched run given up on (A5) late_close_after_shutdown_fallback_does_not_change_the_reply",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a watched run given up on (A5) normal_completion_clears_the_timeout",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a watched run ended in circles (A5) circle_detection_kills_the_child_only_once_before_timeout",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a watched run ended in circles (A5) child_ignoring_sigterm_does_not_remain_running_indefinitely",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/claude/tests/ClaudeHarness.test.ts",
+      "name": "a watched run ended in circles (A5) rate_limit_classification_survives_circle_detection",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "how it calls the CLI asks for one shot and for the account beside it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "how it calls the CLI uses the short model flag, which is the one hermes accepts",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "how it calls the CLI cleans up the report it asked for",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "how it calls the CLI prefers the model the report names over the one that was asked for",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "the tokens, against the convention hermes actually uses maps the counts straight across, cache excluded from input",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "the tokens, against the convention hermes actually uses adds up to the total the report states",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "the tokens, against the convention hermes actually uses says nothing rather than zero when there is no report",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "what it cost, and how that is known calls a subscription run zero and means it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "what it cost, and how that is known records a priced run as computed, because hermes calls it an estimate",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "what it cost, and how that is known falls back to the vendored table when the report priced nothing",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "what it cost, and how that is known admits it does not know when neither the report nor the table can say",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "reading the report returns nothing when the file was never written",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "reading the report returns nothing rather than throwing on a half-written file",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "which outcome it was believes the report over the exit code",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "which outcome it was calls a missing report with a bad exit abandoned, which is a missing binary",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "which outcome it was trusts a clean exit that wrote no report",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "which outcome it was reads the structured rate-limit fields and falls back when reset is absent",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "which outcome it was keeps a failed usage file without the new keys failed",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "which outcome it was cannot tell a rate limit from a failure, and does not pretend to",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "a step that must change nothing refuses it without running, because -z cannot keep its tools off the checkout",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "a run handed tools refuses it before -z starts, spending nothing — hermes_refuses_tools",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "a run apart from the operator's own Hermes runs in the configured profile, named before the one-shot",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "a skill is lent by name (A3) passes -s <name> and nothing else changes in the arguments",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
+      "name": "a skill is lent by name (A3) reads the profile's own skills directory, and the operator's only without a profile",
+      "status": "passed",
+      "failureMessages": []
+    }
+  ],
+  "falsifierRuns": [
+    {
+      "criterionId": "A1",
+      "falsifier": "claude_ignores_tools_flag",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A2",
+      "falsifier": "claude_passes_writing_tools_under_read_only",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A3",
+      "falsifier": "codex_runs_when_handed_tools",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A4",
+      "falsifier": "hermes_runs_when_handed_tools",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A5",
+      "falsifier": "antigravity_runs_when_handed_tools",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A6",
+      "falsifier": "conformance_skips_tools_probe",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A6",
+      "falsifier": "conformance_accepts_extra_tools",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A6",
+      "falsifier": "conformance_trusts_the_refusal_message",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A7",
+      "falsifier": "treat_empty_tools_as_restricted",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    }
+  ],
+  "evidenceDigests": {
+    "plugins/claude/tests/ClaudeHarness.test.ts": "sha256:552a80a9133e0b9ec9bfd05be9e84f39cd899dea4dc2b5ee3a3991bfb400fda1",
+    "plugins/codex/tests/CodexHarness.test.ts": "sha256:e23d4550d233ca4ae9e590527c664043da0e7c875376b7ddac1fb482c929846e",
+    "plugins/hermes-agent/tests/HermesHarness.test.ts": "sha256:4eaa66c8055bb76a358113a26e90eedc78bab4578fa4210ecc352405b56b3b06",
+    "plugins/antigravity/tests/AntigravityHarness.test.ts": "sha256:80a97ef4e7d6d49d842bef096d80e925ae0caffa421a9818605b6829373ca37c",
+    "packages/agent-kit/tests/harness-conformance.test.ts": "sha256:522e784c7e2db158ac32e139bb1e37c823af42f50638dc519a41d52dd3422da9",
+    "packages/core/src/ports/Harness.ts": "sha256:1c49aa67f73ae2075e06e4c9aa76e12d1d28440dc59193afc0ff28951fc9a2e0",
+    "packages/agent-kit/src/harness-conformance.ts": "sha256:68ac9d0dd230889c2dcadb02c24978f39273c3e5d62f744b7cf482870340c0e5",
+    "plugins/claude/src/ClaudeHarness.ts": "sha256:b3a9ccdf526d2e9ac1bee4d1e46c7d0d0d5cebf04567afe3d81a9ea077eb3046",
+    "plugins/codex/src/CodexHarness.ts": "sha256:ac204c80699960d1198d218132980abde64e437a2f81ac0de140787433eb48d5",
+    "plugins/hermes-agent/src/HermesHarness.ts": "sha256:fa82a35fa81e6a907401f96a29620e32931a3e489e246bfafdcddd5fe6a6c69a",
+    "plugins/antigravity/src/AntigravityHarness.ts": "sha256:906c0706d6f9f45d775ffd09310439e643d2b90b7c2dbf5b9938f7355945c2f6",
+    "docs/concepts/harnesses.md": "sha256:52a0d98e4e0590763fd049afb6c009222c5d82b9e12c4e9512907d4e0cfad7c4",
+    "docs/reference/configuration.md": "sha256:d4e2467768520c67e723c7e9113aaa81f36c3efd711709b80de6673fd6a1679c",
+    "docs/reference/plugins.md": "sha256:2bac1b83835e73e1ebf7f220905d1e89ae2e37953242966d636a0461e187e68c",
+    "docs/start/installation.md": "sha256:7d42402fc27bc1646c39e8756ef9442dd33ae715f3f633b4b054364921215eda",
+    "plugins/claude/README.md": "sha256:a3e4f8e38d53bb1d0c0bec3f02c21c4586e893276126e47066e25d2576eb634c",
+    "plugins/codex/README.md": "sha256:172bbd6fd47fcfd61ad46ee7e97fae3a5907c5235faaf965d8ab439864bd4854",
+    "plugins/hermes-agent/README.md": "sha256:ee5f372fe702fa09133297f47f84ecaddfd9637eabf65415a9e4afff8bdcfa2c",
+    "plugins/antigravity/README.md": "sha256:190a8070888cab255b88edc89b6da684abec4800026f5b098afffb4708bb7f9e"
+  },
+  "observedBoundaries": [
+    "built-cli"
+  ]
+}

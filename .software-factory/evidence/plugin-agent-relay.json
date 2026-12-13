@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "gate": "plugin-agent-relay",
-  "implementation_sha256": "ebf3359ab15fd033668b5d642a533cf113ff1be0139e0618724cc5eb0af89b95",
+  "implementation_sha256": "2827971c48e1daed4a5c5092b1c43bdffa0709d64062e80a12299672666436b3",
   "runs": [
     {
       "scenario": "plugin-agent-relay",
       "status": "passed",
       "actor": "Claude (agent), running .software-factory/evidence/plugin-agent-relay-scenario.sh against the built dist on macOS, for Nicolas Melo",
       "report": ".software-factory/evidence/plugin-agent-relay-run.json",
-      "report_sha256": "2baf02ddff3f712644b5b8a78cb757eeefe628abec729b397a5f36038bfec295",
+      "report_sha256": "8b69e5c0ac4c1c02a8d45e6e2f1b214b1b84d073f67fcc288c9a51e8125eff03",
       "required_assertions": []
     }
   ]

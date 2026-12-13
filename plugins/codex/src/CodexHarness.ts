@@ -550,6 +550,26 @@ export class CodexHarness implements Harness {
     cwd: string,
     context: AskContext = {},
   ): Promise<HarnessReply> {
+    // The app-server is given a sandbox and an approval policy, never a list
+    // of allowed tools: a run held to specific tools cannot be expressed, so
+    // it is refused before a child starts rather than run unheld. A blank name
+    // or an empty list says nothing, and the run is the one it always was.
+    const named = context.tools?.map((tool) => tool.trim()).filter((tool) => tool.length > 0);
+    const held = process.env.SF_FALSIFIER === "codex_runs_when_handed_tools" ? undefined : named;
+    if (held?.length) {
+      return {
+        text: "",
+        run: {
+          outcome: "failed",
+          harness: this.name,
+          model: this.config.model ?? "",
+          durationMs: 0,
+          costSource: "unknown",
+          output:
+            "codex app-server is given no list of allowed tools, so it cannot hold a run to a tool list and does not take a step that names tools",
+        },
+      };
+    }
     const started = Date.now();
     const result = await this.app.run({
       prompt,

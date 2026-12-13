@@ -53,6 +53,18 @@ export interface AskContext {
    */
   readOnly?: boolean;
   /**
+   * The tools the run may use, and nothing else.
+   *
+   * A name is the CLI's own spelling — `Bash(git log:*)` for one command,
+   * `Read` for one tool — because the list is handed over, not interpreted.
+   * A harness that can hold a run to the list does; one that cannot refuses
+   * the run before it starts, as it does a read-only one it cannot enforce,
+   * so the relay hands the step to a rung that can. An empty list, or one
+   * whose names are all blank, is no list: a step that names no tool is a
+   * step with no list, and its run is unchanged.
+   */
+  tools?: readonly string[];
+  /**
    * The skill the prompt is addressed to, and the directory its `SKILL.md`
    * is in.
    *

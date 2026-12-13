@@ -1,5 +1,5 @@
 {
-  "plan": "plans/a-runner-keeps-the-environment-it-is-given.md",
+  "plan": "docs/design/a-runner-keeps-the-environment-it-is-given.md",
   "unmodifiedPassed": true,
   "executedTests": [
     {
@@ -9,19 +9,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/core/tests/NodeCommandRunner.test.ts",
-      "name": "NodeCommandRunner reports what a command printed and how it exited",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
       "file": "packages/core/tests/NodeCommandRunner.test.ts",
-      "name": "NodeCommandRunner keeps stderr apart from stdout",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/core/tests/NodeCommandRunner.test.ts",
       "name": "NodeCommandRunner keeps stderr apart from stdout",
       "status": "passed",
       "failureMessages": []
@@ -33,19 +21,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/core/tests/NodeCommandRunner.test.ts",
-      "name": "NodeCommandRunner keeps stdout whole when asked not to trim it",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
       "file": "packages/core/tests/NodeCommandRunner.test.ts",
-      "name": "NodeCommandRunner pipes stdin when it is given",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/core/tests/NodeCommandRunner.test.ts",
       "name": "NodeCommandRunner pipes stdin when it is given",
       "status": "passed",
       "failureMessages": []
@@ -57,19 +33,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/core/tests/NodeCommandRunner.test.ts",
-      "name": "NodeCommandRunner says so when the command does not exist, rather than hanging",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
       "file": "packages/core/tests/NodeCommandRunner.test.ts",
-      "name": "NodeCommandRunner gives up on a command that outruns its timeout",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/core/tests/NodeCommandRunner.test.ts",
       "name": "NodeCommandRunner gives up on a command that outruns its timeout",
       "status": "passed",
       "failureMessages": []
@@ -81,19 +45,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/core/tests/NodeCommandRunner.test.ts",
-      "name": "NodeCommandRunner kills nothing when nothing is running",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
       "file": "packages/core/tests/NodeCommandRunner.test.ts",
-      "name": "NodeCommandRunner ends a child that is still running, and says how many",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/core/tests/NodeCommandRunner.test.ts",
       "name": "NodeCommandRunner ends a child that is still running, and says how many",
       "status": "passed",
       "failureMessages": []
@@ -105,19 +57,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/core/tests/NodeCommandRunner.test.ts",
-      "name": "NodeCommandRunner stops counting a child once it has finished",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
       "file": "packages/core/tests/NodeCommandRunner.test.ts",
-      "name": "NodeCommandRunner ends every child, not just the first",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/core/tests/NodeCommandRunner.test.ts",
       "name": "NodeCommandRunner ends every child, not just the first",
       "status": "passed",
       "failureMessages": []
@@ -129,19 +69,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/core/tests/NodeCommandRunner.test.ts",
-      "name": "NodeCommandRunner gives the child the environment it is given, and nothing else of this process's",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
       "file": "packages/core/tests/NodeCommandRunner.test.ts",
-      "name": "NodeCommandRunner hands the child this process's environment when the caller gives none",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/core/tests/NodeCommandRunner.test.ts",
       "name": "NodeCommandRunner hands the child this process's environment when the caller gives none",
       "status": "passed",
       "failureMessages": []
@@ -160,8 +88,8 @@
   "evidenceDigests": {
     "packages/core/tests/NodeCommandRunner.test.ts": "sha256:d386d16ef3001a0574b136276aa48aaa242c151b782b086d3256538bfc30efbb",
     "packages/core/src/NodeCommandRunner.ts": "sha256:99d75ea1a465ddb511da886ff162d5e62e499ea8706464793903931c0011d09c",
-    "docs/reference/configuration.md": "sha256:ae4268bbc8ce74d178cd1c24b26a949d548a3aabc17b390b6632f57d747d85ed",
-    "docs/start/installation.md": "sha256:37e9c564b2494d2221061d88039a276ce0349945502e879cc62384db66d542f1",
+    "docs/reference/configuration.md": "sha256:d4e2467768520c67e723c7e9113aaa81f36c3efd711709b80de6673fd6a1679c",
+    "docs/start/installation.md": "sha256:7d42402fc27bc1646c39e8756ef9442dd33ae715f3f633b4b054364921215eda",
     "docs/start/security.md": "sha256:d2b166702c106c62379e6fd0e76fcfc0c91b4251d7f162ee2b1943e93bf294bd"
   },
   "observedBoundaries": [
