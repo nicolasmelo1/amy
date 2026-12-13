@@ -750,15 +750,7 @@ program
         startedAt: new Date().toISOString(),
       });
 
-      if (schedule.due && schedule.timing === "after") {
-        markPendingUpdate(home);
-        const reaper = spawn(
-          process.execPath,
-          [process.argv[1]!, "--workflow", profile.name, "after-daemon", String(child.pid), profile.name],
-          { detached: true, stdio: ["ignore", out, out], env: childEnvironment(profile.name) },
-        );
-        reaper.unref();
-      }
+      scheduleDetachedReaper(schedule, profile, child.pid, out);
 
       console.log(`started ${profile.name}: pid ${child.pid}`);
       console.log(`Watch it: tail -f ${path.join(path.dirname(place.pid), "daemon.log")}`);
@@ -766,6 +758,18 @@ program
       release();
     }
   });
+
+/** A detached loop leaves its after-update to a separate owner. */
+function scheduleDetachedReaper(schedule: { due: boolean; timing: "before" | "after" }, profile: Profile, pid: number | undefined, out: number): void {
+  if (!schedule.due || schedule.timing !== "after") return;
+  markPendingUpdate(home);
+  const reaper = spawn(
+    process.execPath,
+    [process.argv[1]!, "--workflow", profile.name, "after-daemon", String(pid), profile.name],
+    { detached: true, stdio: ["ignore", out, out], env: childEnvironment(profile.name) },
+  );
+  reaper.unref();
+}
 
 program
   .command("stop")
@@ -2575,20 +2579,26 @@ export async function updateCommand(
     if (typeof begun === "number") return begun;
     const release = begun.release;
     try {
-    // Migrate old settings before parsing their new homes, but check legacy
-    // profile PIDs first so a refusal leaves each live profile selectable.
+    // Migrate old settings only after the recorded daemon check.
     if (!check) {
-      const legacyRefusal = refuseRecordedDaemon(home);
-      if (legacyRefusal !== undefined) return UPDATE_BUSY;
+      if (refuseRecordedDaemon(home) !== undefined) return UPDATE_BUSY;
       migrationSays(home);
     }
-
-    const refused = refuseWhileRunning(home);
-    if (refused !== undefined) return UPDATE_BUSY;
+    if (refuseWhileRunning(home) !== undefined) return UPDATE_BUSY;
     if (!check && pkg === undefined && !takePendingUpdate(home) && deps.scheduled) return 0;
+    return await surveyAndUpdate(home, runner, pkg, check, deps);
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      return incompleteInstallation(home) === undefined ? UPDATE_RECOVERABLE : UPDATE_INCOMPLETE;
+    } finally {
+      release();
+    }
+}
 
+/** Surveys and executes an update while the caller holds the installation. */
+async function surveyAndUpdate(home: string, runner: CommandRunner, pkg: string | undefined, check: boolean, deps: UpdateDeps & { installRoot?: string | Root }): Promise<number> {
     const where = await roots(home, runner);
-    const installRoot = typeof deps.installRoot === "string" ? localRoot(deps.installRoot) : deps.installRoot ?? where.install;
+    const installRoot = resolveUpdateInstallRoot(deps.installRoot, where.install);
     const { held: everything, release } = await survey(runner, home, installRoot);
 
     if (pkg !== undefined && !everything.some((held) => held.name === pkg)) {
@@ -2599,8 +2609,7 @@ export async function updateCommand(
     // A first-party name selects the release, not one package of it: the
     // group is released as one, and moving the CLI alone would leave its
     // plugins a version behind under a report that says they moved together.
-    const selected = (one: Held): boolean =>
-      pkg === undefined || one.name === pkg || (release !== undefined && firstParty(pkg) && firstParty(one.name));
+    const selected = updateSelection(pkg, release);
     const moving = everything.filter((one) => selected(one) && one.want !== undefined && one.want !== one.have);
 
     reportWhatIsHeld(everything, installRoot);
@@ -2612,16 +2621,24 @@ export async function updateCommand(
     const targets = forkTargets(home, Object.keys(profiles(loadConfig(home), home)), versionAfterUpdate(moving, everything, release?.version));
     if (check) return reportOnly(moving, pinned, targets);
 
-    return await withForksMerged(home, runner, targets, moving, () => moving.length === 0 ? nothingMoved(deps, pinned) : moveEverything(home, runner, where.plugins, installRoot, moving, deps, release === undefined ? undefined : {
-      version: release.version,
-      heldPast: new Set(everything.filter((one) => firstParty(one.name) && compareVersions(one.have, release.version) > 0).map((one) => one.name)),
-    }));
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      return incompleteInstallation(home) === undefined ? UPDATE_RECOVERABLE : UPDATE_INCOMPLETE;
-    } finally {
-      release();
-    }
+    const group = updateReleaseGroup(everything, release);
+    return await withForksMerged(home, runner, targets, moving, () => moving.length === 0 ? nothingMoved(deps, pinned) : moveEverything(home, runner, where.plugins, installRoot, moving, deps, group));
+}
+
+function resolveUpdateInstallRoot(requested: string | Root | undefined, discovered: Root | undefined): Root | undefined {
+  return typeof requested === "string" ? localRoot(requested) : requested ?? discovered;
+}
+
+function updateSelection(pkg: string | undefined, release: Release | undefined): (one: Held) => boolean {
+  return (one) => pkg === undefined || one.name === pkg || (release !== undefined && firstParty(pkg) && firstParty(one.name));
+}
+
+function updateReleaseGroup(everything: readonly Held[], release: Release | undefined): { version: string; heldPast: ReadonlySet<string> } | undefined {
+  if (release === undefined) return undefined;
+  return {
+    version: release.version,
+    heldPast: new Set(everything.filter((one) => firstParty(one.name) && compareVersions(one.have, release.version) > 0).map((one) => one.name)),
+  };
 }
 
 /**
@@ -2952,11 +2969,7 @@ async function moveEach(
       // as its own process, the same way the boot check's mounts answer
       // for the plugins: a CLI that will not run is a bad version, and the
       // move is rolled back.
-      const probe = one.root === "plugins"
-        ? await moduleProbeAt(root.modules, one.name, true)
-        : one.name === "@amykit/cli"
-          ? await cliProbe(root.modules, one.name)
-          : await moduleProbeAt(root.modules, one.name, false);
+      const probe = await probeMovedPackage(root, one);
       if (!probe.ok) {
         console.error(`${one.name} ${one.want} does not import:`);
         for (const problem of probe.problems) console.error(`  ${problem}`);
@@ -2971,6 +2984,12 @@ async function moveEach(
     }
 
     return { moved, failed };
+}
+
+/** A moved CLI runs in a new process; only plugins need a plugin export. */
+function probeMovedPackage(root: Root, one: Held): Promise<{ ok: true } | { ok: false; problems: string[] }> {
+  if (one.root === "plugins") return moduleProbeAt(root.modules, one.name, true);
+  return one.name === "@amykit/cli" ? cliProbe(root.modules, one.name) : moduleProbeAt(root.modules, one.name, false);
 }
 
 /** Runs a package import out of process, so a hung top-level await can be killed. */

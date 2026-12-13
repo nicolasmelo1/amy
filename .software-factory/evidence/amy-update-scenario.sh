@@ -232,13 +232,13 @@ else
     record update.a_daemon_updates_only_at_its_lifecycle_boundary 1
   fi
 fi
-# The detached reaper holds its due marker through the update. Starting the
-# foreground daemon before that marker clears correctly refuses, so wait for
-# the same durable boundary the command observes rather than racing it.
-for attempt in $(seq 1 30); do
-  if ! test -e .amy/workflows/oncall/auto-update-daemon &&
-     ! test -e .amy/workflows/oncall/auto-update-daemon.claiming &&
-     ! test -e .amy/workflows/oncall/auto-update-daemon.claimed; then
+# The machine-wide request is consumed under the installation lock, which
+# remains held until the update settles. The legacy per-profile markers no
+# longer describe that boundary. Do not start the next daemon mid-mutation.
+for attempt in $(seq 1 60); do
+  if ! test -e .amy/update-pending &&
+     ! test -e .amy/daemon.pid.lock &&
+     ! test -e .amy/installation-incomplete; then
     break
   fi
   sleep 1

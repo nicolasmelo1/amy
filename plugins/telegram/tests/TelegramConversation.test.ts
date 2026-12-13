@@ -605,33 +605,47 @@ describe("the fourth review", () => {
   it("loses no reply when a reader passed over by another files the same updates late", async () => {
     const telegram = botApiStandIn();
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), "amy-telegram-late-"));
-    let slow = true;
+    let read!: () => void;
+    let resume!: () => void;
+    const captured = new Promise<void>((resolve) => { read = resolve; });
+    const paused = new Promise<void>((resolve) => { resume = resolve; });
     const late = new BotApi(TOKEN, {
       transport: async (request) => {
         const answer = await telegram.transport(request);
-        if (slow && request.url.endsWith("/getUpdates")) {
-          slow = false;
-          // Paused past its hold, holding the updates it already read.
-          await new Promise((resolve) => setTimeout(resolve, 300));
+        if (request.url.endsWith("/getUpdates")) {
+          read();
+          await paused;
         }
         return answer;
       },
     });
     const prompt = new BotApi(TOKEN, { transport: telegram.transport });
-    const one = new TelegramConversation(late, { operator: String(OPERATOR), directory, leaseMs: 50 });
-    const other = new TelegramConversation(prompt, { operator: String(OPERATOR), directory, leaseMs: 50 });
+    const one = new TelegramConversation(late, { operator: String(OPERATOR), directory, leaseMs: 60_000 });
+    const other = new TelegramConversation(prompt, { operator: String(OPERATOR), directory, leaseMs: 60_000 });
     const thread = await other.open("BILL-7", "Total");
     const since = askedAt(telegram);
     telegram.say("BRL", { topic: Number(thread.id) });
     telegram.say("and no rounding", { topic: Number(thread.id) });
 
+    // Pause renewal and age the actual lock only once the first read has
+    // captured its batch. The second reader must take it over, regardless
+    // of how quickly the CI runner schedules either reader.
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const reading = one.replies(thread, since);
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    await other.replies(thread, since);
-    await reading;
-
-    expect((await other.replies(thread, since)).map((reply) => reply.text)).toEqual(["BRL", "and no rounding"]);
-    expect(telegram.pending()).toBe(0);
+    const refused = expect(reading).rejects.toThrow("another amy took the bot's hold");
+    try {
+      await captured;
+      const stale = new Date(Date.now() - 120_000);
+      fs.utimesSync(path.join(directory, "lock"), stale, stale);
+      expect((await other.replies(thread, since)).map((reply) => reply.text)).toEqual(["BRL", "and no rounding"]);
+      resume();
+      await refused;
+      expect((await other.replies(thread, since)).map((reply) => reply.text)).toEqual(["BRL", "and no rounding"]);
+      expect(telegram.pending()).toBe(0);
+    } finally {
+      resume();
+      vi.useRealTimers();
+    }
   });
 
   it("confirms nothing when a profile's identity cannot be read", async () => {

@@ -730,7 +730,7 @@ describe("the running loop", () => {
       skillsInto: () => [],
     });
 
-    expect(code).toBe(1);
+    expect(code).toBe(UPDATE_BUSY);
     expect(runner.calls).toHaveLength(0);
   });
 
