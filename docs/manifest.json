@@ -1109,6 +1109,11 @@
         },
         {
           "depth": 3,
+          "title": "**A runner keeps the environment it is given.**",
+          "slug": "a-runner-keeps-the-environment-it-is-given"
+        },
+        {
+          "depth": 3,
           "title": "Update Codex CLI protocol compatibility pin to 0.177.x and add automated harness refresh job in .github/workflows/contracts.yml.",
           "slug": "update-codex-cli-protocol-compatibility-pin-to-0177x-and-add-automated-harness-refresh-job-in-githubworkflowscontractsyml"
         },
@@ -8619,6 +8624,10 @@
         "package": "@amykit/cli"
       },
       {
+        "variable": "SF_FALSIFIER",
+        "package": "@amykit/core"
+      },
+      {
         "variable": "TELEGRAM_BOT_TOKEN",
         "package": "@amykit/plugin-telegram"
       },
@@ -8689,7 +8698,9 @@
         "mounts": [],
         "contributes": [],
         "settings": [],
-        "environment": []
+        "environment": [
+          "SF_FALSIFIER"
+        ]
       },
       {
         "name": "@amykit/model-specs",
@@ -12429,6 +12440,18 @@
         "bumps": [
           {
             "package": "@amykit/cli",
+            "level": "patch"
+          }
+        ],
+        "level": "patch"
+      },
+      {
+        "id": "a-runner-keeps-its-environment",
+        "title": "**A runner keeps the environment it is given.**",
+        "body": "`NodeCommandRunner` no longer lays a caller's environment over this process's own.\nA caller that builds a whole environment for a child means it: a key it left out\nstays out, instead of arriving from the process that spawned the child, and only a\ncaller that passes none inherits this process's environment. This is what keeps one\nprofile's child from seeing a sibling's keys.",
+        "bumps": [
+          {
+            "package": "@amykit/core",
             "level": "patch"
           }
         ],

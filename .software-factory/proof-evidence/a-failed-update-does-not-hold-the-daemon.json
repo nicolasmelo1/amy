@@ -9,7 +9,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/auto-update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/auto-update.test.ts",
       "name": "runWithAutoUpdate updates before the first due foreground workflow invocation",
       "status": "passed",
       "failureMessages": []
@@ -21,7 +21,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/auto-update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/auto-update.test.ts",
       "name": "runWithAutoUpdate updates after the workflow when configured",
       "status": "passed",
       "failureMessages": []
@@ -33,7 +33,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/auto-update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/auto-update.test.ts",
       "name": "runWithAutoUpdate persists cadence independently for each profile across restarts",
       "status": "passed",
       "failureMessages": []
@@ -45,7 +45,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/auto-update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/auto-update.test.ts",
       "name": "runWithAutoUpdate does not invoke update when disabled or between due ordinals",
       "status": "passed",
       "failureMessages": []
@@ -57,7 +57,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/auto-update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/auto-update.test.ts",
       "name": "runWithAutoUpdate coalesces a due legacy daemon marker into one shared pending request",
       "status": "passed",
       "failureMessages": []
@@ -69,7 +69,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/auto-update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/auto-update.test.ts",
       "name": "runWithAutoUpdate does not replace an owner while its legacy claim still leaves due visible",
       "status": "passed",
       "failureMessages": []
@@ -81,7 +81,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/auto-update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/auto-update.test.ts",
       "name": "runWithAutoUpdate does not recover a fully-published live staging claim",
       "status": "passed",
       "failureMessages": []
@@ -93,7 +93,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/auto-update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/auto-update.test.ts",
       "name": "runWithAutoUpdate recovers an abandoned legacy claimed update without taking a live owner's claim",
       "status": "passed",
       "failureMessages": []
@@ -105,7 +105,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/auto-update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/auto-update.test.ts",
       "name": "runWithAutoUpdate keeps a legacy update claimed by an owner it cannot signal",
       "status": "passed",
       "failureMessages": []
@@ -117,7 +117,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/auto-update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/auto-update.test.ts",
       "name": "runWithAutoUpdate leaves a legacy claim it cannot read where it is, and does not take the due",
       "status": "passed",
       "failureMessages": []
@@ -129,7 +129,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/auto-update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/auto-update.test.ts",
       "name": "runWithAutoUpdate fails the workflow invocation when its scheduled update fails",
       "status": "passed",
       "failureMessages": []
@@ -141,7 +141,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/auto-update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/auto-update.test.ts",
       "name": "the one pending update request recoverable_update_does_not_hold_daemon",
       "status": "passed",
       "failureMessages": []
@@ -153,7 +153,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/auto-update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/auto-update.test.ts",
       "name": "the one pending update request a later scheduled request survives the running update",
       "status": "passed",
       "failureMessages": []
@@ -165,7 +165,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/auto-update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/auto-update.test.ts",
       "name": "the one pending update request coalesce_legacy_update_due",
       "status": "passed",
       "failureMessages": []
@@ -177,7 +177,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/daemon-update-claim.property.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/daemon-update-claim.property.test.ts",
       "name": "a daemon update due once recover_acts_on_a_stale_read",
       "status": "passed",
       "failureMessages": []
@@ -189,7 +189,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "one supervisor contract, chosen by platform (A15) names launchd on macOS, in the GUI session where there is one",
       "status": "passed",
       "failureMessages": []
@@ -201,7 +201,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "one supervisor contract, chosen by platform (A15) falls back to the background session over ssh",
       "status": "passed",
       "failureMessages": []
@@ -213,7 +213,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "one supervisor contract, chosen by platform (A15) names systemd on Linux when the person lingers",
       "status": "passed",
       "failureMessages": []
@@ -225,7 +225,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "one supervisor contract, chosen by platform (A15) refuses a Linux user with lingering off",
       "status": "passed",
       "failureMessages": []
@@ -237,7 +237,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "one supervisor contract, chosen by platform (A15) names Task Scheduler on Windows",
       "status": "passed",
       "failureMessages": []
@@ -249,7 +249,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "one supervisor contract, chosen by platform (A15) says so when there is none, and that nothing brings a dead loop back",
       "status": "passed",
       "failureMessages": []
@@ -261,7 +261,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "one supervisor contract, chosen by platform (A15) labels a loop by its state directory and workflow, in characters every supervisor takes",
       "status": "passed",
       "failureMessages": []
@@ -273,7 +273,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "what each supervisor is handed removes a launchd plist before bootout can terminate the stopping child",
       "status": "passed",
       "failureMessages": []
@@ -285,7 +285,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "what each supervisor is handed keeps a launchd agent alive only when it did not exit cleanly, throttled, at load",
       "status": "passed",
       "failureMessages": []
@@ -297,7 +297,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "what each supervisor is handed hands a refused bootstrap back with the label launchd refused (A7)",
       "status": "passed",
       "failureMessages": []
@@ -309,7 +309,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "what each supervisor is handed hands the process type to launchd alone, leaving the systemd unit and the Windows task as they were (A5)",
       "status": "passed",
       "failureMessages": []
@@ -321,7 +321,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "what each supervisor is handed restarts a systemd unit on failure, quoting what systemd would expand",
       "status": "passed",
       "failureMessages": []
@@ -333,7 +333,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "what each supervisor is handed starts a Windows task at logon with no elevation, restarted on failure a counted number of times, through a console-less launcher (A16)",
       "status": "passed",
       "failureMessages": []
@@ -345,7 +345,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "a stop deregisters before it stops on systemd, disables and removes the unit before stopping it, which may end the stopper itself",
       "status": "passed",
       "failureMessages": []
@@ -357,7 +357,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "with no working systemd, a restart is refused and the chat still answers (A17) refuses /action restart naming why, keeping the loop's pid, and answers the next ask",
       "status": "passed",
       "failureMessages": []
@@ -369,7 +369,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "under this machine's own supervisor, darwin (A11) starts the loop under it, names it in the doctor, and a loop killed hard runs again with a new pid",
       "status": "passed",
       "failureMessages": []
@@ -381,7 +381,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "under this machine's own supervisor, darwin (A11) is not started again once stopped with amy stop, and nothing of it is left installed",
       "status": "passed",
       "failureMessages": []
@@ -393,7 +393,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "under this machine's own supervisor, darwin (A11) registers the Windows task with a logon trigger, launched by wscript, and leaves no Startup entry beside it (A16)",
       "status": "skipped",
       "failureMessages": []
@@ -405,7 +405,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type writes Background where the profile names none, Standard where it does, and launchd loads both (A3)",
       "status": "passed",
       "failureMessages": []
@@ -417,7 +417,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type stops the service, and a start after the config changed loads the new type, leaving the sibling alone (A4)",
       "status": "passed",
       "failureMessages": []
@@ -429,7 +429,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type refuses a machine block it cannot honour before it writes a plist or asks launchd (A2)",
       "status": "passed",
       "failureMessages": []
@@ -441,7 +441,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type refuses a profile's own bad block without reading the machine's, and leaves the handbrake on (A2)",
       "status": "passed",
       "failureMessages": []
@@ -453,7 +453,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type ignores a block it cannot honour when the machine has no supervisor, and starts detached (A2)",
       "status": "passed",
       "failureMessages": []
@@ -465,7 +465,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type ignores a block it cannot honour for a detached start, which never writes an agent (A2)",
       "status": "passed",
       "failureMessages": []
@@ -477,7 +477,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type leaves no plist behind when launchd refuses the bootstrap, and the next start recovers (A7)",
       "status": "passed",
       "failureMessages": []
@@ -489,7 +489,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "a macOS block no supervisor here reads starts the loop under this machine's supervisor",
       "status": "skipped",
       "failureMessages": []
@@ -501,7 +501,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "supervised restart and stop contracts (A5, A7, A8) supervised_restart_after_update_failure",
       "status": "passed",
       "failureMessages": []
@@ -513,7 +513,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "supervised restart and stop contracts (A5, A7, A8) stop_mixed_background_workflows",
       "status": "passed",
       "failureMessages": []
@@ -525,7 +525,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/supervisor.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/supervisor.test.ts",
       "name": "supervised restart and stop contracts (A5, A7, A8) stop_qualified_and_foreground_handbrake",
       "status": "passed",
       "failureMessages": []
@@ -537,7 +537,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "what a manifest range is moves a bare name, a semver range and latest, and pins everything else",
       "status": "passed",
       "failureMessages": []
@@ -549,7 +549,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "what npm view answered is the one version when npm said one",
       "status": "passed",
       "failureMessages": []
@@ -561,7 +561,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "what npm view answered is the newest of the several a wide range matched",
       "status": "passed",
       "failureMessages": []
@@ -573,7 +573,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "what npm view answered is nothing when npm said nothing a version could be read from",
       "status": "passed",
       "failureMessages": []
@@ -585,7 +585,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the roots this machine keeps are the plugins root alone when this is a checkout, and npm is never asked",
       "status": "passed",
       "failureMessages": []
@@ -597,7 +597,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the roots this machine keeps are both when the CLI resolved from an install root, and npm is never asked",
       "status": "passed",
       "failureMessages": []
@@ -609,7 +609,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the roots this machine keeps take npm's global prefix as the install root when the CLI lives in it",
       "status": "passed",
       "failureMessages": []
@@ -621,7 +621,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the roots this machine keeps take the prefix from npm's path when the global root is a symlink",
       "status": "passed",
       "failureMessages": []
@@ -633,7 +633,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the roots this machine keeps are the plugins root alone when the CLI sits in a node_modules that is neither",
       "status": "passed",
       "failureMessages": []
@@ -645,7 +645,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the roots this machine keeps are the plugins root alone when npm cannot say where its global root is",
       "status": "passed",
       "failureMessages": []
@@ -657,7 +657,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the roots this machine keeps know both platforms' global layouts",
       "status": "passed",
       "failureMessages": []
@@ -669,7 +669,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "versions compared by their numbers, a prerelease before its release",
       "status": "passed",
       "failureMessages": []
@@ -681,7 +681,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "what the roots hold names every package, its version, and what the range now points at",
       "status": "passed",
       "failureMessages": []
@@ -693,7 +693,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "what the roots hold leaves the target unset when npm could not be asked",
       "status": "passed",
       "failureMessages": []
@@ -705,7 +705,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "what the roots hold reads the install root too, which is where the CLI itself is held",
       "status": "passed",
       "failureMessages": []
@@ -717,7 +717,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "what the roots hold keeps a registry intent for the installed CLI while its dependency is a bootstrap tarball",
       "status": "passed",
       "failureMessages": []
@@ -729,7 +729,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the release moves every first-party package across the minor its caret holds",
       "status": "passed",
       "failureMessages": []
@@ -741,7 +741,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the release never moves a first-party copy backwards",
       "status": "passed",
       "failureMessages": []
@@ -753,7 +753,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the release asks nothing of the registry about a release when no first-party package is held",
       "status": "passed",
       "failureMessages": []
@@ -765,7 +765,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the release is what the operator's intent allows, naming the newer one it holds the machine below",
       "status": "passed",
       "failureMessages": []
@@ -777,7 +777,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the release holds the global CLI under the release, with no manifest to read",
       "status": "passed",
       "failureMessages": []
@@ -789,7 +789,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "one line of the report names the move a range would make",
       "status": "passed",
       "failureMessages": []
@@ -801,7 +801,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "one line of the report says pinned rather than unknown, for a spec that cannot move",
       "status": "passed",
       "failureMessages": []
@@ -813,7 +813,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "one line of the report says unknown when the range could not be asked",
       "status": "passed",
       "failureMessages": []
@@ -825,7 +825,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the move installs the exact version the range pointed at, not the range",
       "status": "passed",
       "failureMessages": []
@@ -837,7 +837,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the move restores the manifest entry a move away rewrote",
       "status": "passed",
       "failureMessages": []
@@ -849,7 +849,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the move reports a failed install rather than moving the manifest",
       "status": "passed",
       "failureMessages": []
@@ -861,7 +861,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the move fails the move when it cannot put the operator's range back",
       "status": "passed",
       "failureMessages": []
@@ -873,7 +873,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the move into a global prefix installs with --global under the prefix, and writes no manifest",
       "status": "passed",
       "failureMessages": []
@@ -885,7 +885,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the rollback installs the exact version that was on disk, and puts the range back",
       "status": "passed",
       "failureMessages": []
@@ -897,7 +897,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the rollback restores into the plugins root as a copy, so a workflow added from a path is not turned back into a link",
       "status": "passed",
       "failureMessages": []
@@ -909,7 +909,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the version on disk is read off the copy in the root, and nothing when there is none",
       "status": "passed",
       "failureMessages": []
@@ -921,7 +921,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the skills record is empty on a machine amy skills never ran on",
       "status": "passed",
       "failureMessages": []
@@ -933,7 +933,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the skills record records each harness the skills were written into, once, in order",
       "status": "passed",
       "failureMessages": []
@@ -945,7 +945,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the skills record records a directory `--dir` named beside the harnesses",
       "status": "passed",
       "failureMessages": []
@@ -957,7 +957,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the skills record rewrites into amy's own root and every recorded harness and directory, and nowhere else",
       "status": "passed",
       "failureMessages": []
@@ -969,7 +969,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the skills record restores every recorded target if a later skills write fails",
       "status": "passed",
       "failureMessages": []
@@ -981,7 +981,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the skills record puts a harness's link back as a link, not a copy, if a later skills write fails",
       "status": "passed",
       "failureMessages": []
@@ -993,7 +993,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the skills record skips a recorded directory that is gone, rather than recreating it",
       "status": "passed",
       "failureMessages": []
@@ -1005,7 +1005,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop refuses the update, naming the pid",
       "status": "passed",
       "failureMessages": []
@@ -1017,7 +1017,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop refuses an update while a renamed phase daemon remains live on disk",
       "status": "passed",
       "failureMessages": []
@@ -1029,7 +1029,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop leaves legacy phase profiles intact when a live phase daemon refuses the update",
       "status": "passed",
       "failureMessages": []
@@ -1041,7 +1041,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop moves nothing while `--check` only names what would move",
       "status": "passed",
       "failureMessages": []
@@ -1053,7 +1053,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop refuses an unresolved registry range rather than calling it a no-op",
       "status": "passed",
       "failureMessages": []
@@ -1065,7 +1065,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop fails a hung module probe within its bounded deadline",
       "status": "passed",
       "failureMessages": []
@@ -1077,7 +1077,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop rolls back a version the profiles will not boot on",
       "status": "passed",
       "failureMessages": []
@@ -1089,7 +1089,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop refuses a name neither root holds",
       "status": "passed",
       "failureMessages": []
@@ -1101,7 +1101,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop rewrites the skills through the new CLI when the CLI itself moved",
       "status": "passed",
       "failureMessages": []
@@ -1113,7 +1113,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop fails the update and rolls the CLI back when the skills rewrite says nothing",
       "status": "passed",
       "failureMessages": []
@@ -1125,7 +1125,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop writes the skills before the boot check, so a deleted own root a chat skill needs is repaired",
       "status": "passed",
       "failureMessages": []
@@ -1137,7 +1137,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop rewrites the skills through the rolled-back CLI when the moved one does not boot",
       "status": "passed",
       "failureMessages": []
@@ -1149,7 +1149,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop takes away a skill only the rejected release shipped when the moved CLI does not boot",
       "status": "passed",
       "failureMessages": []
@@ -1161,7 +1161,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop probes the moved CLI by running its own bin, and rolls a broken one back",
       "status": "passed",
       "failureMessages": []
@@ -1173,7 +1173,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop rolls back the earlier moves when a later package refuses to move",
       "status": "passed",
       "failureMessages": []
@@ -1185,7 +1185,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop counts an installed-but-unrestorable move as rollback work",
       "status": "passed",
       "failureMessages": []
@@ -1197,7 +1197,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop names the release `--check` would move to, in one line",
       "status": "passed",
       "failureMessages": []
@@ -1209,7 +1209,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop names the operator's intent that holds the CLI below the release, not `nothing to move`",
       "status": "passed",
       "failureMessages": []
@@ -1221,7 +1221,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop moves the global CLI and the plugins to the release, and names it in the manifest",
       "status": "passed",
       "failureMessages": []
@@ -1233,7 +1233,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop rolls the whole release back, the global CLI included, when a plugin refuses",
       "status": "passed",
       "failureMessages": []
@@ -1245,7 +1245,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop moves the whole release when the name given is one first-party package",
       "status": "passed",
       "failureMessages": []
@@ -1257,7 +1257,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop rolls the release back when a move leaves a first-party copy past it",
       "status": "passed",
       "failureMessages": []
@@ -1269,7 +1269,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the running loop names a first-party copy a third-party package holds below the release, and still moves",
       "status": "passed",
       "failureMessages": []
@@ -1281,7 +1281,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "versions compared by prerelease orders successive prereleases, so a prerelease tag moves",
       "status": "passed",
       "failureMessages": []
@@ -1293,7 +1293,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the first-party copies on disk include one nested under a third-party package",
       "status": "passed",
       "failureMessages": []
@@ -1305,7 +1305,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the CLI's registry intent in a local install root is latest when the dependency is a caret npm or a previous update saved",
       "status": "passed",
       "failureMessages": []
@@ -1317,7 +1317,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "one project's phase profiles, as the update folds them turns three phase profiles into the one project profile, says what it folded, and moves nothing the second time",
       "status": "passed",
       "failureMessages": []
@@ -1329,7 +1329,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "one project's phase profiles, as the update folds them keeps the survivor's relative work-phase spelling when its plugin names the same phase",
       "status": "passed",
       "failureMessages": []
@@ -1341,7 +1341,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "one project's phase profiles, as the update folds them points the config's own selector at the profile that survived the fold",
       "status": "passed",
       "failureMessages": []
@@ -1353,7 +1353,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "one project's phase profiles, as the update folds them mounts what a folded phase carried even when the survivor said nothing about plugins",
       "status": "passed",
       "failureMessages": []
@@ -1365,7 +1365,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "one project's phase profiles, as the update folds them leaves a flag the survivor wrote by hand standing, said instead of thrown over",
       "status": "passed",
       "failureMessages": []
@@ -1377,7 +1377,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "one project's phase profiles, as the update folds them reads an explicit zero, an empty string and a false as settings the survivor wrote, not gaps to fill",
       "status": "passed",
       "failureMessages": []
@@ -1389,7 +1389,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "one project's phase profiles, as the update folds them carries an unset nested policy leaf without replacing the survivor's explicit leaf",
       "status": "passed",
       "failureMessages": []
@@ -1401,7 +1401,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the workspace's keys, as the update folds them moves the seven keys under the plugin whose slice reads each, one said, and keeps the original",
       "status": "passed",
       "failureMessages": []
@@ -1413,7 +1413,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the workspace's keys, as the update folds them moves nothing the second time",
       "status": "passed",
       "failureMessages": []
@@ -1425,7 +1425,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the workspace's keys, as the update folds them names the ports a reply is said on, for a machine that predates the setting",
       "status": "passed",
       "failureMessages": []
@@ -1437,7 +1437,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the workspace's keys, as the update folds them renames a command-gate slice's commands to gate when no top-level gate moves into it, and keeps the original",
       "status": "passed",
       "failureMessages": []
@@ -1449,7 +1449,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the workspace's keys, as the update folds them moves a command-gate slice's checkouts into the file-worktree slice, whose own entries win",
       "status": "passed",
       "failureMessages": []
@@ -1461,7 +1461,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the workspace's keys, as the update folds them drops an empty command-gate checkouts, and the machine it leaves boots",
       "status": "passed",
       "failureMessages": []
@@ -1473,7 +1473,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "the workspace's keys, as the update folds them refuses a workspace key put back, naming the plugin whose slice carries it",
       "status": "passed",
       "failureMessages": []
@@ -1485,7 +1485,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "an update that has nothing to move still writes the skills (A1) writes them before the boot check, so a deleted own root a chat skill needs is repaired",
       "status": "passed",
       "failureMessages": []
@@ -1497,7 +1497,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "an update that has nothing to move still writes the skills (A1) rewrites them, and fails the update when it cannot",
       "status": "passed",
       "failureMessages": []
@@ -1509,7 +1509,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "an update that may have moved something incomplete_update_requires_repair",
       "status": "passed",
       "failureMessages": []
@@ -1521,7 +1521,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "an update that may have moved something update_profile_environment",
       "status": "passed",
       "failureMessages": []
@@ -1533,7 +1533,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "an update that may have moved something update_restores_after_mount_failure",
       "status": "passed",
       "failureMessages": []
@@ -1545,7 +1545,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "an update that may have moved something installation_boundary_covers_update",
       "status": "passed",
       "failureMessages": []
@@ -1557,7 +1557,7 @@
       "failureMessages": []
     },
     {
-      "file": "/Users/nicolaslealgennaridemelo/workspaces/personal/amy-pr74/packages/cli/tests/update.test.ts",
+      "file": "/Users/nicolasmelo/workspaces/personal/amy-runner-env/packages/cli/tests/update.test.ts",
       "name": "an update that may have moved something update_interruption_respects_mutation_boundary",
       "status": "passed",
       "failureMessages": []
@@ -1662,9 +1662,9 @@
     "packages/cli/src/auto-update.ts": "sha256:2892da68d84fcf5724d934db1154369913ee722ef6913e024e7f1f1faf6c1ee7",
     "packages/cli/src/env.ts": "sha256:3acd53ed1ad7e261d7050fdc90506109391ef8e9a406dbb79e6b8b6507679c4f",
     "docs/reference/cli.md": "sha256:11be5290db1c032d47a9bbae9a530716fc5695a795db0f23c27f79a1f5d28644",
-    "docs/reference/configuration.md": "sha256:01be04875e153342a7642165d90a654c8cfca83b16ecbc5e0413c99121ec211c",
+    "docs/reference/configuration.md": "sha256:ae4268bbc8ce74d178cd1c24b26a949d548a3aabc17b390b6632f57d747d85ed",
     "docs/guides/compose-workflows.md": "sha256:edb89ed2ae5a685ff6a4d3457878dbf32b0914c2d298858a29cf87e5b4e2e9c1",
-    "docs/start/installation.md": "sha256:cccabe54c94801adec312dd86799a8812b5433b0feb96674d4d04b98dad182bc",
+    "docs/start/installation.md": "sha256:37e9c564b2494d2221061d88039a276ce0349945502e879cc62384db66d542f1",
     "CONTRIBUTING.md": "sha256:521a996e1cea133d2cea2c2175210868f51ddac242eeed4ea8e7454246ea7ffe"
   },
   "observedBoundaries": [
