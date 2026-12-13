@@ -1,4 +1,4 @@
-import type { CommandResult, CommandRunner } from "@amykit/core";
+import type { AskContext, CommandResult, CommandRunner } from "@amykit/core";
 import { describe, it } from "vitest";
 import { AntigravityHarness } from "../src/AntigravityHarness.js";
 import assert from "node:assert/strict";
@@ -85,5 +85,20 @@ describe("AntigravityHarness", () => {
 
     assert.equal(reply.run.outcome, "failed");
     assert.match(reply.text, /invalid model selection/);
+  });
+
+  it("refuses a run handed tools before agy starts, spending nothing — antigravity_refuses_tools", async () => {
+    /** A context that also names the tools a run may use, until the port carries them. */
+    type ToolsContext = AskContext & { readonly tools?: readonly string[] };
+    const { runner, calls } = recordingRunner({ stdout: SUCCESS_STREAM });
+    const harness = new AntigravityHarness(runner, { model: "gemini-4-neon" });
+    const context: ToolsContext = { tools: ["Bash(git log:*)"] };
+
+    const reply = await harness.ask("run one command and nothing else", "/tmp/work", context);
+
+    assert.equal(calls.length, 0);
+    assert.equal(reply.run.outcome, "failed");
+    assert.equal(reply.run.durationMs, 0);
+    assert.match(reply.run.output, /cannot hold a run to a tool list/);
   });
 });
