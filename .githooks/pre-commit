@@ -1,7 +1,16 @@
 #!/bin/sh
-# Cheap checks only: a RED proof is intentionally failing until GREEN.
-# The pre-push hook runs the full gate, and CI verifies it independently.
+# Keep the static and architectural checks on every commit. The full test
+# suite belongs to pre-push: a RED proof is intentionally failing.
+# Enable with ./scripts/setup-dev.sh, which sets core.hooksPath.
+# Except for the staged diff, checks read the working tree. The full gate
+# and independent CI remain mandatory before merging.
 set -eu
+
+if ! command -v sf >/dev/null 2>&1; then
+  echo "pre-commit: sf is not installed, and it is half the gate." >&2
+  echo "            ./scripts/setup-dev.sh installs the version this repository locked." >&2
+  exit 1
+fi
 
 run() {
   label=$1
@@ -16,9 +25,28 @@ run() {
   fi
 }
 
-
 echo "pre-commit"
 
 run "staged diff" git diff --cached --check
+
+# First, because a stale build makes the checks below judge code that is no
+# longer there, and it is incremental so it costs nothing when nothing moved.
+run "build"       npm run build --silent
+run "typecheck"   npm run typecheck --silent
 run "toolchain"   npm run check:toolchain --silent
+run "docs"        npm run docs:check --silent
+run "plans"       npm run check:plans --silent
 run "private"     npm run check:private --silent
+run "config"      npm run check:config --silent
+run "release"     npm run check:release --silent
+run "lint"        npm run lint --silent
+
+# verify first: a check that no longer fires would make the check below
+# meaningless, and it is the cheaper failure to discover.
+#
+# --allow-commands on both, because that is what CI passes: one rule
+# regenerates docs/rules.md and compares, and without the flag it reports
+# itself as unrunnable rather than passing — so a hook without it is quietly
+# weaker than the thing it is meant to predict.
+run "sf verify"   sf verify --allow-commands
+run "sf check"    sf check --allow-commands
