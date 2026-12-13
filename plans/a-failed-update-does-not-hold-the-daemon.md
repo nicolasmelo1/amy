@@ -1,5 +1,5 @@
 ---
-base: d9b66c687f94b95c391c448b8467b8ec04e854eb
+base: d00c2eb6c6421f70dde3c0453eeab26aee0343b7
 sources:
   - { id: S1, kind: code, ref: "packages/cli/src/index.ts", symbol: "scheduledUpdate", said: "the scheduled updater inherits its parent's environment; the boot check must isolate profile credentials across subprocesses" }
   - { id: S2, kind: code, ref: "packages/cli/src/auto-update.ts", symbol: "settleDaemonUpdate", said: "a failed scheduled update is made due again, so a healthy daemon can be held down by repeated retries" }

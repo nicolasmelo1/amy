@@ -123,8 +123,8 @@ import { refreshPricesWhenStale } from "./prices.js";
 import { exportWorkflow, inspectWorkflow, localWorkflow, workflowsDirectory, writeWorkflow } from "./workflow.js";
 import { addWorkflowInto } from "./workflow-add.js";
 import { ForkTarget, applyForkUpdates, treeDigest, forkTargets, mergeForks, prepareForks, profileForkDirectories, readRecord, readTree, writeMarkedMerges, writeRecord, writeTree } from "./fork.js";
-import { aboveRelease, belowRelease, compareVersions, Copy, firstParty, firstPartyCopies, Held, isRange, line, localRoot, migrateSettingsFile, move, Release, restore, Root, roots, survey } from "./update.js";
-import { beginAutoUpdateInvocation, hasDaemonUpdate, markDaemonUpdate, runWithAutoUpdate, settleClaimedDaemonUpdate, settleDaemonUpdate, takeDaemonUpdate } from "./auto-update.js";
+import { aboveRelease, belowRelease, compareVersions, Copy, firstParty, firstPartyCopies, Held, isRange, line, localRoot, migrateSettingsFile, move, Release, restore, Root, roots, survey, versionIn } from "./update.js";
+import { beginAutoUpdateInvocation, clearIncompleteMutation, hasDaemonUpdate, hasPendingUpdate, repairIncompleteInstallation, incompleteInstallation, markPendingUpdate, markIncompleteMutation, runWithAutoUpdate, takePendingUpdate, UPDATE_BUSY, UPDATE_INCOMPLETE, UPDATE_RECOVERABLE, type IncompleteInstallation } from "./auto-update.js";
 import { keepSkills, locateSkill, ownSkillRoot, recordWrite, skillRoots, writeSkills } from "./skills-record.js";
 
 // One amy per machine, not one per directory: it is reached from whichever
@@ -142,11 +142,32 @@ const stopSwitch = new FileStopSwitch(paths(home).stop);
 // project first, then the profile, then the machine: the first file that has
 // a key is the one the process keeps, and a key exported here beats all three.
 const activeProfile = requestedProfile(process.argv) || defaultProfileOf(home);
+const inheritedFileKeys = carriedEnvKeys(process.env.AMY_ENV_FROM_FILES);
+delete process.env.AMY_ENV_FROM_FILES;
+for (const key of inheritedFileKeys) delete process.env[key];
 const envFromFiles = loadEnvFiles(envFiles(home, {
   ...(activeProfile ? { profile: activeProfile } : {}),
   cwd: process.cwd(),
   ...(process.env.AMY_PROJECT_ENV ? { project: process.env.AMY_PROJECT_ENV } : {}),
 }));
+
+/** Read only the names carried by our parent, never the values. */
+function carriedEnvKeys(value: string | undefined): string[] {
+  try {
+    const parsed: unknown = JSON.parse(value ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((key): key is string => typeof key === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function childEnvironment(profile: string): Record<string, string> {
+  const base = { ...process.env };
+  for (const key of envFromFiles) delete base[key];
+  const env = environmentFor(home, profile, { base });
+  const fromFiles = Object.keys(env).filter((key) => base[key] === undefined);
+  return Object.fromEntries(Object.entries({ ...env, AMY_ENV_FROM_FILES: JSON.stringify(fromFiles) }).filter((entry): entry is [string, string] => entry[1] !== undefined));
+}
 
 /**
  * The profile this invocation was asked for, from the one word that chooses
@@ -264,26 +285,27 @@ function scheduledUpdate(): Promise<number> {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [process.argv[1]!, "update"], {
       stdio: "inherit",
-      env: process.env,
+      env: { ...childEnvironment(activeProfile ?? ""), AMY_SCHEDULED_UPDATE: "1" },
     });
     child.once("error", (error) => {
       console.error(`could not start amy update: ${error.message}`);
       resolve(1);
     });
-    child.once("exit", (code) => resolve(code ?? 1));
+    child.once("exit", (code) => resolve(incompleteInstallation(home) !== undefined ? UPDATE_INCOMPLETE : code ?? UPDATE_RECOVERABLE));
   });
 }
 
-/** A reaper can leave a due update behind; the next owner settles it before publishing a daemon. */
+/** The updater, not the caller, consumes the shared request under its boundary. */
 async function settlePendingDaemonUpdate(profile: Profile, command: string, config: AmyConfig): Promise<void> {
-  // A package update is machine-wide. Keep its durable due marker for the
-  // first idle boundary rather than making another phase's startup fail.
+  if (incompleteInstallation(home) !== undefined) throw new Error("installation is incomplete; run amy update --repair");
   if (anotherProfileDaemonIsRunning(profile, config)) return;
-  for (const pending of Object.values(profiles(config, home))) {
-    if (!await settleDaemonUpdate(home, pending.name, scheduledUpdate)) {
-      throw new Error(`the previous daemon's scheduled update did not settle; fix it and try ${command} again`);
-    }
+  const legacy = Object.values(profiles(config, home)).some((pending) => hasDaemonUpdate(home, pending.name));
+  if (!hasPendingUpdate(home) && !legacy) return;
+  const code = await scheduledUpdate();
+  if (code === UPDATE_INCOMPLETE || incompleteInstallation(home) !== undefined) {
+    throw new Error("the installation is incomplete; run amy update --repair");
   }
+  if (code !== 0 && code !== UPDATE_BUSY) console.error(`scheduled update failed (exit ${code}); continuing ${command} on the working installation`);
 }
 
 /** A profile may start while a sibling owns the shared package installation. */
@@ -296,7 +318,7 @@ async function aroundWorkflow(profile: Profile, work: () => Promise<void>): Prom
   const config = configFor(profile);
   const problems = configuredAutoUpdateProblems(config);
   if (problems.length > 0) throw new Error(problems.join("; "));
-  await runWithAutoUpdate({ home, profile: profile.name, config, update: scheduledUpdate, work });
+  await runWithAutoUpdate({ home, profile: profile.name, config, update: () => { markPendingUpdate(home); return scheduledUpdate(); }, work });
 }
 
 /**
@@ -608,7 +630,6 @@ async function waitForDaemonExit(pid: number): Promise<void> {
  * happened to name would let the other one keep opening pull requests.
  */
 async function stopEverything(): Promise<void> {
-  const config = loadConfig(home);
   stopSwitch.request("stopped by hand");
   new FileEventLog(paths(home).log, undefined, build).append({
     at: new Date().toISOString(),
@@ -616,6 +637,12 @@ async function stopEverything(): Promise<void> {
     detail: { reason: "amy stop --all" },
   });
 
+  await stopBackground();
+  console.log("Nothing starts until `amy start`.");
+}
+
+async function stopBackground(): Promise<void> {
+  const config = loadConfig(home);
   const ended: string[] = [];
   for (const profile of Object.values(profiles(config, home))) {
     const live = runningProfileDaemon(profile);
@@ -623,7 +650,7 @@ async function stopEverything(): Promise<void> {
     if (!live) continue;
     if (processAlive(live.record.pid)) process.kill(live.record.pid, "SIGTERM");
     await waitForDaemonExit(live.record.pid);
-    if (!hasDaemonUpdate(home, live.record.workflow)) clearDaemon(live.file);
+    if (!hasPendingUpdate(home) && !hasDaemonUpdate(home, live.record.workflow)) clearDaemon(live.file);
     ended.push(`${live.record.workflow} (pid ${live.record.pid})`);
   }
 
@@ -637,7 +664,6 @@ async function stopEverything(): Promise<void> {
   }
 
   console.log(ended.length > 0 ? `stopped ${ended.join(", ")}` : "nothing was running");
-  console.log("Nothing starts until `amy start`.");
 }
 
 program
@@ -661,11 +687,7 @@ program
       stopSwitch.clear();
       console.log("released the handbrake");
     }
-    const already = runningProfileDaemon(profile);
-    if (already) {
-      console.log(`already running: pid ${already.record.pid}, driving ${already.record.workflow}`);
-      return;
-    }
+    if (refuseStart(home, profile)) return;
 
     const problems = configuredAutoUpdateProblems(config);
     if (problems.length > 0) throw new Error(problems.join("; "));
@@ -700,6 +722,7 @@ program
       return;
     }
     try {
+      if (incompleteInstallation(home) !== undefined) throw new Error("installation is incomplete; run amy update --repair");
       const shared = runningSharedDaemon();
       if (shared) {
         console.log(`already running: pid ${shared.pid}, driving ${shared.workflow}`);
@@ -718,7 +741,7 @@ program
       const child = spawn(
         process.execPath,
         [process.argv[1]!, "--workflow", profile.name, "daemon", "--scheduled", "--every", options.every],
-        { detached: true, stdio: ["ignore", out, out], env: environmentFor(home, profile.name, { base: process.env, fromFiles: envFromFiles }) },
+        { detached: true, stdio: ["ignore", out, out], env: childEnvironment(profile.name) },
       );
       child.unref();
       writeDaemon(place.pid, {
@@ -728,11 +751,11 @@ program
       });
 
       if (schedule.due && schedule.timing === "after") {
-        markDaemonUpdate(home, profile.name);
+        markPendingUpdate(home);
         const reaper = spawn(
           process.execPath,
-          [process.argv[1]!, "after-daemon", String(child.pid), profile.name],
-          { detached: true, stdio: ["ignore", out, out], env: environmentFor(home, profile.name, { base: process.env, fromFiles: envFromFiles }) },
+          [process.argv[1]!, "--workflow", profile.name, "after-daemon", String(child.pid), profile.name],
+          { detached: true, stdio: ["ignore", out, out], env: childEnvironment(profile.name) },
         );
         reaper.unref();
       }
@@ -754,6 +777,10 @@ program
       return;
     }
 
+    if (program.opts<{ workflow?: string }>().workflow === undefined) {
+      await stopBackground();
+      return;
+    }
     const selectedProfile = selected();
     const live = runningProfileDaemon(selectedProfile);
     // Removed from its supervisor first, so the loop that exits is not started again.
@@ -764,7 +791,7 @@ program
     }
     const { file, record } = live;
     if (!processAlive(record.pid)) {
-      if (!hasDaemonUpdate(home, record.workflow)) clearDaemon(file);
+      if (!hasPendingUpdate(home) && !hasDaemonUpdate(home, record.workflow)) clearDaemon(file);
       console.log(`stopped ${record.workflow}: pid ${record.pid}`);
       return;
     }
@@ -776,7 +803,7 @@ program
     await waitForDaemonExit(record.pid);
     // The detached reaper owns an after-timed update, including a crash or
     // direct signal. Do not race it by consuming the marker here.
-    if (!hasDaemonUpdate(home, record.workflow)) clearDaemon(file);
+    if (!hasPendingUpdate(home) && !hasDaemonUpdate(home, record.workflow)) clearDaemon(file);
     console.log(`stopped ${record.workflow}: pid ${record.pid}`);
   });
 
@@ -792,8 +819,7 @@ program
     const resolution = resolveProfile(loadConfig(home), workflow, home);
     if (!resolution.ok) return;
     if (!profileDaemonPids(home, resolution.profile).some((file) => claimExitedDaemon(file, pid))) return;
-    if (!takeDaemonUpdate(home, workflow)) return;
-    if (!await settleClaimedDaemonUpdate(home, workflow, scheduledUpdate)) process.exitCode = 1;
+    await settlePendingDaemonUpdate(resolution.profile, "after-daemon", loadConfig(home));
   });
 
 program
@@ -1242,7 +1268,7 @@ async function remountedElsewhere(profile: Profile, options: { every: string; sc
     console.log(`${new Date().toISOString()} the source changed and is built; restart this loop to mount it`);
     return false;
   }
-  const checked = await runner.run(process.execPath, [process.argv[1]!, "--workflow", profile.name, "mount-check"], { timeoutMs: 10 * 60 * 1000 });
+  const checked = await runner.run(process.execPath, [process.argv[1]!, "--workflow", profile.name, "mount-check"], { timeoutMs: 10 * 60 * 1000, env: childEnvironment(profile.name) });
   if (!checked.ok) {
     console.error(`${new Date().toISOString()} the source changed and does not mount; the loop keeps the mount it had:`);
     console.error(checked.stdout || checked.stderr);
@@ -1259,7 +1285,7 @@ async function remountedElsewhere(profile: Profile, options: { every: string; sc
   const child = spawn(
     process.execPath,
     [process.argv[1]!, "--workflow", profile.name, "daemon", "--scheduled", "--every", options.every],
-    { detached: true, stdio: ["ignore", out, out], env: environmentFor(home, profile.name, { base: process.env, fromFiles: envFromFiles }) },
+    { detached: true, stdio: ["ignore", out, out], env: childEnvironment(profile.name) },
   );
   child.unref();
   writeDaemon(place.pid, { pid: child.pid ?? 0, workflow: profile.name, startedAt: new Date().toISOString() });
@@ -1329,6 +1355,7 @@ async function visibleForegroundDaemon(profile: Profile, drive: () => Promise<vo
   const release = claimDaemonBoundary(paths(home).pid);
   if (!release) throw new Error("the loop is starting or amy update is running; try again when it finishes");
   try {
+    if (incompleteInstallation(home) !== undefined) throw new Error("installation is incomplete; run amy update --repair");
     const shared = runningSharedDaemon();
     if (shared) throw new Error(`already running: pid ${shared.pid}, driving ${shared.workflow}`);
     const live = runningProfileDaemon(profile);
@@ -1337,41 +1364,21 @@ async function visibleForegroundDaemon(profile: Profile, drive: () => Promise<vo
   } finally {
     release();
   }
-  let afterUpdateClaimed: boolean;
   try {
     await drive();
   } finally {
-    afterUpdateClaimed = reserveAfterDaemonUpdate(schedule, profile);
+    if (schedule.due && schedule.timing === "after") markPendingUpdate(home);
     // Do not erase a record a later owner wrote after this process ended.
     if (readDaemon(file)?.pid === process.pid) clearDaemon(file);
   }
-  await finishAfterDaemonUpdate(schedule, profile, afterUpdateClaimed);
+  if (schedule.due && schedule.timing === "after") await settlePendingDaemonUpdate(profile, "daemon", config);
 }
 
-/** Keep a failed before-update due until a later start can settle it safely. */
+/** Publish a due request before the owner attempts it. */
 async function runDueBeforeDaemonUpdate(schedule: { due: boolean; timing: "before" | "after" }, profile: Profile, config: AmyConfig): Promise<void> {
   if (!schedule.due || schedule.timing !== "before") return;
-  markDaemonUpdate(home, profile.name);
-  if (anotherProfileDaemonIsRunning(profile, config)) return;
-  if (!takeDaemonUpdate(home, profile.name) || !await settleClaimedDaemonUpdate(home, profile.name, scheduledUpdate)) {
-    throw new Error("amy update failed");
-  }
-}
-
-/** Reserve a due after-update while this foreground daemon is still visible. */
-function reserveAfterDaemonUpdate(schedule: { due: boolean; timing: "before" | "after" }, profile: Profile): boolean {
-  if (!schedule.due || schedule.timing !== "after") return false;
-  // A concurrent start must see either this PID or our claimed update, never neither.
-  markDaemonUpdate(home, profile.name);
-  return takeDaemonUpdate(home, profile.name);
-}
-
-/** Run a foreground daemon's reserved after-update, retaining failure for retry. */
-async function finishAfterDaemonUpdate(schedule: { due: boolean; timing: "before" | "after" }, profile: Profile, claimed: boolean): Promise<void> {
-  if (!schedule.due || schedule.timing !== "after") return;
-  if (!claimed || !await settleClaimedDaemonUpdate(home, profile.name, scheduledUpdate)) {
-    throw new Error("amy update failed");
-  }
+  markPendingUpdate(home);
+  await settlePendingDaemonUpdate(profile, "daemon", config);
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -2464,12 +2471,18 @@ program
   .command("update")
   .description("Move this install forward: both roots, refusing to leave the machine half-updated")
   .option("--check", "name every package that would move, and to what, without moving anything")
+  .option("--repair", "test the profiles and release an installation that may have moved")
   .argument("[package]", "one package to update, by the name the root's manifest carries")
-  .action(async (pkg: string | undefined, options: { check?: boolean }) => {
+  .action(async (pkg: string | undefined, options: { check?: boolean; repair?: boolean }) => {
     try {
+      if (options.repair === true) {
+        process.exitCode = await repairIncompleteInstallation(home, { mountProfiles: assembleProfiles, verifyInstallation: verifyRepair });
+        return;
+      }
       const code = await updateCommand(home, runner, pkg, options.check === true, {
         mountProfiles: assembleProfiles,
         skillsInto: rewriteSkillsInto,
+        scheduled: process.env.AMY_SCHEDULED_UPDATE === "1",
       });
       if (code === 0 && options.check !== true) {
         const moved = await postUpdateContributions();
@@ -2490,11 +2503,56 @@ function migrationSays(home: string): void {
   if (said.movedTo !== undefined) console.log(`kept   ${said.movedTo}`);
 }
 
+/**
+ * The two reasons a start says nothing and starts nothing.
+ *
+ * A machine whose last update may have moved it has files of unknown
+ * provenance, and only a test of them says otherwise: the refusal names the
+ * repair, not a flag to silence it. A loop already driving the profile is
+ * the other answer, and it is the record's, not this command's.
+ */
+function refuseStart(home: string, profile: Profile): boolean {
+  const unfinished = incompleteInstallation(home);
+  if (unfinished !== undefined) {
+    console.error(`an update may have moved the installation at ${unfinished.at} and no verified state replaced the files.
+Run \`amy update --repair\`: it tests every profile and releases the machine only if they mount.`);
+    process.exitCode = 1;
+    return true;
+  }
+  const already = runningProfileDaemon(profile);
+  if (already === undefined) return false;
+  console.log(`already running: pid ${already.record.pid}, driving ${already.record.workflow}`);
+  return true;
+}
+
+/**
+ * Takes the installation, or answers why this attempt may not run.
+ *
+ * Somebody else starting a loop or updating means this attempt moves
+ * nothing, so it must not report an outcome over theirs. A machine that may
+ * already have moved is not updated again either: the repair is what turns
+ * unknown files into verified ones.
+ */
+function beginUpdate(home: string): { release: () => void } | number {
+  const release = updateBoundary(home);
+  if (release === undefined) {
+    console.error("the loop is starting or amy update is already running; try again when it finishes");
+    return UPDATE_BUSY;
+  }
+  const unfinished = incompleteInstallation(home);
+  if (unfinished !== undefined) {
+    release();
+    console.error(`the installation may have moved at ${unfinished.at} and no verified state replaced the files:`);
+    for (const one of unfinished.moved) console.error(`  ${one.name}@${one.have}  (${one.root})`);
+    console.error("\nrepair it with `amy update --repair`, which tests the profiles and releases the machine only if they mount.");
+    return UPDATE_INCOMPLETE;
+  }
+  return { release };
+}
+
 /** Claims package mutation before inspecting the daemon state. */
-function updateBoundary(home: string): () => void {
-  const release = claimDaemonBoundary(paths(home).pid);
-  if (release) return release;
-  throw new Error("the loop is starting or amy update is already running; try again when it finishes");
+function updateBoundary(home: string): (() => void) | undefined {
+  return claimDaemonBoundary(paths(home).pid) ?? undefined;
 }
 
 /** The update's command body, kept apart from its declaration so a test can drive it. */
@@ -2510,20 +2568,24 @@ export async function updateCommand(
     skillsInto: () => string[];
     /** Where the install root is; the running CLI's own answer by default. */
     installRoot?: string | Root;
+    scheduled?: boolean;
   },
 ): Promise<number> {
-    const release = updateBoundary(home);
+    const begun = beginUpdate(home);
+    if (typeof begun === "number") return begun;
+    const release = begun.release;
     try {
     // Migrate old settings before parsing their new homes, but check legacy
     // profile PIDs first so a refusal leaves each live profile selectable.
     if (!check) {
       const legacyRefusal = refuseRecordedDaemon(home);
-      if (legacyRefusal !== undefined) return legacyRefusal;
+      if (legacyRefusal !== undefined) return UPDATE_BUSY;
       migrationSays(home);
     }
 
     const refused = refuseWhileRunning(home);
-    if (refused !== undefined) return refused;
+    if (refused !== undefined) return UPDATE_BUSY;
+    if (!check && pkg === undefined && !takePendingUpdate(home) && deps.scheduled) return 0;
 
     const where = await roots(home, runner);
     const installRoot = typeof deps.installRoot === "string" ? localRoot(deps.installRoot) : deps.installRoot ?? where.install;
@@ -2550,10 +2612,13 @@ export async function updateCommand(
     const targets = forkTargets(home, Object.keys(profiles(loadConfig(home), home)), versionAfterUpdate(moving, everything, release?.version));
     if (check) return reportOnly(moving, pinned, targets);
 
-    return withForksMerged(runner, targets, () => moving.length === 0 ? nothingMoved(deps, pinned) : moveEverything(home, runner, where.plugins, installRoot, moving, deps, release === undefined ? undefined : {
+    return await withForksMerged(home, runner, targets, moving, () => moving.length === 0 ? nothingMoved(deps, pinned) : moveEverything(home, runner, where.plugins, installRoot, moving, deps, release === undefined ? undefined : {
       version: release.version,
       heldPast: new Set(everything.filter((one) => firstParty(one.name) && compareVersions(one.have, release.version) > 0).map((one) => one.name)),
     }));
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      return incompleteInstallation(home) === undefined ? UPDATE_RECOVERABLE : UPDATE_INCOMPLETE;
     } finally {
       release();
     }
@@ -2578,13 +2643,16 @@ async function moveEverything(
     deps: MountProfiles & SkillsInto,
     release?: { version: string; heldPast: ReadonlySet<string> },
 ): Promise<number> {
+    // The owner has already marked the installation incomplete, including
+    // fork and skills changes. Only the enclosing attempt clears it.
     const movedList = await moveEach(runner, pluginsRoot, installRoot, moving);
     if (movedList.failed > 0) {
       // A refusal partway through the list leaves the earlier moves in
       // place: a machine of mixed versions is not the "versions that boot
       // are still in place" the message promises, so everything that moved
       // is put back before the command fails.
-      await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved);
+      const restored = await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved);
+      if (!restored) return UPDATE_INCOMPLETE;
       console.error(`\n${movedList.failed} package(s) refused to move; every move is rolled back.`);
       return 1;
     }
@@ -2593,14 +2661,8 @@ async function moveEverything(
     // the release inside its minor. A machine holding two versions of the
     // group is not on the release, whatever the installs said.
     if (release !== undefined && movedList.moved.some((one) => firstParty(one.name))) {
-      const strays = aboveRelease(copiesOnDisk(pluginsRoot, installRoot), release.version, release.heldPast);
-      if (strays.length > 0) {
-        console.error(`\nthe moves left first-party copies past the release ${release.version}:`);
-        for (const stray of strays) console.error(`  ${stray.name}@${stray.version}  ${stray.at}`);
-        await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved);
-        console.error("every move is rolled back; publish the release's dependencies at one version, or set the intent to the newest.");
-        return 1;
-      }
+      const refused = await refuseStrays(runner, pluginsRoot, installRoot, movedList.moved, release);
+      if (refused !== undefined) return refused;
     }
 
     // Every update writes the skills: the CLI moved or not, amy's own root
@@ -2618,19 +2680,12 @@ async function moveEverything(
     // update that leaves a config that cannot boot has not worked, and
     // finding that out at the next tick means finding it out from the daemon.
     const booted = await deps.mountProfiles();
-    if (!booted.ok) {
-      reportUnbootable(booted.problems);
-      await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved);
-      // The skills written were the moved CLI's: they are put back as they
-      // were, a skill only it shipped taken away, and the one installed again
-      // writes its own over them, so none describe a CLI that did not stay.
-      putBack();
-      if (deps.skillsInto().length === 0) console.error("\nthe rolled-back CLI could not rewrite its skills; run `amy skills --recorded`.");
-      return 1;
-    }
+    if (!booted.ok) return settleUnbootable(runner, pluginsRoot, installRoot, movedList.moved, deps, putBack, booted.problems);
     for (const line of rewriteSkillsSaid) console.log(line);
 
     if (release !== undefined) reportHeldBelow(belowRelease(copiesOnDisk(pluginsRoot, installRoot), release.version), release.version);
+    // Every move is back or forward, the skills are the CLI's own, and every
+    // profile mounts: the machine is in a state somebody verified.
     console.log(`\n${movedList.moved.length} package(s) moved; every configured profile mounts. Run \`amy doctor\`, then \`amy start\`.`);
     return 0;
 }
@@ -2659,7 +2714,7 @@ async function rewriteSkillsOrRollBack(
     rewriteSkillsSaid = said;
     if (said.length > 0) return undefined;
     console.error("\nthe updated CLI could not rewrite its skills; rolling the CLI move back.");
-    await rollBackAll(runner, pluginsRoot, installRoot, moved);
+    if (!(await rollBackAll(runner, pluginsRoot, installRoot, moved))) return UPDATE_INCOMPLETE;
     return 1;
 }
 
@@ -2776,7 +2831,7 @@ function versionAfterUpdate(moving: readonly Held[], everything: readonly Held[]
  * the merges are applied, and an update that then does not land puts every
  * fork back, so a fork is never half a version ahead of what is installed.
  */
-async function withForksMerged(runner: CommandRunner, targets: readonly ForkTarget[], move: () => Promise<number>): Promise<number> {
+async function withForksMerged(home: string, runner: CommandRunner, targets: readonly ForkTarget[], moving: readonly Held[], move: () => Promise<number>): Promise<number> {
   const merges = await mergeForks(runner, targets);
   const stopped = writeMarkedMerges(merges);
   if (stopped.length > 0) {
@@ -2786,14 +2841,19 @@ async function withForksMerged(runner: CommandRunner, targets: readonly ForkTarg
     return 1;
   }
   const held = merges.map((merge) => ({ fork: merge.fork, tree: readTree(merge.fork), record: readRecord(merge.fork) }));
+  const putBack = keepSkills(home, (name) => harnesses().find((harness) => harness.name === name)?.skills);
+  markIncompleteMutation(home, moving);
   applyForkUpdates(merges);
   for (const merge of merges) console.log(`fork   ${merge.name} ${merge.from} → ${merge.to}, merged into ${merge.fork}`);
   const moved = await move();
-  if (moved === 0) return 0;
-  for (const one of held) {
-    writeTree(one.fork, one.tree);
-    if (one.record) writeRecord(one.fork, one.record);
+  if (moved !== 0) {
+    for (const one of held) {
+      writeTree(one.fork, one.tree);
+      if (one.record) writeRecord(one.fork, one.record);
+    }
+    putBack();
   }
+  if (moved !== UPDATE_INCOMPLETE) clearIncompleteMutation(home);
   return moved;
 }
 
@@ -2902,6 +2962,7 @@ async function moveEach(
         for (const problem of probe.problems) console.error(`  ${problem}`);
         const rolledBack = await restore(runner, root, one.name, one.have, one.spec);
         console.log(rolledBack.ok ? `rolled back to ${one.have}` : `rollback failed — restore by hand with ${rolledBack.command}`);
+        if (!rolledBack.ok) moved.push(one);
         failed += 1;
         continue;
       }
@@ -3018,12 +3079,18 @@ async function rollBackAll(
     pluginsRoot: string,
     installRoot: Root | undefined,
     moved: readonly Held[],
-): Promise<void> {
+): Promise<boolean> {
+    let every = true;
     for (const one of moved) {
       const root = one.root === "plugins" ? localRoot(pluginsRoot) : installRoot!;
       const rolledBack = await restore(runner, root, one.name, one.have, one.spec);
+      if (!rolledBack.ok) every = false;
       console.log(rolledBack.ok ? `rolled back ${one.name} to ${one.have}` : `rollback failed for ${one.name} — restore by hand with ${rolledBack.command}`);
     }
+    // A rollback that failed leaves the machine in a state nobody verified,
+    // so the caller must not report the update as merely failed.
+    if (!every) console.error("\nsome package(s) did not go back; the installation is not in a verified state.");
+    return every;
 }
 
 /**
@@ -3038,10 +3105,73 @@ async function assembleProfiles(): Promise<{ ok: true } | { ok: false; problems:
   const config = loadConfig(home);
   const problems: string[] = [];
   for (const profile of Object.values(profiles(config, home))) {
-    const booted = await assemble(profile);
-    if (!booted.ok) problems.push(...booted.problems.map((problem) => `${profile.name}: ${problem}`));
+    const result = spawnSync(process.execPath, [process.argv[1]!, "--workflow", profile.name, "mount-check"], {
+      encoding: "utf-8",
+      timeout: 10 * 60 * 1000,
+      env: childEnvironment(profile.name),
+    });
+    if (result.status === 0 && !result.error) continue;
+    const lines = [result.stdout, result.stderr, result.error?.message].filter(Boolean).join("\n").trim();
+    problems.push(...(lines || `mount-check exited ${result.status ?? result.signal ?? "unknown"}`).split("\n").map((line) => `${profile.name}: ${line}`));
   }
   return problems.length > 0 ? { ok: false, problems } : { ok: true };
+}
+
+/** Repair is an explicit check of restored package versions, then of every mount. */
+async function verifyRepair(state: IncompleteInstallation): Promise<boolean> {
+  if (refuseWhileRunning(home) !== undefined) return false;
+  const where = await roots(home, runner);
+  const restored = state.moved.every((one) => {
+    const dir = one.root === "plugins" ? where.plugins : where.install && path.dirname(where.install.modules);
+    return dir !== undefined && versionIn(dir, one.name) === one.have;
+  });
+  return restored && rewriteSkillsInto().length > 0;
+}
+
+/**
+ * Rolls back moves that left first-party copies past the release they claim.
+ *
+ * The refusal is the point: a machine holding two versions of the group is
+ * not on the release, whatever the installs said, so every move is undone
+ * instead of reported as a partial success.
+ */
+async function refuseStrays(
+    runner: CommandRunner,
+    pluginsRoot: string,
+    installRoot: Root | undefined,
+    moved: readonly Held[],
+    release: { version: string; heldPast: ReadonlySet<string> },
+): Promise<number | undefined> {
+    const strays = aboveRelease(copiesOnDisk(pluginsRoot, installRoot), release.version, release.heldPast);
+    if (strays.length === 0) return undefined;
+    console.error(`\nthe moves left first-party copies past the release ${release.version}:`);
+    for (const stray of strays) console.error(`  ${stray.name}@${stray.version}  ${stray.at}`);
+    if (!(await rollBackAll(runner, pluginsRoot, installRoot, moved))) return UPDATE_INCOMPLETE;
+    console.error("every move is rolled back; publish the release's dependencies at one version, or set the intent to the newest.");
+    return 1;
+}
+
+/**
+ * Puts back a release that does not boot, and says what the machine is now.
+ *
+ * The skills written were the moved CLI's: they are put back as they were, a
+ * skill only it shipped taken away, and the one installed again writes its
+ * own over them, so none describe a CLI that did not stay.
+ */
+async function settleUnbootable(
+    runner: CommandRunner,
+    pluginsRoot: string,
+    installRoot: Root | undefined,
+    moved: readonly Held[],
+    deps: MountProfiles & SkillsInto,
+    putBack: () => void,
+    problems: readonly string[],
+): Promise<number> {
+    reportUnbootable(problems);
+    if (!(await rollBackAll(runner, pluginsRoot, installRoot, moved))) return UPDATE_INCOMPLETE;
+    putBack();
+    if (deps.skillsInto().length === 0) console.error("\nthe rolled-back CLI could not rewrite its skills; run `amy skills --recorded`.");
+    return 1;
 }
 
 /** Rewrites the skills into the harnesses and directories the record names. */

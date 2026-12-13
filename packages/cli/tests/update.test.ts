@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import yaml from "yaml";
 import { ScriptedRunner, whenArgsInclude } from "@amykit/test-fixtures";
@@ -24,6 +25,7 @@ import {
   updateRangeOf,
   versionIn,
 } from "../src/update.js";
+import { incompleteInstallation, markIncompleteMutation, repairIncompleteInstallation, UPDATE_BUSY, UPDATE_INCOMPLETE } from "../src/auto-update.js";
 import { readSkills, recordWrite, writeSkills } from "../src/skills-record.js";
 
 /**
@@ -708,7 +710,7 @@ describe("the running loop", () => {
       skillsInto: () => [],
     });
 
-    expect(code).toBe(1);
+    expect(code).toBe(UPDATE_BUSY);
     expect(runner.calls).toHaveLength(0);
   });
 
@@ -750,7 +752,7 @@ describe("the running loop", () => {
       skillsInto: () => [],
     });
 
-    expect(code).toBe(1);
+    expect(code).toBe(UPDATE_BUSY);
     expect(fs.readFileSync(path.join(home, "config.yaml"), "utf-8")).toBe(original);
     expect(fs.existsSync(path.join(home, "config.yaml.moved"))).toBe(false);
   });
@@ -1138,7 +1140,10 @@ describe("the running loop", () => {
       skillsInto: () => [],
     });
 
-    expect(code).toBe(1);
+    // A rollback that could not put the package back is not an update that
+    // left nothing behind: nothing verified the state it left.
+    expect(code).toBe(UPDATE_INCOMPLETE);
+    expect(incompleteInstallation(home)).toBeDefined();
     const installs = runner.callsTo("npm").filter((call) => call.args[0] === "install");
     expect(installs.map((call) => call.args.at(-1))).toEqual([
       "@acme/workflow-oncall@2.0.0",
@@ -1786,4 +1791,83 @@ describe("an update that has nothing to move still writes the skills (A1)", () =
       fs.rmSync(home, { recursive: true, force: true });
     }
   });
+});
+
+describe("an update that may have moved something", () => {
+  let home: string;
+
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-incomplete-"));
+  });
+
+  afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
+
+  const start = () => {
+    const cli = path.resolve(import.meta.dirname, "../dist/index.js");
+    return spawnSync(process.execPath, [cli, "--workflow", "oncall", "start"], {
+      env: { ...process.env, AMY_HOME: home, AMY_SUPERVISOR: "none", AMY_PROJECT_ENV: "" },
+      encoding: "utf-8",
+      timeout: 60_000,
+      input: "",
+    });
+  };
+
+  it("incomplete_update_requires_repair", async () => {
+    const root = rootWith(home, { "@acme/workflow-oncall": "^1.0.0" });
+    packageAt(root, "@acme/workflow-oncall", "1.0.0", "export const plugin = {};");
+    fs.writeFileSync(path.join(home, "config.yaml"), 'workflows:\n  oncall:\n    workflow: "@acme/workflow-oncall"\ndefaultWorkflow: oncall\n');
+    const { updateCommand } = await import("../src/index.js");
+    const runner = new ScriptedRunner([
+      { match: whenArgsInclude("view"), result: { stdout: '"2.0.0"\n' } },
+      { match: whenArgsInclude("install", "@acme/workflow-oncall@2.0.0"), result: { stdout: "ok\n" } },
+      { match: whenArgsInclude("install", "@acme/workflow-oncall@1.0.0"), result: { ok: false, exitCode: 1, stderr: "cannot restore" } },
+    ]);
+    const deps = {
+      mountProfiles: async () => ({ ok: false as const, problems: ["oncall: does not mount"] }),
+      skillsInto: () => ["amy: 7 skill(s) rewritten"],
+    };
+
+    // A rollback that fails leaves the one marker, and the exit says so.
+    expect(await updateCommand(home, runner, undefined, false, deps)).toBe(UPDATE_INCOMPLETE);
+    expect(incompleteInstallation(home)).toBeDefined();
+
+    // Every fresh start refuses with the repair it needs.
+    const refused = start();
+    expect(refused.status).toBe(1);
+    expect(`${refused.stdout}${refused.stderr}`).toContain("amy update --repair");
+
+    // A no-op update cannot clear what it did not verify.
+    const noop = await updateCommand(home, new ScriptedRunner([{ match: whenArgsInclude("view"), result: { stdout: '"1.0.0"\n' } }]), undefined, false, {
+      mountProfiles: async () => ({ ok: true as const }),
+      skillsInto: () => ["amy: 7 skill(s) rewritten"],
+    });
+    expect(noop).toBe(UPDATE_INCOMPLETE);
+    expect(incompleteInstallation(home)).toBeDefined();
+
+    // The operator's repair verifies the known-good installation, then releases.
+    const repair = { mountProfiles: async () => ({ ok: true as const }), verifyInstallation: async () => false };
+    expect(await repairIncompleteInstallation(home, repair)).toBe(UPDATE_INCOMPLETE);
+    expect(incompleteInstallation(home)).toBeDefined();
+    expect(await repairIncompleteInstallation(home, {
+      ...repair,
+      verifyInstallation: async () => versionIn(root, "@acme/workflow-oncall") === "1.0.0",
+    })).toBe(0);
+    expect(incompleteInstallation(home)).toBeUndefined();
+    // Whatever else `start` says, it no longer names a repair it needs.
+    const after = start();
+    expect(`${after.stdout}${after.stderr}`).not.toContain("amy update --repair");
+  }, 120_000);
+
+  it("update_interruption_respects_mutation_boundary", () => {
+    fs.writeFileSync(path.join(home, "config.yaml"), 'workflows:\n  oncall:\n    workflow: "@acme/missing"\ndefaultWorkflow: oncall\n');
+    // Killed before the marker: the old files are intact, so a fresh start runs.
+    expect(incompleteInstallation(home)).toBeUndefined();
+    expect(`${start().stdout}`).not.toContain("amy update --repair");
+
+    // Killed after it began: nothing starts until somebody repairs it.
+    markIncompleteMutation(home, [{ name: "@acme/workflow-oncall", have: "1.0.0", root: "plugins" }]);
+    const blocked = start();
+    expect(blocked.status).toBe(1);
+    expect(`${blocked.stdout}${blocked.stderr}`).toContain("amy update --repair");
+  }, 60_000);
 });
