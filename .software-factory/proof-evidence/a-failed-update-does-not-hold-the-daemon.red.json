@@ -1,0 +1,99 @@
+{
+  "plan": "plans/a-failed-update-does-not-hold-the-daemon.md",
+  "base": "3be2a6df0ac4ed874c81721e8000db173a85f00d",
+  "proofDigests": {
+    "packages/cli/tests/update.test.ts": "sha256:cbeb24c38a543f8510b332e05e39d67f928fffc522881efa1faeccd031da3cc7",
+    "packages/cli/tests/auto-update.test.ts": "sha256:f3e62742c7c400639fde64eb5f9cd31e385f05aa6af6f0b48409bb4f627c7978",
+    "packages/cli/tests/supervisor.test.ts": "sha256:bd3535bc58dc790d4fe17531a4310273108d162ec9dadbeba9f8dcdd7a544f4c",
+    "packages/cli/tests/daemon-update-claim.property.test.ts": "sha256:87d21525f463e29cbdc72db86598fe15a6b223f5c530e7b59e51b2c6895b0d1e"
+  },
+  "sourceDigests": {
+    "packages/cli/src/index.ts": "sha256:d94a2bcceaa8144faf26a2c80ce78452bc20d6b3e29596a71fe612ee2a0b4c2f",
+    "packages/cli/src/auto-update.ts": "sha256:5de5479541bc3815c43ff71f6c744a3ec8d4ebc30725d2e83907565bf65341ca",
+    "packages/cli/src/env.ts": "sha256:3acd53ed1ad7e261d7050fdc90506109391ef8e9a406dbb79e6b8b6507679c4f",
+    "docs/reference/cli.md": "sha256:11be5290db1c032d47a9bbae9a530716fc5695a795db0f23c27f79a1f5d28644",
+    "docs/reference/configuration.md": "sha256:61b9925941043f86f3215fb9587327a59c60f2b3df64946e2d7d3affabae3645",
+    "docs/guides/compose-workflows.md": "sha256:edb89ed2ae5a685ff6a4d3457878dbf32b0914c2d298858a29cf87e5b4e2e9c1",
+    "docs/start/installation.md": "sha256:67b23350ebd19b941fd7c19267a6f05e98cf290e77a177a7df86f348d277713c",
+    "CONTRIBUTING.md": "sha256:ccb02dedd175c3b6abeb4ff76f6df5fb975d4de17148410a57d2cf6af0168e39"
+  },
+  "results": [
+    {
+      "criterionId": "A1",
+      "proof": "deferred:test:packages/cli/tests/update.test.ts#update_profile_environment",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "drop_update_env_provenance"
+    },
+    {
+      "criterionId": "A2",
+      "proof": "deferred:test:packages/cli/tests/update.test.ts#update_restores_after_mount_failure",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "skip_update_rollback"
+    },
+    {
+      "criterionId": "A3",
+      "proof": "deferred:test:packages/cli/tests/auto-update.test.ts#recoverable_update_does_not_hold_daemon",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "retry_clean_rollback_forever"
+    },
+    {
+      "criterionId": "A4",
+      "proof": "deferred:test:packages/cli/tests/update.test.ts#incomplete_update_requires_repair",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "clear_incomplete_update_on_noop"
+    },
+    {
+      "criterionId": "A5",
+      "proof": "deferred:test:packages/cli/tests/supervisor.test.ts#supervised_restart_after_update_failure",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "hold_supervised_restart_on_clean_rollback"
+    },
+    {
+      "criterionId": "A6",
+      "proof": "deferred:test:packages/cli/tests/update.test.ts#installation_boundary_covers_update",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "release_update_lock_before_rollback"
+    },
+    {
+      "criterionId": "A7",
+      "proof": "deferred:test:packages/cli/tests/supervisor.test.ts#stop_mixed_background_workflows",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "stop_only_default_workflow"
+    },
+    {
+      "criterionId": "A8",
+      "proof": "deferred:test:packages/cli/tests/supervisor.test.ts#stop_qualified_and_foreground_handbrake",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "skip_foreground_handbrake"
+    },
+    {
+      "criterionId": "A9",
+      "proof": "deferred:property:packages/cli/tests/daemon-update-claim.property.test.ts#recover_acts_on_a_stale_read",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "recover_acts_on_a_stale_read"
+    },
+    {
+      "criterionId": "A10",
+      "proof": "deferred:test:packages/cli/tests/update.test.ts#update_interruption_respects_mutation_boundary",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "mark_unsafe_before_mutation"
+    },
+    {
+      "criterionId": "A11",
+      "proof": "deferred:test:packages/cli/tests/auto-update.test.ts#coalesce_legacy_update_due",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "drop_legacy_update_due"
+    }
+  ]
+}
