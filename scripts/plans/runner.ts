@@ -75,18 +75,24 @@ function parseVitestJson(raw: string, cwd: string): { success: boolean; tests: O
   return { success: parsed.success === true, tests };
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function runVitest(
   cwd: string,
   toolRoot: string,
   testFiles: readonly string[],
   env: NodeJS.ProcessEnv,
+  testNamePattern?: string,
 ): { success: boolean; tests: ObservedTest[] } {
   const bin = path.join(toolRoot, "node_modules/.bin/vitest");
   const first = testFiles[0];
   const outside = Boolean(first && path.isAbsolute(first) && !first.startsWith(cwd));
-  const args = outside
-    ? ["run", "--reporter=json", "--root", fs.realpathSync(path.dirname(first!)), path.basename(first!)]
-    : ["run", "--reporter=json", "--root", cwd, ...testFiles];
+  const patternArgs = testNamePattern ? ["-t", testNamePattern] : [];
+  const root = outside ? fs.realpathSync(path.dirname(first!)) : cwd;
+  const targets = outside ? testFiles.map((file) => path.relative(root, fs.realpathSync(file))) : testFiles;
+  const args = ["run", "--reporter=json", "--root", root, ...patternArgs, ...targets];
   try {
     const stdout = execFileSync(bin, args, {
       cwd,
@@ -146,14 +152,22 @@ function detectMutationLocation(
   return { mutatedProduction: inProd, artificialTestFailure: inTest && !inProd };
 }
 
+function resolveTargetFiles(testFiles: readonly string[], targetFile: string | undefined): readonly string[] {
+  if (!targetFile) return testFiles;
+  const matched = testFiles.find((f) => f === targetFile || f.endsWith(`/${targetFile}`) || f.endsWith(`\\${targetFile}`));
+  return matched ? [matched] : testFiles;
+}
+
 function executeFalsifierForCriterion(
   input: RunProofGateInput,
   toolRoot: string,
   criterion: ProofCriterion & FalsifierCriterion,
   falsifier: string,
 ): FalsifierRun {
-  const mutated = runVitest(input.cwd, toolRoot, input.testFiles, { ...process.env, SF_FALSIFIER: falsifier });
   const target = parseProofTarget(criterion.proof);
+  const files = resolveTargetFiles(input.testFiles, target?.file);
+  const pattern = target?.selector ? escapeRegExp(target.selector) : undefined;
+  const mutated = runVitest(input.cwd, toolRoot, files, { ...process.env, SF_FALSIFIER: falsifier }, pattern);
   const targetTests = target
     ? mutated.tests.filter((t) => t.file === target.file && matchesSelector(t.name, target.selector))
     : mutated.tests;

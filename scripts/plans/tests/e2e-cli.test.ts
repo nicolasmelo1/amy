@@ -206,4 +206,68 @@ criteria:
     expect(res.ok).toBe(true);
     expect(res.output).toMatch(/proof gate:.*passed/i);
   });
+
+  it("scopes each falsifier run to its target proof file and selector", () => {
+    const dir = makeTempDir("amy-falsifier-scope-");
+    const prodFile = path.join(dir, "calc.ts");
+    const aTest = path.join(dir, "a.test.ts");
+    const bTest = path.join(dir, "b.test.ts");
+    const logFile = path.join(dir, "runs.log");
+    const planFile = path.join(dir, "scope-plan.md");
+
+    fs.writeFileSync(
+      prodFile,
+      `export function add(a: number, b: number) {
+  if (process.env.SF_FALSIFIER === "return_zero") return 0;
+  return a + b;
+}
+`,
+    );
+    fs.writeFileSync(
+      aTest,
+      `import fs from "node:fs";
+import { describe, expect, it } from "vitest";
+import { add } from "./calc.js";
+const log = (name: string) => fs.appendFileSync(${JSON.stringify(logFile)}, \`\${process.env.SF_FALSIFIER ?? "clean"}:\${name}\\n\`);
+describe("a", () => {
+  it("A1_add", () => { log("A1_add"); expect(add(2, 3)).toBe(5); });
+  it("sibling_test", () => { log("sibling_test"); expect(true).toBe(true); });
+});
+`,
+    );
+    fs.writeFileSync(
+      bTest,
+      `import fs from "node:fs";
+import { describe, expect, it } from "vitest";
+const log = (name: string) => fs.appendFileSync(${JSON.stringify(logFile)}, \`\${process.env.SF_FALSIFIER ?? "clean"}:\${name}\\n\`);
+describe("b", () => {
+  it("A2_other", () => { log("A2_other"); expect(true).toBe(true); });
+});
+`,
+    );
+    fs.writeFileSync(
+      planFile,
+      `---
+touches:
+  - ${prodFile}
+  - ${aTest}
+  - ${bTest}
+criteria:
+  - { id: A1, statement: "adds", proof: "test:${aTest}#A1_add", falsifiers: [return_zero] }
+  - { id: A2, statement: "other", proof: "test:${bTest}#A2_other" }
+---
+# Plan
+`,
+    );
+
+    const evidenceFile = path.join(REPO_ROOT, ".software-factory/proof-evidence/scope-plan.json");
+    try {
+      const res = runScript("scripts/run-proof-gate.ts", [planFile], REPO_ROOT);
+      expect(res.ok, res.output).toBe(true);
+      const falsifierLines = fs.readFileSync(logFile, "utf8").trim().split("\n").filter((l) => l.startsWith("return_zero:"));
+      expect(falsifierLines).toEqual(["return_zero:A1_add"]);
+    } finally {
+      fs.rmSync(evidenceFile, { force: true });
+    }
+  });
 });
