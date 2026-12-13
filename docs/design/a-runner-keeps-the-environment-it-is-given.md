@@ -26,4 +26,4 @@ exit: "The runner replaces a complete environment, so a dropped sibling key stay
 
 An environment built for one profile was laid over the parent process's, so a
 key the profile had dropped came back in the child. A caller that passes a
-complete environment means it; the runner replaces rather than merges.
+complete environment means it: the runner replaces, never merges.
