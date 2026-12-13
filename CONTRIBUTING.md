@@ -46,7 +46,7 @@ property rather than an oversight, and the reason this needs saying at all.
 
 | Hook | What it runs | Cost |
 | :-- | :-- | :-- |
-| `pre-commit` | build, typecheck, the toolchain, docs, plans, private-reference, config and release checks, the tests, lint, `sf verify`, `sf check` | the fast half of the gate |
+| `pre-commit` | staged diff, toolchain and private-reference checks | cheap checks, including on RED |
 | `pre-push` | `npm run gate`, which is what CI runs | the whole gate |
 
 This repository is public and some of the work behind it is not. The
@@ -55,9 +55,9 @@ and reports where without spelling the word; the names are digests, and a
 short one is denied as a whole word. Why: [a short private name is a whole
 word](docs/design/a-short-private-name-is-a-whole-word.md).
 
-Both take `--no-verify` when you know why. Neither is a substitute for
-reading the finding: catching it here means your own machine tells you
-before a pull request does.
+The RED proof and its evidence can be committed with the normal hook enabled.
+The full tests and plan reproduction belong to the final pre-push gate, not
+to an intermediate RED commit.
 
 `pre-commit` reads the working tree rather than the staged content, so a
 deliberately partial commit is checked loosely. `pre-push` has the last word.
@@ -69,8 +69,9 @@ npm run gate      # build, typecheck, the repository checks, docs, coverage, lin
 npm run e2e       # every scenario, driving the installed command; minutes, and needs bun
 ```
 
-`npm run gate` is what CI runs, minus the scenarios. Run it before you open a
-pull request; it is faster to be told by your own machine.
+`npm run gate` is what CI runs, minus the scenarios. The pre-push hook runs
+it on the final change before publication; do not run it a second time just
+before the same push. Run it manually if you need to diagnose a failure.
 
 Some of it is worth understanding rather than obeying:
 
@@ -321,8 +322,8 @@ Execution follows the enforced lifecycle:
 3. **GREEN & FALSIFY**: implement production behavior so all proofs pass, then
    exercise every declared falsifier to prove each violation fails its target
    proof for the expected reason.
-4. **VERIFY & DELIVERY**: run `npm run gate`, produce fresh evidence, and
-   deliver the unchanged contract.
+4. **VERIFY & DELIVERY**: produce fresh evidence and deliver the unchanged
+   contract. Push with the normal pre-push hook, which runs `npm run gate`.
 
 A plan groomed in the change is checked at its
 base too: its `touches` are exact paths, never `**` and never twice; each
