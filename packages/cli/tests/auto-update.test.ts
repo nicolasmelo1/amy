@@ -14,7 +14,6 @@ import {
   settleDaemonUpdate,
   takeDaemonUpdate,
   coalescePendingUpdate,
-  finishPendingUpdate,
   hasPendingUpdate,
   incompleteInstallation,
   markPendingUpdate,
@@ -265,16 +264,37 @@ describe("the one pending update request", () => {
     expect(hasPendingUpdate(root)).toBe(true);
 
     // One attempt consumes the request, and a restart does not retry it.
-    const claim = takePendingUpdate(root);
-    expect(claim).toBeDefined();
-    finishPendingUpdate(root, claim!);
+    expect(takePendingUpdate(root)).toBe(true);
     expect(hasPendingUpdate(root)).toBe(false);
-    expect(takePendingUpdate(root)).toBeUndefined();
+    expect(takePendingUpdate(root)).toBe(false);
 
-    // The next schedule is its own request.
+    // A request published after the owner consumed the first survives.
     markPendingUpdate(root);
     expect(hasPendingUpdate(root)).toBe(true);
   }, 60_000);
+
+  it("a later scheduled request survives the running update", async () => {
+    const { updateCommand } = await import("../src/index.js");
+    const { claimDaemonBoundary } = await import("../src/daemon.js");
+    fs.writeFileSync(path.join(root, "config.yaml"), 'workflows:\n  oncall:\n    workflow: "@acme/missing"\ndefaultWorkflow: oncall\n');
+    markPendingUpdate(root);
+    const result = await updateCommand(root, new ScriptedRunner(), undefined, false, {
+      ...deps(),
+      scheduled: true,
+      installRoot: path.join(root, "install"),
+      mountProfiles: async () => {
+        expect(hasPendingUpdate(root)).toBe(false);
+        const competing = claimDaemonBoundary(path.join(root, "daemon.pid"));
+        competing?.();
+        expect(competing).toBeUndefined();
+        markPendingUpdate(root);
+        return { ok: false as const, problems: ["oncall: broken"] };
+      },
+    });
+    expect(result).toBe(1);
+    expect(hasPendingUpdate(root)).toBe(true);
+    expect(incompleteInstallation(root)).toBeUndefined();
+  });
 
   it("coalesce_legacy_update_due", () => {
     // What an older amy left: a due per profile, one already claimed by a

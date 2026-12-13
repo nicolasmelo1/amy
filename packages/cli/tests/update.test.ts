@@ -25,7 +25,7 @@ import {
   updateRangeOf,
   versionIn,
 } from "../src/update.js";
-import { incompleteInstallation, markIncompleteMutation, repairIncompleteInstallation, UPDATE_INCOMPLETE } from "../src/auto-update.js";
+import { incompleteInstallation, markIncompleteMutation, repairIncompleteInstallation, UPDATE_BUSY, UPDATE_INCOMPLETE } from "../src/auto-update.js";
 import { readSkills, recordWrite, writeSkills } from "../src/skills-record.js";
 
 /**
@@ -710,7 +710,7 @@ describe("the running loop", () => {
       skillsInto: () => [],
     });
 
-    expect(code).toBe(1);
+    expect(code).toBe(UPDATE_BUSY);
     expect(runner.calls).toHaveLength(0);
   });
 
@@ -752,7 +752,7 @@ describe("the running loop", () => {
       skillsInto: () => [],
     });
 
-    expect(code).toBe(1);
+    expect(code).toBe(UPDATE_BUSY);
     expect(fs.readFileSync(path.join(home, "config.yaml"), "utf-8")).toBe(original);
     expect(fs.existsSync(path.join(home, "config.yaml.moved"))).toBe(false);
   });
@@ -1845,7 +1845,13 @@ describe("an update that may have moved something", () => {
     expect(incompleteInstallation(home)).toBeDefined();
 
     // The operator's repair verifies the known-good installation, then releases.
-    expect(await repairIncompleteInstallation(home, { mountProfiles: async () => ({ ok: true as const }) })).toBe(0);
+    const repair = { mountProfiles: async () => ({ ok: true as const }), verifyInstallation: async () => false };
+    expect(await repairIncompleteInstallation(home, repair)).toBe(UPDATE_INCOMPLETE);
+    expect(incompleteInstallation(home)).toBeDefined();
+    expect(await repairIncompleteInstallation(home, {
+      ...repair,
+      verifyInstallation: async () => versionIn(root, "@acme/workflow-oncall") === "1.0.0",
+    })).toBe(0);
     expect(incompleteInstallation(home)).toBeUndefined();
     // Whatever else `start` says, it no longer names a repair it needs.
     const after = start();
