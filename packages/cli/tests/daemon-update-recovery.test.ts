@@ -29,7 +29,7 @@ vi.mock("node:fs", async (original) => {
   return { ...real, rmSync, default: { ...real, rmSync } };
 });
 
-const { takeDaemonUpdate } = await import("../src/auto-update.js");
+const { takePendingUpdate } = await import("../src/auto-update.js");
 
 const PROFILE = "oncall";
 const homes: string[] = [];
@@ -57,9 +57,9 @@ describe("recovering an update whose owner died holding it", () => {
     removals.watched = claim;
     removals.after = () => {
       removals.held = true;
-      second = takeDaemonUpdate(home, PROFILE);
+      second = takePendingUpdate(home);
     };
-    const first = takeDaemonUpdate(home, PROFILE);
+    const first = takePendingUpdate(home);
     removals.held = false;
     for (const target of removals.waiting.splice(0)) fs.rmSync(target, { force: true });
 

@@ -34,6 +34,12 @@ npm run docs:changelog     # refresh the cache from GitHub
 
 
 
+### Preserve the shared daemon PID file for `after-daemon` when unqualified `amy stop` runs with a pending update, remove retired per-profile update exports and duplicated CLI helpers, and wait without a 10s ceiling in `after-daemon`.
+
+`patch` · `@amykit/cli`
+
+
+
 ### Make the macOS LaunchAgent process type configurable per workflow profile with `macos.processType`. Set it to `Standard` for a profile that runs time-sensitive subprocesses.
 
 `patch` · `@amykit/cli`

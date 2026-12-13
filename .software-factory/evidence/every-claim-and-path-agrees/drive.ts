@@ -61,11 +61,10 @@ function writeStarter(directory: string, module: string): string {
   const script = path.join(directory, "starter.mjs");
   fs.writeFileSync(script, `
 import fs from "node:fs";
-import { settleClaimedDaemonUpdate, takeDaemonUpdate } from ${JSON.stringify(module)};
-const [home, profile, log] = process.argv.slice(2);
-if (takeDaemonUpdate(home, profile)) {
+import { takePendingUpdate } from ${JSON.stringify(module)};
+const [home, , log] = process.argv.slice(2);
+if (takePendingUpdate(home)) {
   fs.appendFileSync(log, "took\\n");
-  await settleClaimedDaemonUpdate(home, profile, async () => 0);
 } else {
   fs.appendFileSync(log, "skipped\\n");
 }

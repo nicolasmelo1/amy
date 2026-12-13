@@ -59,14 +59,27 @@ function parseCriteria(planText: string): { criteria: DeclaredCriterion[]; proof
 
 const PROOF_PREFIXES = [".software-factory/evidence/", "packages/test-fixtures/"];
 const INCIDENTAL_PREFIXES = [".changeset/", "registry/", ".software-factory/locks/", ".software-factory/proof-evidence/"];
-const INCIDENTAL_EXACT = new Set(["docs/manifest.json", "docs/changelog/index.md", ".software-factory/catalog.lock.json"]);
+const INCIDENTAL_EXACT = new Set([
+  "docs/manifest.json",
+  "docs/changelog/index.md",
+  ".software-factory/catalog.lock.json",
+  "scripts/duplication-baseline.json",
+]);
+
+/** Sealed gate manifests and scenario run reports are generated after implementation by `sf seal`. */
+function isIncidental(file: string): boolean {
+  if (INCIDENTAL_EXACT.has(file)) return true;
+  if (INCIDENTAL_PREFIXES.some((p) => file.startsWith(p))) return true;
+  return /^\.software-factory\/evidence\/[^/]+\.json$/.test(file);
+}
 
 /** Classifies a path as grooming, proof infrastructure, incidental, or production behavior. */
 export function classifyPath(file: string, declaredProofFiles: ReadonlySet<string>): "grooming" | "proof" | "incidental" | "production" {
   if (isPlan(file) || file === "plans/next-steps.md" || file === "docs/mechanisms.yaml") return "grooming";
-  if (declaredProofFiles.has(file) || PROOF_PREFIXES.some((p) => file.startsWith(p))) return "proof";
+  if (declaredProofFiles.has(file)) return "proof";
+  if (isIncidental(file)) return "incidental";
+  if (PROOF_PREFIXES.some((p) => file.startsWith(p))) return "proof";
   if (/(?:^|\/)tests\//.test(file) || /\.(?:test|spec)\.ts$/.test(file)) return "proof";
-  if (INCIDENTAL_EXACT.has(file) || INCIDENTAL_PREFIXES.some((p) => file.startsWith(p))) return "incidental";
   return "production";
 }
 

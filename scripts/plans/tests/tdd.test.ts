@@ -271,4 +271,23 @@ describe("TDD enforcement", () => {
     // Squashed commit WITH valid content-addressed RED evidence anchored to base is accepted.
     expect(tddProblems(makeInput(mixed, validRedEvidence()))).toEqual([]);
   });
+
+  it("allows resealing gate evidence manifests after production implementation", () => {
+    const steps: Step[] = [
+      { id: "c1", files: ["plans/lanes.md"], plans: new Map([["plans/lanes.md", PLAN_TEXT]]) },
+      { id: "c2", files: ["plugins/concurrent-engine/tests/lanes.test.ts"], plans: new Map() },
+      { id: "c3", files: [".software-factory/proof-evidence/lanes.red.json"], plans: new Map() },
+      { id: "c4", files: ["plugins/concurrent-engine/src/lanes.ts"], plans: new Map() },
+      {
+        id: "c5",
+        files: [
+          ".software-factory/evidence/amy-update.json",
+          ".software-factory/evidence/amy-update-run.json",
+          "scripts/duplication-baseline.json",
+        ],
+        plans: new Map(),
+      },
+    ];
+    expect(tddProblems(makeInput(steps, validRedEvidence()))).toEqual([]);
+  });
 });

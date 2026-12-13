@@ -394,6 +394,7 @@ amy update [options] [package]
 | Option | Default | What it does |
 | :-- | :-- | :-- |
 | `--check` |  | name every package that would move, and to what, without moving anything |
+| `--repair` |  | test the profiles and release an installation that may have moved |
 
 ### `amy workflow`
 

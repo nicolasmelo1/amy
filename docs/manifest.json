@@ -1104,6 +1104,11 @@
         },
         {
           "depth": 3,
+          "title": "Preserve the shared daemon PID file for after-daemon when unqualified amy stop runs with a pending update, remove retired per-profile update exports and duplicated CLI helpers, and wait without a 10s ceiling in after-daemon.",
+          "slug": "preserve-the-shared-daemon-pid-file-for-after-daemon-when-unqualified-amy-stop-runs-with-a-pending-update-remove-retired-per-profile-update-exports-and-duplicated-cli-helpers-and-wait-without-a-10s-ceiling-in-after-daemon"
+        },
+        {
+          "depth": 3,
           "title": "Make the macOS LaunchAgent process type configurable per workflow profile with macos.processType. Set it to Standard for a profile that runs time-sensitive subprocesses.",
           "slug": "make-the-macos-launchagent-process-type-configurable-per-workflow-profile-with-macosprocesstype-set-it-to-standard-for-a-profile-that-runs-time-sensitive-subprocesses"
         },
@@ -8114,6 +8119,10 @@
             {
               "flags": "--check",
               "description": "name every package that would move, and to what, without moving anything"
+            },
+            {
+              "flags": "--repair",
+              "description": "test the profiles and release an installation that may have moved"
             }
           ],
           "isDefault": false,
@@ -8541,7 +8550,15 @@
     ],
     "environment": [
       {
+        "variable": "AMY_ENV_FROM_FILES",
+        "package": "@amykit/cli"
+      },
+      {
         "variable": "AMY_PROJECT_ENV",
+        "package": "@amykit/cli"
+      },
+      {
+        "variable": "AMY_SCHEDULED_UPDATE",
         "package": "@amykit/cli"
       },
       {
@@ -8624,7 +8641,9 @@
         "contributes": [],
         "settings": [],
         "environment": [
+          "AMY_ENV_FROM_FILES",
           "AMY_PROJECT_ENV",
+          "AMY_SCHEDULED_UPDATE",
           "AMY_SUPERVISOR",
           "LANG",
           "NO_COLOR",
@@ -12384,6 +12403,18 @@
         "bumps": [
           {
             "package": "@amykit/plugin-codex",
+            "level": "patch"
+          }
+        ],
+        "level": "patch"
+      },
+      {
+        "id": "fix-main-green-and-ci-protection",
+        "title": "Preserve the shared daemon PID file for `after-daemon` when unqualified `amy stop` runs with a pending update, remove retired per-profile update exports and duplicated CLI helpers, and wait without a 10s ceiling in `after-daemon`.",
+        "body": "",
+        "bumps": [
+          {
+            "package": "@amykit/cli",
             "level": "patch"
           }
         ],

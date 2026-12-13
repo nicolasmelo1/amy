@@ -8,18 +8,20 @@ import {
   autoUpdatePath,
   beginAutoUpdateInvocation,
   hasDaemonUpdate,
-  markDaemonUpdate,
   runWithAutoUpdate,
-  settleClaimedDaemonUpdate,
-  settleDaemonUpdate,
-  takeDaemonUpdate,
-  coalescePendingUpdate,
   hasPendingUpdate,
   incompleteInstallation,
   markPendingUpdate,
   takePendingUpdate,
   UPDATE_BUSY,
 } from "../src/auto-update.js";
+
+function writeLegacyDaemonDue(root: string, profile: string): string {
+  const file = path.join(root, "workflows", profile, "auto-update-daemon");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, "due\n", "utf8");
+  return file;
+}
 
 const config = (autoUpdate: Partial<AmyConfig["autoUpdate"]> = {}): AmyConfig => ({
   ...DEFAULT_CONFIG,
@@ -98,125 +100,75 @@ describe("runWithAutoUpdate", () => {
     expect(updates).toBe(0);
   });
 
-  it("holds an after-timed daemon update until its child has ended", async () => {
+  it("coalesces a due legacy daemon marker into one shared pending request", () => {
     const root = home();
     const schedule = beginAutoUpdateInvocation(root, "oncall", config({ everyRuns: 1, timing: "after" }));
 
     expect(schedule).toEqual({ due: true, timing: "after" });
-    markDaemonUpdate(root, "oncall");
-    expect(takeDaemonUpdate(root, "oncall")).toBe(true);
-    expect(fs.existsSync(path.join(root, "workflows", "oncall", "auto-update-daemon"))).toBe(false);
-    const claim = JSON.parse(fs.readFileSync(path.join(root, "workflows", "oncall", "auto-update-daemon.claimed"), "utf8")) as { pid: number };
-    expect(claim.pid).toBe(process.pid);
-    // The claim stays visible while the detached reaper runs, so a new start
-    // cannot clear the dead daemon record and lose this due update.
+    const due = writeLegacyDaemonDue(root, "oncall");
     expect(hasDaemonUpdate(root, "oncall")).toBe(true);
-    expect(takeDaemonUpdate(root, "oncall")).toBe(false);
-    await settleClaimedDaemonUpdate(root, "oncall", async () => 0);
+    expect(takePendingUpdate(root)).toBe(true);
+    expect(fs.existsSync(due)).toBe(false);
     expect(hasDaemonUpdate(root, "oncall")).toBe(false);
-    // A delayed reaper that observed the old due marker must not manufacture
-    // another claim after the first owner has settled it.
-    expect(takeDaemonUpdate(root, "oncall")).toBe(false);
+    expect(takePendingUpdate(root)).toBe(false);
   });
 
-  it("does not replace an owner while its claim still leaves due visible", () => {
+  it("does not replace an owner while its legacy claim still leaves due visible", () => {
     const root = home();
-    markDaemonUpdate(root, "oncall");
-    const claim = path.join(root, "workflows", "oncall", "auto-update-daemon.claimed");
+    const due = writeLegacyDaemonDue(root, "oncall");
+    const claim = `${due}.claimed`;
     fs.writeFileSync(claim, `${process.pid}\n`, "utf8");
 
-    expect(takeDaemonUpdate(root, "oncall")).toBe(false);
+    expect(takePendingUpdate(root)).toBe(false);
     expect(fs.readFileSync(claim, "utf8")).toBe(`${process.pid}\n`);
-    expect(fs.existsSync(path.join(root, "workflows", "oncall", "auto-update-daemon"))).toBe(true);
+    expect(fs.existsSync(due)).toBe(true);
   });
 
   it("does not recover a fully-published live staging claim", () => {
     const root = home();
-    markDaemonUpdate(root, "oncall");
-    const staging = path.join(root, "workflows", "oncall", "auto-update-daemon.claiming");
+    const due = writeLegacyDaemonDue(root, "oncall");
+    const staging = `${due}.claiming`;
     fs.writeFileSync(staging, `${process.pid}\n`, "utf8");
 
-    expect(takeDaemonUpdate(root, "oncall")).toBe(false);
+    expect(takePendingUpdate(root)).toBe(false);
     expect(fs.readFileSync(staging, "utf8")).toBe(`${process.pid}\n`);
   });
 
-  it("keeps a blocked after-update due for a later retry", async () => {
+  it("recovers an abandoned legacy claimed update without taking a live owner's claim", () => {
     const root = home();
-    markDaemonUpdate(root, "oncall");
-    expect(takeDaemonUpdate(root, "oncall")).toBe(true);
-
-    await settleClaimedDaemonUpdate(root, "oncall", async () => 1);
-
-    expect(hasDaemonUpdate(root, "oncall")).toBe(true);
-    expect(takeDaemonUpdate(root, "oncall")).toBe(true);
-  });
-
-  it("recovers an abandoned claimed update without taking a live owner's claim", () => {
-    const root = home();
-    markDaemonUpdate(root, "oncall");
-    expect(takeDaemonUpdate(root, "oncall")).toBe(true);
-    const claim = path.join(root, "workflows", "oncall", "auto-update-daemon.claimed");
+    const due = writeLegacyDaemonDue(root, "oncall");
+    const claim = `${due}.claimed`;
     fs.writeFileSync(claim, "0\n", "utf8");
 
-    expect(takeDaemonUpdate(root, "oncall")).toBe(true);
-    expect((JSON.parse(fs.readFileSync(claim, "utf8")) as { pid: number }).pid).toBe(process.pid);
+    expect(takePendingUpdate(root)).toBe(true);
+    expect(fs.existsSync(claim)).toBe(false);
+    expect(fs.existsSync(due)).toBe(false);
   });
 
-  it("keeps an update claimed by an owner it cannot signal", () => {
+  it("keeps a legacy update claimed by an owner it cannot signal", () => {
     const root = home();
-    markDaemonUpdate(root, "oncall");
-    expect(takeDaemonUpdate(root, "oncall")).toBe(true);
-    const claim = path.join(root, "workflows", "oncall", "auto-update-daemon.claimed");
+    const due = writeLegacyDaemonDue(root, "oncall");
+    const claim = `${due}.claimed`;
     fs.writeFileSync(claim, "42\n", "utf8");
     const kill = process.kill;
     process.kill = (() => { const error = new Error("denied") as NodeJS.ErrnoException; error.code = "EPERM"; throw error; }) as typeof process.kill;
     try {
-      expect(takeDaemonUpdate(root, "oncall")).toBe(false);
+      expect(takePendingUpdate(root)).toBe(false);
       expect(fs.existsSync(claim)).toBe(true);
     } finally {
       process.kill = kill;
     }
   });
 
-  it("leaves a claim it cannot read where it is, and does not take the due", () => {
+  it("leaves a legacy claim it cannot read where it is, and does not take the due", () => {
     const root = home();
-    markDaemonUpdate(root, "oncall");
-    const claim = path.join(root, "workflows", "oncall", "auto-update-daemon.claimed");
+    const due = writeLegacyDaemonDue(root, "oncall");
+    const claim = `${due}.claimed`;
     fs.mkdirSync(claim);
 
-    expect(takeDaemonUpdate(root, "oncall")).toBe(false);
+    expect(takePendingUpdate(root)).toBe(false);
     expect(fs.existsSync(claim)).toBe(true);
-    expect(fs.existsSync(path.join(root, "workflows", "oncall", "auto-update-daemon"))).toBe(true);
-  });
-
-  it("lets the next daemon start settle a due update left by its reaper", async () => {
-    const root = home();
-    markDaemonUpdate(root, "oncall");
-
-    expect(await settleDaemonUpdate(root, "oncall", async () => 0)).toBe(true);
-    expect(hasDaemonUpdate(root, "oncall")).toBe(false);
-  });
-
-  it("does not reject startup after recovering the last stale staging claim", async () => {
-    const root = home();
-    const staging = path.join(root, "workflows", "oncall", "auto-update-daemon.claiming");
-    fs.mkdirSync(path.dirname(staging), { recursive: true });
-    fs.writeFileSync(staging, "0\n", "utf8");
-    let updates = 0;
-
-    expect(await settleDaemonUpdate(root, "oncall", async () => { updates += 1; return 0; })).toBe(true);
-    expect(updates).toBe(0);
-    expect(hasDaemonUpdate(root, "oncall")).toBe(false);
-  });
-
-  it("keeps a failed pre-start update due for the next daemon", async () => {
-    const root = home();
-    markDaemonUpdate(root, "oncall");
-
-    expect(await settleDaemonUpdate(root, "oncall", async () => 1)).toBe(false);
-    expect(hasDaemonUpdate(root, "oncall")).toBe(true);
-    expect(await settleDaemonUpdate(root, "oncall", async () => 0)).toBe(true);
-    expect(hasDaemonUpdate(root, "oncall")).toBe(false);
+    expect(fs.existsSync(due)).toBe(true);
   });
 
   it("fails the workflow invocation when its scheduled update fails", async () => {
@@ -299,20 +251,20 @@ describe("the one pending update request", () => {
   it("coalesce_legacy_update_due", () => {
     // What an older amy left: a due per profile, one already claimed by a
     // live owner, and nothing shared.
-    markDaemonUpdate(root, "oncall");
-    markDaemonUpdate(root, "work");
+    const oncallDue = writeLegacyDaemonDue(root, "oncall");
+    writeLegacyDaemonDue(root, "work");
     const claimed = path.join(root, "workflows", "work", "auto-update-daemon.claimed");
     fs.writeFileSync(claimed, `${JSON.stringify({ pid: process.pid, stamp: "live" })}\n`);
 
-    coalescePendingUpdate(root);
+    expect(takePendingUpdate(root)).toBe(true);
 
-    expect(hasPendingUpdate(root)).toBe(true);
-    expect(fs.existsSync(path.join(root, "workflows", "oncall", "auto-update-daemon"))).toBe(false);
+    expect(hasPendingUpdate(root)).toBe(false);
+    expect(fs.existsSync(oncallDue)).toBe(false);
     // A claim a live owner still holds is not stolen.
     expect(fs.existsSync(claimed)).toBe(true);
 
-    // Coalescing again changes nothing.
-    coalescePendingUpdate(root);
-    expect(hasPendingUpdate(root)).toBe(true);
+    // Taking again changes nothing while only the live legacy claim remains.
+    expect(takePendingUpdate(root)).toBe(false);
+    expect(hasPendingUpdate(root)).toBe(false);
   });
 });

@@ -621,6 +621,26 @@ async function waitForDaemonExit(pid: number): Promise<void> {
   throw new Error(`daemon ${pid} did not exit after SIGTERM`);
 }
 
+/** Waits for a watched daemon to exit on its own or after a stop signal. */
+async function waitUntilProcessExits(pid: number): Promise<void> {
+  while (processAlive(pid)) await sleep(50);
+}
+
+/** Keeps an exited daemon's PID file intact when a scheduled update reaper owns it. */
+function shouldPreserveDaemonPid(workflow: string): boolean {
+  return hasPendingUpdate(home) || hasDaemonUpdate(home, workflow);
+}
+
+/** Finds a live daemon for a profile without touching PID files already preserved for a reaper. */
+function liveProfileDaemon(profile: Profile, preserved: ReadonlySet<string>): { file: string; record: NonNullable<ReturnType<typeof running>> } | undefined {
+  for (const file of profileDaemonPids(home, profile)) {
+    if (preserved.has(file)) continue;
+    const record = runningForWorkflow(file, profile.name);
+    if (record) return { file, record };
+  }
+  return undefined;
+}
+
 /**
  * The handbrake: every loop, every run, and nothing new until `amy start`.
  *
@@ -644,22 +664,25 @@ async function stopEverything(): Promise<void> {
 async function stopBackground(): Promise<void> {
   const config = loadConfig(home);
   const ended: string[] = [];
+  const preserved = new Set<string>();
   for (const profile of Object.values(profiles(config, home))) {
-    const live = runningProfileDaemon(profile);
+    const live = liveProfileDaemon(profile, preserved);
     await unsupervise(profile);
     if (!live) continue;
     if (processAlive(live.record.pid)) process.kill(live.record.pid, "SIGTERM");
     await waitForDaemonExit(live.record.pid);
-    if (!hasPendingUpdate(home) && !hasDaemonUpdate(home, live.record.workflow)) clearDaemon(live.file);
+    if (shouldPreserveDaemonPid(live.record.workflow)) preserved.add(live.file);
+    else clearDaemon(live.file);
     ended.push(`${live.record.workflow} (pid ${live.record.pid})`);
   }
 
   // A version before profiles published one shared PID; it is still a loop.
-  const shared = runningSharedDaemon();
+  const sharedPidFile = paths(home).pid;
+  const shared = preserved.has(sharedPidFile) ? undefined : runningSharedDaemon();
   if (shared) {
     process.kill(shared.pid, "SIGTERM");
     await waitForDaemonExit(shared.pid);
-    clearDaemon(paths(home).pid);
+    if (!shouldPreserveDaemonPid(shared.workflow)) clearDaemon(sharedPidFile);
     ended.push(`the shared loop (pid ${shared.pid})`);
   }
 
@@ -736,28 +759,35 @@ program
 
       // Detached, with its output on a file rather than this terminal: the
       // point of starting it is that it outlives the session that started it.
-      fs.mkdirSync(path.dirname(place.pid), { recursive: true });
-      const out = fs.openSync(path.join(path.dirname(place.pid), "daemon.log"), "a");
-      const child = spawn(
-        process.execPath,
-        [process.argv[1]!, "--workflow", profile.name, "daemon", "--scheduled", "--every", options.every],
-        { detached: true, stdio: ["ignore", out, out], env: childEnvironment(profile.name) },
-      );
-      child.unref();
-      writeDaemon(place.pid, {
-        pid: child.pid ?? 0,
-        workflow: profile.name,
-        startedAt: new Date().toISOString(),
-      });
+      const { pid, out } = spawnDetachedDaemon(profile, options.every);
 
-      scheduleDetachedReaper(schedule, profile, child.pid, out);
+      scheduleDetachedReaper(schedule, profile, pid, out);
 
-      console.log(`started ${profile.name}: pid ${child.pid}`);
+      console.log(`started ${profile.name}: pid ${pid}`);
       console.log(`Watch it: tail -f ${path.join(path.dirname(place.pid), "daemon.log")}`);
     } finally {
       release();
     }
   });
+
+/** Spawns a detached scheduled daemon loop and records its PID file. */
+function spawnDetachedDaemon(profile: Profile, every: string): { pid: number | undefined; out: number } {
+  const place = profilePaths(home, profile);
+  fs.mkdirSync(path.dirname(place.pid), { recursive: true });
+  const out = fs.openSync(path.join(path.dirname(place.pid), "daemon.log"), "a");
+  const child = spawn(
+    process.execPath,
+    [process.argv[1]!, "--workflow", profile.name, "daemon", "--scheduled", "--every", every],
+    { detached: true, stdio: ["ignore", out, out], env: childEnvironment(profile.name) },
+  );
+  child.unref();
+  writeDaemon(place.pid, {
+    pid: child.pid ?? 0,
+    workflow: profile.name,
+    startedAt: new Date().toISOString(),
+  });
+  return { pid: child.pid, out };
+}
 
 /** A detached loop leaves its after-update to a separate owner. */
 function scheduleDetachedReaper(schedule: { due: boolean; timing: "before" | "after" }, profile: Profile, pid: number | undefined, out: number): void {
@@ -795,7 +825,7 @@ program
     }
     const { file, record } = live;
     if (!processAlive(record.pid)) {
-      if (!hasPendingUpdate(home) && !hasDaemonUpdate(home, record.workflow)) clearDaemon(file);
+      if (!shouldPreserveDaemonPid(record.workflow)) clearDaemon(file);
       console.log(`stopped ${record.workflow}: pid ${record.pid}`);
       return;
     }
@@ -807,7 +837,7 @@ program
     await waitForDaemonExit(record.pid);
     // The detached reaper owns an after-timed update, including a crash or
     // direct signal. Do not race it by consuming the marker here.
-    if (!hasPendingUpdate(home) && !hasDaemonUpdate(home, record.workflow)) clearDaemon(file);
+    if (!shouldPreserveDaemonPid(record.workflow)) clearDaemon(file);
     console.log(`stopped ${record.workflow}: pid ${record.pid}`);
   });
 
@@ -819,7 +849,7 @@ program
   .action(async (pidText: string, workflow: string) => {
     const pid = Number(pidText);
     if (!Number.isSafeInteger(pid) || pid <= 0) throw new Error(`invalid daemon pid ${pidText}`);
-    await waitForDaemonExit(pid);
+    await waitUntilProcessExits(pid);
     const resolution = resolveProfile(loadConfig(home), workflow, home);
     if (!resolution.ok) return;
     if (!profileDaemonPids(home, resolution.profile).some((file) => claimExitedDaemon(file, pid))) return;
@@ -1284,16 +1314,8 @@ async function remountedElsewhere(profile: Profile, options: { every: string; sc
     console.log(`${new Date().toISOString()} the source changed and mounts: exiting for the supervisor to start it`);
     return true;
   }
-  const place = profilePaths(home, profile);
-  const out = fs.openSync(path.join(path.dirname(place.pid), "daemon.log"), "a");
-  const child = spawn(
-    process.execPath,
-    [process.argv[1]!, "--workflow", profile.name, "daemon", "--scheduled", "--every", options.every],
-    { detached: true, stdio: ["ignore", out, out], env: childEnvironment(profile.name) },
-  );
-  child.unref();
-  writeDaemon(place.pid, { pid: child.pid ?? 0, workflow: profile.name, startedAt: new Date().toISOString() });
-  console.log(`${new Date().toISOString()} the source changed: remounted as pid ${child.pid}`);
+  const { pid } = spawnDetachedDaemon(profile, options.every);
+  console.log(`${new Date().toISOString()} the source changed: remounted as pid ${pid}`);
   return true;
 }
 

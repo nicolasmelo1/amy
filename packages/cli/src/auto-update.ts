@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createExclusively, processAlive, takeLock } from "@amykit/core";
-import type { HeldLock } from "@amykit/core";
 import { AmyConfig } from "./config.js";
 import { claimDaemonBoundary } from "./daemon.js";
 import { paths } from "./paths.js";
@@ -15,9 +14,6 @@ export function autoUpdatePath(home: string, profile: string): string {
 function daemonUpdatePath(home: string, profile: string): string {
   return path.join(home, "workflows", profile, "auto-update-daemon");
 }
-
-/** The claims this process is holding, by the file each one published. */
-const claims = new Map<string, HeldLock>();
 
 function readRuns(home: string, profile: string): number {
   try {
@@ -59,61 +55,10 @@ export function beginAutoUpdateInvocation(home: string, profile: string, config:
   };
 }
 
-/** Remembers an after-timed daemon update until the parent stops its child. */
-export function markDaemonUpdate(home: string, profile: string): void {
-  const file = daemonUpdatePath(home, profile);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  writeDue(file);
-}
-
-/** Whether an exited daemon still has a reaper-owned update to run. */
+/** Whether an exited daemon still has a legacy per-profile update marker. */
 export function hasDaemonUpdate(home: string, profile: string): boolean {
   const file = daemonUpdatePath(home, profile);
   return fs.existsSync(file) || fs.existsSync(`${file}.claiming`) || fs.existsSync(`${file}.claimed`);
-}
-
-/**
- * Takes a due after-timed daemon update exactly once, retaining its claim
- * while it runs.
- *
- * The claim is core's lock, so a starter that read a stale owner cannot act
- * on it: the tombstone decides one recoverer, and what an owner left behind
- * is read from the take itself. A take that buried an abandoned claim
- * recovered a due its owner consumed and never ran; a take that found the
- * claim free has nothing to recover, whatever the claim said a moment
- * earlier, because that owner finished, released and left no due behind.
- */
-export function takeDaemonUpdate(home: string, profile: string): boolean {
-  const file = daemonUpdatePath(home, profile);
-  if (stagingBlocks(file)) return false;
-  const claim = `${file}.claimed`;
-  const lock = takeLock(claim);
-  if (!lock) return false;
-  if (!fs.existsSync(file)) {
-    // Nothing is due. Only a claim taken over from a gone owner consumed one
-    // nobody ran; a claim found free was released by an owner that finished.
-    if (!lock.takeover) {
-      lock.release();
-      return false;
-    }
-    writeDue(file);
-  }
-  fs.rmSync(file, { force: true });
-  claims.set(claim, lock);
-  return true;
-}
-
-/** Returns an abandoned claim to due state without stealing a live updater. */
-function stagingBlocks(file: string): boolean {
-  const staging = `${file}.claiming`;
-  if (!fs.existsSync(staging)) return false;
-  if (processAlive(legacyOwner(staging))) return true;
-  try {
-    fs.rmSync(staging, { force: true });
-  } catch {
-    // Another recovery settled the stale marker first.
-  }
-  return false;
 }
 
 /** A marker an older amy wrote names its pid on the first line; a lock names it in JSON. */
@@ -125,63 +70,6 @@ function legacyOwner(marker: string): number {
   } catch {
     return Number.NaN;
   }
-}
-
-/** Releases the durable reaper claim only after the scheduled update settled. */
-function finishDaemonUpdate(home: string, profile: string): void {
-  releaseClaim(`${daemonUpdatePath(home, profile)}.claimed`);
-}
-
-/** Makes a claimed update due again when a shared daemon boundary blocked it. */
-function retryDaemonUpdate(home: string, profile: string): void {
-  const file = daemonUpdatePath(home, profile);
-  // Written while the claim is still held: no other starter can take the same
-  // due between this marker and the release.
-  writeDue(file);
-  releaseClaim(`${file}.claimed`);
-}
-
-/** Lets go of a claim this process holds, and only that one. */
-function releaseClaim(claim: string): void {
-  const lock = claims.get(claim);
-  claims.delete(claim);
-  lock?.release();
-}
-
-/** The one sequence a claimed update runs: update, then finish or retry. */
-export async function settleClaimedDaemonUpdate(
-  home: string,
-  profile: string,
-  update: () => Promise<number>,
-): Promise<boolean> {
-  let code: number;
-  try {
-    code = await update();
-  } catch {
-    // An update that threw did not finish either: the claim must not stay
-    // held by a process whose child is gone, and the due must not be lost.
-    code = 1;
-  }
-  if (code === 0) {
-    finishDaemonUpdate(home, profile);
-    return true;
-  }
-  retryDaemonUpdate(home, profile);
-  return false;
-}
-
-/** Settles an interrupted after-daemon update before a new daemon starts. */
-export async function settleDaemonUpdate(home: string, profile: string, update: () => Promise<number>): Promise<boolean> {
-  if (!hasDaemonUpdate(home, profile)) return true;
-  // A stale staging claim can be the last marker. Recovery removes it, so a
-  // failed take is settled when no due or claim marker remains to be claimed.
-  if (!takeDaemonUpdate(home, profile)) return !hasDaemonUpdate(home, profile);
-  return settleClaimedDaemonUpdate(home, profile, update);
-}
-
-/** A due marker is created, never overwritten, so a second writer adds nothing. */
-function writeDue(file: string): void {
-  createExclusively(file, "due\n");
 }
 
 /**
@@ -201,8 +89,6 @@ async function updateOrThrow(update: () => Promise<number>): Promise<void> {
   if (await update() !== 0) throw new Error("amy update failed");
 }
 
-/** What an update attempt ended as: nothing left, nothing moved, or something unknown. */
-export const UPDATE_OK = 0;
 /** The update failed and left nothing behind: the next attempt may start over. */
 export const UPDATE_RECOVERABLE = 1;
 /** Somebody else holds the installation; this attempt moved nothing. */
@@ -211,12 +97,12 @@ export const UPDATE_BUSY = 2;
 export const UPDATE_INCOMPLETE = 3;
 
 /** The one request every scheduler defers to, machine-wide. */
-export function pendingUpdatePath(home: string): string {
+function pendingUpdatePath(home: string): string {
   return path.join(home, "update-pending");
 }
 
 /** What a machine that may have moved something records, until it is verified. */
-export function incompletePath(home: string): string {
+function incompletePath(home: string): string {
   return path.join(home, "installation-incomplete");
 }
 
@@ -262,7 +148,7 @@ export function takePendingUpdate(home: string): boolean {
  * Both are the same intent as the shared request, so they become it — except a
  * claim a live process still holds, which is that process's attempt to finish.
  */
-export function coalescePendingUpdate(home: string): void {
+function coalescePendingUpdate(home: string): void {
   const root = path.join(home, "workflows");
   let entries: string[];
   try {
@@ -338,6 +224,11 @@ export function clearIncompleteMutation(home: string): void {
   fs.rmSync(incompletePath(home), { force: true });
 }
 
+interface RepairDeps {
+  mountProfiles: () => Promise<{ ok: true } | { ok: false; problems: string[] }>;
+  verifyInstallation: (state: IncompleteInstallation) => Promise<boolean>;
+}
+
 /**
  * Releases a machine that may have moved, by testing it rather than believing it.
  *
@@ -345,13 +236,7 @@ export function clearIncompleteMutation(home: string): void {
  * mounts, or the unknown stays recorded. Nothing else clears it — not a no-op
  * update, not a restart, not a new release.
  */
-export async function repairIncompleteInstallation(
-  home: string,
-  deps: {
-    mountProfiles: () => Promise<{ ok: true } | { ok: false; problems: string[] }>;
-    verifyInstallation: (state: IncompleteInstallation) => Promise<boolean>;
-  },
-): Promise<number> {
+export async function repairIncompleteInstallation(home: string, deps: RepairDeps): Promise<number> {
   const release = claimDaemonBoundary(paths(home).pid);
   if (!release) return UPDATE_BUSY;
   try {
@@ -361,13 +246,7 @@ export async function repairIncompleteInstallation(
   }
 }
 
-async function repairWhileHeld(
-  home: string,
-  deps: {
-    mountProfiles: () => Promise<{ ok: true } | { ok: false; problems: string[] }>;
-    verifyInstallation: (state: IncompleteInstallation) => Promise<boolean>;
-  },
-): Promise<number> {
+async function repairWhileHeld(home: string, deps: RepairDeps): Promise<number> {
   const state = incompleteInstallation(home);
   if (state === undefined) {
     console.log("nothing to repair: the last update ended in a verified state");
