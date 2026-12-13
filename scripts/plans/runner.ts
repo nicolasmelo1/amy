@@ -60,7 +60,7 @@ function parseVitestJson(raw: string, cwd: string): { success: boolean; tests: O
   const tests: ObservedTest[] = [];
   for (const suite of parsed.testResults ?? []) {
     const rawFile = suite.name ?? "";
-    const rel = rawFile.startsWith(cwd) ? path.relative(cwd, rawFile) : rawFile;
+    const rel = rawFile.startsWith(cwd + path.sep) ? path.relative(cwd, rawFile).split(path.sep).join("/") : rawFile;
     for (const assertion of suite.assertionResults ?? []) {
       const entry: ObservedTest = {
         file: rel,
@@ -69,7 +69,6 @@ function parseVitestJson(raw: string, cwd: string): { success: boolean; tests: O
         failureMessages: assertion.failureMessages ?? [],
       };
       tests.push(entry);
-      if (rawFile !== rel) tests.push({ ...entry, file: rawFile });
     }
   }
   return { success: parsed.success === true, tests };
@@ -316,7 +315,7 @@ function verifyReproducedResult(
   return [];
 }
 
-function prepareReproWorktree(input: ReproduceRedInput, worktreeDir: string): string | undefined {
+function prepareReproWorktree(input: ReproduceRedInput, worktreeDir: string, env: NodeJS.ProcessEnv): string | undefined {
   const repoModules = path.join(input.repo, "node_modules");
   const wtModules = path.join(worktreeDir, "node_modules");
   let linkedModules: string | undefined;
@@ -326,22 +325,33 @@ function prepareReproWorktree(input: ReproduceRedInput, worktreeDir: string): st
   }
   const tscBin = path.join(input.toolRoot, "node_modules/.bin/tsc");
   if (fs.existsSync(path.join(worktreeDir, "tsconfig.json")) && fs.existsSync(tscBin)) {
-    execFileSync(tscBin, ["--build"], { cwd: worktreeDir, stdio: ["ignore", "pipe", "pipe"] });
+    execFileSync(tscBin, ["--build"], { cwd: worktreeDir, env, stdio: ["ignore", "pipe", "pipe"] });
   }
   return linkedModules;
 }
 
+// Git hooks export repository-local variables, including the caller's index.
+// The detached worktree must discover its own index and repository from cwd.
+function worktreeEnvironment(repo: string): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  const local = execFileSync("git", ["rev-parse", "--local-env-vars"], { cwd: repo, encoding: "utf8" });
+  for (const name of local.trim().split(/\s+/)) delete env[name];
+  return env;
+}
+
 /** Independently reproduces RED execution in an isolated git worktree at base with RED proof snapshot overlaid. */
 export function reproduceRedAgainstBase(input: ReproduceRedInput): string[] {
+  const env = worktreeEnvironment(input.repo);
   const tmpDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "amy-red-repro-")));
   const worktreeDir = path.join(tmpDir, "wt");
   let linkedModules: string | undefined;
   try {
     execFileSync("git", ["worktree", "add", "--detach", worktreeDir, input.redEvidence.base], {
       cwd: input.repo,
+      env,
       stdio: ["ignore", "pipe", "pipe"],
     });
-    linkedModules = prepareReproWorktree(input, worktreeDir);
+    linkedModules = prepareReproWorktree(input, worktreeDir, env);
     for (const pf of new Set([...input.proofFiles, ...(input.extraRedFiles ?? [])])) {
       const srcPath = path.isAbsolute(pf) ? pf : path.join(input.repo, pf);
       if (!fs.existsSync(srcPath)) continue;
@@ -349,7 +359,7 @@ export function reproduceRedAgainstBase(input: ReproduceRedInput): string[] {
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       fs.copyFileSync(srcPath, dest);
     }
-    const observed = runVitest(worktreeDir, input.toolRoot, input.proofFiles, process.env);
+    const observed = runVitest(worktreeDir, input.toolRoot, input.proofFiles, env);
     return input.redEvidence.results.flatMap((expected) => verifyReproducedResult(input, worktreeDir, observed.tests, expected));
   } finally {
     if (linkedModules) {
@@ -358,6 +368,7 @@ export function reproduceRedAgainstBase(input: ReproduceRedInput): string[] {
     try {
       execFileSync("git", ["worktree", "remove", "--force", worktreeDir], {
         cwd: input.repo,
+        env,
         stdio: ["ignore", "pipe", "pipe"],
       });
     } catch {
