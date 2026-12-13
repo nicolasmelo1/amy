@@ -1,9 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DeadlineExceeded } from "@amykit/core";
 import { claimDaemonBoundary, claimExitedDaemon, clearDaemon, readDaemon, runLoop, running, runningForWorkflow, writeDaemon } from "../src/daemon.js";
+import { markPendingUpdate } from "../src/auto-update.js";
+
+const CLI = path.resolve(import.meta.dirname, "../dist/index.js");
 
 describe("the loop that is running", () => {
   let home: string;
@@ -207,5 +211,56 @@ describe("the loop, when what it mounted changes", () => {
         sleep: async () => {},
       }),
     ).rejects.toBe(broken);
+  });
+});
+
+describe("unqualified amy stop", () => {
+  let home: string;
+
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-stop-pending-"));
+    fs.writeFileSync(
+      path.join(home, "config.yaml"),
+      [
+        "workflows:",
+        "  oncall:",
+        '    workflow: "@acme/oncall"',
+        "  tickets:",
+        '    workflow: "@acme/tickets"',
+        "defaultWorkflow: oncall",
+        "",
+      ].join("\n"),
+      "utf-8",
+    );
+  });
+
+  afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
+
+  it("preserves the shared daemon.pid when a machine-wide update is pending", async () => {
+    const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+    try {
+      const pidFile = path.join(home, "daemon.pid");
+      writeDaemon(pidFile, { pid: child.pid!, workflow: "oncall", startedAt: "2026-12-12T00:00:00.000Z" });
+      markPendingUpdate(home);
+
+      const code = await new Promise<number | null>((resolve, reject) => {
+        const stopper = spawn(process.execPath, [CLI, "stop"], {
+          env: { ...process.env, AMY_HOME: home, AMY_SUPERVISOR: "none" },
+          stdio: "ignore",
+        });
+        stopper.once("error", reject);
+        stopper.once("close", (exitCode) => resolve(exitCode));
+      });
+
+      expect(code).toBe(0);
+      expect(fs.existsSync(pidFile)).toBe(true);
+      expect(claimExitedDaemon(pidFile, child.pid!)).toMatchObject({ pid: child.pid, workflow: "oncall" });
+    } finally {
+      try {
+        process.kill(child.pid!, "SIGKILL");
+      } catch {
+        // Already terminated by amy stop.
+      }
+    }
   });
 });

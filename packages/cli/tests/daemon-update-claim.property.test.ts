@@ -11,20 +11,17 @@ const PROFILE = "oncall";
 /** One starter, taking the due through the product and settling it. */
 const realStarter = `
 import fs from "node:fs";
-import { settleClaimedDaemonUpdate, takeDaemonUpdate } from ${JSON.stringify(path.join(process.cwd(), "packages/cli/src/auto-update.ts"))};
-const [home, profile, log] = process.argv.slice(2);
+import { takePendingUpdate } from ${JSON.stringify(path.join(process.cwd(), "packages/cli/src/auto-update.ts"))};
+const [home, , log] = process.argv.slice(2);
 void (async () => {
   try {
-    if (!takeDaemonUpdate(home, profile)) {
+    if (!takePendingUpdate(home)) {
       fs.appendFileSync(log, "skipped " + process.pid + "\\n");
       return;
     }
-    const settled = await settleClaimedDaemonUpdate(home, profile, async () => {
-      fs.appendFileSync(log, "ran\\n");
-      await new Promise((resolve) => setTimeout(resolve, 40));
-      return 0;
-    });
-    fs.appendFileSync(log, (settled ? "took " : "lost ") + process.pid + "\\n");
+    fs.appendFileSync(log, "ran\\n");
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    fs.appendFileSync(log, "took " + process.pid + "\\n");
   } catch (error) {
     fs.appendFileSync(log, "threw " + String(error) + "\\n");
     process.exitCode = 1;

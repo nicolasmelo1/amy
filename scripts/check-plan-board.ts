@@ -125,13 +125,25 @@ for (const step of change.steps) {
 }
 const inFlightNames = new Set<string>(explicitNames);
 if (explicitNames.size === 0) {
+  // Count how many pending plans list each production file in `touches`. A file
+  // uniquely owned by one pending plan unambiguously identifies that plan when
+  // edited without RED evidence; a shared entrypoint listed by many plans must
+  // not falsely activate every unrelated plan on a non-plan fix.
+  const prodOwners = new Map<string, string[]>();
   for (const plan of planFiles) {
     if (plan === "plans/next-steps.md") continue;
     const decl = declarations[plan] as { touches?: unknown } | undefined;
     const touches = Array.isArray(decl?.touches) ? decl.touches.filter((t): t is string => typeof t === "string") : [];
-    if (touches.some((t) => !isSharedFile(t) && classifyPath(t, new Set()) === "production" && changedFiles.has(t))) {
-      inFlightNames.add(path.basename(plan));
+    for (const t of touches) {
+      if (isSharedFile(t) || classifyPath(t, new Set()) !== "production") continue;
+      const list = prodOwners.get(t) ?? [];
+      list.push(path.basename(plan));
+      prodOwners.set(t, list);
     }
+  }
+  for (const changed of changedFiles) {
+    const owners = prodOwners.get(changed);
+    if (owners?.length === 1) inFlightNames.add(owners[0]!);
   }
 }
 

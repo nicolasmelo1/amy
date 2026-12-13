@@ -784,4 +784,26 @@ describe("calc", () => { it("A1: adds", () => { expect(add(2, 3)).toBe(5); }); }
     expect(withProd.ok).toBe(false);
     expect(withProd.output).toMatch(/RED|proof/i);
   });
+
+  it("does not falsely activate multiple unrelated pending plans when a non-plan change edits a shared entrypoint", () => {
+    const dir = createCanonicalRepo(true);
+    git(dir, "checkout", "main");
+    const otherPlan = PLAN_TEXT.replace("# Calc", "# Other Calc").replace("tests/calc.test.ts", "tests/other.test.ts");
+    fs.writeFileSync(path.join(dir, "plans/other.md"), otherPlan);
+    fs.writeFileSync(
+      path.join(dir, "plans/next-steps.md"),
+      "# Next steps\n\n| 1 | [Calc](calc.md) |\n| 2 | [Other](other.md) |\n",
+    );
+    git(dir, "add", "plans/");
+    git(dir, "commit", "-m", "plans: add second pending plan sharing src/calc.ts");
+    git(dir, "checkout", "feature/calc");
+    git(dir, "merge", "--ff-only", "main");
+
+    fs.writeFileSync(path.join(dir, "src/calc.ts"), "export function add(a: number, b: number): number { return a + b; }\n");
+    git(dir, "add", "src/calc.ts");
+    git(dir, "commit", "-m", "fix: hotfix shared entrypoint without executing either plan");
+
+    const res = runPublic("scripts/check-plan-board.ts", [], dir);
+    expect(res.ok, res.output).toBe(true);
+  });
 });

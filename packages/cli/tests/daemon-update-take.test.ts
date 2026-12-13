@@ -29,7 +29,7 @@ vi.mock("@amykit/core", async (original) => {
 });
 
 const { takeLock } = await import("@amykit/core");
-const { hasDaemonUpdate, settleClaimedDaemonUpdate, takeDaemonUpdate } = await import("../src/auto-update.js");
+const { hasDaemonUpdate, hasPendingUpdate, takePendingUpdate } = await import("../src/auto-update.js");
 
 const PROFILE = "oncall";
 const homes: string[] = [];
@@ -58,7 +58,8 @@ describe("taking the daemon's update", () => {
     // before this starter takes the lock. Nothing is due any more.
     between.before = () => owner.release();
 
-    expect(takeDaemonUpdate(amy, PROFILE)).toBe(false);
+    expect(takePendingUpdate(amy)).toBe(false);
+    expect(hasPendingUpdate(amy)).toBe(false);
     expect(hasDaemonUpdate(amy, PROFILE)).toBe(false);
   });
 
@@ -75,18 +76,18 @@ describe("taking the daemon's update", () => {
       exited.add(pid);
     };
 
-    expect(takeDaemonUpdate(amy, PROFILE)).toBe(false);
+    expect(takePendingUpdate(amy)).toBe(false);
+    expect(hasPendingUpdate(amy)).toBe(false);
     expect(hasDaemonUpdate(amy, PROFILE)).toBe(false);
   });
 
-  it("leaves the update due for the next starter when running it throws", async () => {
+  it("takes a legacy due once and leaves nothing behind after consuming it", () => {
     const { home: amy, due, claim } = home();
     fs.writeFileSync(due, "due\n");
-    expect(takeDaemonUpdate(amy, PROFILE)).toBe(true);
 
-    await settleClaimedDaemonUpdate(amy, PROFILE, () => Promise.reject(new Error("npm went away"))).catch(() => undefined);
-
+    expect(takePendingUpdate(amy)).toBe(true);
     expect(fs.existsSync(claim)).toBe(false);
-    expect(fs.existsSync(due)).toBe(true);
+    expect(fs.existsSync(due)).toBe(false);
+    expect(takePendingUpdate(amy)).toBe(false);
   });
 });
