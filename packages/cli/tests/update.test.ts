@@ -25,7 +25,10 @@ import {
   updateRangeOf,
   versionIn,
 } from "../src/update.js";
-import { incompleteInstallation, markIncompleteMutation, repairIncompleteInstallation, UPDATE_BUSY, UPDATE_INCOMPLETE } from "../src/auto-update.js";
+import { incompleteInstallation, markIncompleteMutation, repairIncompleteInstallation, UPDATE_BUSY, UPDATE_INCOMPLETE, UPDATE_RECOVERABLE } from "../src/auto-update.js";
+import { claimDaemonBoundary } from "../src/daemon.js";
+
+const CORE = new URL("../../core/dist/index.js", import.meta.url).href;
 import { readSkills, recordWrite, writeSkills } from "../src/skills-record.js";
 
 /**
@@ -1858,13 +1861,234 @@ describe("an update that may have moved something", () => {
     expect(`${after.stdout}${after.stderr}`).not.toContain("amy update --repair");
   }, 120_000);
 
-  it("update_interruption_respects_mutation_boundary", () => {
-    fs.writeFileSync(path.join(home, "config.yaml"), 'workflows:\n  oncall:\n    workflow: "@acme/missing"\ndefaultWorkflow: oncall\n');
-    // Killed before the marker: the old files are intact, so a fresh start runs.
-    expect(incompleteInstallation(home)).toBeUndefined();
-    expect(`${start().stdout}`).not.toContain("amy update --repair");
+  it("update_profile_environment", () => {
+    const wfDir = path.join(home, "workflows");
+    fs.mkdirSync(wfDir, { recursive: true });
+    const writeProbe = (name: string) => {
+      const dir = path.join(wfDir, name);
+      const engDir = path.join(home, "engines", name);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.mkdirSync(engDir, { recursive: true });
+      const file = path.join(dir, "index.mjs");
+      const eng = path.join(engDir, "index.mjs");
+      const out = path.join(home, `env-${name}.json`);
+      fs.writeFileSync(path.join(dir, "workflow.mmd"), "stateDiagram-v2\n    [*] --> done\n    done --> [*]\n");
+      fs.writeFileSync(
+        file,
+        [
+          `import { defineWorkflow, settled } from ${JSON.stringify(CORE)};`,
+          `export const plugin = defineWorkflow({`,
+          `  name: ${JSON.stringify(name)},`,
+          `  pluginName: "@acme/workflow-${name}",`,
+          `  configSchema: {},`,
+          `  policy: {},`,
+          `  needs: {},`,
+          `  record: () => ({}),`,
+          `  decide: { done: () => settled("done") },`,
+          `  observe: async () => ({}),`,
+          `  actions: {},`,
+          `});`,
+        ].join("\n"),
+      );
+      fs.writeFileSync(
+        eng,
+        [
+          'import fs from "node:fs";',
+          `export const plugin = {`,
+          `  name: "@acme/plugin-probe-${name}",`,
+          `  register(registry) {`,
+          `    fs.writeFileSync(${JSON.stringify(out)}, JSON.stringify({`,
+          `      ALPHA_ONLY: process.env.ALPHA_ONLY ?? null,`,
+          `      BETA_ONLY: process.env.BETA_ONLY ?? null,`,
+          `      SHARED_KEY: process.env.SHARED_KEY ?? null,`,
+          `      SHELL_KEY: process.env.SHELL_KEY ?? null,`,
+          `      MACHINE_KEY: process.env.MACHINE_KEY ?? null,`,
+          `    }));`,
+          `    registry.engine({ async discover() { return { found: 0, queued: 0, skipped: 0, missed: [] }; }, async tick() { return { kind: "idle" }; } });`,
+          `  },`,
+          `};`,
+        ].join("\n"),
+      );
+      return { file, eng, out };
+    };
+    const alpha = writeProbe("alpha");
+    const beta = writeProbe("beta");
+    fs.writeFileSync(
+      path.join(home, "config.yaml"),
+      [
+        "workflows:",
+        "  alpha:",
+        `    workflow: ${JSON.stringify(alpha.file)}`,
+        `    plugins: [${JSON.stringify(alpha.file)}, ${JSON.stringify(alpha.eng)}]`,
+        "  beta:",
+        `    workflow: ${JSON.stringify(beta.file)}`,
+        `    plugins: [${JSON.stringify(beta.file)}, ${JSON.stringify(beta.eng)}]`,
+        "defaultWorkflow: alpha",
+        "",
+      ].join("\n"),
+    );
+    fs.mkdirSync(path.join(home, "profiles", "alpha"), { recursive: true });
+    fs.mkdirSync(path.join(home, "profiles", "beta"), { recursive: true });
+    fs.writeFileSync(path.join(home, "profiles", "alpha", ".env"), "ALPHA_ONLY=from-alpha\nSHARED_KEY=alpha-val\nSHELL_KEY=alpha-shell\n");
+    fs.writeFileSync(path.join(home, "profiles", "beta", ".env"), "BETA_ONLY=from-beta\nSHARED_KEY=beta-val\nSHELL_KEY=beta-shell\n");
+    fs.writeFileSync(path.join(home, ".env"), "MACHINE_KEY=machine-val\nSHARED_KEY=machine-val\n");
+    rootWith(home, {});
 
-    // Killed after it began: nothing starts until somebody repairs it.
+    const cli = path.resolve(import.meta.dirname, "../dist/index.js");
+    const env: NodeJS.ProcessEnv = { ...process.env, AMY_HOME: home, AMY_SUPERVISOR: "none", AMY_PROJECT_ENV: "", SHELL_KEY: "exported-val" };
+    delete env.ALPHA_ONLY;
+    delete env.BETA_ONLY;
+    delete env.SHARED_KEY;
+    delete env.MACHINE_KEY;
+    const res = spawnSync(process.execPath, [cli, "--workflow", "alpha", "update"], { env, encoding: "utf-8", timeout: 60_000 });
+    expect(res.status, `${res.stdout}\n${res.stderr}`).toBe(0);
+
+    const alphaSeen = JSON.parse(fs.readFileSync(alpha.out, "utf-8")) as Record<string, string | null>;
+    const betaSeen = JSON.parse(fs.readFileSync(beta.out, "utf-8")) as Record<string, string | null>;
+    expect(alphaSeen).toEqual({
+      ALPHA_ONLY: "from-alpha",
+      BETA_ONLY: null,
+      SHARED_KEY: "alpha-val",
+      SHELL_KEY: "exported-val",
+      MACHINE_KEY: "machine-val",
+    });
+    expect(betaSeen).toEqual({
+      ALPHA_ONLY: null,
+      BETA_ONLY: "from-beta",
+      SHARED_KEY: "beta-val",
+      SHELL_KEY: "exported-val",
+      MACHINE_KEY: "machine-val",
+    });
+  }, 60_000);
+
+  it("update_restores_after_mount_failure", async () => {
+    const root = rootWith(home, { "@acme/workflow-oncall": "^1.0.0" });
+    const goodBody = [
+      'export const plugin = {',
+      '  name: "@acme/workflow-oncall",',
+      '  register(registry) {',
+      '    registry.workflow({ name: "oncall", initialState: "done", terminalStates: ["done"], states: ["done"], transitions: [] });',
+      '    registry.engine({ async discover() { return { found: 0, queued: 0, skipped: 0, missed: [] }; }, async tick() { return { kind: "idle" }; } });',
+      '  },',
+      '};',
+    ].join("\n");
+    packageAt(root, "@acme/workflow-oncall", "1.0.0", goodBody);
+    fs.writeFileSync(
+      path.join(home, "config.yaml"),
+      'workflows:\n  oncall:\n    workflow: "@acme/workflow-oncall"\n  broken:\n    workflow: "@acme/missing-workflow"\ndefaultWorkflow: oncall\n',
+    );
+    const skillDir = path.join(home, "skills", "amy");
+    fs.mkdirSync(skillDir, { recursive: true });
+    fs.writeFileSync(path.join(skillDir, "SKILL.md"), "v1-skill\n");
+
+    const { updateCommand } = await import("../src/index.js");
+    const runner = new ScriptedRunner([
+      { match: whenArgsInclude("view"), result: { stdout: '"2.0.0"\n' } },
+      { match: whenArgsInclude("install", "@acme/workflow-oncall@2.0.0"), result: { stdout: "ok\n" } },
+      { match: whenArgsInclude("install", "@acme/workflow-oncall@1.0.0"), result: { stdout: "ok\n" } },
+    ]);
+    const cli = path.resolve(import.meta.dirname, "../dist/index.js");
+    const errors: string[] = [];
+    const origErr = console.error;
+    console.error = (...args: unknown[]) => errors.push(args.map(String).join(" "));
+    let code: number;
+    try {
+      code = await updateCommand(home, runner, undefined, false, {
+        mountProfiles: async () => {
+          const problems: string[] = [];
+          for (const name of ["oncall", "broken"]) {
+            const res = spawnSync(process.execPath, [cli, "--workflow", name, "mount-check"], {
+              env: { ...process.env, AMY_HOME: home, AMY_SUPERVISOR: "none", AMY_PROJECT_ENV: "" },
+              encoding: "utf-8",
+              timeout: 60_000,
+            });
+            if (res.status !== 0) {
+              const out = `${res.stdout}${res.stderr}`.trim();
+              problems.push(`${name}: ${out || `exit ${res.status}`}`);
+            }
+          }
+          return problems.length > 0 ? { ok: false as const, problems } : { ok: true as const };
+        },
+        skillsInto: () => {
+          fs.writeFileSync(path.join(skillDir, "SKILL.md"), "v2-skill\n");
+          return ["amy: 1 skill(s) rewritten"];
+        },
+      });
+    } finally {
+      console.error = origErr;
+    }
+
+    expect(code).toBe(UPDATE_RECOVERABLE);
+    expect(incompleteInstallation(home)).toBeUndefined();
+    expect(errors.join("\n")).toContain("broken:");
+    expect(runner.calls.some((call) => call.args.includes("@acme/workflow-oncall@1.0.0"))).toBe(true);
+    expect(fs.readFileSync(path.join(skillDir, "SKILL.md"), "utf-8")).toBe("v1-skill\n");
+  }, 60_000);
+
+  it("installation_boundary_covers_update", async () => {
+    const root = rootWith(home, { "@acme/workflow-oncall": "^1.0.0" });
+    packageAt(root, "@acme/workflow-oncall", "1.0.0", "export const plugin = {};");
+    fs.writeFileSync(path.join(home, "config.yaml"), 'workflows:\n  oncall:\n    workflow: "@acme/workflow-oncall"\ndefaultWorkflow: oncall\n');
+    const { updateCommand } = await import("../src/index.js");
+    const pidFile = path.join(home, "daemon.pid");
+    let heldDuringMount = false;
+    let heldDuringRollback = false;
+    let startExitDuringMutation: number | null = null;
+    let pidPublishedDuringMutation = false;
+
+    const baseRunner = new ScriptedRunner([
+      { match: whenArgsInclude("view"), result: { stdout: '"2.0.0"\n' } },
+      { match: whenArgsInclude("install", "@acme/workflow-oncall@2.0.0"), result: { stdout: "ok\n" } },
+      { match: whenArgsInclude("install", "@acme/workflow-oncall@1.0.0"), result: { stdout: "ok\n" } },
+    ]);
+    const observingRunner = {
+      run: async (command: string, args: readonly string[], options?: Parameters<typeof baseRunner.run>[2]) => {
+        if (args.includes("@acme/workflow-oncall@1.0.0")) {
+          const probe = claimDaemonBoundary(pidFile);
+          heldDuringRollback = probe === undefined;
+          probe?.();
+        }
+        return baseRunner.run(command, args, options);
+      },
+    };
+
+    const code = await updateCommand(home, observingRunner, undefined, false, {
+      mountProfiles: async () => {
+        const probe = claimDaemonBoundary(pidFile);
+        heldDuringMount = probe === undefined;
+        probe?.();
+        const concurrent = start();
+        startExitDuringMutation = concurrent.status;
+        pidPublishedDuringMutation = fs.existsSync(pidFile);
+        return { ok: false as const, problems: ["oncall: boot failed"] };
+      },
+      skillsInto: () => ["amy: 1 skill(s) rewritten"],
+    });
+
+    expect(code).toBe(UPDATE_RECOVERABLE);
+    expect(heldDuringMount).toBe(true);
+    expect(heldDuringRollback).toBe(true);
+    expect(startExitDuringMutation).toBe(1);
+    expect(pidPublishedDuringMutation).toBe(false);
+    // Boundary is released once update settles.
+    const after = claimDaemonBoundary(pidFile);
+    expect(after).toBeDefined();
+    after?.();
+  }, 60_000);
+
+  it("update_interruption_respects_mutation_boundary", async () => {
+    fs.writeFileSync(path.join(home, "config.yaml"), 'workflows:\n  oncall:\n    workflow: "@acme/missing"\ndefaultWorkflow: oncall\n');
+    const { updateCommand } = await import("../src/index.js");
+    // A pre-mutation failure leaves no incomplete-mutation marker and does not poison startup.
+    const preMutation = await updateCommand(home, new ScriptedRunner(), "@acme/nonexistent", false, {
+      mountProfiles: async () => ({ ok: true as const }),
+      skillsInto: () => ["amy: 1 skill(s) rewritten"],
+    });
+    expect(preMutation).toBe(1);
+    expect(incompleteInstallation(home)).toBeUndefined();
+    expect(`${start().stdout}${start().stderr}`).not.toContain("amy update --repair");
+
+    // Killed after mutation began: nothing starts until somebody repairs it.
     markIncompleteMutation(home, [{ name: "@acme/workflow-oncall", have: "1.0.0", root: "plugins" }]);
     const blocked = start();
     expect(blocked.status).toBe(1);

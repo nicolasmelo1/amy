@@ -215,14 +215,26 @@ describe("the one pending update request", () => {
     expect(incompleteInstallation(root)).toBeUndefined();
     expect(hasPendingUpdate(root)).toBe(true);
 
-    // One attempt consumes the request, and a restart does not retry it.
-    expect(takePendingUpdate(root)).toBe(true);
+    // One recoverable scheduled failure consumes the pending request once and
+    // does not leave it queued forever for restarts to retry.
+    const failed = await updateCommand(root, new ScriptedRunner(), undefined, false, {
+      ...deps(),
+      scheduled: true,
+      installRoot: path.join(root, "install"),
+      mountProfiles: async () => ({ ok: false as const, problems: ["sibling: broken"] }),
+    });
+    expect(failed).toBe(1);
     expect(hasPendingUpdate(root)).toBe(false);
+    expect(incompleteInstallation(root)).toBeUndefined();
+
+    // A restart with nothing pending does not retry the failed attempt.
     expect(takePendingUpdate(root)).toBe(false);
 
-    // A request published after the owner consumed the first survives.
+    // A later request published independently survives.
     markPendingUpdate(root);
     expect(hasPendingUpdate(root)).toBe(true);
+    expect(takePendingUpdate(root)).toBe(true);
+    expect(hasPendingUpdate(root)).toBe(false);
   }, 60_000);
 
   it("a later scheduled request survives the running update", async () => {
