@@ -79,4 +79,35 @@ describe("NodeCommandRunner", () => {
 
     await Promise.all(running);
   });
+
+  it.runIf(notOnWindows)("gives the child the environment it is given, and nothing else of this process's", async () => {
+    // An environment built for one profile leaves out the keys it does not
+    // mean, and it must stay that way: merged over this process's own, a key
+    // the caller dropped came back into the child.
+    const omitted = "AMY_TEST_OMITTED_BY_CALLER";
+    process.env[omitted] = "from this process";
+    try {
+      const result = await new NodeCommandRunner().run(
+        "sh",
+        ["-c", 'printf "%s|%s" "${AMY_TEST_GIVEN_BY_CALLER:-absent}" "${AMY_TEST_OMITTED_BY_CALLER:-absent}"'],
+        { env: { PATH: process.env.PATH ?? "", AMY_TEST_GIVEN_BY_CALLER: "from the caller" } },
+      );
+
+      expect(result.stdout).toBe("from the caller|absent");
+    } finally {
+      delete process.env[omitted];
+    }
+  });
+
+  it.runIf(notOnWindows)("hands the child this process's environment when the caller gives none", async () => {
+    const inherited = "AMY_TEST_INHERITED";
+    process.env[inherited] = "from this process";
+    try {
+      const result = await new NodeCommandRunner().run("sh", ["-c", 'printf "%s" "$AMY_TEST_INHERITED"']);
+
+      expect(result.stdout).toBe("from this process");
+    } finally {
+      delete process.env[inherited];
+    }
+  });
 });

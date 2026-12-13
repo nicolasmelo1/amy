@@ -76,6 +76,7 @@ against the schema it declares, and the plugin reads them back typed by it:
 | `OLLAMA_API_KEY` | `@amykit/plugin-hermes-agent` |
 | `PATH` | `@amykit/cli` |
 | `SF_FALSIFIER` | `@amykit/cli` |
+| `SF_FALSIFIER` | `@amykit/core` |
 | `TELEGRAM_BOT_TOKEN` | `@amykit/plugin-telegram` |
 | `TERM` | `@amykit/cli` |
 | `VITEST` | `@amykit/test-fixtures` |
