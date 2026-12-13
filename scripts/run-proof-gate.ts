@@ -49,6 +49,12 @@ for (const c of criteria) {
 
 const productionFiles = touches.filter((t) => classifyPath(t, testFiles) === "production");
 
+const observedBoundaries: string[] = [];
+if (fs.existsSync(path.join(repo, "packages/cli/dist"))) observedBoundaries.push("built-cli");
+if (process.env.AMY_SUPERVISOR_TEST === "1" && process.env.AMY_SUPERVISOR !== "none") {
+  observedBoundaries.push("supervisor");
+}
+
 const result = runProofGate({
   cwd: repo,
   toolRoot,
@@ -56,6 +62,7 @@ const result = runProofGate({
   testFiles: [...testFiles],
   productionFiles,
   criteria,
+  observedBoundaries,
 });
 
 if (result.problems.length > 0) {
@@ -84,7 +91,7 @@ fs.writeFileSync(
       executedTests: result.unmodifiedTests,
       falsifierRuns: result.falsifierRuns,
       evidenceDigests,
-      observedBoundaries: [],
+      observedBoundaries,
     },
     null,
     2,

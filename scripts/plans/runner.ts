@@ -142,12 +142,7 @@ function detectMutationLocation(
           .filter((name) => /\.(ts|js|mjs)$/.test(name) && !/\.(test|spec)\.(ts|js|mjs)$/.test(name))
           .map((name) => path.join(dir, name));
       });
-  const inProd = candidateProdFiles.some((f) => {
-    const abs = path.isAbsolute(f) ? f : path.join(cwd, f);
-    if (!fs.existsSync(abs)) return false;
-    const code = stripComments(fs.readFileSync(abs, "utf8"));
-    return code.includes("SF_FALSIFIER") && code.includes(falsifier);
-  });
+  const inProd = hasFalsifierHook(cwd, candidateProdFiles, falsifier);
   return { mutatedProduction: inProd, artificialTestFailure: inTest && !inProd };
 }
 
@@ -247,6 +242,15 @@ export interface ReproduceRedInput {
   readonly atBase: (file: string) => string | undefined;
 }
 
+export function hasFalsifierHook(cwd: string, files: readonly string[], falsifier: string): boolean {
+  return files.some((f) => {
+    const abs = path.isAbsolute(f) ? f : path.join(cwd, f);
+    if (!fs.existsSync(abs)) return false;
+    const code = stripComments(fs.readFileSync(abs, "utf8"));
+    return code.includes("SF_FALSIFIER") && code.includes(falsifier);
+  });
+}
+
 function verifyAlreadySatisfied(
   input: ReproduceRedInput,
   worktreeDir: string,
@@ -256,15 +260,19 @@ function verifyAlreadySatisfied(
   if (!matched.every((t) => t.status === "passed")) {
     return [`${input.planFile}: already-satisfied criterion ${expected.criterionId} did not pass on unmodified base snapshot`];
   }
+  const falsifier = expected.falsifierRejected!;
+  // If base already carries the falsifier hook, verify it in the base worktree;
+  // otherwise verify it against HEAD where the branch wired the production hook.
+  const targetCwd = hasFalsifierHook(worktreeDir, input.prodTouches, falsifier) ? worktreeDir : input.repo;
   const run = executeFalsifierForCriterion(
-    { cwd: worktreeDir, toolRoot: input.toolRoot, testFiles: input.proofFiles, productionFiles: input.prodTouches, criteria: [] },
+    { cwd: targetCwd, toolRoot: input.toolRoot, testFiles: input.proofFiles, productionFiles: input.prodTouches, criteria: [] },
     input.toolRoot,
     { id: expected.criterionId, statement: "", proof: expected.proof },
-    expected.falsifierRejected!,
+    falsifier,
   );
   return run.outcome === "failed_as_expected" && run.mutatedProduction && run.failureKind === "assertion"
     ? []
-    : [`${input.planFile}: already-satisfied criterion ${expected.criterionId} did not reject falsifier ${expected.falsifierRejected} against base snapshot`];
+    : [`${input.planFile}: already-satisfied criterion ${expected.criterionId} did not reject falsifier ${falsifier} against base snapshot`];
 }
 
 function verifyReproducedResult(
