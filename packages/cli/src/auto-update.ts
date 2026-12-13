@@ -3,6 +3,8 @@ import path from "node:path";
 import { createExclusively, processAlive, takeLock } from "@amykit/core";
 import type { HeldLock } from "@amykit/core";
 import { AmyConfig } from "./config.js";
+import { claimDaemonBoundary } from "./daemon.js";
+import { paths } from "./paths.js";
 
 /** The per-profile count belongs beside the profile's other durable state. */
 export function autoUpdatePath(home: string, profile: string): string {
@@ -213,11 +215,6 @@ export function pendingUpdatePath(home: string): string {
   return path.join(home, "update-pending");
 }
 
-/** The claim on that request, taken before an attempt touches anything. */
-function pendingClaimPath(home: string): string {
-  return `${pendingUpdatePath(home)}.claim`;
-}
-
 /** What a machine that may have moved something records, until it is verified. */
 export function incompletePath(home: string): string {
   return path.join(home, "installation-incomplete");
@@ -238,40 +235,24 @@ export interface IncompleteInstallation {
  * it once, which is the whole reason the request is shared.
  */
 export function markPendingUpdate(home: string): void {
-  try {
-    createExclusively(pendingUpdatePath(home), JSON.stringify({ at: new Date().toISOString() }) + "\n");
-  } catch {
-    // Already asked for. The request is a state, not an event.
-  }
+  fs.mkdirSync(home, { recursive: true });
+  createExclusively(pendingUpdatePath(home), "due\n");
 }
 
-/** Whether an attempt is owed, claimed, or standing incomplete evidence. */
 export function hasPendingUpdate(home: string): boolean {
-  return fs.existsSync(pendingUpdatePath(home)) || fs.existsSync(pendingClaimPath(home));
+  return fs.existsSync(pendingUpdatePath(home));
 }
 
-/**
- * Takes the one request, or answers why this process may not.
- *
- * The claim is the same exclusive lock the installation boundary uses, so two
- * attempts cannot both hold it and neither can overwrite the other's answer:
- * the loser is told it lost, and leaves the request exactly where it found it.
- */
-export function takePendingUpdate(home: string): string | undefined {
+/** Only the installation owner consumes a request, before attempting the update. */
+export function takePendingUpdate(home: string): boolean {
   coalescePendingUpdate(home);
-  if (!fs.existsSync(pendingUpdatePath(home)) && !fs.existsSync(pendingClaimPath(home))) return undefined;
-  const claim = takeLock(pendingClaimPath(home));
-  if (!claim) return undefined;
-  claims.set(pendingClaimPath(home), claim);
-  return pendingClaimPath(home);
-}
-
-/** Ends the attempt: the request is taken exactly once, whether or not it worked. */
-export function finishPendingUpdate(home: string, claim: string | undefined): void {
-  if (claim === undefined) return;
-  claims.get(claim)?.release();
-  claims.delete(claim);
-  fs.rmSync(pendingUpdatePath(home), { force: true });
+  try {
+    fs.unlinkSync(pendingUpdatePath(home));
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw error;
+  }
 }
 
 /**
@@ -289,29 +270,25 @@ export function coalescePendingUpdate(home: string): void {
   } catch {
     return;
   }
-  let due = false;
   for (const profile of entries) {
     const marker = daemonUpdatePath(home, profile);
     const claimed = `${marker}.claimed`;
     const taking = `${marker}.claiming`;
-    const live = fs.existsSync(taking) || (fs.existsSync(claimed) && claimIsLive(claimed));
-    if (live) continue;
-    if (fs.existsSync(marker) || fs.existsSync(claimed)) {
+    if (fs.existsSync(taking) && processAlive(legacyOwner(taking))) continue;
+    if (!fs.existsSync(marker) && !fs.existsSync(claimed) && !fs.existsSync(taking)) continue;
+    // Use the old claim boundary only while migrating old state. A live old
+    // owner must be left alone even if it acquired its claim since our read.
+    const lock = takeLock(claimed);
+    if (!lock) continue;
+    try {
+      if (!lock.takeover && !fs.existsSync(marker) && !fs.existsSync(taking)) continue;
+      // Publish before deleting the old request: an interruption cannot lose it.
+      markPendingUpdate(home);
       fs.rmSync(marker, { force: true });
-      fs.rmSync(claimed, { force: true });
-      due = true;
+      fs.rmSync(taking, { force: true });
+    } finally {
+      lock.release();
     }
-  }
-  if (due) markPendingUpdate(home);
-}
-
-/** Whether the process named in a claim file still runs. */
-function claimIsLive(file: string): boolean {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as { pid?: unknown };
-    return typeof parsed.pid === "number" && processAlive(parsed.pid);
-  } catch {
-    return false;
   }
 }
 
@@ -321,8 +298,13 @@ export function markIncompleteMutation(
   moved: readonly { readonly name: string; readonly have: string; readonly root: "plugins" | "install" }[],
 ): void {
   fs.mkdirSync(home, { recursive: true });
-  const state: IncompleteInstallation = { at: new Date().toISOString(), moved };
-  fs.writeFileSync(incompletePath(home), JSON.stringify(state) + "\n", { flush: true });
+  const state: IncompleteInstallation = {
+    at: new Date().toISOString(),
+    moved: moved.map(({ name, have, root }) => ({ name, have, root })),
+  };
+  if (!createExclusively(incompletePath(home), JSON.stringify(state) + "\n")) {
+    throw new Error("installation already has an incomplete mutation");
+  }
 }
 
 /** Reads the unknown, or nothing when the last attempt ended in a known state. */
@@ -330,21 +312,25 @@ export function incompleteInstallation(home: string): IncompleteInstallation | u
   let body: string;
   try {
     body = fs.readFileSync(incompletePath(home), "utf8");
-  } catch {
-    return undefined;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    return { at: "unknown", moved: [] };
   }
   try {
     const parsed = JSON.parse(body) as { at?: unknown; moved?: unknown };
-    return {
-      at: typeof parsed.at === "string" ? parsed.at : "unknown",
-      moved: Array.isArray(parsed.moved)
-        ? (parsed.moved as IncompleteInstallation["moved"])
-        : [],
-    };
+    if (typeof parsed.at !== "string" || !Array.isArray(parsed.moved)) return { at: "unknown", moved: [] };
+    if (!parsed.moved.every(validIncompletePackage)) return { at: "unknown", moved: [] };
+    return { at: parsed.at, moved: parsed.moved };
   } catch {
     // Present but unreadable is still present: it says a mutation began.
     return { at: "unknown", moved: [] };
   }
+}
+
+function validIncompletePackage(value: unknown): value is IncompleteInstallation["moved"][number] {
+  if (value === null || typeof value !== "object") return false;
+  const one = value as Record<string, unknown>;
+  return typeof one.name === "string" && typeof one.have === "string" && (one.root === "plugins" || one.root === "install");
 }
 
 /** Called only when the files are known good again, never to quiet a warning. */
@@ -361,19 +347,42 @@ export function clearIncompleteMutation(home: string): void {
  */
 export async function repairIncompleteInstallation(
   home: string,
-  deps: { mountProfiles: () => Promise<{ ok: true } | { ok: false; problems: string[] }> },
+  deps: {
+    mountProfiles: () => Promise<{ ok: true } | { ok: false; problems: string[] }>;
+    verifyInstallation: (state: IncompleteInstallation) => Promise<boolean>;
+  },
+): Promise<number> {
+  const release = claimDaemonBoundary(paths(home).pid);
+  if (!release) return UPDATE_BUSY;
+  try {
+    return await repairWhileHeld(home, deps);
+  } finally {
+    release();
+  }
+}
+
+async function repairWhileHeld(
+  home: string,
+  deps: {
+    mountProfiles: () => Promise<{ ok: true } | { ok: false; problems: string[] }>;
+    verifyInstallation: (state: IncompleteInstallation) => Promise<boolean>;
+  },
 ): Promise<number> {
   const state = incompleteInstallation(home);
   if (state === undefined) {
     console.log("nothing to repair: the last update ended in a verified state");
     return 0;
   }
+  if (state.at === "unknown" || !await deps.verifyInstallation(state)) {
+    console.error("restore the named packages to their recorded versions before attempting repair.");
+    return UPDATE_INCOMPLETE;
+  }
   const booted = await deps.mountProfiles();
   if (!booted.ok) {
     console.error(`the installation still does not boot, so it stays recorded as incomplete (since ${state.at}):`);
     for (const problem of booted.problems) console.error(`  ${problem}`);
     console.error("\nrestore the named packages, then run `amy update --repair` again.");
-    return 1;
+    return UPDATE_INCOMPLETE;
   }
   clearIncompleteMutation(home);
   console.log(`the installation mounts every profile again; released the record from ${state.at}`);
