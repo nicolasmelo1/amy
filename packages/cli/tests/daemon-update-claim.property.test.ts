@@ -5,7 +5,6 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 const FALSIFIER = "recover_acts_on_a_stale_read";
-const planted = process.env.SF_FALSIFIER === FALSIFIER;
 const PROFILE = "oncall";
 
 /** One starter, taking the due through the product and settling it. */
@@ -27,26 +26,6 @@ void (async () => {
     process.exitCode = 1;
   }
 })();
-`;
-
-/** The mutation the property must reject: the decision is a pid read once. */
-const plantedStarter = `
-import fs from "node:fs";
-import path from "node:path";
-const [home, profile, log] = process.argv.slice(2);
-const file = path.join(home, "workflows", profile, "auto-update-daemon");
-const claim = file + ".claimed";
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (error) { return error.code === "EPERM"; } };
-const owner = () => { try { const text = fs.readFileSync(claim, "utf8").trim(); return text.startsWith("{") ? JSON.parse(text).pid : Number.parseInt(text, 10); } catch { return undefined; } };
-const seen = owner();
-if (seen !== undefined && !alive(seen)) { try { fs.renameSync(claim, file); } catch { /* the other recovery won the rename */ } }
-if (!fs.existsSync(file)) { fs.appendFileSync(log, "skipped " + process.pid + "\\n"); process.exit(0); }
-// The read above was the decision; the write below acts on it after a pause.
-Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3);
-fs.writeFileSync(claim, JSON.stringify({ pid: process.pid, stamp: "planted" }));
-fs.rmSync(file, { force: true });
-fs.appendFileSync(log, "ran\\n");
-fs.appendFileSync(log, "took " + process.pid + "\\n");
 `;
 
 const TSX = path.join(process.cwd(), "node_modules", ".bin", "tsx");
@@ -77,7 +56,7 @@ function machine(): Machine {
   const workflows = path.join(home, "workflows", PROFILE);
   fs.mkdirSync(workflows, { recursive: true });
   const script = path.join(directory, "starter.ts");
-  fs.writeFileSync(script, planted ? plantedStarter : realStarter, "utf-8");
+  fs.writeFileSync(script, realStarter, "utf-8");
   return {
     directory,
     home,

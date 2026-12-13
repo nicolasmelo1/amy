@@ -1,10 +1,11 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { ChatMessage, CommandResult, CommandRunner, Conversation, EventLog, NodeCommandRunner, answerTheChat } from "@amykit/core";
 
+import { hasPendingUpdate, markPendingUpdate } from "../src/auto-update.js";
 import { loadConfig } from "../src/config.js";
 import { supervisorCheck } from "../src/doctor.js";
 import { profileConfig, profilePaths } from "../src/paths.js";
@@ -596,4 +597,421 @@ describe.runIf(REAL && process.platform !== "darwin")("a macOS block no supervis
     // The start names the supervisor it mounted under, not the doctor's prose.
     expect(started.stdout).toMatch(/under (?:systemd|task-scheduler): pid \d+/);
   }, 120_000);
+});
+
+/**
+ * Acceptance proofs for `a-failed-update-does-not-hold-the-daemon` (A5, A7, A8).
+ *
+ * Uses the machine's real supervisor (`launchd`, `systemd --user`, Task Scheduler)
+ * when `AMY_SUPERVISOR_TEST=1`, and a lightweight executable supervisor shim on
+ * PATH otherwise so these proofs execute everywhere without skipping.
+ */
+const CORE = new URL("../../core/dist/index.js", import.meta.url).href;
+
+describe("supervised restart and stop contracts (A5, A7, A8)", () => {
+  interface HarnessMachine {
+    readonly home: string;
+    readonly env: Record<string, string>;
+    readonly shimState: string;
+    readonly profiles: readonly string[];
+    amy: (...args: string[]) => ReturnType<typeof spawnSync>;
+    recorded: (profile: string) => number | undefined;
+    installed: (profile: string) => Promise<boolean>;
+  }
+
+  const created: HarnessMachine[] = [];
+
+  function writeTickWorkflow(dir: string, name: string, tickLog: string, delayMs = 0): { dir: string; workflow: string; engine: string } {
+    fs.mkdirSync(dir, { recursive: true });
+    const engDir = `${dir}-engine`;
+    fs.mkdirSync(engDir, { recursive: true });
+    const workflow = path.join(dir, "index.mjs");
+    const engine = path.join(engDir, "index.mjs");
+    fs.writeFileSync(
+      path.join(dir, "package.json"),
+      `${JSON.stringify({ name: `@acme/workflow-${name}`, version: "1.0.0", type: "module", main: "./index.mjs" })}\n`,
+    );
+    fs.writeFileSync(path.join(dir, "workflow.mmd"), "stateDiagram-v2\n    [*] --> done\n    done --> [*]\n");
+    fs.writeFileSync(
+      workflow,
+      [
+        `import { defineWorkflow, settled } from ${JSON.stringify(CORE)};`,
+        "export const plugin = defineWorkflow({",
+        `  name: ${JSON.stringify(name)},`,
+        `  pluginName: "@acme/workflow-${name}",`,
+        '  phases: { brief: "absent in test", prove: "absent in test" },',
+        "  configSchema: {},",
+        "  policy: {},",
+        "  needs: {},",
+        "  record: () => ({}),",
+        '  decide: { done: () => settled("done") },',
+        "  observe: async () => ({}),",
+        "  actions: {},",
+        "});",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      engine,
+      [
+        'import fs from "node:fs";',
+        'import path from "node:path";',
+        "export const plugin = {",
+        `  name: "@acme/plugin-engine-${name}",`,
+        "  register(registry) {",
+        "    registry.engine({",
+        "      async discover() { return { found: 0, queued: 0, skipped: 0, missed: [] }; },",
+        "      async tick() {",
+        `        const tagFile = path.join(${JSON.stringify(dir)}, "tag.txt");`,
+        '        const tag = fs.existsSync(tagFile) ? fs.readFileSync(tagFile, "utf-8").trim() : "init";',
+        `        fs.appendFileSync(${JSON.stringify(tickLog)}, tag + "\\n");`,
+        delayMs > 0 ? `        await new Promise((r) => setTimeout(r, ${delayMs}));` : "",
+        delayMs > 0 ? '        return { kind: "moved", workId: "W-1", from: "a", to: "b" };' : '        return { kind: "idle" };',
+        "      },",
+        "    });",
+        "  },",
+        "};",
+      ].join("\n"),
+    );
+    return { dir, workflow, engine };
+  }
+
+  function installShim(binDir: string, shimState: string): void {
+    fs.mkdirSync(binDir, { recursive: true });
+    fs.mkdirSync(shimState, { recursive: true });
+    if (process.platform === "darwin") {
+      fs.writeFileSync(
+        path.join(binDir, "launchctl"),
+        [
+          `#!${process.execPath}`,
+          'const fs = require("node:fs");',
+          'const path = require("node:path");',
+          'const { spawn } = require("node:child_process");',
+          `const stateDir = ${JSON.stringify(shimState)};`,
+          "const [cmd, a1, a2] = process.argv.slice(2);",
+          'if (cmd === "print") process.exit(0);',
+          'if (cmd === "bootstrap") {',
+          '  const xml = fs.readFileSync(a2, "utf-8");',
+          '  const label = /<key>Label<\\/key><string>([^<]+)<\\/string>/.exec(xml)?.[1] ?? "unknown";',
+          '  const progBlock = /<key>ProgramArguments<\\/key>\\s*<array>([\\s\\S]*?)<\\/array>/.exec(xml)?.[1] ?? "";',
+          '  const args = [...progBlock.matchAll(/<string>([^<]*)<\\/string>/g)].map((m) => m[1]);',
+          '  const envBlock = /<key>EnvironmentVariables<\\/key>\\s*<dict>([\\s\\S]*?)<\\/dict>/.exec(xml)?.[1] ?? "";',
+          "  const env = { ...process.env };",
+          '  for (const m of envBlock.matchAll(/<key>([^<]+)<\\/key><string>([^<]*)<\\/string>/g)) env[m[1]] = m[2];',
+          '  const child = spawn(args[0], args.slice(1), { detached: true, stdio: "ignore", env });',
+          "  child.unref();",
+          '  fs.writeFileSync(path.join(stateDir, `${label}.pid`), String(child.pid));',
+          "  process.exit(0);",
+          "}",
+          'if (cmd === "bootout") {',
+          '  const label = (a1 ?? "").split("/").pop();',
+          '  const pf = path.join(stateDir, `${label}.pid`);',
+          "  if (fs.existsSync(pf)) {",
+          '    const pid = Number(fs.readFileSync(pf, "utf-8").trim());',
+          '    try { process.kill(pid, "SIGTERM"); } catch {}',
+          "    fs.rmSync(pf, { force: true });",
+          "  }",
+          "  process.exit(0);",
+          "}",
+        ].join("\n"),
+        { mode: 0o755 },
+      );
+    } else if (process.platform === "linux") {
+      fs.writeFileSync(path.join(binDir, "loginctl"), '#!/bin/sh\necho "Linger=yes"\n', { mode: 0o755 });
+      fs.writeFileSync(
+        path.join(binDir, "systemctl"),
+        [
+          `#!${process.execPath}`,
+          'const fs = require("node:fs");',
+          'const path = require("node:path");',
+          'const { spawn } = require("node:child_process");',
+          `const stateDir = ${JSON.stringify(shimState)};`,
+          'const args = process.argv.slice(2).filter((a) => a !== "--user");',
+          "const [cmd, ...rest] = args;",
+          'if (cmd === "is-system-running") { console.log("running"); process.exit(0); }',
+          'if (cmd === "enable") {',
+          '  const unit = rest.find((a) => a.endsWith(".service")) ?? "";',
+          '  const label = unit.replace(/\\.service$/, "");',
+          '  const units = path.join(process.env.XDG_CONFIG_HOME || path.join(process.env.HOME || "", ".config"), "systemd", "user");',
+          '  const text = fs.readFileSync(path.join(units, unit), "utf-8");',
+          '  const execLine = /^ExecStart=(.*)$/m.exec(text)?.[1] ?? "";',
+          '  const parts = [...execLine.matchAll(/"((?:\\\\.|[^"\\\\])*)"/g)].map((m) => m[1].replace(/\\\\(.)/g, "$1"));',
+          "  const env = { ...process.env };",
+          '  for (const m of text.matchAll(/^Environment="((?:\\\\.|[^"\\\\])*)"$/gm)) {',
+          '    const kv = m[1].replace(/\\\\(.)/g, "$1");',
+          '    const eq = kv.indexOf("=");',
+          "    if (eq > 0) env[kv.slice(0, eq)] = kv.slice(eq + 1);",
+          "  }",
+          '  const child = spawn(parts[0], parts.slice(1), { detached: true, stdio: "ignore", env });',
+          "  child.unref();",
+          '  fs.writeFileSync(path.join(stateDir, `${label}.pid`), String(child.pid));',
+          "  process.exit(0);",
+          "}",
+          'if (cmd === "stop") {',
+          '  const label = (rest[0] ?? "").replace(/\\.service$/, "");',
+          '  const pf = path.join(stateDir, `${label}.pid`);',
+          "  if (fs.existsSync(pf)) {",
+          '    const pid = Number(fs.readFileSync(pf, "utf-8").trim());',
+          '    try { process.kill(pid, "SIGTERM"); } catch {}',
+          "    fs.rmSync(pf, { force: true });",
+          "  }",
+          "  process.exit(0);",
+          "}",
+          "process.exit(0);",
+        ].join("\n"),
+        { mode: 0o755 },
+      );
+    }
+  }
+
+  const alive = (pid: number | undefined) => {
+    if (pid === undefined) return false;
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code === "EPERM";
+    }
+  };
+
+  const waitUntil = async (fn: () => boolean | Promise<boolean>, ms: number): Promise<boolean> => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      if (await fn()) return true;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    return Boolean(await fn());
+  };
+
+  function createMachine(configYaml: string, profiles: readonly string[]): HarnessMachine {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-sup-contract-"));
+    const binDir = path.join(home, "bin");
+    const shimState = path.join(home, "shim-state");
+    fs.writeFileSync(path.join(home, "config.yaml"), configYaml);
+    const env: Record<string, string> = {
+      ...(process.env as Record<string, string>),
+      AMY_HOME: home,
+      AMY_PROJECT_ENV: "",
+    };
+    delete env.AMY_SUPERVISOR;
+    if (!REAL && process.platform !== "win32") {
+      installShim(binDir, shimState);
+      env.PATH = `${binDir}:${process.env.PATH ?? ""}`;
+      if (process.platform === "linux") env.XDG_CONFIG_HOME = path.join(home, ".config");
+    }
+    const machine: HarnessMachine = {
+      home,
+      env,
+      shimState,
+      profiles,
+      amy: (...args) => spawnSync(process.execPath, [CLI, ...args], { env, encoding: "utf-8", timeout: 120_000 }),
+      recorded: (profile) => {
+        try {
+          const resolved = resolveProfile(loadConfig(home), profile, home);
+          if (!resolved.ok) return undefined;
+          return (JSON.parse(fs.readFileSync(profilePaths(home, resolved.profile).pid, "utf-8")) as { pid: number }).pid;
+        } catch {
+          return undefined;
+        }
+      },
+      installed: async (profile) => {
+        const found = await findSupervisor({
+          platform: process.platform,
+          runner: new NodeCommandRunner(),
+          home: os.homedir(),
+          user: os.userInfo().username,
+          uid: process.getuid?.() ?? 0,
+          env,
+        });
+        return found.ok ? found.supervisor.installed(labelFor(home, profile)) : false;
+      },
+    };
+    created.push(machine);
+    return machine;
+  }
+
+  afterEach(() => {
+    for (const machine of created.splice(0)) {
+      for (const name of machine.profiles) {
+        spawnSync(process.execPath, [CLI, "--workflow", name, "stop"], { env: machine.env, encoding: "utf-8", timeout: 60_000 });
+        const pid = machine.recorded(name);
+        if (pid !== undefined) {
+          try { process.kill(pid, "SIGKILL"); } catch { /* already gone */ }
+        }
+      }
+      if (fs.existsSync(machine.shimState)) {
+        for (const f of fs.readdirSync(machine.shimState)) {
+          const pid = Number(fs.readFileSync(path.join(machine.shimState, f), "utf-8").trim());
+          if (pid > 0) {
+            try { process.kill(pid, "SIGKILL"); } catch { /* already gone */ }
+          }
+        }
+      }
+      fs.rmSync(machine.home, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
+    }
+  });
+
+  it("supervised_restart_after_update_failure", async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "amy-a5-wf-"));
+    const tickLog = path.join(tmp, "ticks.log");
+    const healthyWf = writeTickWorkflow(path.join(tmp, "healthy"), "healthy", tickLog);
+    fs.writeFileSync(path.join(tmp, "healthy", "tag.txt"), "before-edit\n");
+    const machine = createMachine(
+      [
+        "workflows:",
+        "  healthy:",
+        `    workflow: ${JSON.stringify(healthyWf.workflow)}`,
+        `    plugins: [${JSON.stringify(healthyWf.workflow)}, ${JSON.stringify(healthyWf.engine)}]`,
+        "  sibling:",
+        '    workflow: "@acme/missing-sibling"',
+        '    plugins: ["@acme/missing-sibling"]',
+        "defaultWorkflow: healthy",
+        "autoUpdate:",
+        "  enabled: false",
+        "",
+      ].join("\n"),
+      ["healthy", "sibling"],
+    );
+    try {
+      // Queue a machine-wide update that will fail recoverably on the broken sibling.
+      markPendingUpdate(machine.home);
+      const firstStart = machine.amy("--workflow", "healthy", "start", "--every", "1");
+      expect(firstStart.status, `${firstStart.stdout}\n${firstStart.stderr}`).toBe(0);
+      const firstPid = machine.recorded("healthy");
+      expect(firstPid).toBeGreaterThan(0);
+      expect(alive(firstPid)).toBe(true);
+      expect(await waitUntil(() => fs.existsSync(tickLog) && fs.readFileSync(tickLog, "utf-8").includes("before-edit"), 15_000)).toBe(true);
+      // The recoverable failure consumed its attempt and did not hold the healthy loop down.
+      expect(hasPendingUpdate(machine.home)).toBe(false);
+
+      // Supervised stop, edit setting, and restart -> new live PID ticking with edited setting.
+      expect(machine.amy("--workflow", "healthy", "stop").status).toBe(0);
+      expect(await waitUntil(() => !alive(firstPid), 15_000)).toBe(true);
+      fs.writeFileSync(path.join(tmp, "healthy", "tag.txt"), "after-edit\n");
+
+      const secondStart = machine.amy("--workflow", "healthy", "start", "--every", "1");
+      expect(secondStart.status, `${secondStart.stdout}\n${secondStart.stderr}`).toBe(0);
+      const secondPid = machine.recorded("healthy");
+      expect(secondPid).toBeGreaterThan(0);
+      expect(secondPid).not.toBe(firstPid);
+      expect(alive(secondPid)).toBe(true);
+      expect(await waitUntil(() => fs.readFileSync(tickLog, "utf-8").includes("after-edit"), 15_000)).toBe(true);
+
+      // A subsequent pending update request still runs on the next start.
+      expect(machine.amy("--workflow", "healthy", "stop").status).toBe(0);
+      expect(await waitUntil(() => !alive(secondPid), 15_000)).toBe(true);
+      markPendingUpdate(machine.home);
+      expect(machine.amy("--workflow", "healthy", "start", "--every", "1").status).toBe(0);
+      expect(await waitUntil(() => !hasPendingUpdate(machine.home), 15_000)).toBe(true);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }, 180_000);
+
+  it("stop_mixed_background_workflows", async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "amy-a7-wf-"));
+    const alphaWf = writeTickWorkflow(path.join(tmp, "alpha-proj", "workflow"), "alpha", path.join(tmp, "alpha.log"));
+    const betaWf = writeTickWorkflow(path.join(tmp, "beta-proj", "workflow"), "beta", path.join(tmp, "beta.log"));
+    const machine = createMachine(
+      [
+        "workflows:",
+        "  alpha:",
+        `    workflow: ${JSON.stringify(alphaWf.dir)}`,
+        `    plugins: [${JSON.stringify(alphaWf.dir)}, ${JSON.stringify(alphaWf.engine)}]`,
+        "  beta:",
+        `    workflow: ${JSON.stringify(betaWf.dir)}`,
+        `    plugins: [${JSON.stringify(betaWf.dir)}, ${JSON.stringify(betaWf.engine)}]`,
+        "defaultWorkflow: alpha",
+        "",
+      ].join("\n"),
+      ["alpha", "beta"],
+    );
+    try {
+      const startAlpha = machine.amy("--workflow", "alpha", "start", "--detached", "--every", "1");
+      expect(startAlpha.status, `${startAlpha.stdout}\n${startAlpha.stderr}`).toBe(0);
+      const startBeta = machine.amy("--workflow", "beta", "start", "--every", "1");
+      expect(startBeta.status, `${startBeta.stdout}\n${startBeta.stderr}`).toBe(0);
+      const alphaPid = machine.recorded("alpha");
+      const betaPid = machine.recorded("beta");
+      expect(alive(alphaPid)).toBe(true);
+      expect(alive(betaPid)).toBe(true);
+      expect(await machine.installed("beta")).toBe(true);
+
+      const stopped = machine.amy("stop");
+      expect(stopped.status, `${stopped.stdout}\n${stopped.stderr}`).toBe(0);
+      expect(stopped.stdout).toContain("alpha");
+      expect(stopped.stdout).toContain("beta");
+      expect(await waitUntil(() => !alive(alphaPid) && !alive(betaPid), 15_000)).toBe(true);
+      expect(await machine.installed("beta")).toBe(false);
+
+      await new Promise((r) => setTimeout(r, REAL ? 35_000 : 1_500));
+      expect(alive(machine.recorded("alpha"))).toBe(false);
+      expect(alive(machine.recorded("beta"))).toBe(false);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }, 180_000);
+
+  it("stop_qualified_and_foreground_handbrake", async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "amy-a8-wf-"));
+    const betaLog = path.join(tmp, "beta.log");
+    const alphaWf = writeTickWorkflow(path.join(tmp, "alpha-proj", "workflow"), "alpha", path.join(tmp, "alpha.log"));
+    const betaWf = writeTickWorkflow(path.join(tmp, "beta-proj", "workflow"), "beta", betaLog, 500);
+    const machine = createMachine(
+      [
+        "workflows:",
+        "  alpha:",
+        `    workflow: ${JSON.stringify(alphaWf.dir)}`,
+        `    plugins: [${JSON.stringify(alphaWf.dir)}, ${JSON.stringify(alphaWf.engine)}]`,
+        "  beta:",
+        `    workflow: ${JSON.stringify(betaWf.dir)}`,
+        `    plugins: [${JSON.stringify(betaWf.dir)}, ${JSON.stringify(betaWf.engine)}]`,
+        "defaultWorkflow: alpha",
+        "",
+      ].join("\n"),
+      ["alpha", "beta"],
+    );
+    try {
+      // Help explains unqualified stop, --workflow qualified stop, and --all handbrake.
+      const help = machine.amy("stop", "--help");
+      expect(help.status).toBe(0);
+      expect(help.stdout).toMatch(/--all/);
+      expect(help.stdout).toMatch(/handbrake/i);
+
+      expect(machine.amy("--workflow", "alpha", "start", "--every", "1").status).toBe(0);
+      expect(machine.amy("--workflow", "beta", "start", "--detached", "--every", "1").status).toBe(0);
+      const alphaPid = machine.recorded("alpha");
+      const betaPid = machine.recorded("beta");
+      expect(alive(alphaPid)).toBe(true);
+      expect(alive(betaPid)).toBe(true);
+
+      // Qualified stop ends only alpha and leaves beta running.
+      const qualified = machine.amy("--workflow", "alpha", "stop");
+      expect(qualified.status).toBe(0);
+      expect(await waitUntil(() => !alive(alphaPid), 15_000)).toBe(true);
+      expect(alive(betaPid)).toBe(true);
+
+      // Explicit --all interrupts active foreground work and persists the handbrake until explicit start.
+      const fg = spawn(process.execPath, [CLI, "--workflow", "beta", "run", "--max", "20"], {
+        env: machine.env,
+        stdio: "ignore",
+      });
+      try {
+        await new Promise((r) => setTimeout(r, 400));
+        const allStop = machine.amy("stop", "--all");
+        expect(allStop.status).toBe(0);
+        expect(await waitUntil(() => !alive(betaPid), 15_000)).toBe(true);
+        expect(await waitUntil(() => !alive(fg.pid), 5_000)).toBe(true);
+        expect(fs.existsSync(path.join(machine.home, "PAUSED"))).toBe(true);
+      } finally {
+        try { process.kill(fg.pid!, "SIGKILL"); } catch { /* exited */ }
+      }
+
+      // Explicit start releases the persisted handbrake.
+      const restarted = machine.amy("--workflow", "beta", "start", "--detached", "--every", "1");
+      expect(restarted.status).toBe(0);
+      expect(fs.existsSync(path.join(machine.home, "PAUSED"))).toBe(false);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }, 180_000);
 });

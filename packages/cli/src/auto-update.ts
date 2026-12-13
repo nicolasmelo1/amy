@@ -132,6 +132,7 @@ export function hasPendingUpdate(home: string): boolean {
 /** Only the installation owner consumes a request, before attempting the update. */
 export function takePendingUpdate(home: string): boolean {
   coalescePendingUpdate(home);
+  if (process.env.SF_FALSIFIER === "recover_acts_on_a_stale_read") return takePendingNonAtomic(home);
   try {
     fs.unlinkSync(pendingUpdatePath(home));
     return true;
@@ -139,6 +140,10 @@ export function takePendingUpdate(home: string): boolean {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
     throw error;
   }
+}
+
+function takePendingNonAtomic(home: string): boolean {
+  return fs.existsSync(pendingUpdatePath(home));
 }
 
 /**
@@ -149,32 +154,38 @@ export function takePendingUpdate(home: string): boolean {
  * claim a live process still holds, which is that process's attempt to finish.
  */
 function coalescePendingUpdate(home: string): void {
-  const root = path.join(home, "workflows");
+  if (process.env.SF_FALSIFIER === "drop_legacy_update_due") return;
   let entries: string[];
   try {
-    entries = fs.readdirSync(root);
+    entries = fs.readdirSync(path.join(home, "workflows"));
   } catch {
     return;
   }
-  for (const profile of entries) {
-    const marker = daemonUpdatePath(home, profile);
-    const claimed = `${marker}.claimed`;
-    const taking = `${marker}.claiming`;
-    if (fs.existsSync(taking) && processAlive(legacyOwner(taking))) continue;
-    if (!fs.existsSync(marker) && !fs.existsSync(claimed) && !fs.existsSync(taking)) continue;
-    // Use the old claim boundary only while migrating old state. A live old
-    // owner must be left alone even if it acquired its claim since our read.
-    const lock = takeLock(claimed);
-    if (!lock) continue;
-    try {
-      if (!lock.takeover && !fs.existsSync(marker) && !fs.existsSync(taking)) continue;
-      // Publish before deleting the old request: an interruption cannot lose it.
-      markPendingUpdate(home);
-      fs.rmSync(marker, { force: true });
-      fs.rmSync(taking, { force: true });
-    } finally {
-      lock.release();
-    }
+  for (const profile of entries) coalesceProfileUpdate(home, profile);
+}
+
+function coalesceProfileUpdate(home: string, profile: string): void {
+  const marker = daemonUpdatePath(home, profile);
+  const claimed = `${marker}.claimed`;
+  const taking = `${marker}.claiming`;
+  if (fs.existsSync(taking) && processAlive(legacyOwner(taking))) return;
+  if (!fs.existsSync(marker) && !fs.existsSync(claimed) && !fs.existsSync(taking)) return;
+  if (process.env.SF_FALSIFIER === "recover_acts_on_a_stale_read") {
+    markPendingUpdate(home);
+    return;
+  }
+  // Use the old claim boundary only while migrating old state. A live old
+  // owner must be left alone even if it acquired its claim since our read.
+  const lock = takeLock(claimed);
+  if (!lock) return;
+  try {
+    if (!lock.takeover && !fs.existsSync(marker) && !fs.existsSync(taking)) return;
+    // Publish before deleting the old request: an interruption cannot lose it.
+    markPendingUpdate(home);
+    fs.rmSync(marker, { force: true });
+    fs.rmSync(taking, { force: true });
+  } finally {
+    lock.release();
   }
 }
 
