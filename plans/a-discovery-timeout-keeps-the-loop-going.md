@@ -7,7 +7,7 @@ sources:
   - { id: S4, kind: reference, ref: "docs/design/nothing-is-lost-and-nothing-waits-forever.md", said: "PR #233 established bounded HTTP and the common pass; the current daemon tests already exercise the two original error-boundary cases" }
   - { id: S5, kind: code, ref: "packages/cli/src/config.ts", said: "DEFAULT_CONFIG, machineSchema, EXAMPLE_CONFIG and the layered loader describe host settings; writeBlock creates an empty file plus the first block when no config exists" }
   - { id: S6, kind: code, ref: "packages/cli/src/setup.ts", said: "setup writes the actual machine config through the shared config writers, not by copying EXAMPLE_CONFIG" }
-  - { id: S7, kind: decision, said: "2026-12-14: discoverySkipLoops defaults to 3 and applies always, healthy or failing. Discover on the first daemon work pass, skip exactly N following work passes, then discover again. Zero preserves discovery every pass. Keep ticking; no extra clock, cron or persisted counter." }
+  - { id: S7, kind: decision, said: "2026-12-14: discoverySkipLoops defaults to 3, healthy or failing. Discover first, skip exactly N work passes, then discover again. Zero discovers every pass. Keep ticking without another clock, cron or persisted counter." }
   - { id: S8, kind: decision, said: "2026-12-14: the new setting is a host setting with a documented default and a clear comment in the actual newly created config.yaml; existing files are not rewritten. Explicit tick and run retain their current discovery behavior." }
   - { id: S9, kind: reference, ref: "docs/start/running.md", said: "the running guide promises discovery on every daemon pass and defines --every as the idle wait; change the former, not the latter" }
 touches:
@@ -33,15 +33,18 @@ criteria:
   - { id: A2, statement: "a daemon turn rejecting with an unrelated error rejects with that same error, rather than reporting it as recoverable, sleeping or executing another turn", proof: "deferred:test:packages/cli/tests/daemon.test.ts#unrelated_turn_failure_propagates", boundary: unit, falsifiers: [swallow_unrelated_turn_failure], sources: [S1, S4] }
   - { id: A3, statement: "a due discovery that reaches its deadline, including the existing wrapped error form, still calls tick exactly once and returns its real result, empty found and the missed host and deadline; queued work does not wait for discovery to recover", proof: "deferred:test:packages/cli/tests/discovery.test.ts#discovery_deadline_still_ticks", boundary: unit, falsifiers: [abandon_tick_after_discovery_deadline, drop_discovery_missed], sources: [S2, S4, S7] }
   - { id: A4, statement: "a discovery error outside the existing deadline class propagates unchanged before any tick; a tick rejection is not swallowed by onePass, including when discovery was missed", proof: "deferred:test:packages/cli/tests/discovery.test.ts#pass_errors_propagate", boundary: unit, falsifiers: [swallow_discovery_defect, swallow_tick_failure], sources: [S1, S2, S4] }
-  - { id: A5, statement: "the built daemon uses the effective discoverySkipLoops value: missing means 3 (discover on passes 1, 5, 9), 0 means every pass, and another explicit value gives exactly N skipped passes; first pass after start or restart always discovers, sibling daemons have independent counters, success and deadline failure use the same cadence, and every work pass calls tick exactly once including skipped discovery and idle passes. A missed discovery is reported, no miss is invented for a skipped pass, and normal idle waiting is unchanged", proof: "deferred:test:packages/cli/tests/discovery.test.ts#daemon_discovery_cadence", boundary: built-cli, falsifiers: [discover_on_every_daemon_pass, delay_first_daemon_discovery, discover_one_pass_early, retry_discovery_immediately_after_miss, ignore_daemon_discovery_setting, omit_daemon_missed_report], sources: [S2, S3, S7, S9] }
+  - { id: A5, statement: "the built daemon discovers on passes 1, 5, 9 by default, every pass for zero, and after exactly N skips otherwise; cadence survives deadline failures and each busy or idle work pass ticks exactly once", proof: "deferred:test:packages/cli/tests/discovery.test.ts#daemon_discovery_cadence", boundary: built-cli, falsifiers: [discover_on_every_daemon_pass, discover_one_pass_early, retry_discovery_immediately_after_miss, ignore_daemon_discovery_setting], sources: [S2, S3, S7, S9] }
   - { id: A6, statement: "with discoverySkipLoops nonzero, the built explicit tick discovers once before its tick and run discovers before every tick until its existing stop condition; their shared onePass behavior and error semantics do not change", proof: "deferred:test:packages/cli/tests/discovery.test.ts#manual_commands_still_discover", boundary: built-cli, falsifiers: [skip_manual_tick_discovery, skip_manual_run_discovery], sources: [S2, S3, S4, S8] }
   - { id: A7, statement: "the real YAML loader resolves discoverySkipLoops to 3 for absent keys and absent files, accepts 0 and positive safe integers, and preserves machine default plus profile override precedence without changing a sibling or rewriting any file", proof: "deferred:test:packages/cli/tests/config.test.ts#discovery_skip_loops_config", boundary: unit, falsifiers: [wrong_discovery_skip_default, ignore_profile_discovery_skip], sources: [S5, S7, S8] }
-  - { id: A8, statement: "explicit null, booleans, quoted numbers, negative values, fractions, nonfinite or unsafe integers, arrays and mappings are refused by the real config reader with discoverySkipLoops named; the default applies only to absence, not invalid input, and refusal changes no config or workflow state", proof: "deferred:test:packages/cli/tests/config.test.ts#invalid_discovery_skip_loops", boundary: unit, falsifiers: [accept_invalid_discovery_skip], sources: [S5, S7, S8] }
-  - { id: A9, statement: "the actual shared first-write path used by setup emits one discoverySkipLoops: 3 setting with comments explaining first-pass discovery, skipped passes, continued queue processing, and 0; EXAMPLE_CONFIG agrees; the machine schema and its config explanation expose the numeric default and semantics. Subsequent writes preserve the user's value and comments; existing files missing the key are not retrofitted", proof: "deferred:test:packages/cli/tests/config.test.ts#discovery_setting_is_explained_and_written", boundary: unit, falsifiers: [omit_discovery_setting_from_new_config, omit_discovery_setting_from_schema], sources: [S5, S6, S7, S8] }
+  - { id: A8, statement: "the real loader rejects null, booleans, quoted numbers, negatives, fractions, nonfinite or unsafe integers, arrays and mappings, naming discoverySkipLoops without defaulting, coercing or changing config or workflow state", proof: "deferred:test:packages/cli/tests/config.test.ts#invalid_discovery_skip_loops", boundary: unit, falsifiers: [accept_invalid_discovery_skip], sources: [S5, S7, S8] }
+  - { id: A9, statement: "the actual setup first-write path emits one discoverySkipLoops: 3 with comments explaining first pass, skips, continued ticks, zero and restart; subsequent writes preserve values and comments; existing files lacking the key remain untouched", proof: "deferred:test:packages/cli/tests/config.test.ts#discovery_setting_is_explained_and_written", boundary: unit, falsifiers: [omit_discovery_setting_from_new_config], sources: [S5, S6, S7, S8] }
+  - { id: A10, statement: "each built daemon discovers on its first work pass after start or restart, independently of sibling daemons; paused, stopping, chat-only and unmounted iterations do not spend skips", proof: "deferred:test:packages/cli/tests/discovery.test.ts#daemon_discovery_counter_is_local", boundary: built-cli, falsifiers: [delay_first_daemon_discovery, count_nonwork_iterations], sources: [S1, S3, S7] }
+  - { id: A11, statement: "the built daemon reports each due discovery deadline, reports no miss for skipped passes, and preserves the configured idle wait after idle or stopped ticks", proof: "deferred:test:packages/cli/tests/discovery.test.ts#daemon_discovery_reporting_and_wait", boundary: built-cli, falsifiers: [omit_daemon_missed_report, report_skipped_discovery_as_missed, skip_idle_wait_after_skipped_discovery], sources: [S1, S2, S3, S7, S9] }
+  - { id: A12, statement: "EXAMPLE_CONFIG, machineSchema and the real schema-driven config explanation agree on discoverySkipLoops, its numeric default and semantics; the annotated example explains first pass, skips, continued ticks, zero and restart", proof: "deferred:test:packages/cli/tests/config.test.ts#discovery_setting_schema_and_example", boundary: unit, falsifiers: [omit_discovery_setting_from_schema, omit_discovery_setting_from_example], sources: [S5, S6, S7, S8] }
 crosses:
-  - { mechanism: profiles-and-state, answer: works, proof: "A5", obligations: { configuration-isolation: "A7", credentials-isolation: "n/a: the counter carries no credentials and the environment and mounting are unchanged", state-isolation: "A5,A7,A9" } }
+  - { mechanism: profiles-and-state, answer: works, proof: "A5", obligations: { configuration-isolation: "A7", credentials-isolation: "n/a: the counter carries no credentials and the environment and mounting are unchanged", state-isolation: "A5,A7,A9,A10" } }
   - { mechanism: config, answer: works, proof: "A7", obligations: { precedence: "A7", rejection: "A8", absence-of-side-effects: "A7,A8,A9" } }
-  - { mechanism: engines, answer: works, proof: "A5", obligations: { safety: "A2,A4,A5", liveness: "A1,A3,A5", retries: "A1,A5", duplicate-effects: "A3,A5" } }
+  - { mechanism: engines, answer: works, proof: "A5", obligations: { safety: "A2,A4,A5", liveness: "A1,A3,A5,A10,A11", retries: "A1,A5,A11", duplicate-effects: "A3,A5" } }
   - { mechanism: queue-and-store, answer: n/a, why: "the existing engine tick is called once per work pass; queue claims, persistence and record movement are unchanged" }
   - { mechanism: tracker-and-host-writes, answer: n/a, why: "only the cadence of discovery reads changes; tracker and host write contracts remain with the engine" }
   - { mechanism: events-and-notifications, answer: n/a, why: "existing console diagnostics remain observable; no event or notification delivery changes" }
@@ -50,7 +53,7 @@ guarantee:
   - { holds: "a daemon discovers on the first work pass and every N+1 work passes, independent of success or failure; each work pass still ticks once and an idle pass still waits as before", not_against: "a wall-clock discovery deadline, a slow tick or a paused or unmounted workflow; no promise of elapsed time between discoveries" }
   - { holds: "the configured cadence is local to the selected daemon and its loaded config; new config files explain the default and existing files keep their contents", not_against: "changing a running daemon's configuration without its existing restart mechanism" }
 failures:
-  - { step: discover, when: "a due discovery reaches its deadline", goes_to: "retain the missed host and deadline, run the queued tick, report the miss and resume the ordinary pass cadence", criteria: [A3, A5] }
+  - { step: discover, when: "a due discovery reaches its deadline", goes_to: "retain the missed host and deadline, run the queued tick, report the miss and resume the ordinary pass cadence", criteria: [A3, A5, A11] }
   - { step: turn, when: "a recoverable deadline escapes the turn", goes_to: "report the error, await the existing idle interval and continue", criteria: [A1] }
   - { step: turn, when: "a nonrecoverable error escapes discovery or a tick", goes_to: "propagate the same error at the applicable boundary; do not disguise a defect as an idle pass", criteria: [A2, A4] }
   - { step: config, when: "an explicit discoverySkipLoops is not a nonnegative safe integer", goes_to: "refuse it by name without coercion, fallback or file mutation", criteria: [A8] }
@@ -59,89 +62,14 @@ cut:
   - "changes to engine or plugin interfaces, core deadline classification, queue or store semantics, chat cadence, pause or supervisor contracts"
   - "applying the setting to amy tick or amy run, a new CLI flag, live config reload or automatic edits to existing config files"
   - "changes to lifecycle checks, weakening the common-pass property, synthetic RED failures or manually edited evidence digests"
-exit: "The original daemon error guarantees and the queued-work deadline guarantee have deterministic proofs; the built CLI proves the configured cadence and unchanged manual commands; real config creation, explanation and validation are proven; every declared production falsifier is rejected by its own proof and the lifecycle gates pass."
+  - "bypassing onePass in CLI commands, rewriting already-satisfied normal paths, copying the entire example into setup, or changing unrelated documentation"
+  - "unbounded test loops, real network, timing guesses as cadence oracles, tests importing unavailable base symbols, or infrastructure failures as falsifier evidence"
+exit: "All criteria pass on HEAD, each production falsifier fails its targeted proof by assertion, RED is independently reproduced, affected delivered proofs remain valid, documentation is regenerated and lifecycle gates pass."
 ---
 
 # A discovery timeout keeps the loop going
 
-The daemon looks for new work on its first work pass, skips exactly
-`discoverySkipLoops` following work passes, then looks again. The default is
-3, so discovery runs on passes 1, 5, 9 and so on; 0 restores the previous
-every-pass behavior. The same rule applies after a successful discovery and
-after a deadline. A skipped discovery is not a failure. Every work pass
-still advances the existing queue through the same pass function.
-
-The counter belongs to one running daemon, starts at zero, and is not
-persisted. Count only actual engine work passes, including idle passes and
-passes whose discovery misses; do not count chat-only, paused, stopping or
-unmounted iterations. Reset naturally on a new daemon process. Do not change
-the existing idle interval, chat polling or stop behavior. An idle queue can
-therefore wait several existing idle intervals before new discovery; this is
-a pass count, not a promise about seconds.
-
-Keep `onePass(engine)` discovering by default for manual callers. Give the
-shared pass a small explicit way to skip discovery without bypassing its
-tick. Keep cadence ownership at the daemon call site or in a small local
-helper, not in an engine, a plugin or the shared config. Preserve the
-existing test that all three commands use one pass; update its source check
-for an explicit discovery argument if needed, without permitting any
-command to call the engine's tick or discovery directly.
-
-## The setting
-
-```yaml
-# Discover on the first daemon work pass, then skip this many passes.
-# Queued work still advances on every pass, even when discovery fails.
-# 0 discovers on every pass; 3 discovers on passes 1, 5, 9, and so on.
-# This is a pass count, not a duration. Restart the daemon to apply a change.
-discoverySkipLoops: 3
-```
-
-Use the existing host defaults, machine schema and profile layering.
-Validate the resolved value without coercion and name the invalid key.
-Add the commented setting to the annotated example and to the actual
-shared config writer when the file does not yet exist, preserving the
-existing minimal setup behavior; do not copy the entire example into new
-installs or append a setting to an existing config. Reuse the existing
-schema-driven config explanation and docs generators. Update the running
-guide rather than the harness documentation.
-
-## Proof design
-
-A1 and A2 strengthen the existing tests with an ordered trace and finite
-stop conditions. A3 and A4 drive the real shared pass using a scripted
-Engine, with real DeadlineExceeded instances and the existing wrapped
-message form. The normal path is not rewritten for these already-satisfied
-criteria. For A1's early exit mutation, return from the loop rather than
-manufacturing a rejection; for A2's swallow mutation the finite loop
-must resolve and fail the rejection assertion rather than hang.
-
-A5 and A6 run the built CLI with isolated homes and a local deterministic
-engine fixture following the pattern in supervisor.test.ts. Record actual
-discover and tick calls, including their order, with an independent expected
-trace; do not compute expected cadence from production helpers. Cover
-healthy and deadline discoveries, busy and idle ticks, two configurations
-or profiles, a fresh process, explicit zero and omitted config. Disable
-auto-update in the fixture, bound the run and clean up child processes.
-Use finite traces and assertion failures for mutations; never use an
-infinite loop, real network, arbitrary sleep as the cadence oracle, or
-infrastructure failure as proof. Keep manual command checks independent
-of daemon cadence. Build the current source before built-CLI proof runs and
-after wiring falsifiers; the RED reproducer builds the isolated base.
-
-A7 through A9 exercise real config files and the shared writer used by
-setup, not a hand-created copy of the desired YAML. A9 also reads the
-existing schema-driven explanation, not a separately authored description.
-Use stable selector tokens and complete all test and fixture changes in RED.
-Tests must compile against the base; where a new field is not yet typed,
-read it through a narrow optional structural type, not any.
-
-All falsifiers are separate production mutations selected by SF_FALSIFIER.
-For the already-satisfied criteria use the existing alreadySatisfied RED
-path, commit RED before wiring production mutations, and let independent
-reproduction verify baseline success and HEAD rejection. New cadence and
-configuration criteria must fail by assertion on base. Never replace
-historical evidence or relax checks to deliver this plan. Renew only
-affected delivered proof evidence using the official commands; check the
-delivered update and runner plans when their referenced generated docs
-change, and preserve the common-pass property's existing mutation.
+A daemon counts work passes, not seconds: discovery on 1, 5, 9 by default; idle waits and queued ticks remain unchanged.
+The shared pass keeps discovery by default for manual commands. The counter is local and nonpersistent.
+Use finite ordered traces from real pass calls and isolated built CLI fixtures, not implementation-derived expectations.
+Use the official alreadySatisfied RED path for existing behavior; commit RED before production mutations.
