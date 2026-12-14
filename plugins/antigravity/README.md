@@ -17,7 +17,7 @@ Use it when the agent should be Antigravity, run through the agy CLI. It contrib
 | Operations | _none_ |
 | Commands | _none_ |
 | Events | _none_ |
-| Environment | _none_ |
+| Environment | `SF_FALSIFIER` |
 
 ## Install
 
@@ -65,6 +65,14 @@ silently never applied.
 `amy doctor` runs, after its own checks, every check this package names:
 
 - `antigravity available`
+
+## Environment
+
+This package reads the following, which `amy doctor` checks for you:
+
+| Variable |  |
+| :-- | :-- |
+| `SF_FALSIFIER` | required at mount |
 
 ## Where the reasoning is
 

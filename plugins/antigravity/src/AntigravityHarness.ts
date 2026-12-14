@@ -80,6 +80,19 @@ export class AntigravityHarness implements Harness {
     }
 
     const readOnly = Boolean(context?.readOnly);
+    // `agy` has a mode and nothing finer: no flag names the tools a run may
+    // use, so a run held to one is refused before it starts. A blank name or
+    // an empty list says nothing, and the run is the one it always was.
+    const named = context?.tools?.map((tool) => tool.trim()).filter((tool) => tool.length > 0);
+    const held = process.env.SF_FALSIFIER === "antigravity_runs_when_handed_tools" ? undefined : named;
+    if (held?.length) {
+      const message =
+        "agy has no flag for a tool list, so it cannot hold a run to a tool list and does not take a step that names tools";
+      return {
+        text: "",
+        run: { outcome: "failed", harness: this.name, model, costSource: "unknown", durationMs: 0, output: message },
+      };
+    }
     const timeoutMs = this.#config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     const args = this.#buildArgs(prompt, readOnly, timeoutMs, skill?.path);
 

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import type { AskContext } from "@amykit/core";
 import { ScriptedRunner } from "@amykit/test-fixtures";
 import { HermesHarness } from "../src/HermesHarness.js";
 import { classify, cost, readUsage, retryAfterMs, skillsRoot, tokensOf } from "../src/HermesHarness.js";
@@ -224,6 +225,25 @@ describe("a step that must change nothing", () => {
     expect(runner.callsTo("hermes")).toEqual([]);
     expect(reply.run.outcome).toBe("failed");
     expect(reply.run.output).toMatch(/read-only/);
+  });
+});
+
+describe("a run handed tools", () => {
+  /** A context that also names the tools a run may use, until the port carries them. */
+  type ToolsContext = AskContext & { readonly tools?: readonly string[] };
+
+  it("refuses it before -z starts, spending nothing — hermes_refuses_tools", async () => {
+    const { runner, harness } = hermesWriting(REAL_USAGE);
+    const context: ToolsContext = { tools: ["Bash(git log:*)"] };
+
+    const reply = await harness.ask("run one command and nothing else", "/w", context);
+
+    // No -z was started, so the account it would have written was never spent.
+    expect(runner.callsTo("hermes")).toEqual([]);
+    expect(reply.run.outcome).toBe("failed");
+    expect(reply.run.durationMs).toBe(0);
+    expect(reply.run.costSource).toBe("unknown");
+    expect(reply.run.output).toMatch(/cannot hold a run to a tool list/);
   });
 });
 

@@ -6,8 +6,8 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { describe, it, expect, vi } from "vitest";
-import { CommandResult, CommandRunner, HarnessReply, HostServices, NodeCommandRunner, mount } from "@amykit/core";
-import { Granted, harnessConformance, nextRung } from "@amykit/agent-kit";
+import { AskContext, CommandResult, CommandRunner, HarnessReply, HostServices, NodeCommandRunner, mount } from "@amykit/core";
+import { Granted, HarnessUnderTest, harnessConformance, nextRung } from "@amykit/agent-kit";
 import { ScriptedRunner } from "@amykit/test-fixtures";
 import { ClaudeHarness, ISOLATED, WRITING_MODES, lend } from "../src/ClaudeHarness.js";
 import { parseRun, parseStream, retryAfterOf } from "../src/envelope.js";
@@ -303,6 +303,21 @@ describe("the stream the CLI prints", () => {
   });
 });
 
+/** The mode a run passed, as the CLI reads `--permission-mode`. */
+function modeOf(args: readonly string[] | undefined): string | undefined {
+  const at = args?.indexOf("--permission-mode") ?? -1;
+  return at < 0 ? undefined : args![at + 1];
+}
+
+/** The tool names a run passed after `--allowedTools`, which the CLI reads variadically. */
+function allowedBy(args: readonly string[] | undefined): readonly string[] | undefined {
+  const at = args?.indexOf("--allowedTools") ?? -1;
+  if (at < 0) return undefined;
+  const names: string[] = [];
+  for (let i = at + 1; i < args!.length && !args![i]!.startsWith("--"); i++) names.push(args![i]!);
+  return names;
+}
+
 describe("a step that must change nothing", () => {
   it("runs in plan mode, which the CLI enforces, only when the step asks to", async () => {
     const runner = new ScriptedRunner([claudeReturns(envelope()), claudeReturns(envelope())]);
@@ -317,6 +332,41 @@ describe("a step that must change nothing", () => {
   });
 });
 
+describe("a run handed tools", () => {
+  it("runs under dontAsk naming the readers and every tool it was handed, whatever the mode — tools_dont_ask", async () => {
+    for (const permissionMode of WRITING_MODES) {
+      const runner = new ScriptedRunner([claudeReturns(envelope()), claudeReturns(envelope())]);
+      const harness = new ClaudeHarness(runner, { permissionMode });
+      const context: ToolsContext = { tools: ["Bash(git log:*)", "Read"] };
+
+      await harness.ask("run one command and nothing else", "/w", context);
+      await harness.ask("implement it", "/w");
+
+      const [handed, plain] = runner.callsTo("claude");
+      // dontAsk denies anything not pre-approved, so the list is the whole of
+      // what the run may do — not a suggestion beside a mode that edits.
+      expect(modeOf(handed!.args)).toBe("dontAsk");
+      expect(allowedBy(handed!.args)).toEqual(["Read", "Grep", "Glob", "Bash(git log:*)"]);
+      // A run handed none is unchanged: the configured mode, and no list.
+      expect(modeOf(plain!.args)).toBe(permissionMode);
+      expect(allowedBy(plain!.args)).toBeUndefined();
+    }
+  });
+
+  it("stays in plan and names only the readers when the run is read-only too — tools_with_read_only", async () => {
+    const runner = new ScriptedRunner([claudeReturns(envelope())]);
+    const harness = new ClaudeHarness(runner, { permissionMode: "bypassPermissions" });
+    const context: ToolsContext = { readOnly: true, tools: ["Bash(git log:*)", "Edit", "Write"] };
+
+    await harness.ask("read it", "/w", context);
+
+    const args = runner.argvFor("claude");
+    // The stricter of the two wins, and a read-only run names nothing that writes.
+    expect(modeOf(args)).toBe("plan");
+    expect(allowedBy(args)).toEqual(["Read", "Grep", "Glob"]);
+  });
+});
+
 /** What a run's arguments let it do, as the CLI reads `--permission-mode`. */
 function grantedBy(args: readonly string[] | undefined): Granted {
   const at = args?.indexOf("--permission-mode") ?? -1;
@@ -325,12 +375,27 @@ function grantedBy(args: readonly string[] | undefined): Granted {
   return (WRITING_MODES as readonly string[]).includes(mode) ? "write" : "read-only";
 }
 
+/** A context that also names the tools a run may use, until the port carries them. */
+type ToolsContext = AskContext & { readonly tools?: readonly string[] };
+
+/** A harness and how its own CLI reads what reached it, the tools included. */
+type ToolsProbe = HarnessUnderTest & {
+  readonly heldTo?: () => readonly string[] | undefined;
+  readonly started?: () => boolean;
+};
+
 describe("a step that may write", () => {
   it("passes the configured writing mode, and conforms as a harness whatever writing mode is set", async () => {
     for (const permissionMode of WRITING_MODES) {
       const findings = await harnessConformance(() => {
         const runner = new ScriptedRunner([claudeReturns(envelope())]);
-        return { harness: new ClaudeHarness(runner, { permissionMode }), granted: () => grantedBy(runner.callsTo("claude")[0]?.args) };
+        const probe: ToolsProbe = {
+          harness: new ClaudeHarness(runner, { permissionMode }),
+          granted: () => grantedBy(runner.callsTo("claude")[0]?.args),
+          heldTo: () => allowedBy(runner.callsTo("claude")[0]?.args),
+          started: () => runner.callsTo("claude").length > 0,
+        };
+        return probe;
       });
       expect(findings).toEqual([]);
     }

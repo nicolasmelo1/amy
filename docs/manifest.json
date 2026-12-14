@@ -400,6 +400,11 @@
           "description": ""
         },
         {
+          "title": "A run handed tools is held to them",
+          "path": "/design/a-run-handed-tools-is-held-to-them",
+          "description": ""
+        },
+        {
           "title": "A run that goes in circles stops",
           "path": "/design/a-run-that-goes-in-circles-stops",
           "description": ""
@@ -1111,6 +1116,11 @@
           "depth": 3,
           "title": "Complete acceptance proofs, production falsifier hooks, and delivery for the singleton update and daemon stop contract (a-failed-update-does-not-hold-the-daemon).",
           "slug": "complete-acceptance-proofs-production-falsifier-hooks-and-delivery-for-the-singleton-update-and-daemon-stop-contract-a-failed-update-does-not-hold-the-daemon"
+        },
+        {
+          "depth": 3,
+          "title": "**A run handed tools is held to them.**",
+          "slug": "a-run-handed-tools-is-held-to-them"
         },
         {
           "depth": 3,
@@ -2486,6 +2496,17 @@
       "file": "docs/design/a-run-carries-only-what-amy-hands-it.md",
       "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-run-carries-only-what-amy-hands-it.md",
       "title": "A run carries only what amy hands it",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
+    },
+    {
+      "path": "/design/a-run-handed-tools-is-held-to-them",
+      "file": "docs/design/a-run-handed-tools-is-held-to-them.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-run-handed-tools-is-held-to-them.md",
+      "title": "A run handed tools is held to them",
       "description": "",
       "group": "",
       "order": 999,
@@ -8637,11 +8658,31 @@
       },
       {
         "variable": "SF_FALSIFIER",
+        "package": "@amykit/agent-kit"
+      },
+      {
+        "variable": "SF_FALSIFIER",
         "package": "@amykit/cli"
       },
       {
         "variable": "SF_FALSIFIER",
         "package": "@amykit/core"
+      },
+      {
+        "variable": "SF_FALSIFIER",
+        "package": "@amykit/plugin-antigravity"
+      },
+      {
+        "variable": "SF_FALSIFIER",
+        "package": "@amykit/plugin-claude"
+      },
+      {
+        "variable": "SF_FALSIFIER",
+        "package": "@amykit/plugin-codex"
+      },
+      {
+        "variable": "SF_FALSIFIER",
+        "package": "@amykit/plugin-hermes-agent"
       },
       {
         "variable": "TELEGRAM_BOT_TOKEN",
@@ -8676,7 +8717,9 @@
         "mounts": [],
         "contributes": [],
         "settings": [],
-        "environment": []
+        "environment": [
+          "SF_FALSIFIER"
+        ]
       },
       {
         "name": "@amykit/cli",
@@ -8924,7 +8967,9 @@
             "description": "how long one agent call may run before it is given up on"
           }
         ],
-        "environment": []
+        "environment": [
+          "SF_FALSIFIER"
+        ]
       },
       {
         "name": "@amykit/plugin-claude",
@@ -8987,7 +9032,9 @@
             "description": "how long one agent call may run before it is given up on"
           }
         ],
-        "environment": []
+        "environment": [
+          "SF_FALSIFIER"
+        ]
       },
       {
         "name": "@amykit/plugin-codex",
@@ -9037,7 +9084,8 @@
           }
         ],
         "environment": [
-          "CODEX_HOME"
+          "CODEX_HOME",
+          "SF_FALSIFIER"
         ]
       },
       {
@@ -9515,7 +9563,8 @@
         ],
         "environment": [
           "HERMES_HOME",
-          "OLLAMA_API_KEY"
+          "OLLAMA_API_KEY",
+          "SF_FALSIFIER"
         ]
       },
       {
@@ -12460,6 +12509,38 @@
           }
         ],
         "level": "patch"
+      },
+      {
+        "id": "a-run-handed-tools-is-held-to-them",
+        "title": "**A run handed tools is held to them.**",
+        "body": "`AskContext.tools` names the tools a step may use. Claude runs it under `dontAsk` with `--allowedTools` naming those tools and `Read`, `Grep` and `Glob`; under a read-only step it runs in `plan` naming only the readers. Codex, hermes-agent and antigravity refuse the run before it starts. The harness conformance suite asks every harness for such a run and passes it only when its own CLI was held to every tool given and to nothing beside the readers, or when it refused before starting a process.\n\nAn empty list, or one whose names are all blank, is no list: the run is unchanged.",
+        "bumps": [
+          {
+            "package": "@amykit/agent-kit",
+            "level": "minor"
+          },
+          {
+            "package": "@amykit/core",
+            "level": "minor"
+          },
+          {
+            "package": "@amykit/plugin-antigravity",
+            "level": "patch"
+          },
+          {
+            "package": "@amykit/plugin-claude",
+            "level": "patch"
+          },
+          {
+            "package": "@amykit/plugin-codex",
+            "level": "patch"
+          },
+          {
+            "package": "@amykit/plugin-hermes-agent",
+            "level": "patch"
+          }
+        ],
+        "level": "minor"
       },
       {
         "id": "a-runner-keeps-its-environment",

@@ -17,7 +17,7 @@ Use it when the agent should be Hermes, run in one-shot mode under a profile of 
 | Operations | _none_ |
 | Commands | _none_ |
 | Events | _none_ |
-| Environment | `HERMES_HOME`, `OLLAMA_API_KEY` |
+| Environment | `HERMES_HOME`, `OLLAMA_API_KEY`, `SF_FALSIFIER` |
 
 ## Install
 
@@ -72,6 +72,7 @@ This package reads the following, which `amy doctor` checks for you:
 | :-- | :-- |
 | `HERMES_HOME` | required at mount |
 | `OLLAMA_API_KEY` | required at mount |
+| `SF_FALSIFIER` | required at mount |
 
 ## Where the reasoning is
 

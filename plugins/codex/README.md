@@ -17,7 +17,7 @@ Use it when the agent should be Codex, run through the codex CLI. It contributes
 | Operations | _none_ |
 | Commands | _none_ |
 | Events | _none_ |
-| Environment | `CODEX_HOME` |
+| Environment | `CODEX_HOME`, `SF_FALSIFIER` |
 
 ## Install
 
@@ -61,6 +61,7 @@ This package reads the following, which `amy doctor` checks for you:
 | Variable |  |
 | :-- | :-- |
 | `CODEX_HOME` | required at mount |
+| `SF_FALSIFIER` | required at mount |
 
 ## Where the reasoning is
 

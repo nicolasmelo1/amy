@@ -34,6 +34,14 @@ npm run docs:changelog     # refresh the cache from GitHub
 
 
 
+### **A run handed tools is held to them.**
+
+`minor` · `@amykit/agent-kit`, `@amykit/core`, `@amykit/plugin-antigravity`, `@amykit/plugin-claude`, `@amykit/plugin-codex`, `@amykit/plugin-hermes-agent`
+
+`AskContext.tools` names the tools a step may use. Claude runs it under `dontAsk` with `--allowedTools` naming those tools and `Read`, `Grep` and `Glob`; under a read-only step it runs in `plan` naming only the readers. Codex, hermes-agent and antigravity refuse the run before it starts. The harness conformance suite asks every harness for such a run and passes it only when its own CLI was held to every tool given and to nothing beside the readers, or when it refused before starting a process.
+
+An empty list, or one whose names are all blank, is no list: the run is unchanged.
+
 ### **A runner keeps the environment it is given.**
 
 `patch` · `@amykit/core`

@@ -11,8 +11,8 @@ A **harness** is one coding agent CLI reduced to the part that differs between
 them: `ask(prompt, cwd, context)`, answered with the text and an account of
 the run. The account says how it went (`completed`, `failed`, `rate-limited`
 or `abandoned`), which harness and model ran, the tokens, and the cost when
-one is known. Nothing in the port names a ticket or a review, so every
-workflow asks its questions through the same thing.
+one is known. Nothing in the port names a ticket or a review: every workflow
+asks through the same thing.
 
 `@amykit/plugin-claude`, `@amykit/plugin-codex` and
 `@amykit/plugin-hermes-agent` ship, one per CLI, so amy runs on the Claude
@@ -153,10 +153,11 @@ repository's settings and none of the user's hooks, plugins, memory and
 skills. A skill a step names is lent to the run by that harness's own route:
 claude a fresh `--add-dir`, codex a link and an explicit skill input under the
 fresh home the run gets, and hermes `-s` through the profile's
-`external_dirs`. A step marked read-only is enforced by the harness's own
-sandbox, and a harness that cannot enforce it refuses the run so the relay
-hands it on. Why:
+`external_dirs`. A read-only step is enforced by the harness's own sandbox, and
+a harness that cannot refuses, so the relay hands it on. Why:
 [a run carries only what amy hands it](../design/a-run-carries-only-what-amy-hands-it.md).
+A step may name its tools, held to them or refused:
+[a run handed tools is held to them](../../docs/design/a-run-handed-tools-is-held-to-them.md).
 
 ## Skills: who does the step
 

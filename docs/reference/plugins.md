@@ -149,7 +149,7 @@ The Antigravity CLI (agy) as the agent, over its stream-json event stream.
 | Source | `plugins/antigravity` |
 | Mounts | _nothing_ |
 | Contributes | `agent.skillTargets:antigravity`, `harness:antigravity`, `usage:Antigravity` |
-| Needs in the environment | _nothing_ |
+| Needs in the environment | `SF_FALSIFIER` |
 | Depends on | `@amykit/agent-kit`, `@amykit/core`, `@amykit/model-specs` |
 
 ```yaml
@@ -181,7 +181,7 @@ The claude CLI as the agent, over its JSON envelope.
 | Source | `plugins/claude` |
 | Mounts | _nothing_ |
 | Contributes | `agent.skillTargets:claude`, `harness:claude`, `usage:Claude` |
-| Needs in the environment | _nothing_ |
+| Needs in the environment | `SF_FALSIFIER` |
 | Depends on | `@amykit/agent-kit`, `@amykit/core`, `@amykit/model-specs` |
 
 ```yaml
@@ -211,7 +211,7 @@ The codex CLI as the agent, over its JSONL event stream.
 | Source | `plugins/codex` |
 | Mounts | _nothing_ |
 | Contributes | `agent.skillTargets:codex`, `harness:codex`, `usage:Codex` |
-| Needs in the environment | `CODEX_HOME` |
+| Needs in the environment | `CODEX_HOME`, `SF_FALSIFIER` |
 | Depends on | `@amykit/agent-kit`, `@amykit/core`, `@amykit/model-specs` |
 
 ```yaml
@@ -503,7 +503,7 @@ Hermes as the agent, over its one-shot mode and usage report.
 | Source | `plugins/hermes-agent` |
 | Mounts | _nothing_ |
 | Contributes | `agent.skillTargets:hermes`, `harness:hermes`, `usage:Hermes ()` |
-| Needs in the environment | `HERMES_HOME`, `OLLAMA_API_KEY` |
+| Needs in the environment | `HERMES_HOME`, `OLLAMA_API_KEY`, `SF_FALSIFIER` |
 | Depends on | `@amykit/agent-kit`, `@amykit/core`, `@amykit/model-specs` |
 
 ```yaml

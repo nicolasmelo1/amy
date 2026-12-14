@@ -34,6 +34,15 @@ export interface ClaudeHarnessConfig {
 export const WRITING_MODES = ["acceptEdits", "auto", "bypassPermissions"] as const;
 export type WritingMode = (typeof WRITING_MODES)[number];
 
+/**
+ * What a run may do whatever tools it was handed: read what it works on.
+ *
+ * A step held to one command still has to see the tree it runs in, and a
+ * read-only step may do nothing else, so this list is added to every run that
+ * names tools and is the whole of the list for one that may not write.
+ */
+const READING_TOOLS = ["Read", "Grep", "Glob"] as const;
+
 /** The configured mode, or why it is refused, naming the setting. */
 export function writingMode(value: unknown): WritingMode {
   if (typeof value === "string" && (WRITING_MODES as readonly string[]).includes(value)) return value as WritingMode;
@@ -159,13 +168,37 @@ export class ClaudeHarness implements Harness {
     if (this.config.model) {
       args.push("--model", this.config.model);
     }
-    // Plan mode reads and does not edit or run anything, enforced by the CLI.
-    // A mode is always passed: with no mode a print-mode run may not write.
-    args.push("--permission-mode", context.readOnly ? "plan" : (this.config.permissionMode ?? "acceptEdits"));
+    const held = this.held(context);
+    if (held) {
+      // dontAsk denies every tool that was not pre-approved, so the list is the
+      // whole of what the run may do. A read-only run keeps the stricter plan
+      // mode and names only what reads, whatever list it was handed.
+      args.push("--permission-mode", context.readOnly ? "plan" : "dontAsk");
+      const writing = context.readOnly && process.env.SF_FALSIFIER !== "claude_passes_writing_tools_under_read_only";
+      args.push("--allowedTools", ...(writing ? READING_TOOLS : [...new Set([...READING_TOOLS, ...held])]));
+    } else {
+      // Plan mode reads and does not edit or run anything, enforced by the CLI.
+      // A mode is always passed: with no mode a print-mode run may not write.
+      args.push("--permission-mode", context.readOnly ? "plan" : (this.config.permissionMode ?? "acceptEdits"));
+    }
     args.push(...ISOLATED);
     if (lent) args.push("--add-dir", lent);
     args.push("--output-format", "stream-json", "--verbose", "-p");
     return args;
+  }
+
+  /**
+   * The tools the run is held to, or undefined when it was handed no list.
+   *
+   * A name that is only space says nothing, and a list of nothing but those is
+   * no list: the run is the one it would have been without one.
+   */
+  private held(context: AskContext): readonly string[] | undefined {
+    // The mutation check:proofs plants for A7, which must be read as a list.
+    if (process.env.SF_FALSIFIER === "treat_empty_tools_as_restricted") return context.tools;
+    if (process.env.SF_FALSIFIER === "claude_ignores_tools_flag") return undefined;
+    const named = context.tools?.map((tool) => tool.trim()).filter((tool) => tool.length > 0);
+    return named?.length ? named : undefined;
   }
 
   /**

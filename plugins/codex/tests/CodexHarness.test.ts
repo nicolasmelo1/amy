@@ -2,8 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { NodeCommandRunner } from "@amykit/core";
-import { harnessConformance } from "@amykit/agent-kit";
+import { AskContext, NodeCommandRunner } from "@amykit/core";
+import { HarnessUnderTest, harnessConformance } from "@amykit/agent-kit";
 import { ScriptedRunner } from "@amykit/test-fixtures";
 import {
   CodexAppServer,
@@ -16,6 +16,9 @@ import {
   tokensOfTurn,
 } from "../src/CodexHarness.js";
 import { skillRoot } from "../src/CodexHarness.js";
+
+/** A probe that also says whether its last run started anything, until the suite carries the seam. */
+type CodexProbe = HarnessUnderTest & { readonly started?: () => boolean };
 
 const completed: CodexTurn = {
   status: "completed",
@@ -76,10 +79,14 @@ describe("the app-server harness", () => {
       const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "amy-codex-sandbox-")), "sandbox");
       const server = fakeServer("normal", { AMY_SANDBOX_FILE: file });
       const sandbox = () => (fs.existsSync(file) ? fs.readFileSync(file, "utf-8") : "");
-      return {
+      const probe: CodexProbe = {
         harness: new CodexHarness(new ScriptedRunner(), { model: "gpt-5" }, server),
         granted: () => (sandbox() === "workspace-write" ? "write" : sandbox() === "read-only" ? "read-only" : "nothing"),
+        // The app-server writes the sandbox when it reaches thread/start: a
+        // file is the observable half of a run that started.
+        started: () => sandbox() !== "",
       };
+      return probe;
     });
     expect(findings).toEqual([]);
   });
@@ -381,5 +388,31 @@ describe("lending a skill (A1, A2)", () => {
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe("a run handed tools", () => {
+  /** A context that also names the tools a run may use, until the port carries them. */
+  type ToolsContext = AskContext & { readonly tools?: readonly string[] };
+
+  it("refuses it before the app-server starts, spending nothing — codex_refuses_tools", async () => {
+    let started = 0;
+    const app: CodexAppServer = {
+      run: async () => {
+        started += 1;
+        return { turn: completed };
+      },
+    };
+    const harness = new CodexHarness(new ScriptedRunner(), { model: "gpt-5" }, app);
+    const context: ToolsContext = { tools: ["Bash(git log:*)"] };
+
+    const reply = await harness.ask("run one command and nothing else", process.cwd(), context);
+
+    // Nothing was spent: no thread, no turn, no tokens and no cost.
+    expect(started).toBe(0);
+    expect(reply.run.outcome).toBe("failed");
+    expect(reply.run.durationMs).toBe(0);
+    expect(reply.run.costSource).toBe("unknown");
+    expect(reply.run.output).toMatch(/cannot hold a run to a tool list/);
   });
 });
