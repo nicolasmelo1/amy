@@ -47,6 +47,7 @@ export default defineConfig({
       "@amykit/workflow-pull-request": resolve(here, "examples/workflow-pull-request/src/index.ts"),
       "@amykit/workflow-testkit": resolve(here, "packages/workflow-testkit/src/index.ts"),
       "@amykit/model-specs": resolve(here, "packages/model-specs/src/index.ts"),
+      "@amykit/plugin-schedule": resolve(here, "plugins/schedule/src/index.ts"),
       "@amykit/plugin-file-queue": resolve(here, "plugins/file-queue/src/index.ts"),
       "@amykit/plugin-file-worktree": resolve(here, "plugins/file-worktree/src/index.ts"),
       "@amykit/plugin-file-log": resolve(here, "plugins/file-log/src/index.ts"),

@@ -114,6 +114,23 @@ gates:
       - "queue.never_prunes_unfinished_work"
       - "queue.survives_a_restart"
 
+  # Not that the class counts due times: that the built plugin, driven from
+  # another process on a clock the scenario moves, calls the errand workflow's
+  # own operation once when a job is due, never twice after a restart, and
+  # answers a gap the machine slept through as the profile said. The
+  # activation paths are the plugin's source and the operation it calls.
+  schedule:
+    activation:
+      - "plugins/schedule/src/**"
+      - "plugins/file-queue/src/**"
+      - "examples/workflow-errand/src/**"
+      # Its shape: a changed diagram is a changed workflow.
+      - "examples/workflow-errand/workflow.mmd"
+    evidence: ".software-factory/evidence/schedule.json"
+    plan: "docs/design/a-schedule-puts-work-on-the-queue.md"
+    required_assertions:
+      - "schedule.a_firing_puts_work_on_the_queue"
+
   # The relay decides how money gets spent when something goes wrong, and it
   # only ever runs on the paths nobody tests: a quota refusal, a killed child,
   # a ladder with a typo. The scenario produces all three against the built

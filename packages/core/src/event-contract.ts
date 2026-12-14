@@ -88,7 +88,7 @@ function detailViolations(kind: string, detail: Record<string, unknown>, of: Kin
  * reader carries on guessing.
  */
 export function checkEvent(event: Event, against: EventContract = eventContract()): string[] {
-  const of = against.kinds[event.kind];
+  const of = process.env.SF_FALSIFIER === "drop_schedule_kinds" && String(event.kind).startsWith("schedule.") ? undefined : against.kinds[event.kind];
   if (!of) return [`${String(event.kind)} is not a kind events.json declares`];
 
   const problems: string[] = [];

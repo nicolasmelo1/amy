@@ -166,7 +166,7 @@ Counted from the policy on every build:
 
 This repository runs [software factory](https://github.com/nicolasmelo1/software-factory) on itself: **66 rules**, and `sf verify` proves every one fires against a broken fixture.
 
-**33 gates** each pin a claim to a scenario that drives the built artifact from another process, with the evidence sealed by digest. Touching covered code expires its proof, because the last run proved something that no longer exists.
+**34 gates** each pin a claim to a scenario that drives the built artifact from another process, with the evidence sealed by digest. Touching covered code expires its proof, because the last run proved something that no longer exists.
 
 <!-- amy:end factory-counts -->
 
@@ -215,6 +215,7 @@ digest. A gate's `plan` in the policy names the design note that argues for it.
 | `plugin-serial-engine` | `plugins/serial-engine/src/**`<br>`plugins/notify-fanout/src/**`<br>`examples/workflow-ticket-to-qa/src/**`<br>`examples/workflow-ticket-to-qa/workflow.mmd` | 13 |
 | `plugin-telegram` | `plugins/telegram/src/**`<br>`plugins/telegram/tests/stand-in.ts`<br>`packages/core/src/ports/Conversation.ts`<br>`packages/test-fixtures/contracts/telegram-bot-api.json`<br>`packages/test-fixtures/src/contracts/telegram.ts`<br>`examples/workflow-ticket-to-qa/src/**`<br>`examples/workflow-ticket-to-qa/workflow.mmd` | 3 |
 | `project-phases` | `packages/cli/src/assemble.ts`<br>`packages/cli/src/project.ts`<br>`packages/cli/src/index.ts`<br>`packages/cli/src/paths.ts`<br>`packages/cli/src/profiles.ts`<br>`packages/cli/src/slices.ts`<br>`packages/cli/src/loader.ts`<br>`packages/core/src/define-workflow.ts`<br>`packages/core/src/mount.ts`<br>`plugins/file-brief-store/src/**` | 10 |
+| `schedule` | `plugins/schedule/src/**`<br>`plugins/file-queue/src/**`<br>`examples/workflow-errand/src/**`<br>`examples/workflow-errand/workflow.mmd` | 1 |
 | `the-event-log-can-be-watched` | `packages/core/src/ports/EventLog.ts`<br>`plugins/file-log/src/**` | 6 |
 | `ticket-to-qa` | `examples/workflow-ticket-to-qa/src/**`<br>`examples/workflow-ticket-to-qa/workflow.mmd`<br>`packages/agent-kit/src/**`<br>`packages/cli/src/**`<br>`plugins/file-store/src/**`<br>`plugins/file-brief-store/src/**`<br>`plugins/file-worktree/src/**`<br>`plugins/serial-engine/src/**`<br>`plugins/linear/src/**`<br>`plugins/github/src/**`<br>`plugins/claude/src/**`<br>`plugins/command-gate/src/**`<br>`plugins/notify-fanout/src/**`<br>`plugins/notify-inbox/src/**`<br>`plugins/slack/src/**`<br>`packages/core/src/ports/Conversation.ts`<br>`packages/core/src/calls.ts`<br>`packages/core/src/leases.ts`<br>`plugins/concurrent-engine/src/**` | 56 |
 | `ui-frame` | `packages/ui/**`<br>`packages/ui-conformance/src/**`<br>`plugins/ui-*/src/**` | 11 |

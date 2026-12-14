@@ -113,6 +113,9 @@
       "path": "plugins/plan-check"
     },
     {
+      "path": "plugins/schedule"
+    },
+    {
       "path": "plugins/serial-engine"
     },
     {

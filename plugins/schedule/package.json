@@ -1,0 +1,37 @@
+{
+  "name": "@amykit/plugin-schedule",
+  "version": "0.11.0",
+  "description": "Jobs on a cron that put work on the queue while the loop runs.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Nicolas Melo",
+  "homepage": "https://github.com/nicolasmelo1/amy#readme",
+  "bugs": "https://github.com/nicolasmelo1/amy/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nicolasmelo1/amy.git",
+    "directory": "plugins/schedule"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "amy": {
+    "about": "Nothing starts work at a time, and this does: each job names a cron and an operation that writes only the queue, and while the loop runs every due time puts work on the queue exactly once. A time missed while the machine slept runs once on wake or is skipped, as you say. Pair it with a queue and the workflow whose operation the job names."
+  },
+  "dependencies": {
+    "@amykit/core": "^0.11.0",
+    "croner": "^11.1.0"
+  }
+}

@@ -215,6 +215,7 @@ Which variables matter depends on which plugins you mount:
 | `SF_FALSIFIER` | `@amykit/plugin-claude` |
 | `SF_FALSIFIER` | `@amykit/plugin-codex` |
 | `SF_FALSIFIER` | `@amykit/plugin-hermes-agent` |
+| `SF_FALSIFIER` | `@amykit/plugin-schedule` |
 | `TELEGRAM_BOT_TOKEN` | `@amykit/plugin-telegram` |
 | `TERM` | `@amykit/cli` |
 | `VITEST` | `@amykit/test-fixtures` |

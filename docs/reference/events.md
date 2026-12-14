@@ -33,6 +33,8 @@ wrote it; a line about one piece of work names its `workId` and `state`. See
 | `progress.parked` | Work was parked because another agent run would add no evidence. | `workId`, `state` |
 | `run.claimed` | The engine took an item off the queue, and why it was there. | `workId` |
 | `run.idle` | Nothing was due, so the engine did nothing. | _nothing beyond `at` and `kind`_ |
+| `schedule.fired` | A job came due and its operation was called, or refused, and which due time it answered. | _nothing beyond `at` and `kind`_ |
+| `schedule.skipped` | A job came due while the loop was not running, and its missed setting said to skip it. | _nothing beyond `at` and `kind`_ |
 | `stop.enforced` | The engine obeyed the handbrake, and what it did not start. | _nothing beyond `at` and `kind`_ |
 | `stop.requested` | The operator pulled the handbrake. | _nothing beyond `at` and `kind`_ |
 | `work.advanced` | The work moved to another state. | `workId`, `state` |
@@ -138,6 +140,25 @@ wrote it; a line about one piece of work names its `workId` and `state`. See
 | Field | Type |
 | :-- | :-- |
 | `reason` | `string` |
+
+**`schedule.fired`**
+
+| Field | Type |
+| :-- | :-- |
+| `job` | `string` |
+| `operation` | `string` |
+| `due` | `string` |
+| `coalesced` | `number` |
+| `more` | `boolean?` |
+| `error` | `string?` |
+
+**`schedule.skipped`**
+
+| Field | Type |
+| :-- | :-- |
+| `job` | `string` |
+| `due` | `string` |
+| `more` | `boolean?` |
 
 **`stop.enforced`**
 

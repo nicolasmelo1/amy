@@ -147,6 +147,27 @@
         "unread": "string?"
       }
     },
+    "schedule.fired": {
+      "says": "A job came due and its operation was called, or refused, and which due time it answered.",
+      "requires": [],
+      "detail": {
+        "job": "string",
+        "operation": "string",
+        "due": "string",
+        "coalesced": "number",
+        "more": "boolean?",
+        "error": "string?"
+      }
+    },
+    "schedule.skipped": {
+      "says": "A job came due while the loop was not running, and its missed setting said to skip it.",
+      "requires": [],
+      "detail": {
+        "job": "string",
+        "due": "string",
+        "more": "boolean?"
+      }
+    },
     "agent.handoff": {
       "says": "An agent was handed over to another one, and which axis moved.",
       "requires": [

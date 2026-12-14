@@ -51,6 +51,8 @@ because that version would describe no commit.
 | `progress.parked` | Work was parked because another agent run would add no evidence. | `workId`, `state` |
 | `run.claimed` | The engine took an item off the queue, and why it was there. | `workId` |
 | `run.idle` | Nothing was due, so the engine did nothing. | _nothing beyond `at` and `kind`_ |
+| `schedule.fired` | A job came due and its operation was called, or refused, and which due time it answered. | _nothing beyond `at` and `kind`_ |
+| `schedule.skipped` | A job came due while the loop was not running, and its missed setting said to skip it. | _nothing beyond `at` and `kind`_ |
 | `stop.enforced` | The engine obeyed the handbrake, and what it did not start. | _nothing beyond `at` and `kind`_ |
 | `stop.requested` | The operator pulled the handbrake. | _nothing beyond `at` and `kind`_ |
 | `work.advanced` | The work moved to another state. | `workId`, `state` |
@@ -126,6 +128,16 @@ export function known(line: string): Event | undefined {
 newer build can hold kinds this one does not know, and an aggregate should
 leave such a line out. Guessing what it meant, or crashing on it, would both
 be worse.
+
+## A schedule writes two of them
+
+A job that comes due writes `schedule.fired`, naming the job, its operation and
+the time it was due, with the refusal when the operation refused its input; a
+due time the loop was not running for, under `missed: skip`, writes
+`schedule.skipped`. Neither names a piece of work: a firing only calls an
+operation that writes the queue, and what that work becomes is the workflow
+that picks it up. Why: [a schedule puts work on the
+queue](../../docs/design/a-schedule-puts-work-on-the-queue.md).
 
 ## The log is local, and names real work
 
