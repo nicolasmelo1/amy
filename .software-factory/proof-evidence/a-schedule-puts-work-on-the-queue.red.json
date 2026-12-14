@@ -1,0 +1,88 @@
+{
+  "plan": "plans/a-schedule-puts-work-on-the-queue.md",
+  "base": "d4dfd2c44f1618844c53b165eaac83dc0c1b1adf",
+  "proofDigests": {
+    "plugins/schedule/tests/Schedules.test.ts": "sha256:9424fb69aa52f26f70f3a01243caf7630a9342467807838509f065a50a8f40db",
+    "plugins/schedule/tests/schedules.property.test.ts": "sha256:8e1fdbd6bb1b9698899ca7bd8bd11bd895e4baea5ffa4c302832b603f27d0aa2",
+    "plugins/schedule/tests/plugin.test.ts": "sha256:8d662b60699a629cfbc65b068e4fdbbd99ba464450f016f46a3ee2ad7a817b1a",
+    "packages/core/tests/event-contract.test.ts": "sha256:3d127e9afa53abc26f8d827aa0a154a46b31467593cc3831fa2d3bda92cd5f33",
+    "packages/cli/tests/schedules.test.ts": "sha256:48d483f6d7d6c5087156035f0a7c1d5695de0e292302c9f7e91e526343756f03"
+  },
+  "sourceDigests": {
+    "packages/core/events.json": "sha256:41f32505a687babb62adb3c8da30d1e1727a1cf3b9c3d58a1d6dfdf3588b2b77",
+    "packages/core/src/ports/EventLog.ts": "sha256:0dcc5f6d1cd84312801b0ee6778322dd0ec19fd1563faaeede26e22498a70b14",
+    "packages/core/src/event-contract.ts": "sha256:67d204d9c8ccee7024ab061cccfad754ed29f86687a914cc8dc5753dbac81bce",
+    "packages/cli/src/index.ts": "sha256:147e25ef8c43f1bd1a0f77fcf24a5f785ff851e4c175dbb1ff668f0e9f9bf9e8",
+    "docs/reference/plugins.md": "sha256:5c6a2918bc2a8fe28c42bcfab62f82805ff892e3bf5cf7da801be3ce7aeeeb38",
+    "docs/reference/events.md": "sha256:1b8f9a0287a5aa3f216b0c1d7ace4969e0a7e70873e1060004d39884d92bdb00",
+    "docs/concepts/events.md": "sha256:d78a48d3fc00d9dfb1e3a34ad2ecabd87dc3f86a20c76bf9bc01710fc73ed8a0",
+    "docs/concepts/plugins.md": "sha256:27720179f39fcc0caff991b313d77a4a15b0bb2d253fe0d81f1f9244eb767a46",
+    "docs/concepts/architecture.md": "sha256:4449b50f0ff2a4a9fa0040747140b5dda4b7b32b45d6271529c2738466983944",
+    "docs/catalog/index.md": "sha256:af0c7f195046ad95a43b94474117d8dc5748b8fd84de87bf1f7737dc75ff84b0",
+    "docs/development/documentation.md": "sha256:c9ea33897194043c09fac6be682079d3ae76e643522e27dd9b69fed95dbeb715",
+    "docs/development/the-gate.md": "sha256:12058d5a69d8e64318682736fa849b11b7ddac0dbcd71d03943ab58aba97e806",
+    "tsconfig.json": "sha256:78ac03a5f0e4d8a4ae4b6bef11b1235a8851c1279f406af532932685e73c4629",
+    "tsconfig.tests.json": "sha256:1e0cf61f1511764fac534b6104c8722f6fa548459920a5d87c4aab432b74e0f9",
+    "vitest.config.ts": "sha256:28c3c7b5e241d5da306fa9c6497b9336a3ea7ebe7d199d8b9e88f6bc196b8284",
+    "package-lock.json": "sha256:989c7fcb1167bafa32948fbadd66f7bbbaf139af8640d6d1d778684a1bf5cf0f",
+    "docs/reference/configuration.md": "sha256:842c77a43c778bbae06dec1d948c33b9a10bbc7a5a09a1a9806836b4dc4e6894",
+    "docs/start/installation.md": "sha256:7d42402fc27bc1646c39e8756ef9442dd33ae715f3f633b4b054364921215eda",
+    ".software-factory/policy.yaml": "sha256:f16cb31356f8026a25d2fd892a84a2fde6f3e7c03868e8fed0b3ac71f999448c"
+  },
+  "results": [
+    {
+      "criterionId": "A1",
+      "proof": "deferred:test:plugins/schedule/tests/Schedules.test.ts#schedule_fires_a_due_job",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A2",
+      "proof": "deferred:property:plugins/schedule/tests/schedules.property.test.ts#refires_after_restart",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A3",
+      "proof": "deferred:property:plugins/schedule/tests/schedules.property.test.ts#once_fires_every_missed_time",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A4",
+      "proof": "deferred:property:plugins/schedule/tests/schedules.property.test.ts#dst_fires_twice",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A5",
+      "proof": "deferred:test:plugins/schedule/tests/plugin.test.ts#schedule_refuses_unmounted_operations",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A6",
+      "proof": "deferred:test:plugins/schedule/tests/plugin.test.ts#schedule_refuses_unreadable_settings",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A7",
+      "proof": "deferred:test:packages/core/tests/event-contract.test.ts#schedule_events_are_in_the_contract",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A8",
+      "proof": "deferred:test:packages/cli/tests/schedules.test.ts#loop_asks_its_schedules",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A9",
+      "proof": "deferred:test:plugins/schedule/tests/Schedules.test.ts#an_edited_job_starts_over",
+      "status": "failed",
+      "failureKind": "assertion"
+    }
+  ]
+}
