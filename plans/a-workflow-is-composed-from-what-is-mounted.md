@@ -1,72 +1,77 @@
 ---
-base: 0cb4f8fb049e91d24d62320656a61f387a9b48ba
+base: 9fd31f6352edd98e4a2cb0d8cabfbfe1ea0443c1
 sources:
-  - { id: "S1", kind: "reference", ref: "docs/design/an-operation-is-a-step.md", said: "Operation bindings are machine-readable and use the installed contract." }
-  - { id: "S2", kind: "reference", ref: "docs/guides/compose-workflows.md", said: "Calls have declared inputs, outputs, terminal states and port bindings." }
-  - { id: "S3", kind: "reference", ref: "plans/a-diagram-is-written-as-it-is-read.md", said: "Mermaid remains the only graph and its writer round-trips." }
-  - { id: "S4", kind: "decision", said: "Proposed 2026-11-29: the agent and a later canvas read and edit one managed composition surface, with machine-readable validation and no rewriting of custom code." }
-  - { id: "S5", kind: "reference", ref: "plans/setup-builds-a-project-with-an-agent.md", said: "Setup already aims to build a BEP project with an agent." }
-  - { id: "S6", kind: "reference", ref: "https://github.com/PrimeIntellect-ai/prime-agent/blob/main/skills/factory/SKILL.md", said: "The agent has a small discover, author, validate and operate surface; prefer ergonomics rather than its machine-spec format." }
-  - { id: "S7", kind: "decision", said: "Decided 2026-12-01: Mermaid stays the sole authored topology; agent and later canvas use the same revision-bound edit surface. Prove that composing real operations reduces custom code without losing MAD or BEP." }
-  - { id: S8, kind: decision, said: "Decided 2026-12-04: the managed edit emits bindings.generated.ts of typed operationStep declarations for the one defineWorkflow; JSON is only a projection or edit request. The generator derives imports, fingerprints and declarations; no model writes boilerplate and no TypeScript is rewritten." }
-  - { id: S9, kind: decision, said: "Decided 2026-12-04: composition and the generated CLI, SDK and later TUI/UI read the same structured operation descriptions; no discovery command and no second registry. One permitted operation is reachable from each surface where its contract and context allow." }
+  - { id: S1, kind: reference, ref: "docs/design/an-operation-is-a-step.md", said: "Operation bindings are typed TypeScript beside actions and decisions, pinned by contract fingerprint, with bindingsDocument as read-only transport." }
+  - { id: S2, kind: reference, ref: "docs/design/a-diagram-is-written-as-it-is-read.md", said: "workflow.mmd is the only authored topology, writeDiagram round-trips every accepted diagram, and export --yaml prints the structured shape." }
+  - { id: S3, kind: code, ref: "packages/core/src/operation.ts", symbol: "contractDocument", said: "amy contract emits operation schemas, examples, writes and errors as OpenAPI, without x-amy-fingerprint or per-workflow mount status." }
+  - { id: S4, kind: code, ref: "packages/core/src/define-workflow.ts", symbol: "defineWorkflow", said: "defineWorkflow accepts steps and calls, but Workflow does not yet expose declared step bindings for read-only inspection." }
+  - { id: S5, kind: code, ref: "packages/cli/src/workflow.ts", symbol: "exportWorkflow", said: "workflow export and workflow check already exist in the CLI; extending them and adding workflow patch reuses them cleanly." }
+  - { id: S6, kind: decision, said: "Decided 2026-12-14: add only amy workflow patch; extend amy contract, amy workflow export --json and amy workflow check --json instead of adding discovery, composition or fixture-file commands." }
+  - { id: S7, kind: decision, said: "Decided 2026-12-14: bindings.generated.ts emits deterministic typed operationStep bindings only; calls and custom states stay manual and opaque. Validate in memory, check CAS revision and publish via temp-file rename with rollback, without locks or journals." }
+  - { id: S8, kind: decision, said: "Decided 2026-12-14: keep composition logic in @amykit/core and @amykit/workflow-testkit behind a thin CLI adapter until services migration; prove with a compact private example in examples/workflow-composition/." }
 touches:
   - packages/core/src/composition.ts
+  - packages/core/src/define-workflow.ts
+  - packages/core/src/plugin.ts
+  - packages/core/src/operation.ts
   - packages/core/src/index.ts
   - packages/core/tests/composition.test.ts
+  - packages/core/tests/composition.property.test.ts
+  - packages/workflow-testkit/src/composition.ts
+  - packages/workflow-testkit/src/index.ts
+  - packages/workflow-testkit/tests/composition.test.ts
+  - packages/cli/src/operations/contract.ts
   - packages/cli/src/workflow.ts
   - packages/cli/src/index.ts
-  - packages/services/src/domains/index.ts
-  - packages/services/src/domains/workflow-composition/index.ts
   - packages/cli/tests/workflow-composition.test.ts
   - packages/cli/skills/amy-workflow/SKILL.md
-  - packages/workflow-testkit/tests/composition.test.ts
-  - docs/guides/compose-workflows.md
-  - docs/guides/write-a-workflow.md
-  - packages/cli/tests/workflow-composition.authoring.test.ts
+  - examples/workflow-composition/package.json
+  - examples/workflow-composition/README.md
   - examples/workflow-composition/workflow.mmd
   - examples/workflow-composition/bindings.generated.ts
   - examples/workflow-composition/index.ts
-  - examples/workflow-composition/prompts/draft.md
   - examples/workflow-composition/tests/walkthrough.test.ts
+  - docs/guides/compose-workflows.md
+  - docs/guides/write-a-workflow.md
+  - docs/reference/cli.md
+  - registry/core.json
+  - registry/cli.json
+  - registry/workflow-testkit.json
 criteria:
-  - { id: "A1", statement: "amy workflow capabilities --json lists installed or mounted value operations and callable workflows, versions, schemas, outcomes, examples, writes, required ports and contract fingerprints; unmounted candidates are marked not usable.", proof: "deferred:test:packages/cli/tests/workflow-composition.test.ts", sources: [S1, S2, S4] }
-  - { id: "A2", statement: "amy workflow composition --json describes the diagram and editable bindings, with custom states opaque; identifiers and contracts derive from existing declarations. The projection is read-only and names source paths and revision; never a second persisted graph.", proof: "deferred:test:packages/cli/tests/workflow-composition.test.ts", sources: [S1, S2, S3, S4] }
-  - { id: "A3", statement: "amy workflow patch accepts a revision-bound edit, shows a diff and validates the Mermaid and generated TypeScript bindings pair before apply publishes atomically or refuses unchanged; stale revisions, unapproved writes and custom-code edits are refused, and topology reaches only workflow.mmd.", proof: "deferred:test:packages/cli/tests/workflow-composition.test.ts", sources: [S3, S4] }
-  - { id: "A4", statement: "amy workflow check --json reports stable diagnostic codes, state, operation, pointer and repair context, and fixture-driven outcome coverage; a missing fixture is not a passing proof.", proof: "deferred:test:packages/workflow-testkit/tests/composition.test.ts", sources: [S1, S2, S4] }
-  - { id: "A5", statement: "A seeded authoring experiment compares a handwritten MAD workflow against managed composition for availability, deterministic evaluation, agent drafting, approval and revision, with identical fixtures and BEP criteria, reporting changed lines, attempts, token use and maintenance diff.", proof: "deferred:test:packages/core/tests/composition.test.ts", sources: [S1, S2, S4, S5] }
-  - { id: "A6", statement: "One public Career Engineering-shaped example uses deterministic evaluation, agent drafting through a mounted capability, ATS-like threshold classification, a revision loop and a human approval call, on synthetic vacancy and resume data proven with fixtures and the same BEP criteria.", proof: "deferred:test:examples/workflow-composition/tests/walkthrough.test.ts; test:packages/cli/tests/workflow-composition.authoring.test.ts", sources: ["S1","S5","S6","S7"] }
-  - { id: "A7", statement: "Compare the handwritten and composed variants, report custom code and the edit diff, and show a revision that rewrites no custom state; a private real workflow may repeat the experiment, and synthetic proof is not claimed as a production migration.", proof: "deferred:test:examples/workflow-composition/tests/walkthrough.test.ts; test:packages/cli/tests/workflow-composition.authoring.test.ts", sources: ["S1","S5","S6","S7"] }
-  - { id: "A8", statement: "Given only workflow.mmd, a stock Mermaid renderer shows the process including approval and retry paths, and the authoring skill starts from a diagram, discovers installed operations, binds, validates, proves and applies a reviewed diff.", proof: "deferred:test:packages/cli/tests/workflow-composition.authoring.test.ts; test:packages/cli/tests/workflow-composition.test.ts", sources: ["S3","S4","S6","S7"] }
-  - { id: "A9", statement: "A missing capability, an invalid guard or fixture, an interrupted publish or a stale revision leaves the previous composition usable or recoverable before the next read, with no runtime infrastructure generated to add a managed step.", proof: "deferred:test:packages/cli/tests/workflow-composition.authoring.test.ts; test:packages/cli/tests/workflow-composition.test.ts", sources: ["S3","S4","S6","S7"] }
-  - { id: A10, statement: "The same managed edit and mounted contracts produce byte-identical TypeScript bindings without a model; the one defineWorkflow consumes them, no JSON binding is imported, and an unmanaged action or decision stays byte-identical. A changed contract is refused until rebound.", proof: "deferred:test:packages/cli/tests/workflow-composition.test.ts", sources: [S8] }
-  - { id: A11, statement: "The capability projection uses the mounted operation contract's identifiers, schemas, examples, writes and fingerprints; CLI and later SDK/UI consume the same projection, not copies of its metadata. No new discovery command is required.", proof: "deferred:test:packages/cli/tests/workflow-composition.test.ts", sources: [S9] }
+  - { id: A1, statement: "amy contract emits x-amy-fingerprint on each operation from operationFingerprint, and with --workflow scopes to that profile while marking installed unmounted operations unusable, reusing the single contract projection with no separate discovery command.", proof: "deferred:test:packages/cli/tests/workflow-composition.test.ts#contract_projection_and_fingerprint", boundary: unit, falsifiers: [omit_operation_fingerprint, mark_unmounted_operation_usable], sources: [S1, S3, S6] }
+  - { id: A2, statement: "amy workflow export --json prints the read-only diagram, declared operationStep bindings, opaque custom states, calls, source file paths and CAS revision digest derived from existing declarations, without persisting a second graph.", proof: "deferred:test:packages/cli/tests/workflow-composition.test.ts#export_json_composition_projection", boundary: unit, falsifiers: [omit_revision_in_export_json, omit_opaque_custom_states], sources: [S1, S2, S4, S5, S6] }
+  - { id: A3, statement: "amy workflow patch previews a unified diff by default and only writes with --apply and a matching --revision; it validates workflow.mmd and bindings.generated.ts in memory and publishes via temp-file rename with rollback on failure.", proof: "deferred:test:packages/cli/tests/workflow-composition.test.ts#patch_dry_run_cas_and_atomic_apply", boundary: unit, falsifiers: [apply_patch_without_flag, ignore_stale_revision, skip_rollback_on_second_rename_error], sources: [S2, S5, S6, S7] }
+  - { id: A4, statement: "amy workflow patch refuses stale revisions, unmounted operations, contract mismatches, unapproved writes, hand-edited bindings.generated.ts and attempts to edit custom states or calls, leaving working files unchanged and reporting stable diagnostics.", proof: "deferred:test:packages/cli/tests/workflow-composition.test.ts#patch_refusals_leave_files_unchanged", boundary: unit, falsifiers: [overwrite_hand_edited_bindings, allow_custom_state_patch], sources: [S1, S2, S7] }
+  - { id: A5, statement: "For any valid managed edit and mounted operation contracts, generating bindings.generated.ts is byte-identical across runs, writeDiagram preserves state order and unread lines, and the output parses identically under stock Mermaid and readDiagram.", proof: "deferred:property:packages/core/tests/composition.property.test.ts#nondeterministic_bindings_generation", boundary: property, falsifiers: [nondeterministic_bindings_generation, drop_unread_mermaid_line_on_patch], sources: [S1, S2, S7, S8] }
+  - { id: A6, statement: "The generated bindings.generated.ts exports typed operationStep declarations consumed by the workflow's single defineWorkflow without importing JSON or rewriting index.ts; a changed operation contract is refused at mount and patch until rebound.", proof: "deferred:test:packages/core/tests/composition.test.ts#generated_bindings_mount_and_refuse_drift", boundary: unit, falsifiers: [auto_rebind_changed_contract, emit_invalid_operation_step], sources: [S1, S4, S7, S8] }
+  - { id: A7, statement: "amy workflow check --json validates mounted operationStep contracts, exercises compatible operation examples without model or external calls, and reports stable diagnostic codes, state, operation, pointer, repair context and unproved outcomes; an unproved outcome never passes.", proof: "deferred:test:packages/workflow-testkit/tests/composition.test.ts#outcome_coverage_and_structured_diagnostics", boundary: unit, falsifiers: [pass_check_with_unproved_outcome, omit_diagnostic_repair_context], sources: [S1, S5, S6, S8] }
+  - { id: A8, statement: "The private examples/workflow-composition/ workflow combines a bound operationStep with classifier, a retry edge and an opaque custom state; its walkthrough proves every outcome via workflow-testkit worlds and patches a retry edge while leaving custom code byte-identical.", proof: "deferred:test:examples/workflow-composition/tests/walkthrough.test.ts#composition_example_walkthrough_and_retry_patch", boundary: unit, falsifiers: [rewrite_custom_state_on_retry_patch], sources: [S2, S5, S6, S7, S8] }
+  - { id: A9, statement: "Given only examples/workflow-composition/workflow.mmd, a stock Mermaid parser reads the full topology, and the amy-workflow skill and guides document the contract, export --json, patch and check --json workflow.", proof: "deferred:test:packages/cli/tests/workflow-composition.test.ts#skill_docs_and_stock_mermaid_example", boundary: unit, falsifiers: [stale_skill_command_names], sources: [S2, S6, S7, S8] }
 crosses:
-  - { mechanism: "workflow-tooling", answer: "works", proof: "deferred:test:packages/cli/tests/workflow-composition.test.ts" }
-  - { mechanism: "mount-and-capabilities", answer: "works", proof: "deferred:test:packages/cli/tests/workflow-composition.test.ts" }
-  - { mechanism: "diagram", answer: "works", proof: "deferred:test:packages/cli/tests/workflow-composition.test.ts" }
-  - { mechanism: "calls", answer: "works", proof: "deferred:test:packages/core/tests/composition.test.ts" }
+  - { mechanism: workflow-tooling, answer: works, proof: "deferred:A2, A3, A7" }
+  - { mechanism: mount-and-capabilities, answer: works, proof: "deferred:A1, A4, A6" }
+  - { mechanism: diagram, answer: works, proof: "deferred:A5, A8, A9", obligations: { round-trip: "A5", ordering: "A5", preservation: "A5, A8", independent-oracle: "A5, A9" } }
+  - { mechanism: calls, answer: works, proof: "deferred:A2, A4; calls remain handwritten, appear read-only in export --json and are refused for managed patch edits" }
+  - { mechanism: hooks, answer: n/a, why: "defineWorkflow only exposes declared step bindings for read-only introspection; before, after and interrupt hook execution and outcome folding are unchanged" }
 guarantee:
-  - { holds: "The same operations, diagrams and bindings can be inspected and edited by an agent or a later renderer without source duplication.", not_against: "Arbitrary TypeScript round-trip or validating credentials solely from static schemas." }
+  - { holds: "workflow.mmd is the sole persisted topology and bindings.generated.ts is deterministic TypeScript emitted only for mounted operationSteps without modifying handwritten code.", not_against: "manual edits made outside amy workflow patch or arbitrary TypeScript AST refactoring." }
+  - { holds: "Every managed edit validates both files in memory against the expected revision before temp-file rename with rollback, and an unproved outcome never reports a passing check.", not_against: "SIGKILL or power loss between the two renames, which fails loudly at the next mount or check rather than corrupting silently." }
 failures:
-  - { step: "patch", when: "stale revision or invalid graph/binding", goes_to: "no change to working files; return diagnostics" }
-  - { step: "check", when: "unproved edge or missing fixture", goes_to: "report unproved, not success" }
+  - { step: patch, when: "stale revision, unmounted operation, contract mismatch, hand-edited bindings.generated.ts or custom-state edit", goes_to: "refuse with stable diagnostics and leave working files unchanged", criteria: [A3, A4] }
+  - { step: apply, when: "the second temp-file rename fails while publishing workflow.mmd and bindings.generated.ts", goes_to: "restore the first file from its in-memory backup and return the error", criteria: [A3] }
+  - { step: check, when: "a declared operationStep outcome has no compatible operation example or walkthrough proof", goes_to: "report unproved diagnostics with repair context and fail instead of passing", criteria: [A7] }
 cut:
-  - "Visual editor in this slice"
-  - "Installing arbitrary plugins without approval"
-  - "Claiming token savings before measurement"
-  - "Storing layout as a second graph"
-  - "A persisted JSON bindings source, parsing arbitrary TypeScript, or model-generated managed boilerplate"
-exit: "An agent discovers existing capabilities, patches a mixed MAD workflow, checks all managed outcomes with fixtures, and changes a retry path without rewriting a custom state."
+  - "Visual canvas editor in this slice"
+  - "New discovery or composition CLI subcommands: reuse amy contract and amy workflow export --json"
+  - "Lock files, write-ahead journals or read-time recovery protocols"
+  - "Migrating workflow commands into @amykit/services before surface.yaml and CLI migration"
+  - "Generating calls, parsing arbitrary TypeScript, persisting JSON bindings, or fixtures.json files"
+  - "External-project workflows and unmeasured token-savings claims"
+exit: "An agent inspects mounted operations with amy contract, exports bindings and revision via amy workflow export --json, patches workflow.mmd and bindings.generated.ts with amy workflow patch, and checks outcomes via amy workflow check --json."
 ---
 # A workflow is composed from what is mounted
 
-Land the Mermaid writer first. Use a dry-run/diff by default and an explicit apply with compare-and-swap revision; a two-file publish needs a lock and recoverable journal or equivalent atomic directory swap. If a project has arbitrary code, expose its graph and contracts but refuse edits that cannot safely preserve it. Reuse the existing contract and operations invocation, and expose the commands as services operations from the start. Declare new service operations once and use a thin CLI adapter to invoke those declarations while the general operation-to-CLI generator is still pending; the later command-line migration removes the adapter rather than duplicating behavior. The authoring experiment belongs in a public runnable example with synthetic inputs, and must report actual measured outcomes rather than promise savings; a real private workflow may repeat it. Do not put personal inputs in this repository. The guided setup plan should consume this surface rather than teaching the model to regenerate the framework. The canvas later reads exactly the same surface.
-
-## Agent authoring is the product test
-
-Keep the surface small: inspect mounted capabilities, draw or patch Mermaid, bind, check with fixtures, review the diff and apply. An agent may edit the files directly; the managed patch path provides the checked atomic publication boundary, not a mandatory proprietary storage format. An opaque custom state is preserved and named in diagnostics. The later canvas and guided setup consume this same contract. Measure understanding and maintenance as well as authoring attempts: have the author explain the process from Mermaid alone and modify a retry edge while preserving the bindings. Report token usage only if measured. A synthetic proof is reproducible; a real deployment is a separate exercise. Defer dynamic fan-out, resident agents and self-refinement until a real use case establishes need. Do not build another scheduler.
-
-## Managed bindings are generated TypeScript
-
-The previous example named `bindings.json`; that contradicted the delivered [operation step contract](../docs/design/an-operation-is-a-step.md). The managed artifact is `bindings.generated.ts`, imported by the workflow's single `defineWorkflow` alongside its custom actions and decisions. Mermaid alone owns topology. The existing bindings document is a destination-free read projection, not another source to maintain. The patch tool reads the mounted declarations and revision, emits the entire managed module deterministically, and checks both files before the existing atomic publication. If the module is no longer the generator's own output, refuse to overwrite it. A fingerprint comes from the selected contract at authoring time, not from a later mount or an implicit regeneration after a schema change. The agent chooses what to compose; the tool writes everything it can derive. No additional discovery CLI is needed: the structured capability output is the shared contract surface.
+Keep the managed surface minimal: `amy contract` exposes mounted operation fingerprints, `amy workflow export --json` projects the read-only diagram, bindings, opaque custom states and CAS revision, `amy workflow patch` previews diffs and atomically writes `workflow.mmd` and `bindings.generated.ts`, and `amy workflow check --json` checks contracts and outcome coverage.
+`bindings.generated.ts` is deterministic TypeScript for `operationStep` bindings only, consumed by `defineWorkflow` without rewriting `index.ts`, `calls` or custom code; hand-edited generated files and stale revisions are refused.
+Composition logic lives in `@amykit/core` and `@amykit/workflow-testkit` behind a thin CLI adapter so the later `@amykit/services` migration moves no rules.
+Prove the surface with a compact private example in `examples/workflow-composition/` whose TypeScript walkthrough proves every outcome via `workflow-testkit` worlds and patches a retry edge without touching custom code.
