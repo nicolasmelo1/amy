@@ -1,0 +1,72 @@
+{
+  "plan": "plans/a-run-handed-tools-is-held-to-them.md",
+  "base": "3cd9efa2501a4f0952b18fe072a87a826381b33b",
+  "proofDigests": {
+    "plugins/claude/tests/ClaudeHarness.test.ts": "sha256:552a80a9133e0b9ec9bfd05be9e84f39cd899dea4dc2b5ee3a3991bfb400fda1",
+    "plugins/codex/tests/CodexHarness.test.ts": "sha256:e23d4550d233ca4ae9e590527c664043da0e7c875376b7ddac1fb482c929846e",
+    "plugins/hermes-agent/tests/HermesHarness.test.ts": "sha256:4eaa66c8055bb76a358113a26e90eedc78bab4578fa4210ecc352405b56b3b06",
+    "plugins/antigravity/tests/AntigravityHarness.test.ts": "sha256:80a97ef4e7d6d49d842bef096d80e925ae0caffa421a9818605b6829373ca37c",
+    "packages/agent-kit/tests/harness-conformance.test.ts": "sha256:522e784c7e2db158ac32e139bb1e37c823af42f50638dc519a41d52dd3422da9"
+  },
+  "sourceDigests": {
+    "packages/core/src/ports/Harness.ts": "sha256:d55bbbf763e0099e1e9476f01acaad0555c6a89b09904f1be87fe6db667ed732",
+    "packages/agent-kit/src/harness-conformance.ts": "sha256:35b01a4d2356e7cf9cc7ef392b4715c246979480d48091e552156578baeb6705",
+    "plugins/claude/src/ClaudeHarness.ts": "sha256:42c042caa82dd5c8c279986e896a6c72c4e1349e21520de273385d7052ca6d77",
+    "plugins/codex/src/CodexHarness.ts": "sha256:1d6393cfb35a119d98e2207614e9d64f312fc3a0c6b5499d117f695a7685629a",
+    "plugins/hermes-agent/src/HermesHarness.ts": "sha256:bf623f077fd4508cae2036485b98253213cf3f4c2f1b0ed11396ef325639c964",
+    "plugins/antigravity/src/AntigravityHarness.ts": "sha256:49a2923eb905144fcbcdf1e87fabe9c4e826071711db7439ae8e5c2e3e3d385d",
+    "docs/concepts/harnesses.md": "sha256:3c2abbd396db806d820590705de23ec3b457370c9beb9a4c481281a030832a17",
+    "docs/reference/configuration.md": "sha256:ae4268bbc8ce74d178cd1c24b26a949d548a3aabc17b390b6632f57d747d85ed",
+    "docs/reference/plugins.md": "sha256:9614226842891272d810cc4f8ac183475e238959a3f07520a798c0ca63d2b44a",
+    "docs/start/installation.md": "sha256:37e9c564b2494d2221061d88039a276ce0349945502e879cc62384db66d542f1",
+    "plugins/claude/README.md": "sha256:61e4b56f30971e678c7250d1e195f2726a2f71d3e73b1a62ebcd390ae610cba5",
+    "plugins/codex/README.md": "sha256:5f07a9b644b2b3981f603f4c97cd94102046d1d5e100fb713774862dfade474e",
+    "plugins/hermes-agent/README.md": "sha256:a6b8f94cc4a058475ef42353b8736e17d5e68cfa207d05a6ea83e9d619488150",
+    "plugins/antigravity/README.md": "sha256:61128ac6666f438616b4c37a09b981125c607d35b5f9851bb0591f48ab0c91a7"
+  },
+  "results": [
+    {
+      "criterionId": "A1",
+      "proof": "deferred:test:plugins/claude/tests/ClaudeHarness.test.ts#tools_dont_ask",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A2",
+      "proof": "deferred:test:plugins/claude/tests/ClaudeHarness.test.ts#tools_with_read_only",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A3",
+      "proof": "deferred:test:plugins/codex/tests/CodexHarness.test.ts#codex_refuses_tools",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A4",
+      "proof": "deferred:test:plugins/hermes-agent/tests/HermesHarness.test.ts#hermes_refuses_tools",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A5",
+      "proof": "deferred:test:plugins/antigravity/tests/AntigravityHarness.test.ts#antigravity_refuses_tools",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A6",
+      "proof": "deferred:test:packages/agent-kit/tests/harness-conformance.test.ts#conformance_tools",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A7",
+      "proof": "deferred:test:packages/agent-kit/tests/harness-conformance.test.ts#blank_tools_unchanged",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "treat_empty_tools_as_restricted"
+    }
+  ]
+}
