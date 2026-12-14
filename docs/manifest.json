@@ -400,6 +400,11 @@
           "description": ""
         },
         {
+          "title": "A run handed tools is held to them",
+          "path": "/design/a-run-handed-tools-is-held-to-them",
+          "description": ""
+        },
+        {
           "title": "A run that goes in circles stops",
           "path": "/design/a-run-that-goes-in-circles-stops",
           "description": ""
@@ -2491,6 +2496,17 @@
       "file": "docs/design/a-run-carries-only-what-amy-hands-it.md",
       "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-run-carries-only-what-amy-hands-it.md",
       "title": "A run carries only what amy hands it",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
+    },
+    {
+      "path": "/design/a-run-handed-tools-is-held-to-them",
+      "file": "docs/design/a-run-handed-tools-is-held-to-them.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-run-handed-tools-is-held-to-them.md",
+      "title": "A run handed tools is held to them",
       "description": "",
       "group": "",
       "order": 999,

@@ -157,7 +157,7 @@ fresh home the run gets, and hermes `-s` through the profile's
 a harness that cannot refuses, so the relay hands it on. Why:
 [a run carries only what amy hands it](../design/a-run-carries-only-what-amy-hands-it.md).
 A step may name its tools, held to them or refused:
-[a run handed tools is held to them](../../plans/a-run-handed-tools-is-held-to-them.md).
+[a run handed tools is held to them](../../docs/design/a-run-handed-tools-is-held-to-them.md).
 
 ## Skills: who does the step
 
