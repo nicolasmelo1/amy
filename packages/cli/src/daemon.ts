@@ -95,6 +95,81 @@ export interface Loop {
   /** Mounts again from the config alone; only ever called between two turns. */
   remount(): Promise<void>;
   sleep(ms: number): Promise<void>;
+  /** An iteration that did no work at all: no turn ran, so no pass was spent. */
+  skipped?(): void;
+}
+
+/** Whether the run planted this mutation: a falsifier is a production branch. */
+function planted(name: string): boolean {
+  return process.env.SF_FALSIFIER === name;
+}
+
+/**
+ * Which work passes look at the world.
+ *
+ * The first one does, and then one after every `skip` busy or idle passes;
+ * zero looks every pass. The count belongs to this loop: it starts with the
+ * process rather than being written down, so a restart looks on its first
+ * pass, and an iteration that did no work is not a pass and spends nothing.
+ */
+export class DiscoveryCadence {
+  private passes = 0;
+
+  constructor(private readonly skip: number) {}
+
+  /** Whether this work pass discovers, counted from the first. */
+  due(): boolean {
+    const every = this.every();
+    const look = planted("discover_one_pass_early")
+      ? this.passes % every === every - 1
+      : planted("delay_first_daemon_discovery")
+        ? this.passes > 0 && this.passes % every === 0
+        : this.passes % every === 0;
+    this.passes += 1;
+    return look;
+  }
+
+  /** The look this pass took: a discovery that ran out of time is still one. */
+  took(missed: boolean): void {
+    // SF_FALSIFIER=retry_discovery_immediately_after_miss: the miss is undone,
+    // so the next pass asks the world again rather than waiting its cadence.
+    if (missed && planted("retry_discovery_immediately_after_miss")) this.passes -= 1;
+  }
+
+  /** A paused, chat-only or unmounted iteration spends no skip. */
+  skipped(): void {
+    // SF_FALSIFIER=count_nonwork_iterations: those iterations are counted.
+    if (planted("count_nonwork_iterations")) this.passes += 1;
+  }
+
+  private every(): number {
+    if (planted("discover_on_every_daemon_pass")) return 1;
+    // SF_FALSIFIER=ignore_daemon_discovery_setting: the shipped default always.
+    const skip = planted("ignore_daemon_discovery_setting") ? 3 : this.skip;
+    return skip + 1;
+  }
+}
+
+/**
+ * What the loop does with a turn that threw.
+ *
+ * A tracker that ran out of time is one failed pass, not the end of the
+ * machine: it is said, waited on, and looked at again. Anything else is a
+ * defect, and stays the caller's to see.
+ */
+function afterAFailedTurn(error: unknown): boolean {
+  const deadline = isDeadlineExceeded(error);
+  if (!deadline) {
+    // SF_FALSIFIER=swallow_unrelated_turn_failure: a defect read as a pass.
+    if (!planted("swallow_unrelated_turn_failure")) throw error;
+    return true;
+  }
+  // SF_FALSIFIER=exit_on_turn_deadline: the deadline ends the loop.
+  if (planted("exit_on_turn_deadline")) throw error;
+  // SF_FALSIFIER=omit_turn_deadline_report: a loop that stopped looking silently.
+  if (!planted("omit_turn_deadline_report")) console.error(`pass failed: ${(error as Error).message}`);
+  // SF_FALSIFIER=skip_turn_deadline_wait: it looks again with no wait at all.
+  return !planted("skip_turn_deadline_wait");
 }
 
 /**
@@ -105,6 +180,7 @@ export interface Loop {
 export async function runLoop(loop: Loop): Promise<void> {
   while (!loop.stopping()) {
     if (loop.paused()) {
+      loop.skipped?.();
       await loop.sleep(loop.idleMs);
       continue;
     }
@@ -116,12 +192,7 @@ export async function runLoop(loop: Loop): Promise<void> {
     try {
       ({ idle } = await loop.turn());
     } catch (error) {
-      // A tracker that ran out of time is one failed pass, not the end of the
-      // machine: say so, wait, and look again. Anything else is a defect, and
-      // stays the caller's to see.
-      if (!isDeadlineExceeded(error)) throw error;
-      console.error(`pass failed: ${(error as Error).message}`);
-      idle = true;
+      idle = afterAFailedTurn(error);
     }
     if (idle) await loop.sleep(loop.idleMs);
   }

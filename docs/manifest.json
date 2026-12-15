@@ -1134,6 +1134,11 @@
         },
         {
           "depth": 3,
+          "title": "**The daemon looks at the world on a cadence it owns, and a discovery that runs out of time is one failed pass rather than the end of the loop.**",
+          "slug": "the-daemon-looks-at-the-world-on-a-cadence-it-owns-and-a-discovery-that-runs-out-of-time-is-one-failed-pass-rather-than-the-end-of-the-loop"
+        },
+        {
+          "depth": 3,
           "title": "Preserve the shared daemon PID file for after-daemon when unqualified amy stop runs with a pending update, remove retired per-profile update exports and duplicated CLI helpers, and wait without a 10s ceiling in after-daemon.",
           "slug": "preserve-the-shared-daemon-pid-file-for-after-daemon-when-unqualified-amy-stop-runs-with-a-pending-update-remove-retired-per-profile-update-exports-and-duplicated-cli-helpers-and-wait-without-a-10s-ceiling-in-after-daemon"
         },
@@ -12565,6 +12570,18 @@
           }
         ],
         "level": "patch"
+      },
+      {
+        "id": "discovery-skip-loops",
+        "title": "**The daemon looks at the world on a cadence it owns, and a discovery that runs out of time is one failed pass rather than the end of the loop.**",
+        "body": "A new host setting, `discoverySkipLoops`, says how many busy or idle work passes the daemon skips discovery for between two looks at the world: it looks on its first work pass and then again after that many, the shipped default looks on its first pass and every few after it, and zero looks on every pass. It is not a clock — a pass that finds nothing and a pass that moves work both spend the same skip — so nothing waits on elapsed time and there is no second scheduler, timer or persisted counter. The count belongs to the loop that is running: it starts with the process, so a restart looks on its first pass again, two loops on two machines never move each other's count, and an iteration that did no work — paused, chat-only, or a workflow that has not mounted — spends none of it. Every work pass still advances the queue exactly once, `amy tick` and `amy run` look before every move they make whatever the setting says, and the loop still waits its configured idle interval after an idle or stopped pass; a pass that skipped its look reports no missed host, and a look that reached its deadline reports it once and then waits its cadence like any other. The setting is read from the real loader: a whole number of passes or nothing, refused by name rather than defaulted or coerced when it is a quoted number, a fraction, a negative, a ceiling, a list or a mapping, with a profile's own file overriding the machine's for that profile alone. A config file `amy add` creates carries the setting with the words that explain it, and a file the operator already has is left as it was. The loop's error boundary is named rather than inlined: a turn that rejects with the recoverable deadline is said, waited on for exactly one idle interval and tried again, while an error outside that class — and a tick that rejects after a missed discovery — still reaches the caller.",
+        "bumps": [
+          {
+            "package": "@amykit/cli",
+            "level": "minor"
+          }
+        ],
+        "level": "minor"
       },
       {
         "id": "fix-main-green-and-ci-protection",

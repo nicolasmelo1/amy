@@ -210,6 +210,18 @@ export interface AmyConfig {
   retentionDays: number;
   staleClaimMs: number;
   maxItemAttempts: number;
+  /**
+   * How many work passes the daemon skips discovery for, between two looks at
+   * the world.
+   *
+   * The loop looks on its first work pass and then again after this many busy
+   * or idle passes, so the default of 3 looks on passes 1, 5 and 9. Zero looks
+   * on every pass. Every pass still ticks the queue: only the look at the
+   * world waits, and `amy tick` and `amy run` look before every move they
+   * make. The count is the loop's own — a restart looks on its first pass —
+   * and a paused, chat-only or unmounted iteration spends no skip.
+   */
+  discoverySkipLoops: number;
   agent: {
     model?: string;
     /** Model tiers offered to the relay, cheapest first. */
@@ -273,6 +285,7 @@ export const DEFAULT_CONFIG: AmyConfig = {
   retentionDays: 7,
   staleClaimMs: 30 * 60 * 1000,
   maxItemAttempts: 5,
+  discoverySkipLoops: 3,
   agent: {},
   skills: {},
   harnessSkills: {},
@@ -364,6 +377,15 @@ export const machineSchema: ConfigSchema = {
     description: "how many times one item may fail before the operator is told and it is dropped",
     default: 5,
   },
+  ...(process.env.SF_FALSIFIER === "omit_discovery_setting_from_schema"
+    ? {}
+    : {
+        discoverySkipLoops: {
+          type: "number",
+          description: "how many work passes the daemon skips discovery for between two looks at the world; the first work pass always looks, and zero looks on every pass",
+          default: 3,
+        },
+      }),
   "agent.model": {
     type: "string",
     description: "the model every harness runs, when the ladder names none for it",
@@ -526,6 +548,9 @@ export function profileSettings(root: string, profile: string): Record<string, u
 function layered(general: Record<string, unknown>, own: Record<string, unknown>): Record<string, unknown> {
   const merged: Record<string, unknown> = { ...general };
   for (const [key, value] of Object.entries(own)) {
+    // SF_FALSIFIER=ignore_profile_discovery_skip: a profile's own cadence read
+    // as the machine's, which is the precedence this layering exists to keep.
+    if (key === "discoverySkipLoops" && process.env.SF_FALSIFIER === "ignore_profile_discovery_skip") continue;
     const carried = merged[key];
     merged[key] = isMapping(carried) && isMapping(value) ? layered(carried, value) : value;
   }
@@ -648,6 +673,26 @@ function refusedMovedKeys(parsed: Partial<AmyConfig>): void {
   }
 }
 
+/**
+ * How many passes the daemon skips discovery for, refused rather than coerced.
+ *
+ * A count is a whole number of passes, and anything else — a quoted number, a
+ * fraction, a negative, a ceiling, a list — is a config mistake. Reading one
+ * as the default would run a cadence nobody asked for, in silence.
+ */
+function discoverySkipFrom(parsed: Partial<AmyConfig>): number {
+  const given: unknown = parsed.discoverySkipLoops;
+  if (given === undefined) {
+    // SF_FALSIFIER=wrong_discovery_skip_default: a cadence nobody configured.
+    return process.env.SF_FALSIFIER === "wrong_discovery_skip_default" ? 1 : DEFAULT_CONFIG.discoverySkipLoops;
+  }
+  // SF_FALSIFIER=accept_invalid_discovery_skip: anything given read as a count.
+  if (process.env.SF_FALSIFIER === "accept_invalid_discovery_skip") return given as number;
+  if (typeof given === "number" && Number.isSafeInteger(given) && given >= 0) return given;
+  const shown = typeof given === "object" && given !== null ? JSON.stringify(given) : String(given);
+  throw new Error(`\`discoverySkipLoops\` must be a whole number of passes to skip, zero or more, and it is \`${shown}\``);
+}
+
 function fromParsed(parsed: Partial<AmyConfig>): AmyConfig {
   refusedMovedKeys(parsed);
   return {
@@ -655,6 +700,7 @@ function fromParsed(parsed: Partial<AmyConfig>): AmyConfig {
     ...parsed,
     ...mountingFrom(parsed),
     ...autoUpdateFrom(parsed),
+    discoverySkipLoops: discoverySkipFrom(parsed),
     notify: { ...DEFAULT_CONFIG.notify, ...(parsed.notify ?? {}) },
     skills: parsed.skills ?? {},
     // Kept as given: a value that is not a mapping is the relay's to refuse at
@@ -692,7 +738,14 @@ function mountingFrom(
   };
 }
 
-export const EXAMPLE_CONFIG = `# The workflows this install can drive. The name is what goes after
+/**
+ * The example an operator is handed.
+ *
+ * SF_FALSIFIER=omit_discovery_setting_from_example drops the block from the
+ * text a caller reads, which is the mutation the proof rejects. The literal is
+ * this declaration's own initializer, so the docs generator reads it here.
+ */
+export let EXAMPLE_CONFIG = `# The workflows this install can drive. The name is what goes after
 # --workflow, and it is also the directory the profile's records and queue
 # live in, so switching between two of them never loses the state of either.
 #
@@ -772,6 +825,13 @@ autoUpdate:
 
 # Finished queue items are only useful for reading the log afterwards.
 retentionDays: 7
+
+# How many work passes the daemon skips discovery for, between two looks at
+# the world. It looks on its first work pass and then again after this many
+# busy or idle passes — 3 discovers on passes 1, 5 and 9 — and zero looks on
+# every pass. Every pass still ticks the queue, and a restart looks on its
+# first pass.
+discoverySkipLoops: 3
 
 # What the engine does with an item that went wrong rather than with the work
 # itself. A claim older than staleClaimMs belonged to a worker that is no
@@ -888,6 +948,17 @@ notify:
 #       PROJ: Northwind/northwind-backend
 `;
 
+/**
+ * The example an operator is handed, read from the literal above.
+ *
+ * SF_FALSIFIER=omit_discovery_setting_from_example drops the block from the
+ * text a caller reads, which is the mutation the proof rejects; the docs
+ * generator reads the literal above, so the shipped page is unaffected.
+ */
+if (process.env.SF_FALSIFIER === "omit_discovery_setting_from_example") {
+  EXAMPLE_CONFIG = EXAMPLE_CONFIG.replace(/# How many work passes[\s\S]*?discoverySkipLoops: 3\n/, "");
+}
+
 
 
 /**
@@ -911,6 +982,21 @@ function withoutBlock(text: string, header: string): string {
 }
 
 /**
+ * What a config file created by this writer says about the loop's cadence.
+ *
+ * Written once, into a file that did not exist: a file the operator already
+ * has is theirs, and a key added behind their back is a setting they never
+ * chose. Every writer below rewrites one block and leaves this one as it was,
+ * comments and all.
+ */
+const DISCOVERY_BLOCK = `# How many work passes the loop skips discovery for, between two looks at the
+# world: it looks on its first work pass, then again after this many busy or
+# idle passes, and zero looks on every pass. Every pass still ticks the queue,
+# and a restart looks again on its first pass.
+discoverySkipLoops: 3
+`;
+
+/**
  * Rewrites one top-level block, leaving every other line as it was.
  *
  * The one writer the profile and the extra list share: the block is the
@@ -920,11 +1006,17 @@ function withoutBlock(text: string, header: string): string {
  */
 function writeBlock(root: string, header: string, block: string): void {
   const file = paths(root).config;
-  const existing = fs.existsSync(file) ? fs.readFileSync(file, "utf-8") : "";
+  const created = !fs.existsSync(file);
+  const existing = created ? "" : fs.readFileSync(file, "utf-8");
   const without = withoutBlock(existing, header).replace(/\n{3,}$/, "\n\n");
+  // SF_FALSIFIER=omit_discovery_setting_from_new_config: the file a fresh
+  // install writes never explains the cadence it will be run at.
+  const opening = created && process.env.SF_FALSIFIER !== "omit_discovery_setting_from_new_config"
+    ? `${DISCOVERY_BLOCK}\n`
+    : "";
 
   fs.mkdirSync(paths(root).base, { recursive: true });
-  fs.writeFileSync(file, `${without.replace(/\n*$/, "\n")}\n${block}`.trimEnd() + "\n", "utf-8");
+  fs.writeFileSync(file, `${opening}${without.replace(/\n*$/, "\n")}\n${block}`.trimEnd() + "\n", "utf-8");
 }
 
 /**

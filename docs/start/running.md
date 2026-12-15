@@ -27,7 +27,7 @@ after, and the log line that says why.
 | `amy tick` | Discovers, then makes one move and exits. | Learning it, debugging it, or driving it from a script. |
 | `amy run --max N` | Keeps advancing what is queued until nothing is due. | Catching up after being away. |
 | `amy look <workId>` | Looks at one piece of work now, rather than when it was next due. | You know something changed. |
-| `amy start` | The loop, discovering on every pass, under the machine's supervisor. | Normal operation. |
+| `amy start` | The loop, looking at the world on its first pass and then on its cadence, under the machine's supervisor. | Normal operation. |
 
 Every option is in the [CLI reference](../reference/cli.md).
 
@@ -36,6 +36,14 @@ do. It is not how often work happens: a piece of work's next look is queued by
 the look before it, so a step that takes a minute and a step that takes an hour
 both chain the moment they finish. Waiting states queue themselves with a delay,
 which is the only place a duration appears. See [The queue](../concepts/the-queue.md).
+
+The loop's look at the world is its own cadence, not a clock:
+`discoverySkipLoops` in the config says how many busy or idle passes it skips
+between its looks, so the default looks on its first pass and then every few
+passes after it. Every pass still advances the queue, `amy tick` and `amy run`
+look before every move they make, and a pause or a workflow that did not mount
+spends no skip. Why: [a discovery timeout keeps the loop
+going](../../plans/a-discovery-timeout-keeps-the-loop-going.md).
 
 A look that waits does not spend an attempt; only a real try does
 ([waiting is not trying](../design/waiting-is-not-trying.md)). A harness that

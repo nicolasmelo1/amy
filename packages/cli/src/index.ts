@@ -100,7 +100,7 @@ import {
   workflowProfileConflict,
   workflowProfileName,
 } from "./add.js";
-import { claimDaemonBoundary, claimExitedDaemon, clearDaemon, readDaemon, runLoop, running, runningForWorkflow, writeDaemon } from "./daemon.js";
+import { claimDaemonBoundary, claimExitedDaemon, clearDaemon, readDaemon, runLoop, running, runningForWorkflow, writeDaemon, DiscoveryCadence } from "./daemon.js";
 import { Harness as HarnessTarget, harnesses, install, installedHarnesses, linkHarnessSkills } from "./harnesses.js";
 import { shipped } from "./skills.js";
 import { amyHome } from "./home.js";
@@ -922,24 +922,38 @@ program
       // A workflow that did not mount may not be there to digest at all.
       let mountedAt = engine ? sourceDigest(profile) : "";
       const brokenAt = brokenMountDigest(profile);
+      // The cadence is this loop's own: it starts with the process, and a
+      // restart looks at the world on its first pass again.
+      const cadence = new DiscoveryCadence(config.discoverySkipLoops);
       await runLoop({
         idleMs,
         stopping: () => stopping,
         paused: () => stopSwitch.isRequested(),
+        skipped: () => cadence.skipped(),
         turn: async () => {
           link();
           // The chat first, then the work: a message that arrives mid-turn
           // waits for the next one (S20).
           await chat();
-          if (stopping || !engine) return { idle: true };
-          // Discovery every pass, because work appears in the world rather than
-          // being handed over: a ticket moved into the working status while
-          // nothing was due is exactly what this loop exists to notice.
-          const pass = await onePass(engine);
-          reportMissed(pass);
+          // An iteration with nothing mounted, or one the handbrake stopped,
+          // did no work: it is not a pass and spends none of the cadence.
+          if (stopping || !engine) {
+            cadence.skipped();
+            return { idle: true };
+          }
+          // Discovery on the cadence, because work appears in the world rather
+          // than being handed over: a ticket moved into the working status
+          // while nothing was due is exactly what this loop exists to notice.
+          const looked = cadence.due();
+          const pass = await onePass(engine, { discover: looked });
+          cadence.took(pass.missed !== undefined);
+          if (!falsifier("omit_daemon_missed_report")) reportMissed(pass, looked);
           const result = pass.moved as TickResult;
           report(result);
-          return { idle: result.kind === "idle" || result.kind === "stopped" };
+          // SF_FALSIFIER=skip_idle_wait_after_skipped_discovery: a pass that
+          // skipped its look stops waiting when there was nothing to do.
+          const waits = !falsifier("skip_idle_wait_after_skipped_discovery") || looked;
+          return { idle: waits && (result.kind === "idle" || result.kind === "stopped") };
         },
         changed: () => engine === undefined
           ? options.supervised === true && brokenMountDigest(profile) !== brokenAt
@@ -1465,8 +1479,8 @@ program
       // queue while a ticket sat in the working status. Work already on the
       // queue is left alone — that includes work waiting out a backoff, which
       // is what keeps a cheap tick from trampling it.
-      const pass = await onePass(engine);
-      reportMissed(pass);
+      const pass = await onePass(engine, { discover: !falsifier("skip_manual_tick_discovery") });
+      reportMissed(pass, true);
       if (pass.found.length > 0) console.log(`queued ${pass.found.join(", ")}`);
       report(pass.moved as TickResult);
     });
@@ -1499,8 +1513,8 @@ program
 
       try {
         for (let move = 0; move < max && !stopping; move += 1) {
-          const pass = await onePass(engine);
-          reportMissed(pass);
+          const pass = await onePass(engine, { discover: !falsifier("skip_manual_run_discovery") });
+          reportMissed(pass, true);
           if (pass.found.length > 0) console.log(`queued ${pass.found.join(", ")}`);
           const result = pass.moved as TickResult;
           report(result);
@@ -3616,9 +3630,16 @@ queueCommand
  * Says what a pass could not look at, when discovery ran out of time.
  *
  * The pass went on with the work it already held; saying so keeps a deadline
- * from becoming a loop that stopped without saying why.
+ * from becoming a loop that stopped without saying why. A pass that skipped
+ * its look missed nothing, and is not reported as if it had.
  */
-function reportMissed(pass: Pass<unknown>): void {
+function reportMissed(pass: Pass<unknown>, looked: boolean): void {
+  // SF_FALSIFIER=report_skipped_discovery_as_missed: a skipped look said to
+  // have missed a host nobody asked.
+  if (falsifier("report_skipped_discovery_as_missed") && !looked) {
+    console.error("discovery ran out of time: skipped did not answer within 0 ms; the work already queued still moved");
+    return;
+  }
   if (pass.missed === undefined) return;
   console.error(`discovery ran out of time: ${pass.missed.host} did not answer within ${pass.missed.deadlineMs} ms; the work already queued still moved`);
 }
