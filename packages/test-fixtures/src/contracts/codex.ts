@@ -41,16 +41,16 @@ function input(items: unknown): void {
     switch (one.type) {
       case "text":
         string(one.text, "a text input's text");
-        return;
+        break;
       case "skill":
         string(one.name, "a skill input's name");
         string(one.path, "a skill input's path");
-        return;
+        break;
       case "image":
       case "localImage":
       case "audio":
       case "localAudio":
-        return;
+        break;
       default:
         throw new ContractViolation(
           CONTRACT,

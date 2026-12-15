@@ -116,59 +116,63 @@ function codex(): CodexHarness {
 const read = (): Report => JSON.parse(fs.readFileSync(report, "utf8")) as Report;
 
 describe("a codex turn addressed to a skill", () => {
-  it("sees the lent skill and no skill of the operator's", async () => {
-    const skill = skillAt("amy-groom", FRONTMATTER);
+  describe("codex_skill_isolation", () => {
+    it("sees the lent skill and no skill of the operator's", async () => {
+      const skill = skillAt("amy-groom", FRONTMATTER);
 
-    const reply = await codex().ask("/amy-groom\n\ngroom it", root, { skill: { name: "amy-groom", path: skill } });
+      const reply = await codex().ask("/amy-groom\n\ngroom it", root, { skill: { name: "amy-groom", path: skill } });
 
-    expect(reply.run.outcome).toBe("completed");
-    expect(read().skills.map((one) => one.name).sort()).toEqual(["amy-groom"]);
+      expect(reply.run.outcome).toBe("completed");
+      expect(read().skills.map((one) => one.name).sort()).toEqual(["amy-groom"]);
+    });
+
+    it("asks codex for the lent skill explicitly, by the path of its SKILL.md", async () => {
+      const skill = skillAt("amy-groom", FRONTMATTER);
+
+      await codex().ask("/amy-groom\n\ngroom it", root, { skill: { name: "amy-groom", path: skill } });
+
+      const named = read().input.find((item) => item.type === "skill");
+      expect(named?.name).toBe("amy-groom");
+      expect(named?.path && fs.realpathSync(named.path)).toBe(fs.realpathSync(path.join(skill, "SKILL.md")));
+    });
+
+    it("names the skill by the canonical path codex catalogs, when amy's root holds a link to it", async () => {
+      // Measured with two real codex-cli 0.166.0 turns: codex canonicalizes a
+      // discovered skill's path and compares the `skill` input's path as a raw
+      // string. Sent through the link, the input was ignored and the turn
+      // completed without the skill; sent canonical, the skill was loaded.
+      const real = skillAt("amy-groom", FRONTMATTER);
+      const amyRoot = path.join(root, "amy-root");
+      fs.mkdirSync(amyRoot);
+      fs.symlinkSync(real, path.join(amyRoot, "amy-groom"), "dir");
+
+      await codex().ask("/amy-groom\n\ngroom it", root, { skill: { name: "amy-groom", path: path.join(amyRoot, "amy-groom") } });
+
+      const named = read().input.find((item) => item.type === "skill");
+      expect(named?.path).toBe(fs.realpathSync(path.join(real, "SKILL.md")));
+      expect(read().skills.map((one) => one.path)).toContain(named?.path);
+    });
   });
 
-  it("asks codex for the lent skill explicitly, by the path of its SKILL.md", async () => {
-    const skill = skillAt("amy-groom", FRONTMATTER);
+  describe("codex_skill_refusal", () => {
+    it("is refused before a turn starts when the directory holds no SKILL.md", async () => {
+      const skill = skillAt("amy-groom", undefined);
 
-    await codex().ask("/amy-groom\n\ngroom it", root, { skill: { name: "amy-groom", path: skill } });
+      const reply = await codex().ask("/amy-groom\n\ngroom it", root, { skill: { name: "amy-groom", path: skill } });
 
-    const named = read().input.find((item) => item.type === "skill");
-    expect(named?.name).toBe("amy-groom");
-    expect(named?.path && fs.realpathSync(named.path)).toBe(fs.realpathSync(path.join(skill, "SKILL.md")));
-  });
+      expect(fs.existsSync(report)).toBe(false);
+      expect(reply.run.outcome).toBe("failed");
+      expect(reply.run.output).toContain("amy-groom");
+    });
 
-  it("names the skill by the canonical path codex catalogs, when amy's root holds a link to it", async () => {
-    // Measured with two real codex-cli 0.166.0 turns: codex canonicalizes a
-    // discovered skill's path and compares the `skill` input's path as a raw
-    // string. Sent through the link, the input was ignored and the turn
-    // completed without the skill; sent canonical, the skill was loaded.
-    const real = skillAt("amy-groom", FRONTMATTER);
-    const amyRoot = path.join(root, "amy-root");
-    fs.mkdirSync(amyRoot);
-    fs.symlinkSync(real, path.join(amyRoot, "amy-groom"), "dir");
+    it("is refused before a turn starts when codex could not load the SKILL.md", async () => {
+      const skill = skillAt("amy-groom", "# amy-groom\n\nno frontmatter\n");
 
-    await codex().ask("/amy-groom\n\ngroom it", root, { skill: { name: "amy-groom", path: path.join(amyRoot, "amy-groom") } });
+      const reply = await codex().ask("/amy-groom\n\ngroom it", root, { skill: { name: "amy-groom", path: skill } });
 
-    const named = read().input.find((item) => item.type === "skill");
-    expect(named?.path).toBe(fs.realpathSync(path.join(real, "SKILL.md")));
-    expect(read().skills.map((one) => one.path)).toContain(named?.path);
-  });
-
-  it("is refused before a turn starts when the directory holds no SKILL.md", async () => {
-    const skill = skillAt("amy-groom", undefined);
-
-    const reply = await codex().ask("/amy-groom\n\ngroom it", root, { skill: { name: "amy-groom", path: skill } });
-
-    expect(fs.existsSync(report)).toBe(false);
-    expect(reply.run.outcome).toBe("failed");
-    expect(reply.run.output).toContain("amy-groom");
-  });
-
-  it("is refused before a turn starts when codex could not load the SKILL.md", async () => {
-    const skill = skillAt("amy-groom", "# amy-groom\n\nno frontmatter\n");
-
-    const reply = await codex().ask("/amy-groom\n\ngroom it", root, { skill: { name: "amy-groom", path: skill } });
-
-    expect(fs.existsSync(report)).toBe(false);
-    expect(reply.run.outcome).toBe("failed");
-    expect(reply.run.output).toContain("amy-groom");
+      expect(fs.existsSync(report)).toBe(false);
+      expect(reply.run.outcome).toBe("failed");
+      expect(reply.run.output).toContain("amy-groom");
+    });
   });
 });

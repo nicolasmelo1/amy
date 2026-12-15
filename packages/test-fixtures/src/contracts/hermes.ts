@@ -31,9 +31,9 @@ function flagsIn(sectionText: string): { allows: Set<string>; values: Set<string
     const word = words[index]!;
     if (!/^--?[a-z][a-z-]*$/i.test(word)) continue;
     allows.add(word);
-    // `--skills SKILLS` and `-z PROMPT`: a metavariable follows the flag.
+    // `--skills SKILLS` and `-z PROMPT,`: a metavariable follows the flag.
     const next = words[index + 1];
-    if (next && /^[A-Z][A-Z_]*$/.test(next)) values.add(word);
+    if (next && /^[A-Z][A-Z_]*,?$/.test(next)) values.add(word);
   }
   return { allows, values };
 }
