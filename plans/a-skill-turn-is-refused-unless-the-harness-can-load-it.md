@@ -9,8 +9,10 @@ sources:
   - { id: S6, kind: code, ref: "packages/test-fixtures/src/contracts/codex.ts", symbol: "assertValidCodexRequest", said: "the turn/start input loop returns after the first item instead of breaking, so subsequent UserInput items are never validated" }
   - { id: S7, kind: code, ref: "packages/test-fixtures/contracts/manifest.json", said: "codex 0.166.0 app-server schemas and hermes v0.23.0 CLI help are vendored on main; the harness doubles must be held to them" }
   - { id: S8, kind: decision, said: "Decided 2026-12-15: hermes project-tier refusal checks only <cwd>/.hermes/skills/<name>/SKILL.md when canonical path differs; setup names setting and command on write failure; every criterion has a selector and SF_FALSIFIER, with no packages/core changes" }
+  - { id: S9, kind: code, ref: "packages/test-fixtures/src/contracts/hermes.ts", symbol: "assertValidHermesInvocation", said: "flagsIn does not strip trailing commas after argparse metavariables like PROMPT, and MODEL,, so one-shot -z and -m arguments are rejected as positionals" }
 touches:
   - packages/test-fixtures/src/contracts/codex.ts
+  - packages/test-fixtures/src/contracts/hermes.ts
   - plugins/codex/src/CodexHarness.ts
   - plugins/codex/tests/skill-turn.test.ts
   - plugins/codex/tests/held-to-the-contract.test.ts
@@ -29,7 +31,7 @@ criteria:
   - { id: A4, statement: "hermes refuses before running when a different copy exists in <cwd>/.hermes/skills or the profile's own skills, or when the lent directory is in no profile external_dirs root", proof: "deferred:test:plugins/hermes-agent/tests/skill-turn.test.ts#hermes_skill_refusal", boundary: unit, falsifiers: [hermes_skips_project_shadow_check, hermes_skips_profile_shadow_check, hermes_skips_external_dirs_check], sources: [S2, S5, S8] }
   - { id: A5, statement: "hermes setup keeps existing skills.external_dirs beside amy's root, fails naming skills.external_dirs and the exact config set command when unwritable, and the doctor accepts only an exact entry", proof: "deferred:test:plugins/hermes-agent/tests/skill-root.test.ts#hermes_skill_root_setup_and_doctor", boundary: unit, falsifiers: [hermes_setup_skips_existing_profile, hermes_setup_drops_existing_dirs, hermes_setup_omits_command_on_write_error, hermes_doctor_matches_prefix], sources: [S3, S5, S8] }
   - { id: A6, statement: "codex sends only requests accepted by the vendored app-server protocol, and assertValidCodexRequest validates every item in turn/start input", proof: "deferred:test:plugins/codex/tests/held-to-the-contract.test.ts#codex_held_to_contract", boundary: unit, falsifiers: [codex_sends_invalid_turn_input], sources: [S1, S6, S7, S8] }
-  - { id: A7, statement: "hermes skill turns, setup and doctor invoke only commands and flags accepted by the vendored CLI help", proof: "deferred:test:plugins/hermes-agent/tests/held-to-the-contract.test.ts#hermes_held_to_contract", boundary: unit, falsifiers: [hermes_sends_invalid_skill_flag], sources: [S2, S3, S7, S8] }
+  - { id: A7, statement: "hermes skill turns, setup and doctor invoke only commands and flags accepted by the vendored CLI help", proof: "deferred:test:plugins/hermes-agent/tests/held-to-the-contract.test.ts#hermes_held_to_contract", boundary: unit, falsifiers: [hermes_sends_invalid_skill_flag], sources: [S2, S3, S7, S8, S9] }
 crosses:
   - { mechanism: agent-replies, answer: works, proof: "A3" }
   - { mechanism: profiles-and-state, answer: n/a, why: "touches only hermes profile config via its CLI, never amy's profile or daemon state files" }
