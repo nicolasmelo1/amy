@@ -162,7 +162,7 @@ describe("the loop, when what it mounted changes", () => {
     expect(turns).toBe(0);
   });
 
-  it("treats a tracker's deadline as one failed pass, not the end of the loop", async () => {
+  it("recoverable_turn_deadline_keeps_loop", async () => {
     let turns = 0;
     const slept: number[] = [];
     const reported: string[] = [];
@@ -189,28 +189,43 @@ describe("the loop, when what it mounted changes", () => {
       console.error = said;
     }
 
-    // It waited its idle interval and looked again.
+    // The deadline is said once, waited on for exactly one idle interval, and
+    // the loop looks again rather than ending.
+    expect(reported).toEqual(["pass failed: api.linear.test did not answer within 300 ms"]);
     expect(turns).toBe(2);
     expect(slept).toEqual([25, 25]);
-    expect(reported).toEqual(["pass failed: api.linear.test did not answer within 300 ms"]);
   });
 
-  it("lets an unrelated failure out of the loop", async () => {
+  it("unrelated_turn_failure_propagates", async () => {
     const broken = new Error("a defect of its own");
+    const slept: number[] = [];
+    const reported: string[] = [];
+    const said = console.error;
+    console.error = (line: string) => reported.push(line);
 
-    await expect(
-      runLoop({
-        idleMs: 1,
-        stopping: () => false,
-        paused: () => false,
-        turn: async () => {
-          throw broken;
-        },
-        changed: () => false,
-        remount: async () => {},
-        sleep: async () => {},
-      }),
-    ).rejects.toBe(broken);
+    try {
+      await expect(
+        runLoop({
+          idleMs: 1,
+          stopping: () => false,
+          paused: () => false,
+          turn: async () => {
+            throw broken;
+          },
+          changed: () => false,
+          remount: async () => {},
+          sleep: async (ms) => {
+            slept.push(ms);
+          },
+        }),
+      ).rejects.toBe(broken);
+    } finally {
+      console.error = said;
+    }
+
+    // Not reported as a missed tracker, not waited on, and no second turn.
+    expect(reported).toEqual([]);
+    expect(slept).toEqual([]);
   });
 });
 
