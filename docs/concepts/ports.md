@@ -98,7 +98,7 @@ That is how these grew:
   to what was read.
 - `Store` keeps only its records on disk: taking over a dead writer's file lock
   unlinks its tombstone with the burial
-  ([a records directory holds only records](../../plans/a-records-directory-holds-only-records.md)).
+  ([a records directory holds only records](../../docs/design/a-records-directory-holds-only-records.md)).
 
 <!-- amy:generated core-contracts -->
 

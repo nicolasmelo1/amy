@@ -390,6 +390,11 @@
           "description": ""
         },
         {
+          "title": "A records directory holds only records",
+          "path": "/design/a-records-directory-holds-only-records",
+          "description": ""
+        },
+        {
           "title": "A reply inside a thread reaches the agent",
           "path": "/design/a-reply-inside-a-thread-reaches-the-agent",
           "description": ""
@@ -2473,6 +2478,17 @@
           "slug": "acceptance-criteria"
         }
       ]
+    },
+    {
+      "path": "/design/a-records-directory-holds-only-records",
+      "file": "docs/design/a-records-directory-holds-only-records.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-records-directory-holds-only-records.md",
+      "title": "A records directory holds only records",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
     },
     {
       "path": "/design/a-reply-inside-a-thread-reaches-the-agent",

@@ -11,10 +11,10 @@ touches:
   - registry/core.json
   - docs/concepts/ports.md
 criteria:
-  - { id: A1, statement: "a writer that takes over a record held by a process that died leaves the records directory holding only its records", proof: "deferred:test:plugins/file-store/tests/a-store-holds-only-records.test.ts", sources: [S1, S2, S3] }
-  - { id: A2, statement: "burying a dead file lock leaves no tombstone beside it, while the tombstone holding a directory lock moved aside still stands", proof: "deferred:test:packages/core/tests/process-lock.test.ts", sources: [S1, S3] }
+  - { id: A1, statement: "a writer that takes over a record held by a process that died leaves the records directory holding only its records", proof: "test:plugins/file-store/tests/a-store-holds-only-records.test.ts", sources: [S1, S2, S3], done: true }
+  - { id: A2, statement: "burying a dead file lock leaves no tombstone beside it, while the tombstone holding a directory lock moved aside still stands", proof: "test:packages/core/tests/process-lock.test.ts", sources: [S1, S3], done: true }
 crosses:
-  - { mechanism: process-locks, answer: works, proof: "deferred:A2", obligations: { mutual-exclusion: "A2", lock-lifetime: "A2", interruption: "A2", release: "A1, A2" } }
+  - { mechanism: process-locks, answer: works, proof: "A2", obligations: { mutual-exclusion: "A2", lock-lifetime: "A2", interruption: "A2", release: "A1, A2" } }
 guarantee:
   - { holds: "nothing a writer needed to take its turn is left beside the records once it has taken it", not_against: "the tombstone that holds a directory lock moved aside, which stands until the sweep" }
 failures:
