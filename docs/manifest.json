@@ -1139,6 +1139,11 @@
         },
         {
           "depth": 3,
+          "title": "**A skill turn is refused unless the harness can load it.**",
+          "slug": "a-skill-turn-is-refused-unless-the-harness-can-load-it"
+        },
+        {
+          "depth": 3,
           "title": "Update Codex CLI protocol compatibility pin to 0.177.x and add automated harness refresh job in .github/workflows/contracts.yml.",
           "slug": "update-codex-cli-protocol-compatibility-pin-to-0177x-and-add-automated-harness-refresh-job-in-githubworkflowscontractsyml"
         },
@@ -12586,6 +12591,22 @@
         "bumps": [
           {
             "package": "@amykit/core",
+            "level": "patch"
+          }
+        ],
+        "level": "patch"
+      },
+      {
+        "id": "a-skill-turn-is-refused-unless-the-harness-can-load-it",
+        "title": "**A skill turn is refused unless the harness can load it.**",
+        "body": "`HermesHarness` now refuses a skill turn before running when a different copy of the skill exists in `<cwd>/.hermes/skills/<name>/SKILL.md`, matching Hermes's project-tier precedence alongside profile-local and `skills.external_dirs` checks. When `hermes setup` cannot write `skills.external_dirs`, the failure now names the exact `hermes -p <profile> config set skills.external_dirs '...'` command to run. Contract validation for Codex and Hermes now inspects every `turn/start` input item and all one-shot CLI flags, and all seven skill-turn, setup and contract guarantees carry executable `SF_FALSIFIER` proofs.",
+        "bumps": [
+          {
+            "package": "@amykit/plugin-codex",
+            "level": "patch"
+          },
+          {
+            "package": "@amykit/plugin-hermes-agent",
             "level": "patch"
           }
         ],

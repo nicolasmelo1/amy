@@ -1,0 +1,246 @@
+{
+  "plan": "plans/a-skill-turn-is-refused-unless-the-harness-can-load-it.md",
+  "unmodifiedPassed": true,
+  "executedTests": [
+    {
+      "file": "plugins/codex/tests/held-to-the-contract.test.ts",
+      "name": "codex, held to the app-server protocol it was vendored from codex_held_to_contract refuses a request the protocol does not have",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/held-to-the-contract.test.ts",
+      "name": "codex, held to the app-server protocol it was vendored from codex_held_to_contract validates every item in turn/start input, not only the first",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/held-to-the-contract.test.ts",
+      "name": "codex, held to the app-server protocol it was vendored from codex_held_to_contract sends only requests the protocol takes, on a skill turn",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/skill-turn.test.ts",
+      "name": "a codex turn addressed to a skill codex_skill_isolation sees the lent skill and no skill of the operator's",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/skill-turn.test.ts",
+      "name": "a codex turn addressed to a skill codex_skill_isolation asks codex for the lent skill explicitly, by the path of its SKILL.md",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/skill-turn.test.ts",
+      "name": "a codex turn addressed to a skill codex_skill_isolation names the skill by the canonical path codex catalogs, when amy's root holds a link to it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/skill-turn.test.ts",
+      "name": "a codex turn addressed to a skill codex_skill_refusal is refused before a turn starts when the directory holds no SKILL.md",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/skill-turn.test.ts",
+      "name": "a codex turn addressed to a skill codex_skill_refusal is refused before a turn starts when codex could not load the SKILL.md",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/held-to-the-contract.test.ts",
+      "name": "hermes, held to the CLI it was vendored from hermes_held_to_contract refuses an invocation the CLI does not take",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/held-to-the-contract.test.ts",
+      "name": "hermes, held to the CLI it was vendored from hermes_held_to_contract is invoked only as the CLI takes it, by a skill turn, setup and the doctor",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/skill-root.test.ts",
+      "name": "amy's skill root in the profile hermes runs in hermes_skill_root_setup_and_doctor is written by setup into a profile that already exists",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/skill-root.test.ts",
+      "name": "amy's skill root in the profile hermes runs in hermes_skill_root_setup_and_doctor keeps the directories the profile already named beside it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/skill-root.test.ts",
+      "name": "amy's skill root in the profile hermes runs in hermes_skill_root_setup_and_doctor fails naming skills.external_dirs and the exact config set command when unwritable",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/skill-root.test.ts",
+      "name": "amy's skill root in the profile hermes runs in hermes_skill_root_setup_and_doctor is reported drifted when only a directory whose name starts the same is named",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/skill-turn.test.ts",
+      "name": "a hermes turn addressed to a skill runs with -s when the profile resolves the name to the lent directory",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/skill-turn.test.ts",
+      "name": "a hermes turn addressed to a skill hermes_unknown_skill fails naming the skill and `amy skills` when hermes reports it unknown",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/skill-turn.test.ts",
+      "name": "a hermes turn addressed to a skill hermes_skill_refusal is refused before it runs when a different copy exists in <cwd>/.hermes/skills",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/skill-turn.test.ts",
+      "name": "a hermes turn addressed to a skill hermes_skill_refusal runs when <cwd>/.hermes/skills links to the same canonical lent skill",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/skill-turn.test.ts",
+      "name": "a hermes turn addressed to a skill hermes_skill_refusal is refused before it runs when the profile's own copy of the name would be loaded instead",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/hermes-agent/tests/skill-turn.test.ts",
+      "name": "a hermes turn addressed to a skill hermes_skill_refusal is refused before it runs when the lent directory is in no root the profile reads",
+      "status": "passed",
+      "failureMessages": []
+    }
+  ],
+  "falsifierRuns": [
+    {
+      "criterionId": "A1",
+      "falsifier": "codex_leaks_operator_home",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A1",
+      "falsifier": "codex_omits_skill_input",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A2",
+      "falsifier": "codex_skips_skill_validation",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A3",
+      "falsifier": "hermes_ignores_unknown_skill",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A4",
+      "falsifier": "hermes_skips_project_shadow_check",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A4",
+      "falsifier": "hermes_skips_profile_shadow_check",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A4",
+      "falsifier": "hermes_skips_external_dirs_check",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A5",
+      "falsifier": "hermes_setup_skips_existing_profile",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A5",
+      "falsifier": "hermes_setup_drops_existing_dirs",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A5",
+      "falsifier": "hermes_setup_omits_command_on_write_error",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A5",
+      "falsifier": "hermes_doctor_matches_prefix",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A6",
+      "falsifier": "codex_sends_invalid_turn_input",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A7",
+      "falsifier": "hermes_sends_invalid_skill_flag",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    }
+  ],
+  "evidenceDigests": {
+    "plugins/codex/tests/skill-turn.test.ts": "sha256:82a4422460c1dbc9f6a982fd2f3d3cb19b9c1005ebcc28ee0970c843911fba80",
+    "plugins/hermes-agent/tests/skill-turn.test.ts": "sha256:9559e09fa842cadf0ae93032ea7dc38c702fb42fe46bffe1d25f2d5bf978bd1d",
+    "plugins/hermes-agent/tests/skill-root.test.ts": "sha256:bffd08e7fcdab66875e1f0053abdc911e9c335888f30fe06d8387cf80d756df4",
+    "plugins/codex/tests/held-to-the-contract.test.ts": "sha256:8d875b3bca8b17772fe5fe5a8d5df82b14612810ca539cb69906baa31a125424",
+    "plugins/hermes-agent/tests/held-to-the-contract.test.ts": "sha256:891c47d35126bcd5817577624954e26f802aa131f7801ab10584d21c61169774",
+    "plugins/codex/src/CodexHarness.ts": "sha256:ce9f826c2a14eeb57e97e9170fe601b4dbabbd8448c52cc6dc419e3cffe14088",
+    "plugins/hermes-agent/src/HermesHarness.ts": "sha256:6b69e9742b5e37dfced7ea6d7288d8ec31fcef860cd67f0e4b9b9e39cef5cdf7",
+    "plugins/hermes-agent/src/profile.ts": "sha256:552ae467b71db3d4e3f89da89845028c96a0bd6a1f769fc193505a77ec41a8e9",
+    "docs/concepts/harnesses.md": "sha256:d938322ab67923797c490d50d7abae711ec7c50db79e5f30f17ab75459791002"
+  },
+  "observedBoundaries": [
+    "built-cli"
+  ]
+}
