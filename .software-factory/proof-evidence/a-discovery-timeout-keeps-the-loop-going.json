@@ -1,5 +1,5 @@
 {
-  "plan": "plans/a-discovery-timeout-keeps-the-loop-going.md",
+  "plan": "docs/design/a-discovery-timeout-keeps-the-loop-going.md",
   "unmodifiedPassed": true,
   "executedTests": [
     {
@@ -693,7 +693,7 @@
     "packages/cli/src/pass.ts": "sha256:320b9ee6e0b69641aa2c8b26c32af035ea03b6e0b74cd12362dc43074a49c035",
     "packages/cli/src/index.ts": "sha256:f9f4fc8945565b94462fa25ad2caeb4bc366c504f6ac6d965672e20193ff90c8",
     "packages/cli/src/config.ts": "sha256:0ef4681fcf44c0332b109fd9ea04c8caab6d42733d849b2c9453961821a8e68f",
-    "docs/start/running.md": "sha256:2588f83080d39cc7ca76310e182fb541f9a5445838c61ffc5b1f166a5991a584",
+    "docs/start/running.md": "sha256:5534a3682b17d796b2f81fe478cc566c4d59e62c55d091a55c80e89f55d1d6ce",
     "docs/start/configuration.md": "sha256:76bb0f24a1fc8c6607a69d367a0afef39e6d7ff94ece340dcce775dd961e52c2",
     "docs/reference/configuration.md": "sha256:842c77a43c778bbae06dec1d948c33b9a10bbc7a5a09a1a9806836b4dc4e6894",
     "docs/start/installation.md": "sha256:7d42402fc27bc1646c39e8756ef9442dd33ae715f3f633b4b054364921215eda",

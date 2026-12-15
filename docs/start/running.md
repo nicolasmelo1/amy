@@ -43,7 +43,7 @@ between its looks, so the default looks on its first pass and then every few
 passes after it. Every pass still advances the queue, `amy tick` and `amy run`
 look before every move they make, and a pause or a workflow that did not mount
 spends no skip. Why: [a discovery timeout keeps the loop
-going](../../plans/a-discovery-timeout-keeps-the-loop-going.md).
+going](../../docs/design/a-discovery-timeout-keeps-the-loop-going.md).
 
 A look that waits does not spend an attempt; only a real try does
 ([waiting is not trying](../design/waiting-is-not-trying.md)). A harness that

@@ -300,6 +300,11 @@
           "description": ""
         },
         {
+          "title": "A discovery timeout keeps the loop going",
+          "path": "/design/a-discovery-timeout-keeps-the-loop-going",
+          "description": ""
+        },
+        {
           "title": "A failed update does not hold the daemon",
           "path": "/design/a-failed-update-does-not-hold-the-daemon",
           "description": ""
@@ -2059,6 +2064,17 @@
           "slug": "portability-is-the-constraint"
         }
       ]
+    },
+    {
+      "path": "/design/a-discovery-timeout-keeps-the-loop-going",
+      "file": "docs/design/a-discovery-timeout-keeps-the-loop-going.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-discovery-timeout-keeps-the-loop-going.md",
+      "title": "A discovery timeout keeps the loop going",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
     },
     {
       "path": "/design/a-failed-update-does-not-hold-the-daemon",
