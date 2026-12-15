@@ -96,6 +96,9 @@ That is how these grew:
   search at that revision, without switching a standing checkout. Record
   the commit with the source in the brief so the criterion can be traced
   to what was read.
+- `Store` keeps only its records on disk: taking over a dead writer's file lock
+  unlinks its tombstone with the burial
+  ([a records directory holds only records](../../plans/a-records-directory-holds-only-records.md)).
 
 <!-- amy:generated core-contracts -->
 
