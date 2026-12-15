@@ -1,5 +1,5 @@
 {
-  "plan": "plans/a-skill-turn-is-refused-unless-the-harness-can-load-it.md",
+  "plan": "docs/design/a-skill-turn-is-refused-unless-the-harness-can-load-it.md",
   "unmodifiedPassed": true,
   "executedTests": [
     {
@@ -238,7 +238,7 @@
     "plugins/codex/src/CodexHarness.ts": "sha256:ce9f826c2a14eeb57e97e9170fe601b4dbabbd8448c52cc6dc419e3cffe14088",
     "plugins/hermes-agent/src/HermesHarness.ts": "sha256:6b69e9742b5e37dfced7ea6d7288d8ec31fcef860cd67f0e4b9b9e39cef5cdf7",
     "plugins/hermes-agent/src/profile.ts": "sha256:552ae467b71db3d4e3f89da89845028c96a0bd6a1f769fc193505a77ec41a8e9",
-    "docs/concepts/harnesses.md": "sha256:d938322ab67923797c490d50d7abae711ec7c50db79e5f30f17ab75459791002"
+    "docs/concepts/harnesses.md": "sha256:1a6cac5a19464a1690e84f57555457f6bb20ae18925a8f2fbbc0f9007f03182c"
   },
   "observedBoundaries": [
     "built-cli"

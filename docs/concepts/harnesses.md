@@ -152,7 +152,7 @@ A harness runs apart from the operator's setup: it reads repository settings
 and none of the user's hooks, plugins, memory or skills. A named skill is lent
 via the harness's own route (claude `--add-dir`, codex a fresh home and explicit
 skill input, hermes `-s` via `external_dirs`), or refused before it runs:
-[a skill turn is refused unless the harness can load it](../../plans/a-skill-turn-is-refused-unless-the-harness-can-load-it.md).
+[a skill turn is refused unless the harness can load it](../../docs/design/a-skill-turn-is-refused-unless-the-harness-can-load-it.md).
 Read-only steps and tool lists are enforced or refused the same way:
 [a run carries only what amy hands it](../design/a-run-carries-only-what-amy-hands-it.md),
 [a run handed tools is held to them](../../docs/design/a-run-handed-tools-is-held-to-them.md).

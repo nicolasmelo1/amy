@@ -445,6 +445,11 @@
           "description": ""
         },
         {
+          "title": "A skill turn is refused unless the harness can load it",
+          "path": "/design/a-skill-turn-is-refused-unless-the-harness-can-load-it",
+          "description": ""
+        },
+        {
           "title": "A Slack thread per piece of work",
           "path": "/design/a-slack-thread-per-piece-of-work",
           "description": ""
@@ -2615,6 +2620,17 @@
       "file": "docs/design/a-skill-reaches-every-harness.md",
       "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-skill-reaches-every-harness.md",
       "title": "A skill reaches every harness",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
+    },
+    {
+      "path": "/design/a-skill-turn-is-refused-unless-the-harness-can-load-it",
+      "file": "docs/design/a-skill-turn-is-refused-unless-the-harness-can-load-it.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-skill-turn-is-refused-unless-the-harness-can-load-it.md",
+      "title": "A skill turn is refused unless the harness can load it",
       "description": "",
       "group": "",
       "order": 999,

@@ -947,7 +947,7 @@
     "plugins/codex/src/CodexHarness.ts": "sha256:ce9f826c2a14eeb57e97e9170fe601b4dbabbd8448c52cc6dc419e3cffe14088",
     "plugins/hermes-agent/src/HermesHarness.ts": "sha256:6b69e9742b5e37dfced7ea6d7288d8ec31fcef860cd67f0e4b9b9e39cef5cdf7",
     "plugins/antigravity/src/AntigravityHarness.ts": "sha256:906c0706d6f9f45d775ffd09310439e643d2b90b7c2dbf5b9938f7355945c2f6",
-    "docs/concepts/harnesses.md": "sha256:d938322ab67923797c490d50d7abae711ec7c50db79e5f30f17ab75459791002",
+    "docs/concepts/harnesses.md": "sha256:1a6cac5a19464a1690e84f57555457f6bb20ae18925a8f2fbbc0f9007f03182c",
     "docs/reference/configuration.md": "sha256:842c77a43c778bbae06dec1d948c33b9a10bbc7a5a09a1a9806836b4dc4e6894",
     "docs/reference/plugins.md": "sha256:2bac1b83835e73e1ebf7f220905d1e89ae2e37953242966d636a0461e187e68c",
     "docs/start/installation.md": "sha256:7d42402fc27bc1646c39e8756ef9442dd33ae715f3f633b4b054364921215eda",
