@@ -1,0 +1,705 @@
+{
+  "plan": "docs/design/a-discovery-timeout-keeps-the-loop-going.md",
+  "unmodifiedPassed": true,
+  "executedTests": [
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config falls back to defaults when there is no config file",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config keeps the defaults for anything the file leaves out",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config reads the launch agent's process type from the machine, and one profile's own block over it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config refuses a machine block the loader read as anything but a mapping",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config refuses a process type the loader read as null, a list, a number or a flag, on the profile that set it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config accepts the two words it names, and nothing said at all",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config refuses a top-level key that moved under the work that reads it, naming where it now lives: policy",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config refuses a top-level key that moved under the work that reads it, naming where it now lives: qaStatusName",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config refuses a top-level key that moved under the work that reads it, naming where it now lives: plans",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config refuses a top-level key that moved under the work that reads it, naming where it now lives: errands",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config refuses a top-level key that moved under the work that reads it, naming where it now lives: workingStatusName",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config refuses a top-level key that moved under the work that reads it, naming where it now lives: repoByTeam",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config refuses a top-level key that moved under the work that reads it, naming where it now lives: repos",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config refuses a top-level key that moved under the work that reads it, naming where it now lives: workspaceRoot",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config refuses a top-level key that moved under the work that reads it, naming where it now lives: checkouts",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config refuses a top-level key that moved under the work that reads it, naming where it now lives: defaultBranch",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config refuses a top-level key that moved under the work that reads it, naming where it now lives: baseBranch",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config refuses a top-level key that moved under the work that reads it, naming where it now lives: worktrees",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config refuses a top-level key that moved under the work that reads it, naming where it now lives: gate",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config says where a moved setting went, in the message that refuses it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config says where a workspace key went, naming the plugin whose slice carries it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config carries none of the workspace's seven keys on the machine's schema or defaults",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config carries the workspace's six keys in the file-worktree plugin's slice, each with its default and description",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config carries gate in the command-gate plugin's slice, with its default and description",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config keeps relative filesystem workflows portable when loading config",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config preserves malformed auto-update source \"autoUpdate: null\\n\"",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config preserves malformed auto-update source \"autoUpdate: every day\\n\"",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "config carries a workflow profile's settings through the load untouched",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "writing a profile's plugin list keeps the comments that explain every other setting",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "writing a profile's plugin list writes the workflow the profile drives beside its plugins",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "writing a profile's plugin list edits one profile without touching another",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "writing a profile's plugin list preserves a relative workflow spec when rewriting its plugins",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "writing a profile's plugin list restores a normalized filesystem workflow plugin to its configured spelling",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "writing a profile's plugin list refuses a profile nobody declared, rather than inventing one",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "what `amy add` does by default follows the config's `add` with no flag, and a flag overrides it either way",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "what `amy add` does by default reads `add` and `forks` from config.yaml",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "what `amy add` does by default refuses a mode it does not know, naming the key, whatever the flags say",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "the chat block charges the chat only for a boolean true, and refuses anything else by name",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "the chat's skills are the effective ladder reads the step from the machine's ladder",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "the chat's skills are the effective ladder lets the relay's own slice win, as mounting does",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "the chat's skills are the effective ladder reads which harnesses' skills are linked, the relay's own slice winning (A10)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "the chat's skills are the effective ladder keeps a harnessSkills that is not a mapping as it was given, for the mount to refuse (A11)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "a profile's own config file reads the machine's config with the profile's own over it (A1)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "a profile's own config file reads exactly as today when the profile has no file of its own (A1)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "a profile's own config file replaces a list or a scalar whole rather than merging it (A2)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "a profile's own config file refuses a profile file naming the machine's `workflows`, naming the file and the key (A3)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "a profile's own config file refuses a profile file naming the machine's `defaultWorkflow`, naming the file and the key (A3)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "a profile's own config file never lets one profile's file change what another profile reads (A4)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "a profile's own config file names a profile file and the line when it does not parse",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "a profile's own file survives every path that reads config lays the profile's own file over config bytes, as loadConfig lays it over config.yaml (A1)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "a profile's own file survives every path that reads config refuses config bytes for a profile whose own file names a machine key (A3)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "a profile's own file survives every path that reads config the chat restart and mount-check read config bytes for a named profile, never the machine's alone (A1)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "a profile's own file survives every path that reads config reports a sibling's refused own file under the sibling's name in `mount-check --all` (A3)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "a profile's own file survives every path that reads config `queue prune` keeps the retention the profile's own file sets (A1)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "how many work passes the daemon skips discovery for discovery_skip_loops_config",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "how many work passes the daemon skips discovery for invalid_discovery_skip_loops",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "how many work passes the daemon skips discovery for discovery_setting_is_explained_and_written",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/config.test.ts",
+      "name": "how many work passes the daemon skips discovery for discovery_setting_schema_and_example",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/daemon.test.ts",
+      "name": "the loop that is running is nothing when nothing was ever written",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/daemon.test.ts",
+      "name": "the loop that is running is what was written, while that process is alive",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/daemon.test.ts",
+      "name": "the loop that is running does not treat another workflow's live legacy record as its own",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/daemon.test.ts",
+      "name": "the loop that is running keeps a live shared record visible before another profile can publish",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/daemon.test.ts",
+      "name": "the loop that is running is nothing when the process it names is gone",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/daemon.test.ts",
+      "name": "the loop that is running clears the file it found to be stale, so the next start just works",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/daemon.test.ts",
+      "name": "the loop that is running survives a file that will not parse",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/daemon.test.ts",
+      "name": "the loop that is running clears on request",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/daemon.test.ts",
+      "name": "the loop that is running lets one reaper claim an exited daemon exactly once",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/daemon.test.ts",
+      "name": "the loop that is running makes startup and update mutually exclusive until the owner releases it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/daemon.test.ts",
+      "name": "the loop that is running takes over a boundary an earlier version left for a dead pid, and leaves one still being written",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/daemon.test.ts",
+      "name": "the loop, when what it mounted changes remounts after the tick in progress and never during one",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/daemon.test.ts",
+      "name": "the loop, when what it mounted changes stops after a remount that replaced it, before another tick",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/daemon.test.ts",
+      "name": "the loop, when what it mounted changes recoverable_turn_deadline_keeps_loop",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/daemon.test.ts",
+      "name": "the loop, when what it mounted changes unrelated_turn_failure_propagates",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/daemon.test.ts",
+      "name": "unqualified amy stop preserves the shared daemon.pid when a machine-wide update is pending",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/discovery.test.ts",
+      "name": "a pass whose discovery runs out of time discovery_deadline_still_ticks",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/discovery.test.ts",
+      "name": "a pass whose discovery runs out of time pass_errors_propagate",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/discovery.test.ts",
+      "name": "how often the daemon looks at the world daemon_discovery_cadence",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/discovery.test.ts",
+      "name": "how often the daemon looks at the world manual_commands_still_discover",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/discovery.test.ts",
+      "name": "how often the daemon looks at the world daemon_discovery_counter_is_local",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/discovery.test.ts",
+      "name": "how often the daemon looks at the world daemon_discovery_reporting_and_wait",
+      "status": "passed",
+      "failureMessages": []
+    }
+  ],
+  "falsifierRuns": [
+    {
+      "criterionId": "A1",
+      "falsifier": "exit_on_turn_deadline",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A1",
+      "falsifier": "skip_turn_deadline_wait",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A1",
+      "falsifier": "omit_turn_deadline_report",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A2",
+      "falsifier": "swallow_unrelated_turn_failure",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A3",
+      "falsifier": "abandon_tick_after_discovery_deadline",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A3",
+      "falsifier": "drop_discovery_missed",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A4",
+      "falsifier": "swallow_discovery_defect",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A4",
+      "falsifier": "swallow_tick_failure",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A5",
+      "falsifier": "discover_on_every_daemon_pass",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A5",
+      "falsifier": "discover_one_pass_early",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A5",
+      "falsifier": "retry_discovery_immediately_after_miss",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A5",
+      "falsifier": "ignore_daemon_discovery_setting",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A6",
+      "falsifier": "skip_manual_tick_discovery",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A6",
+      "falsifier": "skip_manual_run_discovery",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A7",
+      "falsifier": "wrong_discovery_skip_default",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A7",
+      "falsifier": "ignore_profile_discovery_skip",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A8",
+      "falsifier": "accept_invalid_discovery_skip",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A9",
+      "falsifier": "omit_discovery_setting_from_new_config",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A10",
+      "falsifier": "delay_first_daemon_discovery",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A10",
+      "falsifier": "count_nonwork_iterations",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A11",
+      "falsifier": "omit_daemon_missed_report",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A11",
+      "falsifier": "report_skipped_discovery_as_missed",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A11",
+      "falsifier": "skip_idle_wait_after_skipped_discovery",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A12",
+      "falsifier": "omit_discovery_setting_from_schema",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A12",
+      "falsifier": "omit_discovery_setting_from_example",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    }
+  ],
+  "evidenceDigests": {
+    "packages/cli/tests/daemon.test.ts": "sha256:d3a144ffe75e7743102ae67b5e5e860041d1d10bdf3a9df6212322fe7c13ba12",
+    "packages/cli/tests/discovery.test.ts": "sha256:0e49f43f16955e60519a650d8d5a71b52b60dee2f0c3e4e77b7576a9a71cb45f",
+    "packages/cli/tests/config.test.ts": "sha256:8dc8471f2d6c74f24149977981b3e1a28f53bddec43a13d18ecc8f0cee5ec7fb",
+    "packages/cli/src/daemon.ts": "sha256:a3c44ffc0e04e7bf68b34b26c5cbc42e8ab968cd0f00855842638439cb5fba42",
+    "packages/cli/src/pass.ts": "sha256:320b9ee6e0b69641aa2c8b26c32af035ea03b6e0b74cd12362dc43074a49c035",
+    "packages/cli/src/index.ts": "sha256:f9f4fc8945565b94462fa25ad2caeb4bc366c504f6ac6d965672e20193ff90c8",
+    "packages/cli/src/config.ts": "sha256:0ef4681fcf44c0332b109fd9ea04c8caab6d42733d849b2c9453961821a8e68f",
+    "docs/start/running.md": "sha256:5534a3682b17d796b2f81fe478cc566c4d59e62c55d091a55c80e89f55d1d6ce",
+    "docs/start/configuration.md": "sha256:76bb0f24a1fc8c6607a69d367a0afef39e6d7ff94ece340dcce775dd961e52c2",
+    "docs/reference/configuration.md": "sha256:842c77a43c778bbae06dec1d948c33b9a10bbc7a5a09a1a9806836b4dc4e6894",
+    "docs/start/installation.md": "sha256:7d42402fc27bc1646c39e8756ef9442dd33ae715f3f633b4b054364921215eda",
+    "docs/start/security.md": "sha256:d2b166702c106c62379e6fd0e76fcfc0c91b4251d7f162ee2b1943e93bf294bd"
+  },
+  "observedBoundaries": [
+    "built-cli"
+  ]
+}

@@ -80,17 +80,16 @@ The next foundation after An action acts is composable MAD: durable outcomes, op
 | 66 | [A threshold is measured, not guessed](a-threshold-is-measured-not-guessed.md) |
 | 67 | [Any decision model is a plugin](any-decision-model-is-a-plugin.md) |
 | 68 | [A skill turn is refused unless the harness can load it](a-skill-turn-is-refused-unless-the-harness-can-load-it.md) |
-| 69 | [A discovery timeout keeps the loop going](a-discovery-timeout-keeps-the-loop-going.md) |
-| 70 | [A wait fits inside its deadline](a-wait-fits-inside-its-deadline.md) |
-| 71 | [A records directory holds only records](a-records-directory-holds-only-records.md) |
-| 72 | [The work phase reads its project's brief](the-work-phase-reads-its-projects-brief.md) |
-| 73 | [The review is handed the unit's work id](the-review-is-handed-the-unit-work-id.md) |
-| 75 | [The chat climbs its own ladder](the-chat-climbs-its-own-ladder.md) |
-| 76 | [A diverged branch is merged, not refused](a-diverged-branch-is-merged-not-refused.md) |
-| 77 | [Linear is read through its MCP server](linear-is-read-through-its-mcp-server.md) |
-| 78 | [A take says what it found](a-take-says-what-it-found.md) |
-| 79 | [A reply is said where the config names it](a-reply-is-said-where-the-config-names-it.md) |
+| 69 | [A wait fits inside its deadline](a-wait-fits-inside-its-deadline.md) |
+| 70 | [A records directory holds only records](a-records-directory-holds-only-records.md) |
+| 71 | [The work phase reads its project's brief](the-work-phase-reads-its-projects-brief.md) |
+| 72 | [The review is handed the unit's work id](the-review-is-handed-the-unit-work-id.md) |
+| 74 | [The chat climbs its own ladder](the-chat-climbs-its-own-ladder.md) |
+| 75 | [A diverged branch is merged, not refused](a-diverged-branch-is-merged-not-refused.md) |
+| 76 | [Linear is read through its MCP server](linear-is-read-through-its-mcp-server.md) |
+| 77 | [A take says what it found](a-take-says-what-it-found.md) |
+| 78 | [A reply is said where the config names it](a-reply-is-said-where-the-config-names-it.md) |
 
 
-| 82 | [A lockfile moves with the advisory](a-lockfile-moves-with-the-advisory.md) |
-| 83 | [A terminal knows what the work is doing](a-terminal-knows-what-the-work-is-doing.md) |
+| 81 | [A lockfile moves with the advisory](a-lockfile-moves-with-the-advisory.md) |
+| 82 | [A terminal knows what the work is doing](a-terminal-knows-what-the-work-is-doing.md) |

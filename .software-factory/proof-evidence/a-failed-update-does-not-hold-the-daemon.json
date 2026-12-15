@@ -878,11 +878,11 @@
     "packages/cli/tests/auto-update.test.ts": "sha256:f3e62742c7c400639fde64eb5f9cd31e385f05aa6af6f0b48409bb4f627c7978",
     "packages/cli/tests/supervisor.test.ts": "sha256:bd3535bc58dc790d4fe17531a4310273108d162ec9dadbeba9f8dcdd7a544f4c",
     "packages/cli/tests/daemon-update-claim.property.test.ts": "sha256:87d21525f463e29cbdc72db86598fe15a6b223f5c530e7b59e51b2c6895b0d1e",
-    "packages/cli/src/index.ts": "sha256:563e6635c1f728a56bd7b0c2d398a79c42d65b570aa2d91651aa204b74350a9f",
+    "packages/cli/src/index.ts": "sha256:f9f4fc8945565b94462fa25ad2caeb4bc366c504f6ac6d965672e20193ff90c8",
     "packages/cli/src/auto-update.ts": "sha256:2892da68d84fcf5724d934db1154369913ee722ef6913e024e7f1f1faf6c1ee7",
     "packages/cli/src/env.ts": "sha256:3acd53ed1ad7e261d7050fdc90506109391ef8e9a406dbb79e6b8b6507679c4f",
     "docs/reference/cli.md": "sha256:11be5290db1c032d47a9bbae9a530716fc5695a795db0f23c27f79a1f5d28644",
-    "docs/reference/configuration.md": "sha256:d4e2467768520c67e723c7e9113aaa81f36c3efd711709b80de6673fd6a1679c",
+    "docs/reference/configuration.md": "sha256:842c77a43c778bbae06dec1d948c33b9a10bbc7a5a09a1a9806836b4dc4e6894",
     "docs/guides/compose-workflows.md": "sha256:edb89ed2ae5a685ff6a4d3457878dbf32b0914c2d298858a29cf87e5b4e2e9c1",
     "docs/start/installation.md": "sha256:7d42402fc27bc1646c39e8756ef9442dd33ae715f3f633b4b054364921215eda",
     "CONTRIBUTING.md": "sha256:c5b3da8ab7ade37daa0d090afcd02d1bbfc5cc2cbb0993b6b2e4bf9ccbc33f7a"

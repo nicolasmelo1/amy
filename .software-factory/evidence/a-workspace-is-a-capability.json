@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "gate": "a-workspace-is-a-capability",
-  "implementation_sha256": "fdc2d1eee0e9f1106107dbf40a08e694594a73010e1165104dd9b95b43446b85",
+  "implementation_sha256": "ae2a0136b51ffc705f91d6e4b5fb80d10483588148e948d01db97076492f71f6",
   "runs": [
     {
       "scenario": "a-workspace-is-a-capability",
       "status": "passed",
       "actor": "Claude (agent), installing amy on a scratch machine with no workspace and answering a support request through it, then driving the three code workflows, with .software-factory/evidence/a-workspace-is-a-capability-scenario.sh on macOS for Nicolas Melo",
       "report": ".software-factory/evidence/a-workspace-is-a-capability-run.json",
-      "report_sha256": "0ee0d8d72784f99f48627365df481d37767e9094c1c0a9445ff919bf8ee46926",
+      "report_sha256": "60028fc6a2a16502d4a601f3ced0580e2d86dd81f74f60bf6bedac5694ebe729",
       "required_assertions": [
         "workspace.the_config_names_no_workspace",
         "workspace.the_doctor_asks_nothing_of_a_repository_and_says_ready",

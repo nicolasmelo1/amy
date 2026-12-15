@@ -1,0 +1,99 @@
+{
+  "plan": "plans/a-discovery-timeout-keeps-the-loop-going.md",
+  "base": "847034acc658462f1e38a8b6ffae143da191382c",
+  "proofDigests": {
+    "packages/cli/tests/daemon.test.ts": "sha256:d3a144ffe75e7743102ae67b5e5e860041d1d10bdf3a9df6212322fe7c13ba12",
+    "packages/cli/tests/discovery.test.ts": "sha256:0e49f43f16955e60519a650d8d5a71b52b60dee2f0c3e4e77b7576a9a71cb45f",
+    "packages/cli/tests/config.test.ts": "sha256:8dc8471f2d6c74f24149977981b3e1a28f53bddec43a13d18ecc8f0cee5ec7fb"
+  },
+  "sourceDigests": {
+    "packages/cli/src/daemon.ts": "sha256:37acf41c2adb23a54167cc729c5bfbc4d07096eeebf352007c3801cb4e5be48d",
+    "packages/cli/src/pass.ts": "sha256:880409b9f4ca41384a7b64eb30bbd523c416104a5cc02cb6df5e8504ad8872a0",
+    "packages/cli/src/index.ts": "sha256:563e6635c1f728a56bd7b0c2d398a79c42d65b570aa2d91651aa204b74350a9f",
+    "packages/cli/src/config.ts": "sha256:8a59cfb86ed6ddf594c3c2e6651ff580a3c6659b332e85d7c84f48ae7706386e",
+    "docs/start/running.md": "sha256:10fb25c95c277a4a46f4e4528c2f3a588be2cd7503c763e810227c7ed24fbed8",
+    "docs/start/configuration.md": "sha256:1e0567a200a4540b072fdb966acd00c9920dfc383a99fe40c35f8894d114a289",
+    "docs/reference/configuration.md": "sha256:d4e2467768520c67e723c7e9113aaa81f36c3efd711709b80de6673fd6a1679c",
+    "docs/start/installation.md": "sha256:7d42402fc27bc1646c39e8756ef9442dd33ae715f3f633b4b054364921215eda",
+    "docs/start/security.md": "sha256:d2b166702c106c62379e6fd0e76fcfc0c91b4251d7f162ee2b1943e93bf294bd"
+  },
+  "results": [
+    {
+      "criterionId": "A1",
+      "proof": "deferred:test:packages/cli/tests/daemon.test.ts#recoverable_turn_deadline_keeps_loop",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "exit_on_turn_deadline"
+    },
+    {
+      "criterionId": "A2",
+      "proof": "deferred:test:packages/cli/tests/daemon.test.ts#unrelated_turn_failure_propagates",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "swallow_unrelated_turn_failure"
+    },
+    {
+      "criterionId": "A3",
+      "proof": "deferred:test:packages/cli/tests/discovery.test.ts#discovery_deadline_still_ticks",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "abandon_tick_after_discovery_deadline"
+    },
+    {
+      "criterionId": "A4",
+      "proof": "deferred:test:packages/cli/tests/discovery.test.ts#pass_errors_propagate",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "swallow_discovery_defect"
+    },
+    {
+      "criterionId": "A5",
+      "proof": "deferred:test:packages/cli/tests/discovery.test.ts#daemon_discovery_cadence",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A6",
+      "proof": "deferred:test:packages/cli/tests/discovery.test.ts#manual_commands_still_discover",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "skip_manual_tick_discovery"
+    },
+    {
+      "criterionId": "A7",
+      "proof": "deferred:test:packages/cli/tests/config.test.ts#discovery_skip_loops_config",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A8",
+      "proof": "deferred:test:packages/cli/tests/config.test.ts#invalid_discovery_skip_loops",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A9",
+      "proof": "deferred:test:packages/cli/tests/config.test.ts#discovery_setting_is_explained_and_written",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A10",
+      "proof": "deferred:test:packages/cli/tests/discovery.test.ts#daemon_discovery_counter_is_local",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A11",
+      "proof": "deferred:test:packages/cli/tests/discovery.test.ts#daemon_discovery_reporting_and_wait",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A12",
+      "proof": "deferred:test:packages/cli/tests/config.test.ts#discovery_setting_schema_and_example",
+      "status": "failed",
+      "failureKind": "assertion"
+    }
+  ]
+}

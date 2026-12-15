@@ -6,14 +6,18 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   DEFAULT_CONFIG,
+  EXAMPLE_CONFIG,
   addModeFor,
   configuredAutoUpdateProblems,
   configuredMacOSProcessType,
   loadConfig,
+  loadConfigFrom,
   machineSchema,
   writeProfilePlugins,
+  writeWorkflowProfile,
 } from "../src/config.js";
 import type { AmyConfig } from "../src/config.js";
+import { describeEntries } from "../src/config-explain.js";
 import { paths, profileConfig } from "../src/paths.js";
 import { configSchema as worktreeSchema } from "@amykit/plugin-file-worktree";
 import { configSchema as gateSchema } from "@amykit/plugin-command-gate";
@@ -578,4 +582,131 @@ describe("a profile's own file survives every path that reads config", () => {
 
     expect(runCli(root, ["--workflow", "work", "queue", "prune"])).toContain("older than 3 day(s)");
   }, 60_000);
+});
+
+/** A config read the way the daemon reads it: the setting, once the plan lands. */
+type ConfigWithDiscovery = AmyConfig & { readonly discoverySkipLoops?: number };
+
+const discoveryConfig = (root: string, profile?: string): ConfigWithDiscovery =>
+  loadConfig(root, profile) as ConfigWithDiscovery;
+
+describe("how many work passes the daemon skips discovery for", () => {
+  let root: string;
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "amy-discovery-config-"));
+    fs.mkdirSync(paths(root).base, { recursive: true });
+  });
+
+  afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const profileFile = (profile: string, body: string): void => {
+    const file = profileConfig(root, profile);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, body);
+  };
+
+  it("discovery_skip_loops_config", () => {
+    // Nothing said, and no file at all: the default the plan decided on.
+    expect(discoveryConfig(root).discoverySkipLoops).toBe(3);
+    fs.writeFileSync(paths(root).config, "retentionDays: 7\n");
+
+    const machine = discoveryConfig(root);
+    expect(machine.discoverySkipLoops).toBe(3);
+    // Its siblings keep their own defaults.
+    expect(machine.retentionDays).toBe(7);
+    expect(machine.staleClaimMs).toBe(30 * 60 * 1000);
+
+    // Every whole number of passes is a setting; zero looks at every pass.
+    for (const value of [0, 1, 4, 9007199254740991]) {
+      fs.writeFileSync(paths(root).config, `discoverySkipLoops: ${value}\n`);
+      expect(discoveryConfig(root).discoverySkipLoops, String(value)).toBe(value);
+    }
+
+    // A profile's own file wins for that profile, and for nobody else — and
+    // nothing is written back to either file by reading it.
+    fs.writeFileSync(paths(root).config, "discoverySkipLoops: 2\n");
+    profileFile("personal", "discoverySkipLoops: 0\n");
+    const machineText = fs.readFileSync(paths(root).config, "utf-8");
+    const ownText = fs.readFileSync(profileConfig(root, "personal"), "utf-8");
+
+    expect(discoveryConfig(root, "personal").discoverySkipLoops).toBe(0);
+    expect(discoveryConfig(root, "career").discoverySkipLoops).toBe(2);
+    expect(discoveryConfig(root).discoverySkipLoops).toBe(2);
+    expect(fs.readFileSync(paths(root).config, "utf-8")).toBe(machineText);
+    expect(fs.readFileSync(profileConfig(root, "personal"), "utf-8")).toBe(ownText);
+  });
+
+  it("invalid_discovery_skip_loops", () => {
+    for (const written of ["null", "true", "false", '"3"', "-1", "1.5", ".inf", "9007199254740992", "[]", "[1]", "{ a: 1 }"]) {
+      fs.writeFileSync(paths(root).config, `discoverySkipLoops: ${written}\n`);
+      const before = fs.readFileSync(paths(root).config, "utf-8");
+
+      expect(() => discoveryConfig(root), written).toThrow(/`discoverySkipLoops`/);
+      // Refused, not defaulted, coerced, or written over.
+      expect(fs.readFileSync(paths(root).config, "utf-8")).toBe(before);
+      expect(fs.existsSync(path.join(paths(root).base, "daemon.pid")), written).toBe(false);
+    }
+
+    // A profile's file is held to the same rule, and its siblings are not.
+    fs.writeFileSync(paths(root).config, "discoverySkipLoops: 2\n");
+    profileFile("personal", "discoverySkipLoops: -2\n");
+    expect(() => discoveryConfig(root, "personal")).toThrow(/`discoverySkipLoops`/);
+    expect(discoveryConfig(root, "career").discoverySkipLoops).toBe(2);
+  });
+
+  it("discovery_setting_is_explained_and_written", () => {
+    // The first write an install makes: `amy add` names the profile, and the
+    // file it creates carries the setting with the words that explain it.
+    writeWorkflowProfile(root, "oncall", "@acme/workflow-oncall", loadConfig(root));
+    const written = fs.readFileSync(paths(root).config, "utf-8");
+    expect(written).toContain("discoverySkipLoops: 3");
+    for (const idea of [/first .*pass/i, /skip/i, /tick/i, /zero/i, /restart/i]) {
+      expect(written, `the setting explains ${idea}`).toMatch(idea);
+    }
+
+    // A later write keeps the operator's value and its comments.
+    fs.writeFileSync(paths(root).config, written.replace("discoverySkipLoops: 3", "discoverySkipLoops: 0"));
+    writeProfilePlugins(root, "oncall", ["@amykit/plugin-linear"], loadConfig(root));
+    const rewritten = fs.readFileSync(paths(root).config, "utf-8");
+    expect(rewritten).toContain("discoverySkipLoops: 0");
+    for (const idea of [/first .*pass/i, /skip/i, /tick/i, /zero/i, /restart/i]) {
+      expect(rewritten, `the setting still explains ${idea}`).toMatch(idea);
+    }
+
+    // A file that already exists without the key is left as it was.
+    const existing = fs.mkdtempSync(path.join(os.tmpdir(), "amy-existing-"));
+    try {
+      fs.mkdirSync(paths(existing).base, { recursive: true });
+      fs.writeFileSync(paths(existing).config, "retentionDays: 3\n");
+      writeWorkflowProfile(existing, "oncall", "@acme/workflow-oncall", loadConfig(existing));
+      expect(fs.readFileSync(paths(existing).config, "utf-8")).not.toContain("discoverySkipLoops");
+    } finally {
+      fs.rmSync(existing, { recursive: true, force: true });
+    }
+  });
+
+  it("discovery_setting_schema_and_example", () => {
+    const schema = machineSchema as Record<string, { type?: string; default?: unknown; description?: string } | undefined>;
+    const entry = schema.discoverySkipLoops;
+
+    expect(entry, "the machine's schema names the setting").toBeDefined();
+    expect(entry!.type).toBe("number");
+    expect(entry!.default).toBe(3);
+    expect(entry!.description ?? "").toMatch(/pass/i);
+
+    // The schema-driven explanation an operator reads says the same thing.
+    const explained = describeEntries(machineSchema).find((line) => line.includes("discoverySkipLoops"));
+    expect(explained).toBeDefined();
+    expect(explained).toContain("number");
+    expect(explained).toContain("default 3");
+    expect(explained).toContain(entry!.description!);
+
+    // The annotated example is a file this build reads, and it explains the
+    // default in the file itself.
+    expect(loadConfigFrom(root, EXAMPLE_CONFIG) as ConfigWithDiscovery).toMatchObject({ discoverySkipLoops: 3 });
+    for (const idea of [/first .*pass/i, /skip/i, /tick/i, /zero/i, /restart/i]) {
+      expect(EXAMPLE_CONFIG, `the example explains ${idea}`).toMatch(idea);
+    }
+  });
 });

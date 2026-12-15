@@ -34,6 +34,7 @@ against the schema it declares, and the plugin reads them back typed by it:
 | `retentionDays` | `number` | `7` |  |
 | `staleClaimMs` | `number` | `30 * 60 * 1000` |  |
 | `maxItemAttempts` | `number` | `5` |  |
+| `discoverySkipLoops` | `number` | `3` | How many work passes the daemon skips discovery for, between two looks at the world. |
 | `agent` | `{ model?: string; /** Model tiers offered to the relay, cheapest first. */ models?: string[]; /** * Which contributed agents to try, in order, such as * `[claude:sonnet, claude:opus, codex:gpt-5]`. Empty means every agent * that was contributed, in mounting order. * * Naming a harness here is also what mounts it, so a ladder is the one * place an operator says which harnesses they have. */ ladder?: string[]; /** * A ladder for one step, keyed by the workflow's action name, overriding * the one above. * * Reading a ticket to decide whether it is clear enough to start is not * the same job as writing the change, and one list for both means paying * the expensive model to do the cheap step. A name here mounts its * harness exactly as a name in `ladder` does. */ ladderByStep?: Record<string, string[]>; reviewerHints?: Record<string, string>; timeoutMs?: number; /** * What the agents may spend, per window. Read by the relay, which is the * only thing here that spends one. Shape checked at boot, not here. */ budget?: Record<string, unknown>; }` | `{}` |  |
 | `skills` | `Record<string, string[]>` | `{}` | Which skills answer for a step, in the order they are tried, keyed by the workflow's action name. A skill named here has to be installed. |
 | `harnessSkills` | `Record<string, unknown>` | `{}` | Which harnesses' own installed skills amy links into its skill root, by the name of the harness's plugin: `{ claude: true }`. Linked at each run and tick; `false`, or left out, removes the links. |
@@ -177,6 +178,13 @@ autoUpdate:
 
 # Finished queue items are only useful for reading the log afterwards.
 retentionDays: 7
+
+# How many work passes the daemon skips discovery for, between two looks at
+# the world. It looks on its first work pass and then again after this many
+# busy or idle passes — 3 discovers on passes 1, 5 and 9 — and zero looks on
+# every pass. Every pass still ticks the queue, and a restart looks on its
+# first pass.
+discoverySkipLoops: 3
 
 # What the engine does with an item that went wrong rather than with the work
 # itself. A claim older than staleClaimMs belonged to a worker that is no
