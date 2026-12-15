@@ -37,29 +37,60 @@ function externalDirsWritten(runner: ScriptedRunner): string[] | undefined {
 }
 
 describe("amy's skill root in the profile hermes runs in", () => {
-  it("is written by setup into a profile that already exists", async () => {
-    const runner = hermes(true, { ...healthy, "skills.external_dirs": "[]\n" });
+  describe("hermes_skill_root_setup_and_doctor", () => {
+    it("is written by setup into a profile that already exists", async () => {
+      const runner = hermes(true, { ...healthy, "skills.external_dirs": "[]\n" });
 
-    const check = await prepareProfile(runner, "amy", SKILLS);
+      const check = await prepareProfile(runner, "amy", SKILLS);
 
-    expect(check.ok).toBe(true);
-    expect(externalDirsWritten(runner)).toContain(SKILLS);
-  });
+      expect(check.ok).toBe(true);
+      expect(externalDirsWritten(runner)).toContain(SKILLS);
+    });
 
-  it("keeps the directories the profile already named beside it", async () => {
-    const runner = hermes(false, { ...healthy, "skills.external_dirs": "  - /team/skills\n" });
+    it("keeps the directories the profile already named beside it", async () => {
+      const runner = hermes(false, { ...healthy, "skills.external_dirs": "  - /team/skills\n" });
 
-    await prepareProfile(runner, "amy", SKILLS);
+      await prepareProfile(runner, "amy", SKILLS);
 
-    expect(externalDirsWritten(runner)).toEqual(expect.arrayContaining(["/team/skills", SKILLS]));
-  });
+      expect(externalDirsWritten(runner)).toEqual(expect.arrayContaining(["/team/skills", SKILLS]));
+    });
 
-  it("is reported drifted when only a directory whose name starts the same is named", async () => {
-    const runner = hermes(true, { ...healthy, "skills.external_dirs": `  - ${SKILLS}-old\n` });
+    it("fails naming skills.external_dirs and the exact config set command when unwritable", async () => {
+      const runner = new ScriptedRunner([
+        { match: (c, a) => c === "hermes" && a[0] === "profile" && a[1] === "show", result: { exitCode: 0, stdout: "" } },
+        {
+          match: (c, a) => c === "hermes" && a.includes("get") && a.includes("skills.external_dirs"),
+          result: { exitCode: 0, stdout: "  - /team/skills\n" },
+        },
+        ...Object.entries(healthy).map(([key, stdout]) => ({
+          match: (c: string, a: readonly string[]) => c === "hermes" && a.includes("get") && a.includes(key),
+          result: { exitCode: 0, stdout },
+        })),
+        {
+          match: (c, a) => c === "hermes" && a.includes("set") && a.includes("skills.external_dirs"),
+          result: { exitCode: 1, stderr: "permission denied" },
+        },
+      ]);
 
-    const check = await checkProfile(runner, "amy", SKILLS);
+      const setupCheck = await prepareProfile(runner, "amy", SKILLS);
+      const doctorCheck = await checkProfile(runner, "amy", SKILLS);
+      const expected = JSON.stringify(["/team/skills", SKILLS]);
 
-    expect(check.ok).toBe(false);
-    expect(check.detail).toContain("skills.external_dirs");
+      expect(setupCheck.ok).toBe(false);
+      expect(setupCheck.detail).toContain("skills.external_dirs");
+      expect(setupCheck.detail).toContain(`hermes -p amy config set skills.external_dirs '${expected}'`);
+      expect(doctorCheck.ok).toBe(false);
+      expect(doctorCheck.detail).toContain("skills.external_dirs");
+      expect(doctorCheck.detail).toContain(`hermes -p amy config set skills.external_dirs '${JSON.stringify([SKILLS])}'`);
+    });
+
+    it("is reported drifted when only a directory whose name starts the same is named", async () => {
+      const runner = hermes(true, { ...healthy, "skills.external_dirs": `  - ${SKILLS}-old\n` });
+
+      const check = await checkProfile(runner, "amy", SKILLS);
+
+      expect(check.ok).toBe(false);
+      expect(check.detail).toContain("skills.external_dirs");
+    });
   });
 });

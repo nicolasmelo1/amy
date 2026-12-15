@@ -77,41 +77,62 @@ describe("a hermes turn addressed to a skill", () => {
     expect(run?.args[run.args.indexOf("-s") + 1]).toBe("amy-groom");
   });
 
-  it("fails naming the skill and `amy skills` when hermes reports it unknown", async () => {
-    profileWith([amyRoot]);
-    const skill = skillUnder(amyRoot);
-    const runner = hermes({ exitCode: 1, stdout: "", stderr: "Error: unknown_skill\n" }, [amyRoot]);
+  describe("hermes_unknown_skill", () => {
+    it("fails naming the skill and `amy skills` when hermes reports it unknown", async () => {
+      profileWith([amyRoot]);
+      const skill = skillUnder(amyRoot);
+      const runner = hermes({ exitCode: 1, stdout: "", stderr: "Error: unknown_skill\n" }, [amyRoot]);
 
-    const reply = await new HermesHarness(runner, { profile: "amy" }, hermesHome).ask("groom it", hermesHome, {
-      skill: { name: "amy-groom", path: skill },
+      const reply = await new HermesHarness(runner, { profile: "amy" }, hermesHome).ask("groom it", hermesHome, {
+        skill: { name: "amy-groom", path: skill },
+      });
+
+      expect(reply.run.outcome).toBe("failed");
+      expect(reply.run.output).toContain("amy-groom");
+      expect(reply.run.output).toContain("amy skills");
     });
-
-    expect(reply.run.outcome).toBe("failed");
-    expect(reply.run.output).toContain("amy-groom");
-    expect(reply.run.output).toContain("amy skills");
   });
 
-  it("is refused before it runs when the profile's own copy of the name would be loaded instead", async () => {
-    profileWith([amyRoot]);
-    const skill = skillUnder(amyRoot);
-    // What `profile create --clone` brought over from the operator's profile.
-    skillUnder(path.join(hermesHome, "profiles", "amy", "skills"));
-    const runner = hermes({ exitCode: 0, stdout: "done" }, [amyRoot]);
+  describe("hermes_skill_refusal", () => {
+    it("is refused before it runs when a different copy exists in <cwd>/.hermes/skills", async () => {
+      profileWith([amyRoot]);
+      const skill = skillUnder(amyRoot);
+      const checkout = path.join(hermesHome, "checkout");
+      skillUnder(path.join(checkout, ".hermes", "skills"));
+      const runner = hermes({ exitCode: 0, stdout: "done" }, [amyRoot]);
 
-    const reply = await new HermesHarness(runner, { profile: "amy" }, hermesHome).ask("groom it", hermesHome, {
-      skill: { name: "amy-groom", path: skill },
+      const reply = await new HermesHarness(runner, { profile: "amy" }, hermesHome).ask("groom it", checkout, {
+        skill: { name: "amy-groom", path: skill },
+      });
+
+      expect(oneShots(runner)).toEqual([]);
+      expect(reply.run.outcome).toBe("failed");
+      expect(reply.run.output).toContain("amy-groom");
+      expect(reply.run.output).toContain(path.join(".hermes", "skills"));
     });
 
-    expect(oneShots(runner)).toEqual([]);
-    expect(reply.run.outcome).toBe("failed");
-    expect(reply.run.output).toContain("amy-groom");
-  });
+    it("runs when <cwd>/.hermes/skills links to the same canonical lent skill", async () => {
+      profileWith([amyRoot]);
+      const skill = skillUnder(amyRoot);
+      const checkout = path.join(hermesHome, "checkout-linked");
+      const projectSkills = path.join(checkout, ".hermes", "skills");
+      fs.mkdirSync(projectSkills, { recursive: true });
+      fs.symlinkSync(skill, path.join(projectSkills, "amy-groom"), "dir");
+      const runner = hermes({ exitCode: 0, stdout: "done" }, [amyRoot]);
 
-  it("is refused before it runs when the lent directory is in no root the profile reads", async () => {
-    profileWith([amyRoot]);
-    const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), "amy-configured-root-"));
-    try {
-      const skill = skillUnder(elsewhere);
+      const reply = await new HermesHarness(runner, { profile: "amy" }, hermesHome).ask("groom it", checkout, {
+        skill: { name: "amy-groom", path: skill },
+      });
+
+      expect(reply.run.outcome).toBe("completed");
+      expect(oneShots(runner)).toHaveLength(1);
+    });
+
+    it("is refused before it runs when the profile's own copy of the name would be loaded instead", async () => {
+      profileWith([amyRoot]);
+      const skill = skillUnder(amyRoot);
+      // What `profile create --clone` brought over from the operator's profile.
+      skillUnder(path.join(hermesHome, "profiles", "amy", "skills"));
       const runner = hermes({ exitCode: 0, stdout: "done" }, [amyRoot]);
 
       const reply = await new HermesHarness(runner, { profile: "amy" }, hermesHome).ask("groom it", hermesHome, {
@@ -121,8 +142,25 @@ describe("a hermes turn addressed to a skill", () => {
       expect(oneShots(runner)).toEqual([]);
       expect(reply.run.outcome).toBe("failed");
       expect(reply.run.output).toContain("amy-groom");
-    } finally {
-      fs.rmSync(elsewhere, { recursive: true, force: true });
-    }
+    });
+
+    it("is refused before it runs when the lent directory is in no root the profile reads", async () => {
+      profileWith([amyRoot]);
+      const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), "amy-configured-root-"));
+      try {
+        const skill = skillUnder(elsewhere);
+        const runner = hermes({ exitCode: 0, stdout: "done" }, [amyRoot]);
+
+        const reply = await new HermesHarness(runner, { profile: "amy" }, hermesHome).ask("groom it", hermesHome, {
+          skill: { name: "amy-groom", path: skill },
+        });
+
+        expect(oneShots(runner)).toEqual([]);
+        expect(reply.run.outcome).toBe("failed");
+        expect(reply.run.output).toContain("amy-groom");
+      } finally {
+        fs.rmSync(elsewhere, { recursive: true, force: true });
+      }
+    });
   });
 });

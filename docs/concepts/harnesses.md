@@ -148,15 +148,13 @@ as a failed run with nothing to wait for. Why:
 
 ## A run carries only what amy hands it
 
-A harness runs apart from the operator's own setup: the run reads the
-repository's settings and none of the user's hooks, plugins, memory and
-skills. A skill a step names is lent to the run by that harness's own route:
-claude a fresh `--add-dir`, codex a link and an explicit skill input under the
-fresh home the run gets, and hermes `-s` through the profile's
-`external_dirs`. A read-only step is enforced by the harness's own sandbox, and
-a harness that cannot refuses, so the relay hands it on. Why:
-[a run carries only what amy hands it](../design/a-run-carries-only-what-amy-hands-it.md).
-A step may name its tools, held to them or refused:
+A harness runs apart from the operator's setup: it reads repository settings
+and none of the user's hooks, plugins, memory or skills. A named skill is lent
+via the harness's own route (claude `--add-dir`, codex a fresh home and explicit
+skill input, hermes `-s` via `external_dirs`), or refused before it runs:
+[a skill turn is refused unless the harness can load it](../../docs/design/a-skill-turn-is-refused-unless-the-harness-can-load-it.md).
+Read-only steps and tool lists are enforced or refused the same way:
+[a run carries only what amy hands it](../design/a-run-carries-only-what-amy-hands-it.md),
 [a run handed tools is held to them](../../docs/design/a-run-handed-tools-is-held-to-them.md).
 
 ## Skills: who does the step

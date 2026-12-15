@@ -1,0 +1,66 @@
+{
+  "plan": "plans/a-skill-turn-is-refused-unless-the-harness-can-load-it.md",
+  "base": "174f140177c74ac27f1dfc98a7b55c5c97f4d5da",
+  "proofDigests": {
+    "plugins/codex/tests/skill-turn.test.ts": "sha256:82a4422460c1dbc9f6a982fd2f3d3cb19b9c1005ebcc28ee0970c843911fba80",
+    "plugins/hermes-agent/tests/skill-turn.test.ts": "sha256:9559e09fa842cadf0ae93032ea7dc38c702fb42fe46bffe1d25f2d5bf978bd1d",
+    "plugins/hermes-agent/tests/skill-root.test.ts": "sha256:bffd08e7fcdab66875e1f0053abdc911e9c335888f30fe06d8387cf80d756df4",
+    "plugins/codex/tests/held-to-the-contract.test.ts": "sha256:8d875b3bca8b17772fe5fe5a8d5df82b14612810ca539cb69906baa31a125424",
+    "plugins/hermes-agent/tests/held-to-the-contract.test.ts": "sha256:891c47d35126bcd5817577624954e26f802aa131f7801ab10584d21c61169774"
+  },
+  "sourceDigests": {
+    "plugins/codex/src/CodexHarness.ts": "sha256:ac204c80699960d1198d218132980abde64e437a2f81ac0de140787433eb48d5",
+    "plugins/hermes-agent/src/HermesHarness.ts": "sha256:fa82a35fa81e6a907401f96a29620e32931a3e489e246bfafdcddd5fe6a6c69a",
+    "plugins/hermes-agent/src/profile.ts": "sha256:db60089af96fd8777906bde80c7673249460f2b598d71b0fea5d2305bfbd708f",
+    "docs/concepts/harnesses.md": "sha256:44d76523aa5b018b2fd20fa80c616ac5eb955f86195fc1ada22d8e35bdc61440"
+  },
+  "results": [
+    {
+      "criterionId": "A1",
+      "proof": "deferred:test:plugins/codex/tests/skill-turn.test.ts#codex_skill_isolation",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "codex_leaks_operator_home"
+    },
+    {
+      "criterionId": "A2",
+      "proof": "deferred:test:plugins/codex/tests/skill-turn.test.ts#codex_skill_refusal",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "codex_skips_skill_validation"
+    },
+    {
+      "criterionId": "A3",
+      "proof": "deferred:test:plugins/hermes-agent/tests/skill-turn.test.ts#hermes_unknown_skill",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "hermes_ignores_unknown_skill"
+    },
+    {
+      "criterionId": "A4",
+      "proof": "deferred:test:plugins/hermes-agent/tests/skill-turn.test.ts#hermes_skill_refusal",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A5",
+      "proof": "deferred:test:plugins/hermes-agent/tests/skill-root.test.ts#hermes_skill_root_setup_and_doctor",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A6",
+      "proof": "deferred:test:plugins/codex/tests/held-to-the-contract.test.ts#codex_held_to_contract",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "codex_sends_invalid_turn_input"
+    },
+    {
+      "criterionId": "A7",
+      "proof": "deferred:test:plugins/hermes-agent/tests/held-to-the-contract.test.ts#hermes_held_to_contract",
+      "status": "passed",
+      "alreadySatisfied": true,
+      "falsifierRejected": "hermes_sends_invalid_skill_flag"
+    }
+  ]
+}

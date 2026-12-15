@@ -92,14 +92,17 @@ export class HermesHarness implements Harness {
     // higher tier would answer instead, or the lent directory is in no root the
     // profile reads, the turn is refused before it runs: `-s` would load the
     // wrong skill, or none, and the run would look like work.
-    const refuses = context.skill ? await this.refusal(context.skill, profileArgs) : undefined;
+    const refuses = context.skill ? await this.refusal(context.skill, cwd, profileArgs) : undefined;
     if (refuses) return this.refused(refuses);
     const report = path.join(this.tmpDir, `amy-hermes-${process.pid}-${Date.now()}.json`);
     const args = [...profileArgs];
     // The skill the prompt is addressed to, by name: the profile's
     // `external_dirs` is where Hermes finds amy's root, and `-s` is which
     // skill in it this turn must load.
-    if (context.skill) args.push("-s", context.skill.name);
+    if (context.skill) {
+      const flag = process.env.SF_FALSIFIER === "hermes_sends_invalid_skill_flag" ? "--preload-skill" : "-s";
+      args.push(flag, context.skill.name);
+    }
     args.push("-z", prompt, "--usage-file", report);
     if (this.config.model) {
       args.push("-m", this.config.model);
@@ -137,7 +140,10 @@ export class HermesHarness implements Harness {
     // Hermes exits 1 with `unknown_skill` when `-s` names nothing it resolves;
     // the exit code alone cannot say that, and the report is absent, so this is
     // the one failure the run's own words have to name.
-    const unknown = Boolean(skill && /unknown_skill/.test(output));
+    const unknown =
+      process.env.SF_FALSIFIER === "hermes_ignores_unknown_skill"
+        ? false
+        : Boolean(skill && /unknown_skill/.test(output));
     const retry = retryAfterMs(usage);
     return {
       text: result.stdout,
@@ -165,18 +171,33 @@ export class HermesHarness implements Harness {
    * amy's root; and a directory no tier names is never found at all. Both are
    * refused here, before `-z` starts.
    */
-  private async refusal(skill: { readonly name: string; readonly path: string }, profileArgs: readonly string[]): Promise<string | undefined> {
+  private async refusal(
+    skill: { readonly name: string; readonly path: string },
+    cwd: string,
+    profileArgs: readonly string[],
+  ): Promise<string | undefined> {
     const file = path.join(path.resolve(skill.path), "SKILL.md");
     if (!fs.existsSync(file)) {
       return `/${skill.name} cannot be lent to hermes: ${file} does not exist, so the turn would run without the skill`;
     }
+    const lentFile = realpath(file);
+    const project = path.join(path.resolve(cwd), ".hermes", "skills", skill.name, "SKILL.md");
+    const projectShadow = shadowedSkill(skill, lentFile, project, "the project's own copy", "hermes_skips_project_shadow_check");
+    if (projectShadow) return projectShadow;
     if (!this.config.profile) return undefined;
 
     const local = path.join(this.hermesHome, "profiles", this.config.profile, "skills", skill.name, "SKILL.md");
-    if (fs.existsSync(local)) {
-      return `/${skill.name} would be loaded from the profile's own copy at ${local}, not the lent ${skill.path}; remove it or let amy lend that copy`;
-    }
+    const profileShadow = shadowedSkill(skill, lentFile, local, "the profile's own copy", "hermes_skips_profile_shadow_check");
+    if (profileShadow) return profileShadow;
 
+    return this.missingFromExternalDirs(skill, profileArgs);
+  }
+
+  private async missingFromExternalDirs(
+    skill: { readonly name: string; readonly path: string },
+    profileArgs: readonly string[],
+  ): Promise<string | undefined> {
+    if (process.env.SF_FALSIFIER === "hermes_skips_external_dirs_check") return undefined;
     const configured = await this.runner.run("hermes", [...profileArgs, "config", "get", "skills.external_dirs"]);
     const roots = configured.ok ? externalDirsIn(configured.stdout) : [];
     const lent = realpath(path.resolve(skill.path));
@@ -189,6 +210,19 @@ export class HermesHarness implements Harness {
     }
     return undefined;
   }
+}
+
+/** A higher-tier SKILL.md that differs from the lent one, or undefined when none shadows it. */
+function shadowedSkill(
+  skill: { readonly name: string; readonly path: string },
+  lentFile: string,
+  candidate: string,
+  tier: string,
+  falsifier: string,
+): string | undefined {
+  if (process.env.SF_FALSIFIER === falsifier) return undefined;
+  if (!fs.existsSync(candidate) || realpath(candidate) === lentFile) return undefined;
+  return `/${skill.name} would be loaded from ${tier} at ${candidate}, not the lent ${skill.path}; remove it or let amy lend that copy`;
 }
 
 /** The canonical path, so a link and its target are the same skill. */

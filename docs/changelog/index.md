@@ -52,6 +52,12 @@ stays out, instead of arriving from the process that spawned the child, and only
 caller that passes none inherits this process's environment. This is what keeps one
 profile's child from seeing a sibling's keys.
 
+### **A skill turn is refused unless the harness can load it.**
+
+`patch` · `@amykit/plugin-codex`, `@amykit/plugin-hermes-agent`
+
+`HermesHarness` now refuses a skill turn before running when a different copy of the skill exists in `<cwd>/.hermes/skills/<name>/SKILL.md`, matching Hermes's project-tier precedence alongside profile-local and `skills.external_dirs` checks. When `hermes setup` cannot write `skills.external_dirs`, the failure now names the exact `hermes -p <profile> config set skills.external_dirs '...'` command to run. Contract validation for Codex and Hermes now inspects every `turn/start` input item and all one-shot CLI flags, and all seven skill-turn, setup and contract guarantees carry executable `SF_FALSIFIER` proofs.
+
 ### Update Codex CLI protocol compatibility pin to `0.177.x` and add automated harness refresh job in `.github/workflows/contracts.yml`.
 
 `patch` · `@amykit/plugin-codex`

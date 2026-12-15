@@ -79,7 +79,6 @@ The next foundation after An action acts is composable MAD: durable outcomes, op
 | 65 | [A decision model runs on this machine](a-decision-model-runs-on-this-machine.md) |
 | 66 | [A threshold is measured, not guessed](a-threshold-is-measured-not-guessed.md) |
 | 67 | [Any decision model is a plugin](any-decision-model-is-a-plugin.md) |
-| 68 | [A skill turn is refused unless the harness can load it](a-skill-turn-is-refused-unless-the-harness-can-load-it.md) |
 | 69 | [A wait fits inside its deadline](a-wait-fits-inside-its-deadline.md) |
 | 70 | [The work phase reads its project's brief](the-work-phase-reads-its-projects-brief.md) |
 | 71 | [The review is handed the unit's work id](the-review-is-handed-the-unit-work-id.md) |

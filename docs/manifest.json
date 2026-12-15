@@ -445,6 +445,11 @@
           "description": ""
         },
         {
+          "title": "A skill turn is refused unless the harness can load it",
+          "path": "/design/a-skill-turn-is-refused-unless-the-harness-can-load-it",
+          "description": ""
+        },
+        {
           "title": "A Slack thread per piece of work",
           "path": "/design/a-slack-thread-per-piece-of-work",
           "description": ""
@@ -1136,6 +1141,11 @@
           "depth": 3,
           "title": "**A runner keeps the environment it is given.**",
           "slug": "a-runner-keeps-the-environment-it-is-given"
+        },
+        {
+          "depth": 3,
+          "title": "**A skill turn is refused unless the harness can load it.**",
+          "slug": "a-skill-turn-is-refused-unless-the-harness-can-load-it"
         },
         {
           "depth": 3,
@@ -2610,6 +2620,17 @@
       "file": "docs/design/a-skill-reaches-every-harness.md",
       "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-skill-reaches-every-harness.md",
       "title": "A skill reaches every harness",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
+    },
+    {
+      "path": "/design/a-skill-turn-is-refused-unless-the-harness-can-load-it",
+      "file": "docs/design/a-skill-turn-is-refused-unless-the-harness-can-load-it.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-skill-turn-is-refused-unless-the-harness-can-load-it.md",
+      "title": "A skill turn is refused unless the harness can load it",
       "description": "",
       "group": "",
       "order": 999,
@@ -12586,6 +12607,22 @@
         "bumps": [
           {
             "package": "@amykit/core",
+            "level": "patch"
+          }
+        ],
+        "level": "patch"
+      },
+      {
+        "id": "a-skill-turn-is-refused-unless-the-harness-can-load-it",
+        "title": "**A skill turn is refused unless the harness can load it.**",
+        "body": "`HermesHarness` now refuses a skill turn before running when a different copy of the skill exists in `<cwd>/.hermes/skills/<name>/SKILL.md`, matching Hermes's project-tier precedence alongside profile-local and `skills.external_dirs` checks. When `hermes setup` cannot write `skills.external_dirs`, the failure now names the exact `hermes -p <profile> config set skills.external_dirs '...'` command to run. Contract validation for Codex and Hermes now inspects every `turn/start` input item and all one-shot CLI flags, and all seven skill-turn, setup and contract guarantees carry executable `SF_FALSIFIER` proofs.",
+        "bumps": [
+          {
+            "package": "@amykit/plugin-codex",
+            "level": "patch"
+          },
+          {
+            "package": "@amykit/plugin-hermes-agent",
             "level": "patch"
           }
         ],
