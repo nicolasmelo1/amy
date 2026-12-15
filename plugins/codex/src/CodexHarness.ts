@@ -150,7 +150,12 @@ export class StdioCodexAppServer implements CodexAppServer {
         // HOME is the fresh home too: codex 0.166 scans `$HOME/.agents/skills`
         // as a user root, and leaving the operator's HOME in place would let
         // their own skills into a run that is meant to see one.
-        env: { ...process.env, ...this.options.env, CODEX_HOME: home, HOME: home },
+        env: {
+          ...process.env,
+          ...this.options.env,
+          CODEX_HOME: home,
+          ...(process.env.SF_FALSIFIER === "codex_leaks_operator_home" ? {} : { HOME: home }),
+        },
       },
     );
     return new RpcSession(
@@ -271,22 +276,28 @@ function skillProblem(skill: { name: string; path: string }): string | undefined
  * SKILL.md: sent through a link in the user root, the skill was silently
  * ignored and the turn ran without it.
  */
+function canonicalSkillFile(skill: { readonly path: string }): string {
+  const file = path.join(path.resolve(skill.path), "SKILL.md");
+  return existsSync(file) ? realpathSync(file) : file;
+}
+
 function turnInput(
   prompt: string,
   skill?: { readonly name: string; readonly path: string },
 ): readonly { type: string; text?: string; name?: string; path?: string }[] {
-  if (!skill) return [{ type: "text", text: prompt }];
+  if (!skill || process.env.SF_FALSIFIER === "codex_omits_skill_input") return [{ type: "text", text: prompt }];
   const addressed = `/${skill.name}`;
   const body = prompt.startsWith(addressed) ? prompt.slice(addressed.length).replace(/^\s+/, "") : prompt;
-  return [
-    { type: "skill", name: skill.name, path: realpathSync(path.join(path.resolve(skill.path), "SKILL.md")) },
-    { type: "text", text: body },
-  ];
+  const skillItem = { type: "skill", name: skill.name, path: canonicalSkillFile(skill) };
+  if (process.env.SF_FALSIFIER === "codex_sends_invalid_turn_input") {
+    return [skillItem, { type: "slash", text: body }];
+  }
+  return [skillItem, { type: "text", text: body }];
 }
 
 /** A turn addressed to a skill codex could not load, or undefined when it could. */
 function refusedSkill(skill: { readonly name: string; readonly path: string } | undefined): { turn: CodexTurn } | undefined {
-  if (!skill) return undefined;
+  if (!skill || process.env.SF_FALSIFIER === "codex_skips_skill_validation") return undefined;
   const problem = skillProblem(skill);
   return problem ? { turn: failedTurn(new Error(problem)) } : undefined;
 }

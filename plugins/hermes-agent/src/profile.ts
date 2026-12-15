@@ -90,16 +90,31 @@ export async function prepareProfile(runner: CommandRunner, profile: string, ski
     }
   }
 
+  if (existed && process.env.SF_FALSIFIER === "hermes_setup_skips_existing_profile") {
+    return { label, ok: true, detail: "kept: it already exists" };
+  }
+
+  return writeExternalDirs(runner, profile, skillRoot, existed, label);
+}
+
+async function writeExternalDirs(
+  runner: CommandRunner,
+  profile: string,
+  skillRoot: string,
+  existed: boolean,
+  label: string,
+): Promise<Check> {
   const current = await runner.run("hermes", ["-p", profile, "config", "get", "skills.external_dirs"]);
-  const dirs = externalDirsIn(current.stdout);
+  const dirs = process.env.SF_FALSIFIER === "hermes_setup_drops_existing_dirs" ? [] : externalDirsIn(current.stdout);
   const named = dirs.includes(skillRoot) ? dirs : [...dirs, skillRoot];
-  const set = await runner.run("hermes", ["-p", profile, "config", "set", "skills.external_dirs", JSON.stringify(named)]);
+  const serialized = JSON.stringify(named);
+  const set = await runner.run("hermes", ["-p", profile, "config", "set", "skills.external_dirs", serialized]);
   if (!set.ok) {
-    return {
-      label,
-      ok: false,
-      detail: failure(`${existed ? "kept it" : "created it"}, but could not set skills.external_dirs`, set),
-    };
+    const base = failure(`${existed ? "kept it" : "created it"}, but could not set skills.external_dirs`, set);
+    const command = `hermes -p ${profile} config set skills.external_dirs '${serialized}'`;
+    const detail =
+      process.env.SF_FALSIFIER === "hermes_setup_omits_command_on_write_error" ? base : `${base} (\`${command}\`)`;
+    return { label, ok: false, detail };
   }
 
   return {
@@ -141,7 +156,12 @@ export async function checkProfile(runner: CommandRunner, profile: string, skill
 
 /** Whether the profile still holds what amy set: a scalar verbatim, a list by its exact entry. */
 function holds(setting: ProfileSetting, stdout: string, skillRoot: string): boolean {
-  if (setting.key === "skills.external_dirs") return externalDirsIn(stdout).includes(skillRoot);
+  if (setting.key === "skills.external_dirs") {
+    const dirs = externalDirsIn(stdout);
+    return process.env.SF_FALSIFIER === "hermes_doctor_matches_prefix"
+      ? dirs.some((dir) => dir.startsWith(skillRoot))
+      : dirs.includes(skillRoot);
+  }
   return stdout.trim().toLowerCase() === setting.value;
 }
 
