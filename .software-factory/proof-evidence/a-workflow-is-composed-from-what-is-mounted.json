@@ -39,6 +39,18 @@
       "failureMessages": []
     },
     {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch refuse what a mount would patch_refuses_every_shape_a_managed_edit_may_not_take",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch refuse what a mount would check_proves_a_successful_value_without_a_classifier",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
       "file": "packages/cli/tests/workflow-composition.test.ts",
       "name": "amy workflow composition contract_projection_and_fingerprint",
       "status": "passed",
@@ -222,7 +234,7 @@
   "evidenceDigests": {
     "packages/cli/tests/workflow-composition.test.ts": "sha256:2c87582cfc3678d6fccf5b961f2cfcce6cbe01220fd1151e52b2d268d7195930",
     "packages/core/tests/composition.property.test.ts": "sha256:e68ae04f44fecdbdd65d1c7a2e65572585ac84050e3a6d13c98560a476c36b59",
-    "packages/core/tests/composition.test.ts": "sha256:19db283df1c75d50e9cbffebcb7f3a1d753b11496b2056de1cc7ab84bc4febd1",
+    "packages/core/tests/composition.test.ts": "sha256:5baeca2f9188e0448ab35f1206ad9accc4b0a39daf5a91ce89b457d47a38128b",
     "packages/workflow-testkit/tests/composition.test.ts": "sha256:fc8fe4316f3b8583dc29110c7123273c57c034e6aa837255fb3d715b0544df8d",
     "examples/workflow-composition/tests/walkthrough.test.ts": "sha256:fa630b49d51029c0279de4c90082dbfcdd74c5bf746b27ac49c8fc187110aa40",
     "packages/core/src/composition.ts": "sha256:fcc667d9a51e29a4d0db67a62f7c9d88c90171b9c0607e82e5371cead0e9fba9",
