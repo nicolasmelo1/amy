@@ -87,6 +87,6 @@ exit: "An agent inspects mounted operations with amy contract, exports bindings 
 # A workflow is composed from what is mounted
 
 Keep the managed surface minimal: `amy contract` exposes mounted operation fingerprints, `amy workflow export --json` projects the read-only diagram, bindings, opaque custom states and CAS revision, `amy workflow patch` previews diffs and atomically writes `workflow.mmd` and `bindings.generated.ts`, and `amy workflow check --json` checks contracts and outcome coverage.
-`bindings.generated.ts` is deterministic TypeScript for `operationStep` bindings only, consumed by `defineWorkflow` without rewriting `index.ts`, `calls` or custom code; hand-edited generated files and stale revisions are refused.
+`bindings.generated.ts` is deterministic TypeScript holding `operationStep` bindings and nothing else, consumed by `defineWorkflow` without rewriting `index.ts`, `calls` or custom code; hand-edited generated files and stale revisions are refused.
 Composition logic lives in `@amykit/core` and `@amykit/workflow-testkit` behind a thin CLI adapter so the later `@amykit/services` migration moves no rules.
 Prove the surface with a compact private example in `examples/workflow-composition/` whose TypeScript walkthrough proves every outcome through a real mount and patches a retry edge without touching custom code.
