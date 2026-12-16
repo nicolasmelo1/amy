@@ -1,5 +1,5 @@
 {
-  "plan": "plans/a-workflow-is-composed-from-what-is-mounted.md",
+  "plan": "docs/design/a-workflow-is-composed-from-what-is-mounted.md",
   "unmodifiedPassed": true,
   "executedTests": [
     {
@@ -28,6 +28,12 @@
     },
     {
       "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition composition_reads_every_plugin_the_profile_mounts",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
       "name": "amy workflow composition patch_refusals_leave_files_unchanged",
       "status": "passed",
       "failureMessages": []
@@ -47,6 +53,24 @@
     {
       "file": "packages/core/tests/composition.test.ts",
       "name": "a workflow composed from its bindings generated_bindings_mount_and_refuse_drift",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted check_proves_only_the_outcomes_something_exercises",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted patch_refuses_a_diagram_that_drops_an_outcome_its_binding_declares",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted patch_refuses_dropping_a_state_whose_route_is_written_by_hand",
       "status": "passed",
       "failureMessages": []
     },
@@ -196,12 +220,12 @@
     }
   ],
   "evidenceDigests": {
-    "packages/cli/tests/workflow-composition.test.ts": "sha256:c9a351c12e3c9f2c691935ef0eb4a50907de2ce78f627352f4dc3cae0fd6656e",
+    "packages/cli/tests/workflow-composition.test.ts": "sha256:2c87582cfc3678d6fccf5b961f2cfcce6cbe01220fd1151e52b2d268d7195930",
     "packages/core/tests/composition.property.test.ts": "sha256:e68ae04f44fecdbdd65d1c7a2e65572585ac84050e3a6d13c98560a476c36b59",
-    "packages/core/tests/composition.test.ts": "sha256:c347e12b02a01c7c1a29b4e8938657b21256eecb126288411f32a347178f72e8",
-    "packages/workflow-testkit/tests/composition.test.ts": "sha256:0d4a3a7deee906e7ab9103b4eef33a71dfe8d27f6d71a7a3c733118e1904d110",
+    "packages/core/tests/composition.test.ts": "sha256:19db283df1c75d50e9cbffebcb7f3a1d753b11496b2056de1cc7ab84bc4febd1",
+    "packages/workflow-testkit/tests/composition.test.ts": "sha256:fc8fe4316f3b8583dc29110c7123273c57c034e6aa837255fb3d715b0544df8d",
     "examples/workflow-composition/tests/walkthrough.test.ts": "sha256:fa630b49d51029c0279de4c90082dbfcdd74c5bf746b27ac49c8fc187110aa40",
-    "packages/core/src/composition.ts": "sha256:cff0bc7b584b96de137510ad2da3d44087c41808e7b48960b7866f3acd92f58f",
+    "packages/core/src/composition.ts": "sha256:ef49168f9b11cadfca9a879f48f038f62043bbf349187d424b7039ee3b199818",
     "packages/core/src/define-workflow.ts": "sha256:a7b5095dcc7298e6e124124c7b8da927c583f8f2c8ab56547f21751ad393b976",
     "packages/core/src/plugin.ts": "sha256:3952d285b2c81fb68c5cbabfc34fbe810c0872364207dd74daea3f01fabaffb7",
     "packages/core/src/operation.ts": "sha256:db08c0c53ebd347c0ac9da0daa6660f170ab07955ea3184d09a0629b2e20ac05",
@@ -209,8 +233,8 @@
     "packages/workflow-testkit/src/composition.ts": "sha256:bbfd26c1a260e6d6c8bb2df5f73a8e1a269e391eceed7c6d4244ea5349fb2895",
     "packages/workflow-testkit/src/index.ts": "sha256:f76d87685408e55c407c3726907ea1e75bb8b7d6f03d783c498e93dd1589170f",
     "packages/cli/src/operations/contract.ts": "sha256:ceb40cb79088191f870fa04cfb622a9980c9c8b91bec52f7f006a3b5deacc771",
-    "packages/cli/src/workflow.ts": "sha256:112f60a6b640785fba37ecd378fe61b127d29098806ff3a3248a2ab7ae860276",
-    "packages/cli/src/index.ts": "sha256:4722b29ad19cacfea3cc25df2f3a35fd7bb504f2b4ecc96a4a5f8ede72403c16",
+    "packages/cli/src/workflow.ts": "sha256:670e0ae2c332e7a25a1fdb6a2fa3d4e773d2a4d6d798844bf06b9ac99b031e3a",
+    "packages/cli/src/index.ts": "sha256:42d11b7408a553de219c8fc59a8e1fcf0c955128aaa7ab6a801768ada7d8e277",
     "packages/cli/skills/amy-workflow/SKILL.md": "sha256:4c056389ea1547d67b5fbbc782105e07de4ac18f90cd603219e5ba5b0fe5286b",
     "scripts/docs/sources/packages.ts": "sha256:8ccdc3f7acc795cca660dacbe3eec2ab253647f0b7059da7c866aee7cd8f8ec3",
     "examples/workflow-composition/package.json": "sha256:a03cefa03bbf7000a97b0d16b8008d884b177b10963d8bdbba4be9252432371d",
@@ -219,12 +243,19 @@
     "examples/workflow-composition/workflow.mmd": "sha256:2552314e667fcbdf208b485799a99011eb5991ca17e5f6146967d7bec2a971c7",
     "examples/workflow-composition/bindings.generated.ts": "sha256:42cbb9519d77264b1c7a08a81819e59b564fef1da2ecef698e8671674a13ad40",
     "examples/workflow-composition/index.ts": "sha256:14a1a50a4d982f9db954f9e125ef423fc25aa8dc5f2cb44d24e133a44b65cf50",
-    "tsconfig.json": "sha256:85874f6d540e81cdbba56213915199545cf7264fbe245c6325a338d28e82c688",
+    "tsconfig.json": "sha256:78ac03a5f0e4d8a4ae4b6bef11b1235a8851c1279f406af532932685e73c4629",
     "package-lock.json": "sha256:6ade63ec1044dc7e022b10120b2506af52c5910aed79211ef4474bd9a9b39cc4",
     "examples/README.md": "sha256:f16499d98da592b84b77579297f46fc5425d1dc6c780d264b5fd61c8853818d9",
-    "docs/guides/compose-workflows.md": "sha256:0f8b500d40a7ae5012f56e3a56a9b90924fbf35116a5e8441bda2c360d927841",
+    "docs/guides/compose-workflows.md": "sha256:220c0c57ed5dd7558fa35a1d7fc94d4493c29bcf3de1aef3d1d09684a8161e84",
     "docs/guides/write-a-workflow.md": "sha256:85eb92a29bba7f6315be0091d639a78a7334853e00259b971d7492639880871d",
-    "docs/reference/cli.md": "sha256:97166b6500a0e8846153b734ab053648ebac4334e397189290e2929752ade7e7"
+    "docs/reference/cli.md": "sha256:97166b6500a0e8846153b734ab053648ebac4334e397189290e2929752ade7e7",
+    "docs/catalog/index.md": "sha256:af0c7f195046ad95a43b94474117d8dc5748b8fd84de87bf1f7737dc75ff84b0",
+    "docs/concepts/architecture.md": "sha256:4449b50f0ff2a4a9fa0040747140b5dda4b7b32b45d6271529c2738466983944",
+    "docs/concepts/plugins.md": "sha256:27720179f39fcc0caff991b313d77a4a15b0bb2d253fe0d81f1f9244eb767a46",
+    "docs/concepts/workflows.md": "sha256:3698fe662d0dbfadb57a685b3de3caa0261f8dfc1ecd5bbb0f0b26b75517541c",
+    "docs/reference/plugins.md": "sha256:5c6a2918bc2a8fe28c42bcfab62f82805ff892e3bf5cf7da801be3ce7aeeeb38",
+    "docs/reference/workflows.md": "sha256:df755eeee810ac5d173a2809bcbfeae419927756ef6253cad074458eb87a208e",
+    "docs/start/workflows-and-profiles.md": "sha256:0d2756d99c62a6ead798b0f2f0605abbd94c410192b2d40d6c0af22a9c7b1279"
   },
   "observedBoundaries": [
     "built-cli"

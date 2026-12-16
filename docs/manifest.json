@@ -515,6 +515,11 @@
           "description": ""
         },
         {
+          "title": "A workflow is composed from what is mounted",
+          "path": "/design/a-workflow-is-composed-from-what-is-mounted",
+          "description": ""
+        },
+        {
           "title": "A workflow is drawn, or it does not mount",
           "path": "/design/a-workflow-is-drawn-or-it-does-not-mount",
           "description": ""
@@ -2972,6 +2977,17 @@
           "slug": "acceptance-criteria"
         }
       ]
+    },
+    {
+      "path": "/design/a-workflow-is-composed-from-what-is-mounted",
+      "file": "docs/design/a-workflow-is-composed-from-what-is-mounted.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-workflow-is-composed-from-what-is-mounted.md",
+      "title": "A workflow is composed from what is mounted",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
     },
     {
       "path": "/design/a-workflow-is-drawn-or-it-does-not-mount",

@@ -203,4 +203,5 @@ profile. See [What a project is](what-a-project-is.md) and
 ## Next
 
 - [Write a workflow](write-a-workflow.md): the callee you call is written the same way.
+- [A workflow is composed from what is mounted](../design/a-workflow-is-composed-from-what-is-mounted.md): what a managed patch may write, and what it refuses.
 - [Configuration](../reference/configuration.md): every profile setting.

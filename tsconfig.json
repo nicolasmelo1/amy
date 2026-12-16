@@ -141,6 +141,9 @@
     },
     {
       "path": "./examples/workflow-look-check"
+    },
+    {
+      "path": "./examples/workflow-composition"
     }
   ]
 }
