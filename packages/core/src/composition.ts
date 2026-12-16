@@ -337,12 +337,9 @@ function edgeProblems(drawn: Diagram, state: string, definition: OperationStepDe
   const edges = drawn.transitions.filter((edge) => edge.from === state && !drawn.anywhere.includes(edge.to));
   const problems: PatchProblem[] = [];
   for (const outcome of definition.outcomes) {
-    const named = edges.filter((edge) => edge.label === outcome);
-    if (named.length === 0) {
-      problems.push(problem("outcome_edge_missing", `\`${state}\` declares \`${outcome}\`, and the drawing routes no edge for it`, `Draw \`${state} --> SOMEWHERE: ${outcome}\`, or drop \`${outcome}\` from the binding.`, { state, pointer: "/diagram" }));
-    }
-    if (named.length > 1) {
-      problems.push(problem("outcome_edge_duplicated", `the drawing routes \`${outcome}\` out of \`${state}\` ${named.length} times`, `Leave one \`${outcome}\` edge out of \`${state}\`.`, { state, pointer: "/diagram" }));
+    const named = edges.filter((edge) => edge.label === outcome).length;
+    if (named !== 1) {
+      problems.push(problem("outcome_edge_missing", `\`${state}\` declares \`${outcome}\`, and the drawing routes it ${named === 0 ? "nowhere" : `${named} times`}`, `Draw one \`${state} --> SOMEWHERE: ${outcome}\` edge, or drop \`${outcome}\` from the binding.`, { state, pointer: "/diagram" }));
     }
   }
   for (const edge of edges) {
@@ -361,7 +358,7 @@ function movedByHand(before: Diagram, after: Diagram, managed: ReadonlySet<strin
     ...after.states.map((state) => handMoved(before, after, managed, bindings, state)).filter((one): one is PatchProblem => one !== undefined),
     ...before.states
       .filter((state) => !after.states.includes(state))
-      .map((state) => droppedState(state, before, managed, bindings))
+      .map((state) => droppedState(state, managed, bindings))
       .filter((one): one is PatchProblem => one !== undefined),
   ];
 }
@@ -377,15 +374,13 @@ function handMoved(before: Diagram, after: Diagram, managed: ReadonlySet<string>
 }
 
 /** The finding for a state the drawing drops, or nothing when dropping it is the tool's business. */
-function droppedState(state: string, before: Diagram, managed: ReadonlySet<string>, bindings: Record<string, OperationStepDefinition>): PatchProblem | undefined {
+function droppedState(state: string, managed: ReadonlySet<string>, bindings: Record<string, OperationStepDefinition>): PatchProblem | undefined {
   if (managed.has(state)) {
     return Object.hasOwn(bindings, state)
       ? problem("binding_missing", `the request drops \`${state}\` while its binding is still declared`, "Drop the binding too, or keep the state.", { state, pointer: "/diagram" })
       : undefined;
   }
-  return before.calls.includes(state)
-    ? problem("call_state_edit", `\`${state}\` is a call, and the drawing may not drop where the workflow it calls sends the work`, "Drop the call's binding too, or keep the call.", { state, pointer: "/diagram" })
-    : problem("custom_state_edit", `\`${state}\` decides where work goes in TypeScript, and the drawing may not drop it`, "Keep the state, or move the decision into a step this tool owns and patch the route out.", { state, pointer: "/diagram" });
+  return problem("custom_state_edit", `\`${state}\` is decided by hand, and the drawing may not drop it`, "Keep the state, or move the decision into a step this tool owns and patch the route out.", { state, pointer: "/diagram" });
 }
 
 /** Where one state sends work, as the drawing says it. */

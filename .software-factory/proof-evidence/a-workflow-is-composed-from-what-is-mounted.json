@@ -9,6 +9,36 @@
       "failureMessages": []
     },
     {
+      "file": "packages/core/tests/composition.property.test.ts",
+      "name": "a managed composition is a deterministic function of what is declared nondeterministic_bindings_generation",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a workflow composed from its bindings generated_bindings_mount_and_refuse_drift",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted check_proves_only_the_outcomes_something_exercises",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted patch_refuses_a_diagram_that_drops_an_outcome_its_binding_declares",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted patch_refuses_dropping_a_state_whose_route_is_written_by_hand",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
       "file": "packages/cli/tests/workflow-composition.test.ts",
       "name": "amy workflow composition contract_projection_and_fingerprint",
       "status": "passed",
@@ -41,36 +71,6 @@
     {
       "file": "packages/cli/tests/workflow-composition.test.ts",
       "name": "amy workflow composition skill_docs_and_stock_mermaid_example",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/core/tests/composition.property.test.ts",
-      "name": "a managed composition is a deterministic function of what is declared nondeterministic_bindings_generation",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/core/tests/composition.test.ts",
-      "name": "a workflow composed from its bindings generated_bindings_mount_and_refuse_drift",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/core/tests/composition.test.ts",
-      "name": "a composition the check and the patch hold to what is mounted check_proves_only_the_outcomes_something_exercises",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/core/tests/composition.test.ts",
-      "name": "a composition the check and the patch hold to what is mounted patch_refuses_a_diagram_that_drops_an_outcome_its_binding_declares",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/core/tests/composition.test.ts",
-      "name": "a composition the check and the patch hold to what is mounted patch_refuses_dropping_a_state_whose_route_is_written_by_hand",
       "status": "passed",
       "failureMessages": []
     },
@@ -225,7 +225,7 @@
     "packages/core/tests/composition.test.ts": "sha256:19db283df1c75d50e9cbffebcb7f3a1d753b11496b2056de1cc7ab84bc4febd1",
     "packages/workflow-testkit/tests/composition.test.ts": "sha256:fc8fe4316f3b8583dc29110c7123273c57c034e6aa837255fb3d715b0544df8d",
     "examples/workflow-composition/tests/walkthrough.test.ts": "sha256:fa630b49d51029c0279de4c90082dbfcdd74c5bf746b27ac49c8fc187110aa40",
-    "packages/core/src/composition.ts": "sha256:ef49168f9b11cadfca9a879f48f038f62043bbf349187d424b7039ee3b199818",
+    "packages/core/src/composition.ts": "sha256:fcc667d9a51e29a4d0db67a62f7c9d88c90171b9c0607e82e5371cead0e9fba9",
     "packages/core/src/define-workflow.ts": "sha256:a7b5095dcc7298e6e124124c7b8da927c583f8f2c8ab56547f21751ad393b976",
     "packages/core/src/plugin.ts": "sha256:3952d285b2c81fb68c5cbabfc34fbe810c0872364207dd74daea3f01fabaffb7",
     "packages/core/src/operation.ts": "sha256:db08c0c53ebd347c0ac9da0daa6660f170ab07955ea3184d09a0629b2e20ac05",
