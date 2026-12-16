@@ -6,4 +6,6 @@ export { PROPERTIES } from "./finding.js";
 export type { Finding, Property } from "./finding.js";
 export type { ConformanceOptions, World } from "./world.js";
 export { calledId, watched } from "./called.js";
+export { compositionCheck } from "./composition.js";
+export type { CompositionCheck, CompositionDiagnostic, OperationFixtures } from "./composition.js";
 export type { PortCall } from "./world.js";

@@ -264,6 +264,28 @@ Proves a phase against the real system: one workflow walks the scenario each bri
 | 6 | `ASKING` | waiting |
 | 7 | `PROVEN` | terminal |
 
+### `@amykit/workflow-composition`
+
+The composition example: a resume is classified, rewritten, drafted and approved, and the bindings its steps declare are generated into TypeScript.
+
+|  |  |
+| :-- | :-- |
+| Profile name | `composition` |
+| Source | `examples/workflow-composition` |
+| Starts in | `TRIAGE` |
+| Terminal | `STOPPED`, `DONE` |
+| Waits in | _nowhere_ |
+| Actions it emits | `step:DRAFTED`, `step:REVISED`, `step:TRIAGE` |
+
+| # | State | Kind |
+| :-- | :-- | :-- |
+| 1 | `TRIAGE` | initial |
+| 2 | `DRAFTED` | working |
+| 3 | `REVISED` | working |
+| 4 | `STOPPED` | terminal |
+| 5 | `REVIEWED` | working |
+| 6 | `DONE` | terminal |
+
 ### `@amykit/workflow-errand`
 
 Something said in passing becomes work: capture it, do it, say what happened.

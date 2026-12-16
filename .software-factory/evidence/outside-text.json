@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "gate": "outside-text-reaches-the-agent-as-data",
-  "implementation_sha256": "61dfa94c4ecfe4d2b736fc508ee2aacd1b73e3897447a4b21e636a22cb2bc255",
+  "implementation_sha256": "384481b41e764f280b360d782c0fb67cd66e6d84c5726b315b1da82b9c2d6792",
   "runs": [
     {
       "scenario": "outside-text",
       "status": "passed",
       "actor": "Claude (agent), driving the built core and ticket-to-qa prompt builders from dist in another process, on macOS, for Nicolas Melo",
       "report": ".software-factory/evidence/outside-text-run.json",
-      "report_sha256": "f96a6b0613dd436c32e1e32bab8f7e96bc89178e7ae5d46fb71f077a495d5a8c",
+      "report_sha256": "3855b4d9e590e259110527820068da5563c117d0e7c1e6d43bdd39e3772198fe",
       "required_assertions": []
     }
   ]

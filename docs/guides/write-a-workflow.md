@@ -133,6 +133,20 @@ Each outcome needs its own drawn edge. `received` needs no manual decision.
 Steps make the workflow managed: undrawn automatic moves are refused before
 effects, including moves from hooks. See [MAD and BEP](../concepts/mad-and-bep.md).
 
+## Compose what is mounted
+
+Prefer a step bound to an operation that already exists over an action you write.
+`amy contract` prints what this install can reach, with the fingerprint the
+binding must name. Draw the step in `workflow.mmd` with `class NAME step`, then
+let the tool write the binding: `amy workflow export --json <name>` shows the
+composition, and `amy workflow patch <name> --file <request.json>` previews the
+edit and publishes it with `--apply` and the revision it was read at. The
+generated `bindings.generated.ts` holds the typed `operationStep` declarations
+your one `defineWorkflow` imports; nothing else in `index.ts` is rewritten, and
+a binding written against a contract that has since moved is refused at mount
+and at patch. `amy workflow check --json <name>` names every outcome no example
+or fixture exercises, and a check with an unproved outcome fails.
+
 ## actions: what happens in the world
 
 Name the handler in `actions`. It receives the scoped ports, the work and

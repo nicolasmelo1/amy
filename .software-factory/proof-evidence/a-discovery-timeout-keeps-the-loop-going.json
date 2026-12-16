@@ -691,7 +691,7 @@
     "packages/cli/tests/config.test.ts": "sha256:8dc8471f2d6c74f24149977981b3e1a28f53bddec43a13d18ecc8f0cee5ec7fb",
     "packages/cli/src/daemon.ts": "sha256:a3c44ffc0e04e7bf68b34b26c5cbc42e8ab968cd0f00855842638439cb5fba42",
     "packages/cli/src/pass.ts": "sha256:320b9ee6e0b69641aa2c8b26c32af035ea03b6e0b74cd12362dc43074a49c035",
-    "packages/cli/src/index.ts": "sha256:7b3e7567af146a31c0313da1f437719332d467a5c4ee0d1cbe290328dd5f3798",
+    "packages/cli/src/index.ts": "sha256:42d11b7408a553de219c8fc59a8e1fcf0c955128aaa7ab6a801768ada7d8e277",
     "packages/cli/src/config.ts": "sha256:0ef4681fcf44c0332b109fd9ea04c8caab6d42733d849b2c9453961821a8e68f",
     "docs/start/running.md": "sha256:5534a3682b17d796b2f81fe478cc566c4d59e62c55d091a55c80e89f55d1d6ce",
     "docs/start/configuration.md": "sha256:76bb0f24a1fc8c6607a69d367a0afef39e6d7ff94ece340dcce775dd961e52c2",

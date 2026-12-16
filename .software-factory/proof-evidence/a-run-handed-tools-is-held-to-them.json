@@ -949,7 +949,7 @@
     "plugins/antigravity/src/AntigravityHarness.ts": "sha256:906c0706d6f9f45d775ffd09310439e643d2b90b7c2dbf5b9938f7355945c2f6",
     "docs/concepts/harnesses.md": "sha256:1a6cac5a19464a1690e84f57555457f6bb20ae18925a8f2fbbc0f9007f03182c",
     "docs/reference/configuration.md": "sha256:842c77a43c778bbae06dec1d948c33b9a10bbc7a5a09a1a9806836b4dc4e6894",
-    "docs/reference/plugins.md": "sha256:2bac1b83835e73e1ebf7f220905d1e89ae2e37953242966d636a0461e187e68c",
+    "docs/reference/plugins.md": "sha256:5c6a2918bc2a8fe28c42bcfab62f82805ff892e3bf5cf7da801be3ce7aeeeb38",
     "docs/start/installation.md": "sha256:7d42402fc27bc1646c39e8756ef9442dd33ae715f3f633b4b054364921215eda",
     "plugins/claude/README.md": "sha256:a3e4f8e38d53bb1d0c0bec3f02c21c4586e893276126e47066e25d2576eb634c",
     "plugins/codex/README.md": "sha256:172bbd6fd47fcfd61ad46ee7e97fae3a5907c5235faaf965d8ab439864bd4854",

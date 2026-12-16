@@ -421,12 +421,16 @@ amy workflow add <spec>
 Drive a workflow's lifecycle against its stub world
 
 ```sh
-amy workflow check <name>
+amy workflow check [options] <name>
 ```
 
 | Argument | Required | What it is |
 | :-- | :-- | :-- |
 | `<name>` | yes | the configured workflow to check |
+
+| Option | Default | What it does |
+| :-- | :-- | :-- |
+| `--json` |  | report the check as data: a status, stable diagnostic codes and the outcomes it proved |
 
 ### `amy workflow export`
 
@@ -445,6 +449,7 @@ amy workflow export [options] <name>
 | `--work <id>` |  | mark the state this piece of work is in |
 | `--expand` |  | draw each call as the workflow it calls, for reading; with --work, mark the work at every depth |
 | `--yaml` |  | print the shape as data, read-only, beside the ports its declaration needs |
+| `--json` |  | print the composition a patch reads: the diagram, the managed bindings, the opaque states and the revision |
 
 ### `amy workflow list`
 

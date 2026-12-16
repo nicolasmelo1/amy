@@ -153,6 +153,28 @@ turn; a concurrent one moves them at once and reaches the same record. Why:
 [a workflow runs on lanes](../design/a-workflow-runs-on-lanes.md).
 `ticket-to-qa` runs its gate and self-review this way.
 
+## Compose what is mounted
+
+A state that runs an operation a [plugin](../concepts/glossary.md#plugin)
+already offers is a step, and its binding is data. `amy contract` prints the operations this install can reach,
+each with the fingerprint its binding must name and whether the
+[profile](../concepts/glossary.md#profile) you are editing may use it. `amy workflow export --json <name>` prints the composition
+as it is: the drawn states, the managed bindings, the states whose decision is
+handwritten, the source paths and a revision digest. Neither command writes
+anything, and `workflow.mmd` stays the only place the topology lives.
+
+`amy workflow patch <name> --file <request.json>` previews an edit as a diff and
+publishes it with `--apply` and the revision it was read at. The request carries
+that revision, the diagram you drew, and the bindings, and the patch refuses a
+stale revision, an operation the workflow does not bring, a moved contract, a
+write the binding does not claim, a generated module edited by hand, and any
+change to a state whose decision is handwritten. `bindings.generated.ts` is
+written from the bindings, never by hand, and one `defineWorkflow` imports it.
+
+`amy workflow check --json <name>` says which outcomes nothing exercises, with a
+stable code, the state, the operation, a pointer and what to write to fix it.
+An outcome no example or fixture proves is not a passing check.
+
 ## Mount several workflows
 
 A [profile](../concepts/glossary.md#profile) is a name in `~/.amy/config.yaml`

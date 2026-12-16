@@ -282,7 +282,7 @@ async function introspect(
   const plugin = withDiagramBeside(module.plugin as unknown as Plugin, entry) as unknown as IntrospectedPlugin;
   const runtimes = new Map<string, ContributedRuntime>();
   const machines: unknown[] = [];
-  const registered = await registers(plugin, environment, runtimes, machines, await offeredBy(manifest));
+  const registered = await registers(plugin, environment, runtimes, machines, await offeredBy(manifest, module.plugin as { operations?: readonly { id: string }[] }));
   const shape = workflowShape(module, runtimes, machines, calledIn(plugin));
   const brings = bringsOf(module.plugin);
 
@@ -437,8 +437,13 @@ function sorted(seen: Registered): Registered {
  * dependencies are read the same way and offered as contributions. A
  * dependency that will not load offers nothing rather than failing here.
  */
-async function offeredBy(manifest: PackageManifest): Promise<Map<string, unknown>> {
+async function offeredBy(manifest: PackageManifest, own?: { operations?: readonly { id: string }[] }): Promise<Map<string, unknown>> {
   const offered = new Map<string, unknown>();
+  // A workflow may bring its own operations: the host mounts the workflow, so
+  // what it binds is offered by the package itself, before any dependency is read.
+  for (const operation of own?.operations ?? []) {
+    offered.set(operation.id, { owner: manifest.name ?? "", operation, scope: { state: SCRATCH, home: SCRATCH, settings: {} } });
+  }
   // A workflow may name the plugin it binds as a peer: the host mounts it, so
   // it is not a dependency of the package, and it still offers its operations.
   const named = [...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.peerDependencies ?? {})];

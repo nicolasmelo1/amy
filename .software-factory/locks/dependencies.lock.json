@@ -9,6 +9,7 @@
     ".software-factory/evidence/installed-plugins/workflow-oncall/package.json": "c71bf396a8aa7574a8aa8f021659d241ccf0082311cc2b6616d3b4508157a06c",
     ".software-factory/evidence/nothing-is-lost/finds-a-ticket/package.json": "f4c3e862424d9dbfc512dac3698105d8f6a45395f339b0349ce9189f1efafdbb",
     "examples/a-whole-project/package.json": "af04e1f6ca8ace20289a0cf0d3eaa3c6630c9dc5c87846b62af23aba6277e86b",
+    "examples/workflow-composition/package.json": "a03cefa03bbf7000a97b0d16b8008d884b177b10963d8bdbba4be9252432371d",
     "examples/workflow-errand/package.json": "c161493a68c4003df5ef607531b2e94dcf23ec06b79024d380b818851616cb4f",
     "examples/workflow-feature-grooming/package.json": "a27801f1b644901595d04420bfef9aa13e6f8087103250b25b7ca0762d1d31bb",
     "examples/workflow-look-check/package.json": "942a3db72c90e00e0dfe74c65471378e2c2f17698c66e392a9a542e0de13e0eb",

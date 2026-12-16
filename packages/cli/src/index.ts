@@ -22,6 +22,7 @@ import {
   answerTheChat,
   type Budget,
   type ChatDesk,
+  type Operation,
   callPath,
   callStanding,
   laneStanding,
@@ -120,7 +121,7 @@ import {
 import { ANSWERED, register } from "./operations/commands.js";
 import { installContract } from "./operations/contract.js";
 import { refreshPricesWhenStale } from "./prices.js";
-import { exportWorkflow, inspectWorkflow, localWorkflow, workflowsDirectory, writeWorkflow } from "./workflow.js";
+import { checkComposition, compositionOf, exportWorkflow, inspectWorkflow, localWorkflow, patchComposition, publishComposition, workflowsDirectory, writeWorkflow } from "./workflow.js";
 import { addWorkflowInto } from "./workflow-add.js";
 import { ForkTarget, applyForkUpdates, treeDigest, forkTargets, mergeForks, prepareForks, profileForkDirectories, readRecord, readTree, writeMarkedMerges, writeRecord, writeTree } from "./fork.js";
 import { aboveRelease, belowRelease, compareVersions, Copy, firstParty, firstPartyCopies, Held, isRange, line, localRoot, migrateSettingsFile, move, Release, restore, Root, roots, survey, versionIn } from "./update.js";
@@ -3477,6 +3478,37 @@ function readAnswer(prompt: string): string {
   }
 }
 
+/**
+ * Every operation the profile this workflow runs in mounts: the workflow's own
+ * plugin is not the only source, so a composition is read from the whole mount.
+ * A profile that cannot be read leaves the workflow's own operations to speak.
+ */
+async function mountedOperations(config: AmyConfig, name: string): Promise<ReadonlyMap<string, Operation>> {
+  const profile = profiles(config, home)[name];
+  if (!profile) return new Map();
+  const loaded = await loadMountable(pluginList(config, profile), profile.name);
+  return new Map<string, Operation>(loaded.plugins.flatMap((plugin) => (plugin.operations ?? []).map((operation) => [operation.id, operation as Operation] as const)));
+}
+
+/** One document as a command prints it: two spaces, and a newline a shell is glad of. */
+function printed(value: unknown): string {
+  return `${JSON.stringify(value, null, 2)}\n`;
+}
+
+/** What `amy workflow export` prints when it is not the composition: the diagram, marked, or its shape as data. */
+async function drawnText(name: string, options: { work?: string; expand?: boolean; yaml?: boolean }): Promise<string> {
+  const config = loadConfig(home);
+  const profile = profiles(config, home)[name];
+  const record = options.work === undefined || !profile ? undefined : new FileStore<AnyRecord>(profilePaths(home, profile).records).load(options.work);
+  if (options.work !== undefined && !record) throw new Error(`${name} keeps no record for ${options.work}`);
+  return exportWorkflow(home, name, config, {
+    ...(record ? { record: record as WorkRecord } : {}),
+    ...(options.expand ? { expand: true } : {}),
+    ...(options.yaml ? { yaml: true } : {}),
+    resolve: pluginResolver(home, profiles(config, home)[name] ? name : selected(config).name),
+  });
+}
+
 const workflowCommand = program
   .command("workflow")
   .description("What this install can drive, and what it keeps");
@@ -3518,7 +3550,15 @@ workflowCommand
   .command("check")
   .description("Drive a workflow's lifecycle against its stub world")
   .argument("<name>", "the configured workflow to check")
-  .action(async (name: string) => {
+  .option("--json", "report the check as data: a status, stable diagnostic codes and the outcomes it proved")
+  .action(async (name: string, options: { json?: boolean }) => {
+    const resolve = pluginResolver(home, name);
+    if (options.json) {
+      const check = await checkComposition(home, name, loadConfig(home), { resolve });
+      console.log(JSON.stringify(check, null, 2));
+      if (check.status !== "passed") process.exitCode = 1;
+      return;
+    }
     const { problems, stubs, drawnNotWalked } = await inspectWorkflow(home, name, loadConfig(home), pluginResolver(home, name));
     // What is left to write is said whether or not the walk is green: for a
     // workflow still being written, it is the to-do list.
@@ -3540,23 +3580,58 @@ workflowCommand
   .option("--work <id>", "mark the state this piece of work is in")
   .option("--expand", "draw each call as the workflow it calls, for reading; with --work, mark the work at every depth")
   .option("--yaml", "print the shape as data, read-only, beside the ports its declaration needs")
-  .action(async (name: string, options: { work?: string; expand?: boolean; yaml?: boolean }) => {
+  .option("--json", "print the composition a patch reads: the diagram, the managed bindings, the opaque states and the revision")
+  .action(async (name: string, options: { work?: string; expand?: boolean; yaml?: boolean; json?: boolean }) => {
     try {
       const config = loadConfig(home);
-      const profile = profiles(config, home)[name];
-      const record = options.work === undefined || !profile ? undefined : new FileStore<AnyRecord>(profilePaths(home, profile).records).load(options.work);
-      if (options.work !== undefined && !record) throw new Error(`${name} keeps no record for ${options.work}`);
-      process.stdout.write(await exportWorkflow(home, name, config, {
-        ...(record ? { record: record as WorkRecord } : {}),
-        ...(options.expand ? { expand: true } : {}),
-        ...(options.yaml ? { yaml: true } : {}),
-        resolve: pluginResolver(home, profiles(config, home)[name] ? name : selected(config).name),
-      }));
+      process.stdout.write(options.json
+        ? printed(await compositionOf(home, name, config, { resolve: pluginResolver(home, name), mounted: () => mountedOperations(config, name) }))
+        : await drawnText(name, options));
     } catch (error) {
       console.error(error instanceof Error ? error.message : String(error));
       process.exitCode = 1;
     }
   });
+
+if (!falsifier("stale_skill_command_names")) {
+  workflowCommand
+    .command("patch")
+    .description("Preview a revision-bound edit to workflow.mmd and bindings.generated.ts, and publish it with --apply")
+    .argument("<name>", "the configured workflow to patch")
+    .requiredOption("--file <path>", "the request: the revision it was read at, the diagram, and the managed bindings")
+    .option("--apply", "write the two managed files, when the revision still matches")
+    .option("--revision <revision>", "the revision the composition was read at, as `amy workflow export --json` names it")
+    .action(async (name: string, options: { file: string; apply?: boolean; revision?: string }) => {
+      try {
+        const request: unknown = JSON.parse(fs.readFileSync(options.file, "utf-8"));
+        const config = loadConfig(home);
+        const report = await patchComposition(home, name, config, {
+          request,
+          apply: options.apply === true || falsifier("apply_patch_without_flag"),
+          ...(options.revision === undefined ? {} : { revision: options.revision }),
+          resolve: pluginResolver(home, name),
+          mounted: () => mountedOperations(config, name),
+        });
+        if (report.problems) {
+          for (const problem of report.problems) {
+            console.error(`patch refused: ${problem.code} ${problem.message}`);
+            if (problem.repair !== "") console.error(`  ${problem.repair}`);
+          }
+          process.exitCode = 1;
+          return;
+        }
+        if (report.writes) {
+          publishComposition(report.writes);
+          console.log(`applied ${report.revision}`);
+          return;
+        }
+        process.stdout.write(report.diff);
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+      }
+    });
+}
 
 workflowCommand
   .command("list", { isDefault: true })
@@ -3785,7 +3860,8 @@ program
       // contract built without it is not the install's.
       const unread = [...gathered.problems, ...gathered.unloaded];
       if (unread.length > 0) throw new Error(unread.join("; "));
-      document = installContract(gathered.contributions);
+      const asked = program.opts<{ workflow?: string }>().workflow;
+      document = installContract(gathered.contributions, asked === undefined ? {} : { profile: asked });
     } catch (error) {
       console.error(`the contract does not build: ${error instanceof Error ? error.message : String(error)}`);
       process.exitCode = 1;

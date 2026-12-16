@@ -1154,6 +1154,11 @@
         },
         {
           "depth": 3,
+          "title": "A workflow can be composed from the operations a mount offers, and a patch publishes the pair.",
+          "slug": "a-workflow-can-be-composed-from-the-operations-a-mount-offers-and-a-patch-publishes-the-pair"
+        },
+        {
+          "depth": 3,
           "title": "Update Codex CLI protocol compatibility pin to 0.177.x and add automated harness refresh job in .github/workflows/contracts.yml.",
           "slug": "update-codex-cli-protocol-compatibility-pin-to-0177x-and-add-automated-harness-refresh-job-in-githubworkflowscontractsyml"
         },
@@ -1905,6 +1910,11 @@
           "depth": 3,
           "title": "@amykit/plugin-prove",
           "slug": "amykitplugin-prove"
+        },
+        {
+          "depth": 3,
+          "title": "@amykit/workflow-composition",
+          "slug": "amykitworkflow-composition"
         },
         {
           "depth": 3,
@@ -4884,6 +4894,11 @@
         },
         {
           "depth": 2,
+          "title": "Compose what is mounted",
+          "slug": "compose-what-is-mounted"
+        },
+        {
+          "depth": 2,
           "title": "Mount several workflows",
           "slug": "mount-several-workflows"
         },
@@ -5103,6 +5118,11 @@
           "depth": 2,
           "title": "steps: one action, one outcome",
           "slug": "steps-one-action-one-outcome"
+        },
+        {
+          "depth": 2,
+          "title": "Compose what is mounted",
+          "slug": "compose-what-is-mounted"
         },
         {
           "depth": 2,
@@ -5720,6 +5740,11 @@
           "depth": 3,
           "title": "@amykit/plugin-prove",
           "slug": "amykitplugin-prove"
+        },
+        {
+          "depth": 3,
+          "title": "@amykit/workflow-composition",
+          "slug": "amykitworkflow-composition"
         },
         {
           "depth": 3,
@@ -8310,7 +8335,12 @@
               "description": "the configured workflow to check"
             }
           ],
-          "options": [],
+          "options": [
+            {
+              "flags": "--json",
+              "description": "report the check as data: a status, stable diagnostic codes and the outcomes it proved"
+            }
+          ],
           "isDefault": false,
           "hidden": false
         },
@@ -8339,6 +8369,10 @@
             {
               "flags": "--yaml",
               "description": "print the shape as data, read-only, beside the ports its declaration needs"
+            },
+            {
+              "flags": "--json",
+              "description": "print the composition a patch reads: the diagram, the managed bindings, the opaque states and the revision"
             }
           ],
           "isDefault": false,
@@ -8655,6 +8689,10 @@
       {
         "collection": "workflow-runtime",
         "contributors": [
+          {
+            "name": "composition",
+            "package": "@amykit/workflow-composition"
+          },
           {
             "name": "errand",
             "package": "@amykit/workflow-errand"
@@ -10209,6 +10247,25 @@
         "environment": []
       },
       {
+        "name": "@amykit/workflow-composition",
+        "version": "0.10.0",
+        "kind": "workflow",
+        "description": "The composition example: a resume is classified, rewritten, drafted and approved, and the bindings its steps declare are generated into TypeScript.",
+        "directory": "examples/workflow-composition",
+        "npm": "https://www.npmjs.com/package/@amykit/workflow-composition",
+        "source": "https://github.com/nicolasmelo1/amy/tree/main/examples/workflow-composition",
+        "readme": "examples/workflow-composition/README.md",
+        "mounts": [],
+        "contributes": [
+          {
+            "collection": "workflow-runtime",
+            "name": "composition"
+          }
+        ],
+        "settings": [],
+        "environment": []
+      },
+      {
         "name": "@amykit/workflow-errand",
         "version": "0.10.0",
         "kind": "workflow",
@@ -10853,6 +10910,30 @@
         "run-step"
       ],
       "called": true
+    },
+    {
+      "package": "@amykit/workflow-composition",
+      "description": "The composition example: a resume is classified, rewritten, drafted and approved, and the bindings its steps declare are generated into TypeScript.",
+      "name": "composition",
+      "states": [
+        "TRIAGE",
+        "DRAFTED",
+        "REVISED",
+        "STOPPED",
+        "REVIEWED",
+        "DONE"
+      ],
+      "waitingStates": [],
+      "terminalStates": [
+        "STOPPED",
+        "DONE"
+      ],
+      "initialState": "TRIAGE",
+      "usesActions": [
+        "step:DRAFTED",
+        "step:REVISED",
+        "step:TRIAGE"
+      ]
     },
     {
       "package": "@amykit/workflow-errand",
@@ -12648,6 +12729,26 @@
           }
         ],
         "level": "patch"
+      },
+      {
+        "id": "a-workflow-is-composed-from-what-is-mounted",
+        "title": "A workflow can be composed from the operations a mount offers, and a patch publishes the pair.",
+        "body": "`amy contract` now names each operation's contract fingerprint and marks the ones a profile does\nnot mount as unusable, `amy workflow export --json` projects the diagram, the managed bindings,\nthe handwritten states and a revision digest, `amy workflow patch` previews a revision-bound edit\nand writes `workflow.mmd` with a generated `bindings.generated.ts` as one recoverable step, and\n`amy workflow check --json` reports the outcomes nothing proves. Composition lived in three\ncommands that each knew a different shape of the same workflow; a binding written against a moved\ncontract was only refused at mount, after the edit had already landed.",
+        "bumps": [
+          {
+            "package": "@amykit/cli",
+            "level": "minor"
+          },
+          {
+            "package": "@amykit/core",
+            "level": "minor"
+          },
+          {
+            "package": "@amykit/workflow-testkit",
+            "level": "minor"
+          }
+        ],
+        "level": "minor"
       },
       {
         "id": "codex-latest-protocol",

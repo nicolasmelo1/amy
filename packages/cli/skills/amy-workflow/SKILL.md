@@ -309,6 +309,45 @@ its actions run.
 `extend` registers other capabilities in the same call: a queue, a port of
 its own, or a harness switched on by config.
 
+## Compose what is mounted
+
+A state can run an operation a plugin already offers instead of an action you
+write. The binding is data: the operation's id, the contract fingerprint it was
+written against, where each input comes from, and the outcomes the diagram
+routes. `amy contract` prints every operation this install can reach, with
+`x-amy-fingerprint` and an `x-amy-usable` mark per operation, and
+`amy --workflow <name> contract` scopes that to the profile you are editing.
+
+Start from the diagram. `amy workflow export --json` prints what the composition
+is right now: the states with their classes, each managed `binding` as data, the
+states whose decision is handwritten (`opaque`), the source paths and a
+`revision` digest. It writes nothing; `workflow.mmd` stays the only topology.
+
+```sh
+amy workflow export oncall --json > composition.json
+```
+
+Draw the edit into `workflow.mmd` and write it into the same JSON: a request
+carries `revision`, `diagram` and `bindings`. `amy workflow patch` validates
+both files in memory, shows a unified diff, and writes nothing until `--apply`
+with the revision it was read at:
+
+```sh
+amy workflow patch oncall --file patch.json                     # the diff
+amy workflow patch oncall --file patch.json --apply --revision rev1:...
+```
+
+It refuses a stale revision, an operation this workflow does not bring, a
+contract that moved, a write the binding does not claim, a `bindings.generated.ts`
+somebody edited by hand, and any edit to a state whose decision is handwritten.
+A refusal changes no file. The managed module is generated: one typed
+`operationStep` per bound state, consumed by the same single `defineWorkflow`,
+and nothing else in `index.ts` is rewritten.
+
+`amy workflow check --json` reports the outcomes no example or fixture
+exercises, with a stable code, the state, the operation, a JSON pointer and the
+repair. A check that cannot prove an outcome fails; it never passes quietly.
+
 ## Making it drivable
 
 This is the whole of what `amy workflow new oncall` wrote:
