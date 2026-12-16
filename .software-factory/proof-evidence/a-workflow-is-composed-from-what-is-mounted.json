@@ -256,7 +256,7 @@
     "examples/workflow-composition/bindings.generated.ts": "sha256:42cbb9519d77264b1c7a08a81819e59b564fef1da2ecef698e8671674a13ad40",
     "examples/workflow-composition/index.ts": "sha256:14a1a50a4d982f9db954f9e125ef423fc25aa8dc5f2cb44d24e133a44b65cf50",
     "tsconfig.json": "sha256:78ac03a5f0e4d8a4ae4b6bef11b1235a8851c1279f406af532932685e73c4629",
-    "package-lock.json": "sha256:6ade63ec1044dc7e022b10120b2506af52c5910aed79211ef4474bd9a9b39cc4",
+    "package-lock.json": "sha256:8a243b003651eb0140d591b55f0b09e5aecb5a387482a0d69366efe728a27464",
     "examples/README.md": "sha256:f16499d98da592b84b77579297f46fc5425d1dc6c780d264b5fd61c8853818d9",
     "docs/guides/compose-workflows.md": "sha256:220c0c57ed5dd7558fa35a1d7fc94d4493c29bcf3de1aef3d1d09684a8161e84",
     "docs/guides/write-a-workflow.md": "sha256:85eb92a29bba7f6315be0091d639a78a7334853e00259b971d7492639880871d",
