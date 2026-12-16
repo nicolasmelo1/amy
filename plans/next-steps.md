@@ -91,4 +91,3 @@ The next foundation after An action acts is composable MAD: durable outcomes, op
 
 | 80 | [A lockfile moves with the advisory](a-lockfile-moves-with-the-advisory.md) |
 | 81 | [A terminal knows what the work is doing](a-terminal-knows-what-the-work-is-doing.md) |
-| 82 | [The chat runs what is mounted](the-chat-runs-what-is-mounted.md) |

@@ -1,0 +1,410 @@
+{
+  "plan": "docs/design/the-chat-runs-what-is-mounted.md",
+  "unmodifiedPassed": true,
+  "executedTests": [
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "an action runs only amy's own commands (A4) refuses a command off the list by name, and nothing runs",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "an action runs only amy's own commands (A4) refuses a shell line by name, and nothing runs",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "an action runs only amy's own commands (A4) refuses a line that is not amy at all by name, and nothing runs",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "an action runs only amy's own commands (A4) runs a listed command as amy with arguments, never a shell",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "an action runs only amy's own commands (A4) ends the batch at a stop, naming what was not run",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "an action runs only amy's own commands (A4) stops only once the answer is said",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "a config change is a shown diff, written only when it mounts (A14) writes a config that mounts, and shows what changed",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "a config change is a shown diff, written only when it mounts (A14) leaves config.yaml byte for byte when the new one does not mount, and says why",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "a config change is a shown diff, written only when it mounts (A14) writes nothing when the answer holds no config, or the same one",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "a config change is a shown diff, written only when it mounts (A14) does nothing of it without /action",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "a restart lets only a booting mount through restarts when the new mount boots, promising the new pid where it was asked",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "a restart lets only a booting mount through stays when the new mount does not boot, saying why",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "a restart lets only a booting mount through is refused with no supervisor, and nothing is checked or exited",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "a diff of two configs shows each change with the lines around it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "two config changes at once recovers a lock left by a killed config writer",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "two config changes at once refuses a candidate checked against a config that changed meanwhile",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "a config lock left behind is taken over when the process that held it is gone, and kept when it is alive",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "a config lock left behind leaves a freshly created empty lock to its writer rather than reclaiming it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "a block an answer carries reaches the command as a file (A8, A9) writes a multiline section through --from, then removes the file",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "a block an answer carries reaches the command as a file (A8, A9) is not marked running when its block cannot be written, so the turn is asked again",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "the chat runs what is mounted offers a mounted operation that spells cli words, and runs it as amy <words> <args> (mounted_operation_is_offered)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "the chat runs what is mounted does not offer an operation nothing mounted (unmounted_operation_is_refused)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "the chat runs what is mounted keeps the fixed command when an operation spells the same words (fixed_command_wins)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "the chat runs what is mounted spells positionals as args and the other input fields as the flags the command line takes (chat_spells_as_the_command_line)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "the chat runs what is mounted offers a boolean that defaults to true only as its --no- form (chat_spells_as_the_command_line)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-action.test.ts",
+      "name": "the chat runs what is mounted does not offer an operation spelled under a fixed command's words",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/chat-runs-a-mounted-operation.test.ts",
+      "name": "the chat runs what its profile mounted runs a mounted workflow's operation from /action through the built command line and leaves its effect (chat_runs_a_mounted_operation)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file appears in --help marked with its package and in amy contract, runs, and both are gone when the plugin is",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file refuses a plugin that still declares commands, naming the plugin and the member",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file runs an operation without mount while the machine will not mount, and refuses one with mount: true naming why",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file refuses a name the host owns, and an id or a word another package already declared, naming both",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file brings an operation a profile's fork adds to the command line and the contract, run only where it is mounted",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file refuses a workflow compiled against an older core that still passes commands to defineWorkflow",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file refuses one package declaring an operation id twice under two spellings",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file refuses a profile's fork declaring an id twice, even when the first profile declares it once",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file refuses two profiles spelling one operation id as different commands, so the chat cannot offer what the command line lacks (one_syntax_per_operation)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file refuses a flag that takes one value in one profile and repeats in another, which commander parses apart (one_syntax_per_operation)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file takes two profiles declaring the same flags in another order, which commander parses alike (one_syntax_per_operation)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file takes two profiles that spell one operation id alike, and a package one profile mounts",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file refuses at load an input the command line cannot spell: a composed object, two fields one flag, or a field taking --json",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file keeps what the loader could not import, so the contract can refuse an install it did not read whole",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file keeps a plugin's operation local-only in amy contract unless it says otherwise",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file puts the plugin's check in the doctor under its own name, red like any other",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file writes the plugin's file once, into the profile's state, and never over an edit",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file runs the plugin's setup with its settings and a runner, and reports one that throws without stopping the next",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file runs no setup for a profile that does not mount the plugin",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file refuses a file that would land outside the profile that mounted it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file keeps a root file an older install left behind, in the profile that owns it now",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file gives the same root file to every profile that claims it, before retiring it once",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file refuses to overwrite a name that is already retired, and keeps the reappeared copy for a person",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file leaves the machine's own environment file to the machine, whatever a plugin declares",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "a plugin's operations, check and file leaves the host's commands to the host",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "the host carries the command line, not the commands imports none of the plugins whose commands moved out",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/plugin-commands.test.ts",
+      "name": "the host carries the command line, not the commands gets btw, note, roster, worktrees and models from the packages that own them, as operations",
+      "status": "passed",
+      "failureMessages": []
+    }
+  ],
+  "falsifierRuns": [
+    {
+      "criterionId": "A1",
+      "falsifier": "offer_no_operations",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A2",
+      "falsifier": "offer_unmounted",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A3",
+      "falsifier": "operation_replaces_fixed",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A4",
+      "falsifier": "drop_boolean_negation",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A5",
+      "falsifier": "accept_spelled_apart",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A5",
+      "falsifier": "ignore_flag_repetition",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A5",
+      "falsifier": "keep_flag_order",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A6",
+      "falsifier": "chat_reader_fixed_only",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    }
+  ],
+  "evidenceDigests": {
+    "packages/cli/tests/chat-action.test.ts": "sha256:75b0b1208e163cb199030d73b1224575b278252e79cee7b94a81a42e38620bb8",
+    "packages/cli/tests/plugin-commands.test.ts": "sha256:3d1d5e0509b14c1aefb6c51d8eb348ed8a7ebdd4ad5c1417668c1c7b32aa984b",
+    "packages/cli/tests/chat-runs-a-mounted-operation.test.ts": "sha256:309a878a0fd38a0aecfc59b6de8628f955260d0a5a6bce4126d70f62ac3a9e1c",
+    "packages/cli/src/chat-action.ts": "sha256:f91154cb79f2b978990f357c63ed6e49c2c3faafb3cdcf86ef509db255800d77",
+    "packages/cli/src/operations/argv.ts": "sha256:09904a9caaf7b146a6257ed7a085339bc4751626b99d7bb370eccbf700a509b4",
+    "packages/cli/src/index.ts": "sha256:7b3e7567af146a31c0313da1f437719332d467a5c4ee0d1cbe290328dd5f3798",
+    "packages/cli/src/plugin-commands.ts": "sha256:05675452f09b97d1b394ab552ddc7f6e93e670b3ca76e125f24de05e0000d763",
+    "docs/guides/the-chat.md": "sha256:22d16013b405b50fd53b9162c550580f6103c814f93a9875570f41224194f2ee",
+    "package-lock.json": "sha256:d6d024923be055c0b1a8df1f62cd442677ec7bdbbf609faeeba22ea8c3a07aa5"
+  },
+  "observedBoundaries": [
+    "built-cli"
+  ]
+}
