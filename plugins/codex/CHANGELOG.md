@@ -1,5 +1,29 @@
 # @amykit/plugin-codex
 
+## 0.11.0
+
+### Patch Changes
+
+- fee222d: **A run handed tools is held to them.**
+  
+  `AskContext.tools` names the tools a step may use. Claude runs it under `dontAsk` with `--allowedTools` naming those tools and `Read`, `Grep` and `Glob`; under a read-only step it runs in `plan` naming only the readers. Codex, hermes-agent and antigravity refuse the run before it starts. The harness conformance suite asks every harness for such a run and passes it only when its own CLI was held to every tool given and to nothing beside the readers, or when it refused before starting a process.
+  
+  An empty list, or one whose names are all blank, is no list: the run is unchanged.
+- 4996162: **A skill turn is refused unless the harness can load it.**
+  
+  `HermesHarness` now refuses a skill turn before running when a different copy of the skill exists in `<cwd>/.hermes/skills/<name>/SKILL.md`, matching Hermes's project-tier precedence alongside profile-local and `skills.external_dirs` checks. When `hermes setup` cannot write `skills.external_dirs`, the failure now names the exact `hermes -p <profile> config set skills.external_dirs '...'` command to run. Contract validation for Codex and Hermes now inspects every `turn/start` input item and all one-shot CLI flags, and all seven skill-turn, setup and contract guarantees carry executable `SF_FALSIFIER` proofs.
+- 3c0cfa7: Update Codex CLI protocol compatibility pin to `0.177.x` and add automated harness refresh job in `.github/workflows/contracts.yml`.
+- fbffe02: Allow harness plugins to contribute their skill target via `contributeSkillTarget` / `SKILL_TARGET_COLLECTION` and add Antigravity skill target discovery to `amy skills`.
+- Updated dependencies [cb05525]
+- Updated dependencies [fee222d]
+- Updated dependencies [d08ba32]
+- Updated dependencies [fbffe02]
+- Updated dependencies [265315f]
+- Updated dependencies [d4e9dda]
+  - @amykit/core@0.11.0
+  - @amykit/agent-kit@0.11.0
+  - @amykit/model-specs@0.11.0
+
 ## 0.10.0
 
 ### Patch Changes

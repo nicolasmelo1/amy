@@ -1,5 +1,34 @@
 # @amykit/core
 
+## 0.11.0
+
+### Minor Changes
+
+- cb05525: **A diagram is written as it is read: the core gains `writeDiagram`, and `amy workflow export --yaml` prints the shape as data.**
+  
+  `writeDiagram` turns a `Diagram` back into Mermaid for the subset the reader accepts, drawing each line where it stood: a state keeps the place the first line naming it gave it, an arrow the edit added is drawn after the last transition, and a state the edit removed takes its lines with it. Every line amy does not read — front matter, comments, `classDef`, `styles`, accessibility descriptions, classes of somebody else's and notes — is carried from the text the diagram was read from, as it stood: a note is prose whole, body and all, whatever Mermaid syntax it quotes. It refuses, naming it, a state name the subset could not draw, a reserved word, a duplicated state, a class naming a state no line draws, a diagram with nowhere for the work to end, a description carrying a double quote or a newline, a label on two lines, labelled empty or with a space at either edge, and fork metadata its transitions do not draw — so an editor never writes a file the reader would refuse, or one it would read back as a different diagram. `about.ports` now prints the ports the declaration needs, not only the ones a catalogued action runs on, so a workflow that only reads through a port shows it. The printed view exists only as that output: no file is written, `workflow.mmd` stays the only authored topology, and `export --yaml` prints states with their labels and classes, the initial and terminal states, every transition with its prose label or the event it names, calls, forks and an `about` block of the workflow's name, ports, phases and brief sections.
+- fee222d: **A run handed tools is held to them.**
+  
+  `AskContext.tools` names the tools a step may use. Claude runs it under `dontAsk` with `--allowedTools` naming those tools and `Read`, `Grep` and `Glob`; under a read-only step it runs in `plan` naming only the readers. Codex, hermes-agent and antigravity refuse the run before it starts. The harness conformance suite asks every harness for such a run and passes it only when its own CLI was held to every tool given and to nothing beside the readers, or when it refused before starting a process.
+  
+  An empty list, or one whose names are all blank, is no list: the run is unchanged.
+
+### Patch Changes
+
+- d08ba32: **A runner keeps the environment it is given.**
+  
+  `NodeCommandRunner` no longer lays a caller's environment over this process's own.
+  A caller that builds a whole environment for a child means it: a key it left out
+  stays out, instead of arriving from the process that spawned the child, and only a
+  caller that passes none inherits this process's environment. This is what keeps one
+  profile's child from seeing a sibling's keys.
+- 265315f: Test the step-folding guarantees where they are declared.
+  
+  A hook that reports an outcome the bound step also declares can neither establish
+  nor overwrite that step's result, and three concurrent lanes keep the folds of the
+  lanes beside a lane whose outcome cannot be folded.
+- d4e9dda: Support `NotATry` deferral in `foldStep()`, optional static `input` on `step()`, and explicit `anywhere` interrupt edges in `destinationsOf()`.
+
 ## 0.10.0
 
 ### Minor Changes
