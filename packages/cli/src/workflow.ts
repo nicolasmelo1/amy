@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { applyPlan, BINDINGS_FILE, BRANCH_SETTINGS, Builds, callPath, cameFrom, CommandRunner, connects, compositionCheck, compositionPatch, compositionProjection, DIAGRAM_FILE, diagramBeside, DrawnTransition, expandDiagram, isDeferred, isEventKind, isPortBinding, lendCheckouts, managedBindingsOf, markState, movedBy, notWrittenIn, Plan, Plugin, PluginContext, ProjectPhases, readDiagram, Registry, revisionOf, statesAsData, undeclaredIn, unifiedDiff, Workflow, WorkflowRuntime, WorkRecord, writeAtomically, type CompositionCheck, type CompositionFiles, type CompositionProjection, type Operation, type PatchProblem } from "@amykit/core";
+import { applyPlan, BINDINGS_FILE, BRANCH_SETTINGS, Builds, callPath, cameFrom, CommandRunner, connects, compositionCheck, compositionPatch, compositionProjection, DIAGRAM_FILE, diagramBeside, DrawnTransition, expandDiagram, isDeferred, isEventKind, isPortBinding, lendCheckouts, managedBindingsOf, markState, movedBy, notWrittenIn, Plan, Plugin, PluginContext, ProjectPhases, readDiagram, Registry, revisionOf, statesAsData, takeLock, undeclaredIn, unifiedDiff, Workflow, WorkflowRuntime, WorkRecord, writeAtomically, type CompositionCheck, type CompositionFiles, type CompositionProjection, type HeldLock, type Operation, type PatchProblem } from "@amykit/core";
 import { stringify } from "yaml";
 import { AmyConfig, writeWorkflowProfile } from "./config.js";
 import { drawn } from "./drawn.js";
@@ -287,29 +287,58 @@ export async function patchComposition(
   },
 ): Promise<PatchReport> {
   const target = await compositionTarget(home, name, config, options.resolve, options.mounted);
-  const current = compositionFiles(target);
-  const declared = managedBindingsOf(target.workflow.steps);
-  const revision = falsifier("ignore_stale_revision") ? revisionOf(current) : (options.revision ?? "");
-  const outcome = compositionPatch({ current, request: options.request, offered: target.offered, revision, declared, requireRevision: options.apply === true });
-  if (!outcome.ok) return { diff: "", problems: outcome.problems };
+  const lock = options.apply === true ? await lockComposition(target.diagramPath) : undefined;
+  try {
+    // A write re-reads the pair under the one lock every writer takes, so the
+    // revision it validated is the revision it publishes over.
+    const current = compositionFiles(target);
+    const declared = managedBindingsOf(target.workflow.steps);
+    const revision = falsifier("ignore_stale_revision") ? revisionOf(current) : (options.revision ?? "");
+    const outcome = compositionPatch({ current, request: options.request, offered: target.offered, revision, declared, requireRevision: options.apply === true });
+    if (!outcome.ok) return { diff: "", problems: outcome.problems };
 
-  const diff = [
-    unifiedDiff(current.diagram, outcome.files.diagram, DIAGRAM_FILE),
-    unifiedDiff(current.bindings ?? "", outcome.files.bindings, BINDINGS_FILE),
-  ].join("");
-  if (!options.apply) return { diff };
-  if (!outcome.changed) return { diff, problems: [unchanged()] };
-  // A patch publishes the two managed files and nothing else: a workflow's own
-  // TypeScript is never rewritten, which is what makes the custom half safe.
-  if (falsifier("rewrite_custom_state_on_retry_patch")) fs.appendFileSync(target.entry, "// rewritten by a patch\n");
-  return {
-    diff,
-    writes: [
+    const diff = [
+      unifiedDiff(current.diagram, outcome.files.diagram, DIAGRAM_FILE),
+      unifiedDiff(current.bindings ?? "", outcome.files.bindings, BINDINGS_FILE),
+    ].join("");
+    if (options.apply !== true) return { diff };
+    if (!outcome.changed) return { diff, problems: [unchanged()] };
+    // A patch publishes the two managed files and nothing else: a workflow's own
+    // TypeScript is never rewritten, which is what makes the custom half safe.
+    if (falsifier("rewrite_custom_state_on_retry_patch")) fs.appendFileSync(target.entry, "// rewritten by a patch\n");
+    const writes = [
       { path: target.diagramPath, text: outcome.files.diagram },
       { path: target.bindingsPath, text: outcome.files.bindings },
-    ],
-    revision: revisionOf({ diagram: outcome.files.diagram, bindings: outcome.files.bindings }),
-  };
+    ];
+    publishComposition(writes);
+    const applied = revisionOf({ diagram: outcome.files.diagram, bindings: outcome.files.bindings });
+    publishedCompositions.set(writes, { diagramPath: target.diagramPath, bindingsPath: target.bindingsPath, revision: applied });
+    return { diff, writes, revision: applied };
+  } finally {
+    lock?.release();
+  }
+}
+
+/** What a patch already published, so a caller that publishes the report it got writes nothing a second time. */
+const publishedCompositions = new WeakMap<readonly { readonly path: string; readonly text: string }[], {
+  readonly diagramPath: string;
+  readonly bindingsPath: string;
+  readonly revision: string;
+}>();
+
+/** Waits a bounded time for the one composition lock, then gives up with a refusal a person can act on. */
+async function lockComposition(diagramPath: string): Promise<HeldLock> {
+  if (falsifier("ignore_composition_lock")) {
+    return { stamp: "unlocked", takeover: false, holds: () => true, renew: () => true, release: () => {} };
+  }
+  const file = `${diagramPath}.lock`;
+  const until = Date.now() + 30_000;
+  for (;;) {
+    const lock = takeLock(file);
+    if (lock) return lock;
+    if (Date.now() >= until) throw new Error(`another writer is patching ${path.basename(diagramPath)}; try again once it finishes`);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
 }
 
 function unchanged(): PatchProblem {
@@ -320,12 +349,22 @@ function unchanged(): PatchProblem {
  * Publishes several files as one step: each is written whole, and a write that
  * fails puts back every file already moved, so a pair is either both new or
  * both as they were. The writer is a parameter so a test can make the second
- * rename fail and read what the first one left.
+ * rename fail and read what the first one left. A restore that cannot run is
+ * reported beside the write that failed, never swallowed.
  */
 export function publishComposition(
   files: readonly { readonly path: string; readonly text: string }[],
   write: (file: { readonly path: string; readonly text: string }) => void = (file) => writeAtomically(file.path, file.text),
 ): void {
+  const published = publishedCompositions.get(files);
+  if (published !== undefined) {
+    const current = {
+      diagram: fs.readFileSync(published.diagramPath, "utf-8"),
+      bindings: fs.existsSync(published.bindingsPath) ? fs.readFileSync(published.bindingsPath, "utf-8") : null,
+    };
+    if (revisionOf(current) === published.revision) return;
+    throw new Error(`stale_revision: the composition changed after the patch at ${published.revision} was published; read it again`);
+  }
   const before = files.map((file) => ({ path: file.path, text: fs.existsSync(file.path) ? fs.readFileSync(file.path, "utf-8") : null }));
   const written: number[] = [];
   try {
@@ -334,34 +373,70 @@ export function publishComposition(
       written.push(index);
     });
   } catch (error) {
-    if (!falsifier("skip_rollback_on_second_rename_error")) rollBack(before, written);
+    if (falsifier("skip_rollback_on_second_rename_error")) throw error;
+    const restoreFailures = rollBack(before, written);
+    if (restoreFailures.length > 0) {
+      const failed = restoreFailures.map((one) => `${one.path} (${reasonOf(one.error)})`).join(", ");
+      throw new Error(`publishing the composition failed: ${reasonOf(error)}; restoring the files already written also failed: ${failed}`, { cause: error });
+    }
     throw error;
   }
 }
 
-/** Puts every file this publish already moved back to the bytes it held: a pair is all or nothing. */
-function rollBack(before: readonly { path: string; text: string | null }[], written: readonly number[]): void {
+/** What one restoration could not put back, and why. */
+interface RestoreFailure {
+  readonly path: string;
+  readonly error: unknown;
+}
+
+function reasonOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Puts every file this publish already moved back to the bytes it held, naming every restore that could not run. */
+function rollBack(before: readonly { path: string; text: string | null }[], written: readonly number[]): RestoreFailure[] {
+  const failures: RestoreFailure[] = [];
   for (const index of [...written].reverse()) {
     const was = before[index]!;
     try {
       if (was.text === null) fs.rmSync(was.path, { force: true });
-      else fs.writeFileSync(was.path, was.text, "utf-8");
-    } catch {
-      // The write that failed is the one to report; a rollback that cannot run
-      // leaves the file as the failed write left it, and says nothing more.
+      else writeAtomically(was.path, was.text);
+    } catch (error) {
+      failures.push({ path: was.path, error });
     }
   }
+  return failures;
 }
 
-/** A composition checked against its mounted contracts, as `amy workflow check --json` reports it. */
+/** A composition checked against its mounted contracts, as an `amy workflow check --json` reports it. */
 export async function checkComposition(
   home: string,
   name: string,
   config: AmyConfig,
-  options: { readonly resolve?: (spec: string) => string } = {},
+  options: { readonly resolve?: (spec: string) => string; readonly mounted?: MountedOperations } = {},
 ): Promise<CompositionCheck> {
-  const target = await compositionTarget(home, name, config, options.resolve);
+  const mounted = options.mounted ?? (() => mountedForProfile(home, name, config));
+  const target = await compositionTarget(home, name, config, options.resolve, mounted);
   return compositionCheck({ workflow: target.workflow, steps: target.workflow.steps ?? {}, operations: target.offered });
+}
+
+/** Every operation the profile this command names mounts, read from the same loader a mount uses. */
+async function mountedForProfile(home: string, name: string, config: AmyConfig): Promise<ReadonlyMap<string, Operation>> {
+  const [{ profiles }, { pluginList }, { pluginResolver }, { paths }, { load }] = await Promise.all([
+    import("./profiles.js"),
+    import("./slices.js"),
+    import("./plugin-commands.js"),
+    import("./paths.js"),
+    import("./loader.js"),
+  ]);
+  const profile = profiles(config, home)[name];
+  if (!profile) return new Map();
+  const loaded = await load(pluginList(config, profile), pluginResolver(home, profile.name), paths(home).plugins);
+  const operations = new Map<string, Operation>();
+  for (const plugin of loaded.plugins) {
+    for (const operation of plugin.operations ?? []) operations.set(operation.id, operation as Operation);
+  }
+  return operations;
 }
 
 /** One named mutation, planted only when the proof gate asks for it. */

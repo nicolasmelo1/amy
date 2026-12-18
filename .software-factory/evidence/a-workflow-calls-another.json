@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "gate": "a-workflow-calls-another",
-  "implementation_sha256": "4d719fa9df483fac119a065c4772ee38c382808686df553b6b0615724eb793fc",
+  "implementation_sha256": "1e74f984d5daad7137562bd76acae0a18c0abaa5de31120c61eaa37f6f439d0c",
   "runs": [
     {
       "scenario": "a-workflow-calls-another",
       "status": "passed",
       "actor": "Claude (agent), driving the installed executable through a workflow of its own that calls one copied into it until the callee escalates, and through the note-to-plan and errand scenarios whose pull requests are opened by a call, against stand-in services on macOS, for Nicolas Melo",
       "report": ".software-factory/evidence/a-workflow-calls-another-run.json",
-      "report_sha256": "fb115833268c05e0d7db6d9f60db8cec46da227ccfc2eb109dc2d3d671c02e72",
+      "report_sha256": "fbb09d64bc4d08f7facd5b90f63c02b56fe030ffcac12875848666d08d7ac38b",
       "required_assertions": []
     }
   ]

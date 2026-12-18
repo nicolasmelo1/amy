@@ -34,6 +34,12 @@
     },
     {
       "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted patch_refuses_adopting_a_handwritten_state_as_a_step",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
       "name": "a composition the check and the patch hold to what is mounted patch_refuses_dropping_a_state_whose_route_is_written_by_hand",
       "status": "passed",
       "failureMessages": []
@@ -65,6 +71,18 @@
     {
       "file": "packages/cli/tests/workflow-composition.test.ts",
       "name": "amy workflow composition patch_dry_run_cas_and_atomic_apply",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition publish_reports_a_restore_failure_beside_the_write_that_failed",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition concurrent_writers_serialize_and_keep_the_winner_whole",
       "status": "passed",
       "failureMessages": []
     },
@@ -229,15 +247,31 @@
       "failureKind": "assertion",
       "mutatedProduction": true,
       "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A10",
+      "falsifier": "ignore_composition_lock",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A11",
+      "falsifier": "skip_rollback_on_second_rename_error",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
     }
   ],
   "evidenceDigests": {
-    "packages/cli/tests/workflow-composition.test.ts": "sha256:2c87582cfc3678d6fccf5b961f2cfcce6cbe01220fd1151e52b2d268d7195930",
+    "packages/cli/tests/workflow-composition.test.ts": "sha256:6f23c581a132ac551a51dd066daee3d4f6d28e3971cee6671c73c9c7bd6aa4c1",
+    "packages/core/tests/composition.test.ts": "sha256:2d837f9a4f3c267f43e053167eac241a2c325e7a1cb6cd454cc3e8c6f7443d6a",
     "packages/core/tests/composition.property.test.ts": "sha256:e68ae04f44fecdbdd65d1c7a2e65572585ac84050e3a6d13c98560a476c36b59",
-    "packages/core/tests/composition.test.ts": "sha256:5baeca2f9188e0448ab35f1206ad9accc4b0a39daf5a91ce89b457d47a38128b",
     "packages/workflow-testkit/tests/composition.test.ts": "sha256:fc8fe4316f3b8583dc29110c7123273c57c034e6aa837255fb3d715b0544df8d",
     "examples/workflow-composition/tests/walkthrough.test.ts": "sha256:fa630b49d51029c0279de4c90082dbfcdd74c5bf746b27ac49c8fc187110aa40",
-    "packages/core/src/composition.ts": "sha256:fcc667d9a51e29a4d0db67a62f7c9d88c90171b9c0607e82e5371cead0e9fba9",
+    "packages/core/src/composition.ts": "sha256:a4e9831e521752b47665dfc8bdbe96601f272c0f767641482ebbd63171810be5",
     "packages/core/src/define-workflow.ts": "sha256:a7b5095dcc7298e6e124124c7b8da927c583f8f2c8ab56547f21751ad393b976",
     "packages/core/src/plugin.ts": "sha256:3952d285b2c81fb68c5cbabfc34fbe810c0872364207dd74daea3f01fabaffb7",
     "packages/core/src/operation.ts": "sha256:db08c0c53ebd347c0ac9da0daa6660f170ab07955ea3184d09a0629b2e20ac05",
@@ -245,7 +279,7 @@
     "packages/workflow-testkit/src/composition.ts": "sha256:bbfd26c1a260e6d6c8bb2df5f73a8e1a269e391eceed7c6d4244ea5349fb2895",
     "packages/workflow-testkit/src/index.ts": "sha256:f76d87685408e55c407c3726907ea1e75bb8b7d6f03d783c498e93dd1589170f",
     "packages/cli/src/operations/contract.ts": "sha256:ceb40cb79088191f870fa04cfb622a9980c9c8b91bec52f7f006a3b5deacc771",
-    "packages/cli/src/workflow.ts": "sha256:670e0ae2c332e7a25a1fdb6a2fa3d4e773d2a4d6d798844bf06b9ac99b031e3a",
+    "packages/cli/src/workflow.ts": "sha256:7e0dcdb222e85da991c6380f5213274b327c874b976bf7853ecd051a441399d6",
     "packages/cli/src/index.ts": "sha256:42d11b7408a553de219c8fc59a8e1fcf0c955128aaa7ab6a801768ada7d8e277",
     "packages/cli/skills/amy-workflow/SKILL.md": "sha256:4c056389ea1547d67b5fbbc782105e07de4ac18f90cd603219e5ba5b0fe5286b",
     "scripts/docs/sources/packages.ts": "sha256:8ccdc3f7acc795cca660dacbe3eec2ab253647f0b7059da7c866aee7cd8f8ec3",

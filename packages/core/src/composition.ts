@@ -235,7 +235,7 @@ export function compositionPatch(input: {
   const problems = [
     ...revisionProblems(input, shaped),
     ...handEditedProblems(input),
-    ...diagramProblems(input.current.diagram, shaped),
+    ...diagramProblems(input.current.diagram, shaped, input.declared),
   ];
   if (problems.length > 0) return { ok: false, problems };
 
@@ -302,7 +302,11 @@ function handEditedProblems(input: { current: CompositionFiles; declared?: Reado
 }
 
 /** The diagram must be one this reader accepts, and it may not move what a person wrote by hand. */
-function diagramProblems(current: string, request: { diagram: string; bindings: Record<string, OperationStepDefinition> }): PatchProblem[] {
+function diagramProblems(
+  current: string,
+  request: { diagram: string; bindings: Record<string, OperationStepDefinition> },
+  declared?: Readonly<Record<string, OperationStepDefinition>>,
+): PatchProblem[] {
   let drawn: Diagram;
   try {
     drawn = readDiagram(request.diagram, DIAGRAM_FILE);
@@ -311,7 +315,10 @@ function diagramProblems(current: string, request: { diagram: string; bindings: 
   }
   const problems: PatchProblem[] = [];
   const before = readDiagram(current, DIAGRAM_FILE);
-  const managed = new Set([...before.step, ...drawn.step]);
+  // A state is managed because the previous composition already managed it, never because the request says so.
+  const previouslyManaged = new Set([...before.step, ...Object.keys(declared ?? {})]);
+  const managed = new Set([...previouslyManaged, ...drawn.step.filter((state) => !before.states.includes(state))]);
+  problems.push(...adoptedProblems(before, drawn, previouslyManaged));
   for (const state of drawn.step) {
     if (!Object.hasOwn(request.bindings, state)) {
       problems.push(problem("binding_missing", `\`${state}\` is a managed step and the request declares no binding for it`, `Bind \`${state}\` in the request, or leave it out of the diagram.`, { state }));
@@ -325,6 +332,19 @@ function diagramProblems(current: string, request: { diagram: string; bindings: 
     problems.push(...edgeProblems(drawn, state, definition));
   }
   problems.push(...movedByHand(before, drawn, managed, request.bindings));
+  return problems;
+}
+
+/** The finding for a previously handwritten state the request tries to mark as a managed step. */
+function adoptedProblems(before: Diagram, drawn: Diagram, previouslyManaged: ReadonlySet<string>): PatchProblem[] {
+  const problems: PatchProblem[] = [];
+  for (const state of drawn.step) {
+    if (!before.states.includes(state) || previouslyManaged.has(state)) continue;
+    const called = before.calls.includes(state) || drawn.calls.includes(state);
+    problems.push(called
+      ? problem("call_state_edit", `\`${state}\` is a call, and where it goes is the workflow it calls`, "Edit the call's binding or the callee's diagram; a call's ends are its workflow's.", { state, pointer: "/diagram" })
+      : problem("custom_state_edit", `\`${state}\` decides where work goes in TypeScript, and a managed patch cannot rewrite that`, "Edit that decision by hand, or move the route into a step this tool owns.", { state, pointer: "/diagram" }));
+  }
   return problems;
 }
 
@@ -355,7 +375,7 @@ function edgeProblems(drawn: Diagram, state: string, definition: OperationStepDe
 function movedByHand(before: Diagram, after: Diagram, managed: ReadonlySet<string>, bindings: Record<string, OperationStepDefinition>): PatchProblem[] {
   if (falsifier("allow_custom_state_patch")) return [];
   return [
-    ...after.states.map((state) => handMoved(before, after, managed, bindings, state)).filter((one): one is PatchProblem => one !== undefined),
+    ...after.states.map((state) => handMoved(before, after, managed, state)).filter((one): one is PatchProblem => one !== undefined),
     ...before.states
       .filter((state) => !after.states.includes(state))
       .map((state) => droppedState(state, managed, bindings))
@@ -364,8 +384,8 @@ function movedByHand(before: Diagram, after: Diagram, managed: ReadonlySet<strin
 }
 
 /** The finding for one state whose route a person wrote, or nothing when the request left it alone. */
-function handMoved(before: Diagram, after: Diagram, managed: ReadonlySet<string>, bindings: Record<string, OperationStepDefinition>, state: string): PatchProblem | undefined {
-  if (managed.has(state) || Object.hasOwn(bindings, state)) return undefined;
+function handMoved(before: Diagram, after: Diagram, managed: ReadonlySet<string>, state: string): PatchProblem | undefined {
+  if (managed.has(state)) return undefined;
   if (routeOf(before, state) === routeOf(after, state)) return undefined;
   const called = after.calls.includes(state) || before.calls.includes(state);
   return called
