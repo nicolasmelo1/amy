@@ -184,68 +184,68 @@
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
-      "name": "under this machine's own supervisor, linux (A11) starts the loop under it, names it in the doctor, and a loop killed hard runs again with a new pid",
+      "name": "under this machine's own supervisor, darwin (A11) starts the loop under it, names it in the doctor, and a loop killed hard runs again with a new pid",
       "status": "passed",
       "failureMessages": []
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
-      "name": "under this machine's own supervisor, linux (A11) is not started again once stopped with amy stop, and nothing of it is left installed",
+      "name": "under this machine's own supervisor, darwin (A11) is not started again once stopped with amy stop, and nothing of it is left installed",
       "status": "passed",
       "failureMessages": []
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
-      "name": "under this machine's own supervisor, linux (A11) registers the Windows task with a logon trigger, launched by wscript, and leaves no Startup entry beside it (A16)",
+      "name": "under this machine's own supervisor, darwin (A11) registers the Windows task with a logon trigger, launched by wscript, and leaves no Startup entry beside it (A16)",
       "status": "skipped",
       "failureMessages": []
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type writes Background where the profile names none, Standard where it does, and launchd loads both (A3)",
-      "status": "skipped",
+      "status": "passed",
       "failureMessages": []
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type stops the service, and a start after the config changed loads the new type, leaving the sibling alone (A4)",
-      "status": "skipped",
+      "status": "passed",
       "failureMessages": []
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type refuses a machine block it cannot honour before it writes a plist or asks launchd (A2)",
-      "status": "skipped",
+      "status": "passed",
       "failureMessages": []
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type refuses a profile's own bad block without reading the machine's, and leaves the handbrake on (A2)",
-      "status": "skipped",
+      "status": "passed",
       "failureMessages": []
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type ignores a block it cannot honour when the machine has no supervisor, and starts detached (A2)",
-      "status": "skipped",
+      "status": "passed",
       "failureMessages": []
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type ignores a block it cannot honour for a detached start, which never writes an agent (A2)",
-      "status": "skipped",
+      "status": "passed",
       "failureMessages": []
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type leaves no plist behind when launchd refuses the bootstrap, and the next start recovers (A7)",
-      "status": "skipped",
+      "status": "passed",
       "failureMessages": []
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
       "name": "a macOS block no supervisor here reads starts the loop under this machine's supervisor",
-      "status": "passed",
+      "status": "skipped",
       "failureMessages": []
     },
     {
@@ -878,7 +878,7 @@
     "packages/cli/tests/auto-update.test.ts": "sha256:f3e62742c7c400639fde64eb5f9cd31e385f05aa6af6f0b48409bb4f627c7978",
     "packages/cli/tests/supervisor.test.ts": "sha256:bd3535bc58dc790d4fe17531a4310273108d162ec9dadbeba9f8dcdd7a544f4c",
     "packages/cli/tests/daemon-update-claim.property.test.ts": "sha256:87d21525f463e29cbdc72db86598fe15a6b223f5c530e7b59e51b2c6895b0d1e",
-    "packages/cli/src/index.ts": "sha256:42d11b7408a553de219c8fc59a8e1fcf0c955128aaa7ab6a801768ada7d8e277",
+    "packages/cli/src/index.ts": "sha256:0bd365565180a42ae8f8be9eec413b0230e6becaf7d779c1f3fb4d186ca2d709",
     "packages/cli/src/auto-update.ts": "sha256:2892da68d84fcf5724d934db1154369913ee722ef6913e024e7f1f1faf6c1ee7",
     "packages/cli/src/env.ts": "sha256:3acd53ed1ad7e261d7050fdc90506109391ef8e9a406dbb79e6b8b6507679c4f",
     "docs/reference/cli.md": "sha256:97166b6500a0e8846153b734ab053648ebac4334e397189290e2929752ade7e7",
