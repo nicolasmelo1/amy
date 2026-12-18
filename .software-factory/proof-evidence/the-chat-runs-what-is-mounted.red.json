@@ -1,0 +1,55 @@
+{
+  "plan": "plans/the-chat-runs-what-is-mounted.md",
+  "base": "49961629a2f1bd61db223e49440f08042290c017",
+  "proofDigests": {
+    "packages/cli/tests/chat-action.test.ts": "sha256:75b0b1208e163cb199030d73b1224575b278252e79cee7b94a81a42e38620bb8",
+    "packages/cli/tests/plugin-commands.test.ts": "sha256:3d1d5e0509b14c1aefb6c51d8eb348ed8a7ebdd4ad5c1417668c1c7b32aa984b",
+    "packages/cli/tests/chat-runs-a-mounted-operation.test.ts": "sha256:309a878a0fd38a0aecfc59b6de8628f955260d0a5a6bce4126d70f62ac3a9e1c"
+  },
+  "sourceDigests": {
+    "packages/cli/src/chat-action.ts": "sha256:1190a7221c6ed954be1e48b827c5428989e0b965140dee78e79c288b36fe9dbe",
+    "packages/cli/src/operations/argv.ts": "sha256:c8574c732de90d0c7736a3d64e76d498a4631ecf3634a64ea022e8867db108c5",
+    "packages/cli/src/index.ts": "sha256:f9f4fc8945565b94462fa25ad2caeb4bc366c504f6ac6d965672e20193ff90c8",
+    "packages/cli/src/plugin-commands.ts": "sha256:45a6d4cd0418adb8b09a89518a8e3212db65d6a00c428fe4b6214e55e0f59e70",
+    "docs/guides/the-chat.md": "sha256:87402f6920ee0375718e2851129b8614f14c4948e39aa419c5f62eef7e3e4669",
+    "package-lock.json": "sha256:de475a5a0ad879219810986f59d099e524c3988b1e092550f8e779f6c9959200"
+  },
+  "results": [
+    {
+      "criterionId": "A1",
+      "proof": "deferred:test:packages/cli/tests/chat-action.test.ts#mounted_operation_is_offered",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A2",
+      "proof": "deferred:test:packages/cli/tests/chat-action.test.ts#unmounted_operation_is_refused",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A3",
+      "proof": "deferred:test:packages/cli/tests/chat-action.test.ts#fixed_command_wins",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A4",
+      "proof": "deferred:test:packages/cli/tests/chat-action.test.ts#chat_spells_as_the_command_line",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A5",
+      "proof": "deferred:test:packages/cli/tests/plugin-commands.test.ts#one_syntax_per_operation",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A6",
+      "proof": "deferred:test:packages/cli/tests/chat-runs-a-mounted-operation.test.ts#chat_runs_a_mounted_operation",
+      "status": "failed",
+      "failureKind": "assertion"
+    }
+  ]
+}

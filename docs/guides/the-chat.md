@@ -144,7 +144,8 @@ the place is a repository.
 
 The answer also names amy commands from a fixed list (`status`, `look <id>`,
 `start`, `stop`, `restart`, `add`, `remove`, `config apply`, `brief write`, and
-the like), and amy runs them as amy, with arguments, never as a shell, after
+the like) and from the commands of the operations the machine mounted
+(`papers "llm agents"` when a plugin spells that command, as [the chat runs what is mounted](../design/the-chat-runs-what-is-mounted.md) says), and amy runs them as amy, with arguments, never as a shell, after
 whatever the harness changed. A command off the list refuses the whole turn by
 name. The same answer without `/action` runs nothing, and its harness changes
 nothing: a message with no `/action` is an ask, read only.

@@ -93,6 +93,7 @@
     "docs/start/security.md": "sha256:d2b166702c106c62379e6fd0e76fcfc0c91b4251d7f162ee2b1943e93bf294bd"
   },
   "observedBoundaries": [
-    "built-cli"
+    "built-cli",
+    "supervisor"
   ]
 }

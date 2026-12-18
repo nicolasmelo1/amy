@@ -68,7 +68,7 @@ import {
 import { budgetReport } from "./budget.js";
 import { environmentFor, envFiles, loadEnvFiles } from "./env.js";
 import { diagnose, supervisorCheck } from "./doctor.js";
-import { CHAT_COMMANDS, chatAct } from "./chat-action.js";
+import { CHAT_COMMANDS, chatAct, chatCommands } from "./chat-action.js";
 import { LoopSpec, MachineFacts, RESTART_EXIT, findSupervisor, labelFor } from "./supervisor/index.js";
 import { LoadResult, NOT_INSTALLED, installedPlugins, isFilesystemWorkflow, load, pluginVersion } from "./loader.js";
 import { pluginResolver } from "./plugin-commands.js";
@@ -1053,7 +1053,7 @@ function chargedTo(config: AmyConfig, profile: Profile, parts: ChatParts): { par
 }
 
 /** One pass over the chat, as this loop answers it; a failure to read it is said and waits for the next pass. */
-function chatReader(profile: Profile, config: AmyConfig, mounted: { mountProblem?: string; parts: ChatParts; spend?: ChatDesk["spend"] }, supervised: boolean, exit: (how: "restart" | "stop") => void): () => Promise<void> {
+function chatReader(profile: Profile, config: AmyConfig, mounted: { mounted?: Mounted; mountProblem?: string; parts: ChatParts; spend?: ChatDesk["spend"] }, supervised: boolean, exit: (how: "restart" | "stop") => void): () => Promise<void> {
   const conversation = mounted.parts.conversation;
   // Only a supervisor starts a loop with --supervised, so the flag is what
   // says the next loop will be started; a detached loop says why not.
@@ -1083,7 +1083,7 @@ function chatReader(profile: Profile, config: AmyConfig, mounted: { mountProblem
         log: new FileEventLog(profilePaths(home, profile).log, undefined, build),
         runner,
         directory: path.join(home, "chat"),
-        commands: CHAT_COMMANDS,
+        commands: process.env.SF_FALSIFIER === "chat_reader_fixed_only" ? CHAT_COMMANDS : chatCommands(CHAT_COMMANDS, mounted.mounted),
         act,
         ...(table.size > 0 ? { skills: table } : {}),
         ...(mounted.mountProblem ? { mountProblem: mounted.mountProblem } : {}),

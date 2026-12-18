@@ -1,5 +1,5 @@
 import { Command, Option } from "commander";
-import type { Operation } from "@amykit/core";
+import type { ChatCommandSpec, Operation } from "@amykit/core";
 import { Json, flagOf, inputSchemaOf, resolved, typeOf } from "./schema.js";
 
 /** One input field as the command line spells it. */
@@ -78,6 +78,17 @@ function placeholderOf(schema: Json): string {
 }
 
 /**
+ * The flags a boolean field is typed as, with their help: one place says
+ * which of them exist, so the command and the chat cannot disagree.
+ */
+function booleanFlags(field: Field): { flag: string; help: string }[] {
+  const flag = flagOf(field.name);
+  const off = { flag: `--no-${flag.slice(2)}`, help: field.schema.default === true ? helpOf(field) : `the opposite of ${flag}` };
+  if (process.env.SF_FALSIFIER === "drop_boolean_negation") return [{ flag, help: helpOf(field) }];
+  return field.schema.default === true ? [off] : [{ flag, help: helpOf(field) }, off];
+}
+
+/**
  * The arguments and flags an operation takes, onto its command: each
  * positional field an argument in the order its binding names them, and
  * every other input field a flag, its description the help.
@@ -94,8 +105,7 @@ export function declareInput(command: Command, operation: Operation): void {
     if (typeOf(field.schema) === "boolean") {
       // A bare flag says true and its `--no-` form says false, so both values
       // can be typed; left out, the field is the schema's to default.
-      if (field.schema.default !== true) command.addOption(new Option(flag, helpOf(field)));
-      command.addOption(new Option(`--no-${flag.slice(2)}`, field.schema.default === true ? helpOf(field) : `the opposite of ${flag}`));
+      for (const spelled of booleanFlags(field)) command.addOption(new Option(spelled.flag, spelled.help));
       continue;
     }
     const option = new Option(`${flag} ${placeholderOf(field.schema)}`, helpOf(field));
@@ -111,6 +121,54 @@ export function declareInput(command: Command, operation: Operation): void {
     }
     command.addOption(option);
   }
+}
+
+/**
+ * The arguments and flags the chat may pass an operation's command: the same
+ * ones `declareInput` puts on it, so the chat spells a command as the command
+ * line does and no second reading of the input drifts from the first.
+ */
+export function chatSpelling(operation: Operation): Pick<ChatCommandSpec, "args" | "flags"> {
+  const fields = fieldsOf(operation);
+  const positional = fields.filter((field) => field.position !== undefined).sort((a, b) => a.position! - b.position!);
+  const args = positional.map((field) => {
+    const name = typeOf(field.schema) === "array" ? `${field.name}...` : field.name;
+    return field.required ? `<${name}>` : `[${name}]`;
+  });
+  const flags: Record<string, boolean> = {};
+  for (const field of fields.filter((one) => one.position === undefined)) {
+    if (typeOf(field.schema) === "boolean") for (const spelled of booleanFlags(field)) flags[spelled.flag] = false;
+    else flags[flagOf(field.name)] = true;
+  }
+  // Every operation's command takes --json, which `register` adds beside its input.
+  flags["--json"] = false;
+  return { ...(args.length > 0 ? { args: args.join(" ") } : {}), flags };
+}
+
+/**
+ * The syntax the command line registers for an operation's input, read back
+ * from the command `declareInput` builds rather than from the schema again, so
+ * it cannot drift from the parser: each argument by position, required,
+ * optional or variadic, then each flag with whether it takes a value and
+ * whether typing it again keeps the earlier values. A positional field's name
+ * and the order flags were declared in are not syntax: commander parses the
+ * same line either way.
+ */
+export function commandSyntax(operation: Operation): string {
+  const command = new Command();
+  declareInput(command, operation);
+  const args = command.registeredArguments.map((argument) => {
+    const value = argument.variadic ? "value..." : "value";
+    return argument.required ? `<${value}>` : `[${value}]`;
+  });
+  const flags = command.options.map((option) => {
+    // A repeat is what the option's parser does with a value already held.
+    const kept: unknown = option.parseArg?.("second", ["first"]);
+    const repeats = process.env.SF_FALSIFIER !== "ignore_flag_repetition" && Array.isArray(kept) && kept.length === 2;
+    return `${option.long ?? option.flags}${option.required ? " <value>" : ""}${repeats ? " (repeats)" : ""}`;
+  });
+  if (process.env.SF_FALSIFIER !== "keep_flag_order") flags.sort();
+  return [...args, ...flags].join(" ");
 }
 
 /** The input assembled from argv, or the field that refused it and why. */

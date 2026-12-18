@@ -14,7 +14,7 @@ import {
   validateConfig,
 } from "@amykit/core";
 import { AmyConfig } from "./config.js";
-import { spellingProblems } from "./operations/argv.js";
+import { commandSyntax, spellingProblems } from "./operations/argv.js";
 import { LoadResult, pluginsRootResolver } from "./loader.js";
 import { paths } from "./paths.js";
 import { Profile, directoriesFor } from "./profiles.js";
@@ -122,7 +122,56 @@ export async function gather(
     }
   }
   const all = [...contributions.values()].map((contribution) => ({ ...contribution, byProfile: byProfile.get(contribution.owner) }));
-  return { contributions: all, unloaded: [...unloaded], problems: [...retired(all), ...declaredTwice(all), ...conflicts(all)] };
+  return { contributions: all, unloaded: [...unloaded], problems: [...retired(all), ...declaredTwice(all), ...spelledApart(all), ...conflicts(all)] };
+}
+
+/**
+ * An id two profiles spell as different commands. The command line registers
+ * one spelling per id, the first profile's, while a profile's chat offers what
+ * its own mount declares: a fork spelling `demo.papers` as `research` where the
+ * first profile spells it `papers` would be offered in the chat as a command the
+ * command line does not have. The composition is refused, by the same load
+ * that refuses an id declared twice, rather than one profile's command being
+ * quietly another's.
+ */
+function spelledApart(contributions: readonly Contribution[]): string[] {
+  if (process.env.SF_FALSIFIER === "accept_spelled_apart") return [];
+  const problems: string[] = [];
+  for (const contribution of contributions) {
+    const held = new Map<string, { profile: string; spelling: string }>();
+    for (const [profile, own] of contribution.byProfile ?? []) {
+      for (const operation of own.operations) {
+        const spelling = spelled(operation);
+        const first = held.get(operation.id);
+        if (!first) {
+          held.set(operation.id, { profile, spelling });
+        } else if (first.spelling !== spelling) {
+          problems.push(
+            `the operation \`${operation.id}\` is spelled ${first.spelling} by ${first.profile} and ${spelling} by ${profile}; a package's operation is one command, so profiles cannot spell it apart`,
+          );
+        }
+      }
+    }
+  }
+  return problems;
+}
+
+/**
+ * The command an operation is, as a person would type it: its words and the
+ * syntax the command line registers for its input, or that it has none. Two
+ * profiles agree when these read the same.
+ */
+function spelled(operation: Operation): string {
+  const words = operation.cli?.words;
+  if (!words || words.length === 0) return "not as a command";
+  let syntax = "";
+  try {
+    syntax = commandSyntax(operation);
+  } catch {
+    // An input the command line cannot spell is refused where it is read; the words still tell the spellings apart.
+  }
+  const line = ["amy", ...words, ...(syntax ? [syntax] : [])].join(" ");
+  return `\`${line}\`${operation.cli?.default === true ? " (its group's default)" : ""}`;
 }
 
 /**

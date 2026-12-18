@@ -31,6 +31,34 @@ function otherOperation(id: string, words: readonly string[], extra: { mount?: b
   });
 }
 
+/** The package with `demo.papers` spelled `amy papers`, taking the input given. */
+function papersTaking<I extends OperationSchema>(input: I): Plugin {
+  return demo({
+    operations: [defineOperation({
+      id: "demo.papers",
+      domain: "demo",
+      summary: "Find papers",
+      description: "Answers nothing in particular. Changes nothing.",
+      input,
+      output: z.object({ ok: z.boolean().describe("ok") }),
+      writes: [],
+      http: { method: "get", path: "/demo/papers" },
+      cli: { words: ["papers"] },
+      examples: [],
+      async handler() {
+        return { ok: true };
+      },
+    })],
+  });
+}
+
+/** What loading says when `work` mounts one implementation of the package and `forked` the other. */
+async function problemsOfFork(first: Plugin, fork: Plugin): Promise<string> {
+  const forked: Profile = { ...WORK, name: "forked" };
+  const config = { ...CONFIG, workflows: { ...CONFIG.workflows, forked: { workflow: WORK.workflow, plugins: ["@acme/plugin-demo"] } } };
+  return (await gather(config, [WORK, forked], async (specs, profile) => loading(profile === "forked" ? fork : first)(specs))).problems.join("\n");
+}
+
 describe("a plugin's operations, check and file", () => {
   it("appears in --help marked with its package and in amy contract, runs, and both are gone when the plugin is", async () => {
     const gathered = await gather(CONFIG, [WORK], loading(demo()));
@@ -153,6 +181,39 @@ describe("a plugin's operations, check and file", () => {
     const config = { ...CONFIG, workflows: { ...CONFIG.workflows, forked: { workflow: WORK.workflow, plugins: ["@acme/plugin-demo"] } } };
     const gathered = await gather(config, [WORK, other], async (specs, profile) => loading(profile === "forked" ? forked : demo())(specs));
     expect(gathered.problems.join("\n")).toContain("@acme/plugin-demo declares the operation `demo.greet` twice");
+  });
+
+  it("refuses two profiles spelling one operation id as different commands, so the chat cannot offer what the command line lacks (one_syntax_per_operation)", async () => {
+    const papers = demo({ operations: [otherOperation("demo.papers", ["papers"])] });
+    const research = demo({ operations: [otherOperation("demo.papers", ["research"])] });
+    const other: Profile = { ...WORK, name: "forked" };
+    const config = { ...CONFIG, workflows: { ...CONFIG.workflows, forked: { workflow: WORK.workflow, plugins: ["@acme/plugin-demo"] } } };
+    const gathered = await gather(config, [WORK, other], async (specs, profile) => loading(profile === "forked" ? research : papers)(specs));
+
+    expect(gathered.problems.join("\n")).toContain("`demo.papers` is spelled `amy papers` by work and `amy research` by forked");
+  });
+
+  it("refuses a flag that takes one value in one profile and repeats in another, which commander parses apart (one_syntax_per_operation)", async () => {
+    const one = papersTaking(z.object({ tags: z.string().optional().describe("one tag") }));
+    const many = papersTaking(z.object({ tags: z.array(z.string()).default([]).describe("every tag") }));
+
+    expect(await problemsOfFork(one, many)).toContain("`demo.papers` is spelled `amy papers --tags <value>` by work and `amy papers --tags <value> (repeats)` by forked");
+  });
+
+  it("takes two profiles declaring the same flags in another order, which commander parses alike (one_syntax_per_operation)", async () => {
+    const forward = papersTaking(z.object({ loud: z.boolean().optional().describe("shout"), tags: z.array(z.string()).default([]).describe("tags"), limit: z.number().optional().describe("how many") }));
+    const backward = papersTaking(z.object({ limit: z.number().optional().describe("how many"), tags: z.array(z.string()).default([]).describe("tags"), loud: z.boolean().optional().describe("shout") }));
+
+    expect(await problemsOfFork(forward, backward)).toBe("");
+  });
+
+  it("takes two profiles that spell one operation id alike, and a package one profile mounts", async () => {
+    const same = demo({ operations: [otherOperation("demo.papers", ["papers"])] });
+    const other: Profile = { ...WORK, name: "forked" };
+    const config = { ...CONFIG, workflows: { ...CONFIG.workflows, forked: { workflow: WORK.workflow, plugins: ["@acme/plugin-demo"] } } };
+
+    expect((await gather(config, [WORK, other], async (specs) => loading(same)(specs))).problems).toEqual([]);
+    expect((await gather(CONFIG, [WORK], loading(same))).problems).toEqual([]);
   });
 
   it("refuses at load an input the command line cannot spell: a composed object, two fields one flag, or a field taking --json", async () => {

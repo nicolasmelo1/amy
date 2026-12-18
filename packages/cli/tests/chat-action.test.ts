@@ -3,8 +3,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { ChatMessage, CommandResult, CommandRunner, Conversation, EventLog, Harness, answerTheChat, commandsIn } from "@amykit/core";
-import { CHAT_COMMANDS, chatAct, lineDiff } from "../src/chat-action.js";
+import { z } from "zod";
+import { ChatMessage, CommandResult, CommandRunner, Conversation, EventLog, Harness, Mounted, OPERATIONS_COLLECTION, Operation, answerTheChat, commandsIn } from "@amykit/core";
+import { CHAT_COMMANDS, chatAct, chatCommands, lineDiff } from "../src/chat-action.js";
+import { greet } from "./operations/support.js";
 
 /** A log and a place that record nothing: these are about the commands a turn runs, not its event. */
 const silentLog: EventLog = { append: () => {}, read: () => [] };
@@ -375,5 +377,61 @@ describe("a block an answer carries reaches the command as a file (A8, A9)", () 
 
     expect(running).toBe(0);
     expect(ran).toEqual([]);
+  });
+});
+
+/** What a machine mounted: the operations under their collection, as `mount` leaves them. */
+function mounting(...operations: Operation[]): Pick<Mounted, "contributions"> {
+  const entries = operations.map((operation) => [operation.id, { owner: "demo", operation }] as const);
+  return { contributions: new Map([[OPERATIONS_COLLECTION, new Map(entries)]]) } as unknown as Pick<Mounted, "contributions">;
+}
+
+describe("the chat runs what is mounted", () => {
+  it("offers a mounted operation that spells cli words, and runs it as amy <words> <args> (mounted_operation_is_offered)", async () => {
+    const world = setup("```amy\ndemo ada --loud\n```", "/action greet ada");
+    const desk = { ...world.desk, commands: chatCommands(CHAT_COMMANDS, mounting(greet as unknown as Operation)) };
+
+    await answerTheChat(desk);
+
+    expect(world.ran).toEqual([{ command: "node", args: ["/amy.js", "--workflow", "billing", "demo", "ada", "--loud"] }]);
+  });
+
+  it("does not offer an operation nothing mounted (unmounted_operation_is_refused)", async () => {
+    const world = setup("```amy\ndemo ada\n```", "/action greet ada");
+    const desk = { ...world.desk, commands: chatCommands(CHAT_COMMANDS, mounting()) };
+
+    await answerTheChat(desk);
+
+    expect(world.ran).toEqual([]);
+    expect(world.said.at(-1)).toMatch(/`demo ada` is not a command amy runs from the chat/);
+  });
+
+  it("keeps the fixed command when an operation spells the same words (fixed_command_wins)", () => {
+    const stop = { ...greet, id: "demo.stop", cli: { words: ["stop"] } } as unknown as Operation;
+
+    const specs = chatCommands(CHAT_COMMANDS, mounting(stop)).filter((spec) => spec.words.join(" ") === "stop");
+
+    expect(specs).toEqual(CHAT_COMMANDS.filter((spec) => spec.words.join(" ") === "stop"));
+  });
+
+  it("spells positionals as args and the other input fields as the flags the command line takes (chat_spells_as_the_command_line)", () => {
+    const spec = chatCommands(CHAT_COMMANDS, mounting(greet as unknown as Operation)).find((one) => one.words.join(" ") === "demo");
+
+    expect(spec?.args).toBe("[who]");
+    expect(spec?.flags).toEqual({ "--times": true, "--loud": false, "--no-loud": false, "--also": true, "--mood": true, "--json": false });
+  });
+
+  it("offers a boolean that defaults to true only as its --no- form (chat_spells_as_the_command_line)", () => {
+    const quiet = { ...greet, id: "demo.quiet", cli: { words: ["quiet"] }, input: z.object({ loud: z.boolean().default(true).describe("shout it") }) } as unknown as Operation;
+
+    const spec = chatCommands(CHAT_COMMANDS, mounting(quiet)).find((one) => one.words.join(" ") === "quiet");
+
+    expect(spec?.flags).toEqual({ "--no-loud": false, "--json": false });
+  });
+
+  it("does not offer an operation spelled under a fixed command's words", () => {
+    const now = { ...greet, id: "demo.stop-now", cli: { words: ["stop", "now"] } } as unknown as Operation;
+
+    expect(chatCommands(CHAT_COMMANDS, mounting(now))).toEqual(CHAT_COMMANDS);
   });
 });
