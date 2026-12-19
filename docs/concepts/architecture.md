@@ -108,6 +108,7 @@ plugins/
 └── ui-stub              The stub renderers that draw exactly the frame: one in pixels, one in cells. What the conformance script is proven against before a real window exists.
 
 examples/
+├── workflow-composition The composition example: a resume is classified, rewritten, drafted and approved, and the bindings its steps declare are generated into TypeScript.
 ├── workflow-errand      Something said in passing becomes work: capture it, do it, say what happened.
 ├── workflow-feature-grooming Feature grooming against read-only base-branch source snapshots.
 ├── workflow-look-check  The look-check workflow: a page is compared with its design, and the pixel difference it reports is classified before the look ships.
@@ -167,6 +168,7 @@ anybody outside this repository.
 | `@amykit/plugin-terminal` | plugin | `@amykit/core` |
 | `@amykit/plugin-terminal-conversation` | plugin | `@amykit/core` |
 | `@amykit/plugin-ui-stub` | library | `@amykit/ui` |
+| `@amykit/workflow-composition` | workflow | `@amykit/core` |
 | `@amykit/workflow-errand` | workflow | `@amykit/core`, `@amykit/plugin-file-queue`, `@amykit/workflow-pull-request` |
 | `@amykit/workflow-feature-grooming` | workflow | `@amykit/core` |
 | `@amykit/workflow-look-check` | workflow | `@amykit/core` |

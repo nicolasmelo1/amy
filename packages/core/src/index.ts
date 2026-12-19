@@ -59,6 +59,30 @@ export type {
   Predicate,
   ResolvedOperation,
 } from "./operation-steps.js";
+export {
+  BINDINGS_FILE,
+  GENERATED_HEADER,
+  compositionCheck,
+  compositionPatch,
+  compositionProjection,
+  generateBindings,
+  managedBindingsOf,
+  revisionOf,
+  statesAsData,
+  unifiedDiff,
+} from "./composition.js";
+export type {
+  CompositionCheck,
+  CompositionDiagnostic,
+  CompositionFiles,
+  CompositionProjection,
+  CompositionSource,
+  CompositionStateView,
+  DrawnStateView,
+  OperationFixtures,
+  PatchOutcome,
+  PatchProblem,
+} from "./composition.js";
 export type { ActionDuties, Operated } from "./action-ports.js";
 export { CALLED, LANED, LEASE_WAIT, activeCall, call, callPath, callStanding, isCall, laneMoved, laneStanding, unitOf } from "./calls.js";
 export { FileLeases, LeaseHeld } from "./leases.js";

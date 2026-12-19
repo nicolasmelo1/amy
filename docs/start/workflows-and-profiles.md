@@ -59,6 +59,7 @@ another.
 | Workflow | Profile name | States | What it does |
 | :-- | :-- | :-- | :-- |
 | `@amykit/plugin-prove` | `prove` | 7 | Proves a phase against the real system: one workflow walks the scenario each brief settled, through the operations the mounted plugins offer. |
+| `@amykit/workflow-composition` | `composition` | 6 | The composition example: a resume is classified, rewritten, drafted and approved, and the bindings its steps declare are generated into TypeScript. |
 | `@amykit/workflow-errand` | `errand` | 5 | Something said in passing becomes work: capture it, do it, say what happened. |
 | `@amykit/workflow-feature-grooming` | `feature-grooming` | 2 | Feature grooming against read-only base-branch source snapshots. |
 | `@amykit/workflow-look-check` | `look-check` | 5 | The look-check workflow: a page is compared with its design, and the pixel difference it reports is classified before the look ships. |

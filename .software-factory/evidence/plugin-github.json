@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "gate": "plugin-github",
-  "implementation_sha256": "a33051498cf99a23465dc2b0ff05774dfd0801ff6738c18a1b9828d1a5d0ba1a",
+  "implementation_sha256": "ebeddda5a5f44ce2961700cf8468a7f9b821d08e24962021e7c73dc6dfb12999",
   "runs": [
     {
       "scenario": "plugin-github",
       "status": "passed",
       "actor": "Claude (agent), running .software-factory/evidence/plugin-github-scenario.sh against built dist on macOS for Nicolas Melo",
       "report": ".software-factory/evidence/plugin-github-run.json",
-      "report_sha256": "c0c516936e0812ddf14d418681012855fccd7db0f10b67f2b4d2a4afcbc18415",
+      "report_sha256": "ba63a9a8ba77666f6d75ba3e1af6e14f886231bb7ce62a60214e436f478048f0",
       "required_assertions": []
     }
   ]

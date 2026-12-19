@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "gate": "project-phases",
-  "implementation_sha256": "a50383a8c6c10aaee7ec6f75a294137d8ab39c7135c4913c192e2c2424d51ae2",
+  "implementation_sha256": "a9be05b1e5faec214ee579699551050a8fce7237d63fd67ac38c6e77ae229397",
   "runs": [
     {
       "scenario": "project-phases",
       "status": "passed",
       "actor": "Claude (agent), running .software-factory/evidence/project-phases-scenario.sh against the built dist on macOS, for Nicolas Melo",
       "report": ".software-factory/evidence/project-phases-run.json",
-      "report_sha256": "8b3b5ca5d2eeeae929cf67d0734fd47b2a6f5804fdce6da1c2f35c850363ff6d",
+      "report_sha256": "c17498a3cdbfab0968cf9c99df7a9a38c85608da073cc3c2f6624ec9e0bc3e4c",
       "required_assertions": [
         "project.the_three_phases_walk_as_one",
         "project.what_was_briefed_is_what_is_proven",

@@ -8,6 +8,7 @@ import { ConfigOf, ConfigSchema } from "./config-schema.js";
 import { Deferred } from "./deferred.js";
 import { Diagram } from "./diagram.js";
 import { Plan, WorkRecord } from "./work.js";
+import type { StepDefinition } from "./steps.js";
 import { Queue } from "./ports/Queue.js";
 import { Store } from "./ports/Store.js";
 
@@ -79,6 +80,12 @@ export interface Workflow<Observation = unknown, Policy = unknown> {
    * beside the actions plugins register.
    */
   readonly catalogue?: Readonly<Record<string, ActionSpec>>;
+  /**
+   * The steps this workflow declares, exactly as written: a composition reads
+   * them to project a binding without importing the module that declared it,
+   * and without a second list to keep in step.
+   */
+  readonly steps?: Readonly<Record<string, StepDefinition>>;
   /**
    * The port names this workflow declares it needs, in the order it declares
    * them: what a workflow reads beside its shape, whether or not an action of

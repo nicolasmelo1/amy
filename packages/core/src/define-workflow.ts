@@ -986,6 +986,7 @@ function workflowFor<S extends ConfigSchema, P extends object, R extends WorkRec
     readonly codeHostWrites?: Claims<S, P>;
     readonly catalogue?: Readonly<Record<string, ActionSpec>>;
     readonly needs: Needs;
+    readonly steps?: Readonly<Record<string, StepDefinition>>;
     readonly decide: Readonly<Record<string, WorkflowDecision<R, O, P>>>;
     before?(record: R, observation: O, policy: P): Plan | undefined;
     after?(decision: Plan, record: R, observation: O, policy: P): Plan;
@@ -1019,6 +1020,9 @@ function workflowFor<S extends ConfigSchema, P extends object, R extends WorkRec
     trackerWrites: claims(declaration.trackerWrites),
     codeHostWrites: claims(declaration.codeHostWrites),
     ...(declaration.catalogue ? { catalogue: declaration.catalogue } : {}),
+    // The bindings as they were declared: a projection reads them, and a patch
+    // compares the module on disk with what they generate.
+    ...(declaration.steps ? { steps: declaration.steps } : {}),
     // What it says it needs, whether or not an action of its own runs on that
     // port: a workflow that only reads through a port declares it all the same.
     ports: Object.keys(declaration.needs),
