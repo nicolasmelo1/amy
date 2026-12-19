@@ -1,41 +1,41 @@
 {
-  "vendoredAt": "2026-11-16T15:49:55.014Z",
+  "vendoredAt": "2026-12-19T00:29:41.684Z",
   "documents": [
     {
       "name": "github-graphql",
       "file": "github.graphql",
       "url": "https://docs.github.com/public/fpt/schema.docs.graphql",
       "publisher": "GitHub — the public GraphQL schema for github.com",
-      "sha256": "d928ebbb2d08cba348c0c5713ab3c8756a39e838324089ff66fcddf1bab2c496"
+      "sha256": "eaa0503910c1b5f7e03eae4cd0835d5e3c11fb7b27feebd04285ec365e634992"
     },
     {
       "name": "github-rest",
       "file": "github-rest.json.gz",
       "url": "https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json",
       "publisher": "GitHub — the OpenAPI description of the github.com REST API",
-      "sha256": "f7a3de68869181d34b232d88840d31f8157ade45cad1746eaab90cd3c801b31c"
+      "sha256": "fa4e89b4a2a9f465c143fbd1f364c117748f6cd75931dfbbd33207383d4c9f9b"
     },
     {
       "name": "linear-graphql",
       "file": "linear.graphql",
       "url": "https://raw.githubusercontent.com/linear/linear/master/packages/sdk/src/schema.graphql",
       "publisher": "Linear — the GraphQL schema its own SDK is generated from",
-      "sha256": "20cadd5061b0c95acbd0ecdb2b387023b1beb3be84c10c74d22b560f61cd8730"
+      "sha256": "c9392e267aef8f743afbbcf6113001612f877e436b7917149c9381c61cba481c"
     },
     {
       "name": "slack-web",
       "file": "slack-web.json.gz",
       "url": "https://api.slack.com/specs/openapi/v2/slack_web.json",
-      "publisher": "Slack \u2014 the OpenAPI description of the Web API, served by Slack",
+      "publisher": "Slack — the OpenAPI description of the Web API, served by Slack",
       "sha256": "1f41356634b6636d1cd64ba68b72aa12b76989bde483c334f6069e2828e9f2d5"
     }
   ],
   "gh": {
-    "version": "2.104.0",
+    "version": "2.108.0",
     "releases": "https://api.github.com/repos/cli/cli/releases",
     "reference": {
       "file": "gh-reference.md",
-      "sha256": "67082a05c7ae29076b36477ffa64ef52bf4decb822be49bb6bad5f05c8a60357"
+      "sha256": "9d202f80eb01bbcc4d9831649dd10e9563aa2da01e0fca7066fb4f3d65f76976"
     },
     "prJsonFields": {
       "file": "gh-pr-json-fields.txt",
@@ -47,7 +47,7 @@
       "name": "telegram-bot-api",
       "file": "telegram-bot-api.json",
       "url": "https://core.telegram.org/bots/api",
-      "publisher": "Telegram \u2014 the Bot API reference page, derived into its types and methods",
+      "publisher": "Telegram — the Bot API reference page, derived into its types and methods",
       "version": "10.4",
       "sha256": "71fe445580ad15cb9dbce18a2450c84404e61f927fa2777bc9d4b93e9ef7c996"
     }

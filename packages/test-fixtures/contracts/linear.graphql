@@ -282,7 +282,7 @@ type AgentActivity implements Node {
   """
   JSON object attributing the activity to the integration, application, or automation that created it. Available properties depend on the source type. Null means no external source was recorded; user identifies the activity's author separately.
   """
-  sourceMetadata: JSON
+  sourceMetadata: JSONObject
   """
   When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp.
   """
@@ -650,7 +650,7 @@ type AgentSession implements Node {
   """
   JSON array of entity references supplied as context to the session, such as issues or projects referenced in chat. These provide additional context beyond the session's primary issue or comment. An empty array means no such entity context is recorded.
   """
-  context: JSON!
+  context: JSONObject!
   """
   The resource’s recorded creation time, in UTC. Imports may preserve an earlier creation time.
   """
@@ -694,7 +694,7 @@ type AgentSession implements Node {
   """
   The agent's current plan as a JSON object with entries and updatedAt. entries contains each step's content and status (pending, inProgress, completed, or canceled); updatedAt is the ISO timestamp when Linear accepted the plan. The owning app updates the entries through agentSessionUpdate. Null means no plan is stored. Entering error or stale status clears the plan.
   """
-  plan: JSON
+  plan: JSONObject
   """
   The agent session's unique URL slug.
   """
@@ -706,7 +706,7 @@ type AgentSession implements Node {
   """
   JSON object describing the integration, application, or automation that created this session. Available keys depend on the source type; agentSessionMetadata.sourceCommentId can identify the comment that converted an existing thread into a session. Null when no source metadata is recorded.
   """
-  sourceMetadata: JSON
+  sourceMetadata: JSONObject
   """
   The time this session most recently became active. A new user turn can make a completed session active again and replace this value, so it is not necessarily the session’s original start time. Null means the session has not started.
   """
@@ -1190,7 +1190,7 @@ type AgentSkill implements Node {
   """
   recentUsageCount: Float!
   """
-  Whether a skill without a team is shared across the workspace. When false and teamId is null, only the owner can use it.
+  Whether a skill without a team is shared across the workspace. When false and teamId is null, only the owner can use it. Has no effect on team skills, which everyone with access to the team can use.
   """
   shared: Boolean!
   """
@@ -2996,7 +2996,7 @@ input CommentCreateInput {
   """
   doNotSubscribeToIssue: Boolean
   """
-  The UUID of the DocumentContent to discuss, such as a document’s content or an issue description. Supply this instead of another parent resource; it is a content ID, not the enclosing document’s UUID.
+  The UUID of the DocumentContent to discuss, such as a document’s content or an issue description. Supply this instead of another parent resource; it is a content ID, not the enclosing document’s UUID. A new thread on document content must highlight text, so API clients can only reply to existing threads here by also setting parentId.
   """
   documentContentId: String
   """
@@ -3441,6 +3441,10 @@ type CustomView implements Node {
   """
   filterData: JSONObject!
   """
+  [Internal] The timezone captured when the view was created. Missing values use UTC.
+  """
+  filterTimezone: String
+  """
   The legacy serialized filters applied to issues in the custom view.
   """
   filters: JSONObject! @deprecated(reason: "Will be replaced by `filterData` in a future update")
@@ -3828,9 +3832,9 @@ type CustomViewNotificationSubscription implements Entity & Node & NotificationS
   """
   createdAt: DateTime!
   """
-  The custom view subscribed to.
+  The custom view subscribed to. Null if the subscriber can no longer access it.
   """
-  customView: CustomView!
+  customView: CustomView
   """
   The customer that this notification subscription is scoped to. Null if the subscription targets a different entity type.
   """
@@ -4306,7 +4310,7 @@ input CustomerImportantCountSort {
 }
 
 """
-A request or piece of feedback associated with a customer and linked to an issue or project. It can include a written message, priority, and an attachment pointing to the original conversation. Multiple needs can connect the same customer to the same work, preserving each source of feedback.
+A request or piece of feedback optionally associated with a customer and linked to work. It can include a written message, priority, and an attachment pointing to the original conversation. Multiple needs can connect the same customer to the same work, preserving each source of feedback.
 """
 type CustomerNeed implements Node {
   """
@@ -4370,7 +4374,7 @@ type CustomerNeed implements Node {
   """
   updatedAt: DateTime!
   """
-  The URL of the source attachment linked to this need, if any. Returns the URL from either the issue attachment or project attachment. Null if the need has no attached source.
+  The URL of the source attachment linked to this need, if any. Prefers the request-owned source, otherwise returns the issue or project attachment URL. Null if the need has no attached source.
   """
   url: String
 }
@@ -4506,7 +4510,7 @@ input CustomerNeedCreateFromAttachmentInput {
 }
 
 """
-The issue and optional customer details for a new request. Provide issueId when using the public API. You can include Markdown feedback and a source attachment, and identify the customer by either its UUID or external-system ID.
+The feedback and optional customer and work links for a new request. Requests may be created without a linked issue, project, or signal when Customer Signals is enabled. You can include Markdown feedback and a source attachment, and identify the customer by either its UUID or external-system ID.
 """
 input CustomerNeedCreateInput {
   """
@@ -4550,7 +4554,7 @@ input CustomerNeedCreateInput {
   """
   id: String
   """
-  The issue UUID or identifier, such as LIN-123. Required for public API calls.
+  The optional issue UUID or identifier, such as LIN-123.
   """
   issueId: String
   """
@@ -4948,9 +4952,9 @@ type CustomerNotificationSubscription implements Entity & Node & NotificationSub
   """
   customView: CustomView
   """
-  The customer subscribed to.
+  The customer subscribed to. Null if the subscriber can no longer access it.
   """
-  customer: Customer!
+  customer: Customer
   """
   The cycle that this notification subscription is scoped to. Null if the subscription targets a different entity type.
   """
@@ -5654,7 +5658,7 @@ input CustomerUpsertInput {
   """
   tierId: String
   """
-  The customer tier’s name or display name. An existing matching tier is reused; otherwise a tier is created. Use this when importing named tiers, or use tierId to select a known tier. The two fields cannot be combined.
+  The customer tier’s name or display name. An existing matching tier is reused; otherwise a tier is created, which requires permission to manage customer settings. Use this when importing named tiers, or use tierId to select a known tier. The two fields cannot be combined.
   """
   tierName: String
 }
@@ -6134,9 +6138,9 @@ type CycleNotificationSubscription implements Entity & Node & NotificationSubscr
   """
   customer: Customer
   """
-  The cycle subscribed to.
+  The cycle subscribed to. Null if the subscriber can no longer access it.
   """
-  cycle: Cycle!
+  cycle: Cycle
   """
   The resource's unique UUID. This stays unchanged when the resource is renamed or moved; use it for stored references and mutations.
   """
@@ -6411,7 +6415,7 @@ union DataWebhookPayload =
   | UserWebhookPayload
 
 """
-Compares timestamps at millisecond precision. Accepts ISO 8601 timestamps or durations relative to when the filter runs; `{ gte: "-P7D" }` includes times from seven days ago onward. Combine `gte` and `lt` for a time window. A YYYY-MM-DD value means midnight UTC, so equality with a date does not match the whole day.
+Compares timestamps at millisecond precision. Accepts ISO 8601 timestamps or durations relative to when the filter runs; `{ gte: "-P7D" }` includes times from seven days ago onward. Combine `gte` and `lt` for a time window. A YYYY-MM-DD value means midnight in `timezone`, or UTC by default, so equality with a date does not match the whole day. Use `today` to match the whole current day.
 """
 input DateComparator {
   """
@@ -6446,6 +6450,14 @@ input DateComparator {
   Values to exclude from the match. For scalar comparisons, an empty list adds no restriction.
   """
   nin: [DateTimeOrDuration!]
+  """
+  Timezone for calendar dates. Saved views use one timezone for all date filters.
+  """
+  timezone: String
+  """
+  Matches today's calendar day, or its complement when false. Uses timezone, defaulting to UTC.
+  """
+  today: Boolean
 }
 
 """
@@ -6632,9 +6644,17 @@ type Document implements Node {
   """
   creator: User
   """
+  The cycle that the document is associated with. Null if the document belongs to a different parent entity type.
+  """
+  cycle: Cycle
+  """
   The UUID of the document’s separate content record. Use this ID for document-content history or comments attached to the content, rather than the document’s own UUID. Null if no content record exists.
   """
   documentContentId: String
+  """
+  What users other than the owner can do with a document that is not personal: edit, comment, or view. People shared on the document with a higher role keep it. Null on a personal document, which only its owner and the people it is shared with can access.
+  """
+  generalAccess: DocumentShareRole
   """
   The time the document was hidden from its default resource view. Null when it is not hidden. Hiding is separate from trashing or archiving and does not remove the document’s content.
   """
@@ -6652,6 +6672,10 @@ type Document implements Node {
   """
   initiative: Initiative
   """
+  Whether the document is at the workspace level, outside any team, project, or other parent entity. A page under a workspace document is at the workspace level too.
+  """
+  isWorkspaceLevel: Boolean!
+  """
   The issue that the document is associated with. Null if the document belongs to a different parent entity type.
   """
   issue: Issue
@@ -6664,6 +6688,14 @@ type Document implements Node {
   """
   owner: User
   """
+  The document this page (sub-document) is nested under. Null for a top-level document.
+  """
+  parentDocument: Document
+  """
+  The user whose personal space holds the document, who owns and manages it. Null if the document belongs to a different parent entity type.
+  """
+  personalUser: User
+  """
   The project that the document is associated with. Null if the document belongs to a different parent entity type.
   """
   project: Project
@@ -6672,6 +6704,10 @@ type Document implements Node {
   """
   release: Release
   """
+  The users the document is shared with and their roles. Editors come first, then commenters, then viewers, each in the order they were added. Sharing with a user gives them access on top of the document's general access. The owner of a personal document is its `personalUser` and is not listed.
+  """
+  sharedWith: [DocumentSharedUser!]!
+  """
   Unique short identifier used in the document’s URL.
   """
   slugId: String!
@@ -6679,6 +6715,10 @@ type Document implements Node {
   The document’s position among resources in its container, with lower values first. Documents and external links can share this ordering, so use their sortOrder values together when reproducing a resource list.
   """
   sortOrder: Float!
+  """
+  The position of the page among the other pages of its parent document, with lower values first. Null if the document is not a page.
+  """
+  subDocumentSortOrder: Float
   """
   Users who are subscribed to the document.
   """
@@ -6717,6 +6757,14 @@ type Document implements Node {
     orderBy: PaginationOrderBy
   ): UserConnection!
   """
+  The team that the document is associated with. Null if the document belongs to a different parent entity type.
+  """
+  team: Team
+  """
+  References to team homes where the document is pinned.
+  """
+  teamPinnedResources: [TeamPinnedResource!]!
+  """
   The title of the document. An empty string indicates an untitled document.
   """
   title: String!
@@ -6737,7 +6785,7 @@ type Document implements Node {
   """
   url: String!
   """
-  [Internal] What people who can open a document in a public team, or in a project with a public team, but are not members of its teams can do with it: edit, comment, or view. Never above general access. Null means the same as general access, and is always null on a personal document.
+  What people who can open a document in a public team, or in a project with a public team, but are not members of its teams can do with it: edit, comment, or view. Never above general access. Null means the same as general access, and is always null on a personal document.
   """
   workspaceAccess: DocumentShareRole
 }
@@ -6885,48 +6933,6 @@ type DocumentContentChildWebhookPayload {
 }
 
 """
-A user’s unpublished changes to a DocumentContent record. Each user can have one active draft for the same content, and the live body stays unchanged until the draft is applied. Use documentContentId to associate the draft with the resource being edited.
-"""
-type DocumentContentDraft implements Node {
-  """
-  When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources still exist but are normally excluded from lists unless `includeArchived` is true.
-  """
-  archivedAt: DateTime
-  """
-  The draft’s full content as a base64-encoded Yjs update. This is the unpublished version, not a Markdown string or a list of changed lines.
-  """
-  contentState: String!
-  """
-  The resource’s recorded creation time, in UTC. Imports may preserve an earlier creation time.
-  """
-  createdAt: DateTime!
-  """
-  The document content that this draft is a revision of.
-  """
-  documentContent: DocumentContent!
-  """
-  The identifier of the document content that this draft is a revision of.
-  """
-  documentContentId: String!
-  """
-  The resource's unique UUID. This stays unchanged when the resource is renamed or moved; use it for stored references and mutations.
-  """
-  id: ID!
-  """
-  When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp.
-  """
-  updatedAt: DateTime!
-  """
-  The user who created or owns this draft.
-  """
-  user: User!
-  """
-  The identifier of the user who owns this draft.
-  """
-  userId: String!
-}
-
-"""
 A saved version of rich-text content, with its capture time and contributors.
 """
 type DocumentContentHistory implements Node {
@@ -7055,7 +7061,29 @@ type DocumentContentRevision implements Node {
 }
 
 """
-The metadata and optional Markdown body for a new document. Choose exactly one container: a project, issue, or release. The document’s UUID identifies its metadata, while a separate DocumentContent record holds its body.
+Filters document content events using the content's values in the event. All supplied conditions must match. IDs must be UUIDs. Exclusions with `neq` or `nin` do not match an unset relationship, such as content that does not belong to a document.
+"""
+input DocumentContentSubscriptionFilter {
+  """
+  Filter by the ID of the document that the content belongs to.
+  """
+  documentId: IDComparator
+  """
+  Filter by document content ID.
+  """
+  id: IDComparator
+  """
+  Filter by the ID of the issue that the content belongs to.
+  """
+  issueId: IDComparator
+  """
+  Filter by the ID of the project that the content belongs to.
+  """
+  projectId: IDComparator
+}
+
+"""
+The metadata and optional Markdown body for a new document. Choose exactly one container: a project, team, issue, or release. To create a page (sub-document) under another document, set parentDocumentId instead. The document’s UUID identifies its metadata, while a separate DocumentContent record holds its body.
 """
 input DocumentCreateInput {
   """
@@ -7067,6 +7095,14 @@ input DocumentCreateInput {
   """
   content: String
   """
+  Creation time for imported documents. Must be in the past. Defaults to the current time.
+  """
+  createdAt: DateTime
+  """
+  UUID of the containing cycle. Cannot be combined with another parent resource.
+  """
+  cycleId: String
+  """
   Emoji or decorative icon identifier for the document.
   """
   icon: String
@@ -7074,6 +7110,10 @@ input DocumentCreateInput {
   The identifier in UUID v4 format. If none is provided, the backend will generate one.
   """
   id: String
+  """
+  UUID or identifier of the containing initiative, such as I-12. Cannot be combined with another parent resource.
+  """
+  initiativeId: String
   """
   UUID or identifier of the containing issue, such as ENG-123. Cannot be combined with another parent resource.
   """
@@ -7087,6 +7127,18 @@ input DocumentCreateInput {
   """
   ownerId: String
   """
+  UUID of the document to create this document under, as a page (sub-document). A page is always in the same container as its parent document: omit the container fields to use the parent's, or pass the same ones.
+  """
+  parentDocumentId: String
+  """
+  UUID of the acting user's workspace, to create the document at the workspace level, outside any team or project. Every workspace member can see a workspace document; guests cannot. Cannot be combined with another parent resource.
+  """
+  parentOrganizationId: String
+  """
+  Creates the document in this user's private documents. Must be the acting user, or for a sub-document the owner of its private parent document.
+  """
+  personalUserId: String
+  """
   UUID or identifier of the containing project, such as P-LIN-123. Cannot be combined with another parent resource.
   """
   projectId: String
@@ -7099,9 +7151,21 @@ input DocumentCreateInput {
   """
   sortOrder: Float
   """
+  The position of the page among the other pages of its parent document, with lower values first. Defaults to the last position. Requires `parentDocumentId`.
+  """
+  subDocumentSortOrder: Float
+  """
+  UUID of the containing team. Cannot be combined with another parent resource.
+  """
+  teamId: String
+  """
   The title of the document.
   """
   title: String!
+  """
+  Last edit time for imported documents, shown as when the document was last edited. Requires createdAt and must be in the past, on or after createdAt. Defaults to the current time.
+  """
+  updatedAt: DateTime
 }
 
 """
@@ -7175,6 +7239,10 @@ input DocumentFilter {
   """
   initiative: InitiativeFilter
   """
+  Conditions on whether the document is at the workspace level. Use `eq: true` for workspace documents and `eq: false` to leave them out.
+  """
+  isWorkspaceLevel: BooleanComparator
+  """
   Conditions on the issue that contains the document. This selects attached documents, not the issue’s own description.
   """
   issue: IssueFilter
@@ -7206,6 +7274,10 @@ input DocumentFilter {
   Comparator for the document's searchable content.
   """
   searchableContent: ContentComparator
+  """
+  Filters that the users the document is shared with must satisfy, at any role. The owner of a personal document is not one of them.
+  """
+  sharedWith: UserCollectionFilter
   """
   Conditions on the document’s short URL identifier. This differs from its UUID and title.
   """
@@ -7355,7 +7427,7 @@ type DocumentSearchPayload {
   """
   pageInfo: PageInfo!
   """
-  Number of candidates retrieved before filtering and pagination. Search caps candidates, so this is not an exact count of all matching documents.
+  Number of candidates retrieved that match the document filter, before pagination. Search caps candidates, so this is not an exact count of all matching documents.
   """
   totalCount: Float!
 }
@@ -7418,9 +7490,17 @@ type DocumentSearchResult implements Node {
   """
   creator: User
   """
+  The cycle that the document is associated with. Null if the document belongs to a different parent entity type.
+  """
+  cycle: Cycle
+  """
   The UUID of the document’s separate content record. Use this ID for document-content history or comments attached to the content, rather than the document’s own UUID. Null if no content record exists.
   """
   documentContentId: String
+  """
+  What users other than the owner can do with a document that is not personal: edit, comment, or view. People shared on the document with a higher role keep it. Null on a personal document, which only its owner and the people it is shared with can access.
+  """
+  generalAccess: DocumentShareRole
   """
   The time the document was hidden from its default resource view. Null when it is not hidden. Hiding is separate from trashing or archiving and does not remove the document’s content.
   """
@@ -7438,6 +7518,10 @@ type DocumentSearchResult implements Node {
   """
   initiative: Initiative
   """
+  Whether the document is at the workspace level, outside any team, project, or other parent entity. A page under a workspace document is at the workspace level too.
+  """
+  isWorkspaceLevel: Boolean!
+  """
   The issue that the document is associated with. Null if the document belongs to a different parent entity type.
   """
   issue: Issue
@@ -7454,6 +7538,14 @@ type DocumentSearchResult implements Node {
   """
   owner: User
   """
+  The document this page (sub-document) is nested under. Null for a top-level document.
+  """
+  parentDocument: Document
+  """
+  The user whose personal space holds the document, who owns and manages it. Null if the document belongs to a different parent entity type.
+  """
+  personalUser: User
+  """
   The project that the document is associated with. Null if the document belongs to a different parent entity type.
   """
   project: Project
@@ -7462,6 +7554,10 @@ type DocumentSearchResult implements Node {
   """
   release: Release
   """
+  The users the document is shared with and their roles. Editors come first, then commenters, then viewers, each in the order they were added. Sharing with a user gives them access on top of the document's general access. The owner of a personal document is its `personalUser` and is not listed.
+  """
+  sharedWith: [DocumentSharedUser!]!
+  """
   Unique short identifier used in the document’s URL.
   """
   slugId: String!
@@ -7469,6 +7565,10 @@ type DocumentSearchResult implements Node {
   The document’s position among resources in its container, with lower values first. Documents and external links can share this ordering, so use their sortOrder values together when reproducing a resource list.
   """
   sortOrder: Float!
+  """
+  The position of the page among the other pages of its parent document, with lower values first. Null if the document is not a page.
+  """
+  subDocumentSortOrder: Float
   """
   Users who are subscribed to the document.
   """
@@ -7507,6 +7607,14 @@ type DocumentSearchResult implements Node {
     orderBy: PaginationOrderBy
   ): UserConnection!
   """
+  The team that the document is associated with. Null if the document belongs to a different parent entity type.
+  """
+  team: Team
+  """
+  References to team homes where the document is pinned.
+  """
+  teamPinnedResources: [TeamPinnedResource!]!
+  """
   The title of the document. An empty string indicates an untitled document.
   """
   title: String!
@@ -7527,7 +7635,7 @@ type DocumentSearchResult implements Node {
   """
   url: String!
   """
-  [Internal] What people who can open a document in a public team, or in a project with a public team, but are not members of its teams can do with it: edit, comment, or view. Never above general access. Null means the same as general access, and is always null on a personal document.
+  What people who can open a document in a public team, or in a project with a public team, but are not members of its teams can do with it: edit, comment, or view. Never above general access. Null means the same as general access, and is always null on a personal document.
   """
   workspaceAccess: DocumentShareRole
 }
@@ -7565,6 +7673,20 @@ enum DocumentShareRole {
 }
 
 """
+A user a document is shared with, and their role on it.
+"""
+type DocumentSharedUser {
+  """
+  What the user can do with the document.
+  """
+  role: DocumentShareRole!
+  """
+  The user the document is shared with.
+  """
+  user: User!
+}
+
+"""
 Document sorting options.
 """
 input DocumentSortInput {
@@ -7588,6 +7710,16 @@ input DocumentSortInput {
   Sort by document last-updated date.
   """
   updatedAt: DocumentUpdatedAtSort
+}
+
+"""
+Filters document events using the document's values in the event. All supplied conditions must match. IDs must be UUIDs.
+"""
+input DocumentSubscriptionFilter {
+  """
+  Filter by document ID.
+  """
+  id: IDComparator
 }
 
 """
@@ -7617,6 +7749,10 @@ input DocumentUpdateInput {
   """
   content: String
   """
+  UUID of the destination cycle. Moves the document out of its previous container. Omitted or null values do not move it.
+  """
+  cycleId: String
+  """
   The time to record for hiding the document from its default resource view. Pass null to show it again, or omit the field to keep its current visibility. This does not trash the document.
   """
   hiddenAt: DateTime
@@ -7624,6 +7760,10 @@ input DocumentUpdateInput {
   Emoji or decorative icon identifier. Null clears the icon.
   """
   icon: String
+  """
+  UUID or identifier of the destination initiative, such as I-12. Moves the document out of its previous container. Omitted or null values do not move it.
+  """
+  initiativeId: String
   """
   UUID or identifier of the destination issue, such as ENG-123. Moves the document out of its previous container. Omitted or null values do not move it.
   """
@@ -7637,6 +7777,18 @@ input DocumentUpdateInput {
   """
   ownerId: String
   """
+  UUID of the document to move this document under, as a page (sub-document). The document and its pages move to the container of the parent document. Set to null to make the document a top-level document in its container.
+  """
+  parentDocumentId: String
+  """
+  UUID of the acting user's workspace. Moves the document and its sub-documents to the workspace level, outside any team or project.
+  """
+  parentOrganizationId: String
+  """
+  Moves the document and its sub-documents into this user's personal space. Must be the acting user.
+  """
+  personalUserId: String
+  """
   UUID or identifier of the destination project, such as P-LIN-123. Moves the document out of its previous container. Omitted or null values do not move it.
   """
   projectId: String
@@ -7648,6 +7800,14 @@ input DocumentUpdateInput {
   Position among resources in the containing resource’s list. Lower values appear first.
   """
   sortOrder: Float
+  """
+  The position of the page among the other pages of its parent document, with lower values first. The document must be a page or move under a parent document in the same update; moving it under a new parent without a position places it last.
+  """
+  subDocumentSortOrder: Float
+  """
+  UUID of the destination team. Moves the document out of its previous container. Omitted or null values do not move it.
+  """
+  teamId: String
   """
   The title of the document.
   """
@@ -10679,7 +10839,7 @@ Filters a related collection of initiatives. Use some or every to test its membe
 """
 input InitiativeCollectionFilter {
   """
-  Comparator for the initiative activity type.
+  Not supported. Initiative activity is not stored on the server, so filters that set this field are rejected.
   """
   activityType: StringComparator
   """
@@ -10762,6 +10922,10 @@ input InitiativeCollectionFilter {
   Conditions on distinct accessible projects linked to this initiative or its sub-initiatives. A project linked through several sub-initiatives is counted once.
   """
   projects: ProjectCollectionFilter
+  """
+  Comparator for the initiative's name and summary.
+  """
+  searchableContent: ContentComparator
   """
   Comparator for the initiative slug ID.
   """
@@ -10909,7 +11073,7 @@ Filters initiatives by status, health, dates, ownership, labels, hierarchy, or r
 """
 input InitiativeFilter {
   """
-  Comparator for the initiative activity type.
+  Not supported. Initiative activity is not stored on the server, so filters that set this field are rejected.
   """
   activityType: StringComparator
   """
@@ -10984,6 +11148,10 @@ input InitiativeFilter {
   Conditions on distinct accessible projects linked to this initiative or its sub-initiatives. A project linked through several sub-initiatives is counted once.
   """
   projects: ProjectCollectionFilter
+  """
+  Comparator for the initiative's name and summary.
+  """
+  searchableContent: ContentComparator
   """
   Comparator for the initiative slug ID.
   """
@@ -11707,9 +11875,9 @@ type InitiativeNotificationSubscription implements Entity & Node & NotificationS
   """
   includeSubInitiativeUpdates: Boolean!
   """
-  The initiative subscribed to.
+  The initiative subscribed to. Null if the subscriber can no longer access it.
   """
-  initiative: Initiative!
+  initiative: Initiative
   """
   The issue label that this notification subscription is scoped to. Null if the subscription targets a different entity type.
   """
@@ -14341,7 +14509,11 @@ input IssueCollectionFilter {
   """
   addedToCyclePeriod: CyclePeriodComparator
   """
-  Age (created -> now) comparator, defined if the issue is still open.
+  Conditions on when the issue joined its current project. Changing projects resets this time; removing the project clears it. Issues added to a project before this time was recorded have none.
+  """
+  addedToProjectAt: NullableDateComparator
+  """
+  Compares the elapsed time from creation to the start of the query's database transaction. The duration is null for completed or canceled issues. Accepts ISO 8601 durations or milliseconds.
   """
   ageTime: NullableDurationComparator
   """
@@ -14405,7 +14577,7 @@ input IssueCollectionFilter {
   """
   cycle: NullableCycleFilter
   """
-  Cycle time (started -> completed) comparator.
+  Compares the elapsed time from work starting to completion. The duration is null if either timestamp is missing. Accepts ISO 8601 durations or milliseconds.
   """
   cycleTime: NullableDurationComparator
   """
@@ -14501,7 +14673,7 @@ input IssueCollectionFilter {
   """
   lastAppliedTemplate: NullableTemplateFilter
   """
-  Lead time (created -> completed) comparator.
+  Compares the elapsed time from creation to completion. The duration is null for issues without a completion time. Accepts ISO 8601 durations or milliseconds.
   """
   leadTime: NullableDurationComparator
   """
@@ -14605,13 +14777,17 @@ input IssueCollectionFilter {
   """
   title: StringComparator
   """
-  Triage time (entered triaged -> triaged) comparator.
+  Compares the elapsed time from entering triage to leaving triage. The duration is null if either timestamp is missing. Accepts ISO 8601 durations or milliseconds.
   """
   triageTime: NullableDurationComparator
   """
   Conditions on when the issue last left triage. The value is unset before triage is completed and after re-entering triage.
   """
   triagedAt: NullableDateComparator
+  """
+  Conditions on the team whose triage the issue last left. It stays set when the issue later moves to another team. Use null: true for issues without a recorded team, including issues triaged before the team was recorded.
+  """
+  triagedFromTeam: NullableTeamFilter
   """
   Filters by the last meaningful update time. Some background changes do not advance it. Use `gte` and `lt` together to select a time window.
   """
@@ -14871,6 +15047,14 @@ input IssueCreateInput {
   """
   releaseIds: [String!]
   """
+  The time at which the issue will breach its SLA. Requires SLA access on the workspace, an open issue status, and a time after slaStartedAt (or the current time if slaStartedAt is omitted). Setting an SLA clears dueDate.
+  """
+  slaBreachesAt: DateTime
+  """
+  The time at which the issue’s SLA started. Requires slaBreachesAt to be set on the same request, cannot be in the future, and must be before slaBreachesAt. Defaults to the current time when slaBreachesAt is provided without slaStartedAt.
+  """
+  slaStartedAt: DateTime
+  """
   The SLA day count type for the issue. Whether SLA should be business days only or calendar days (default).
   """
   slaType: SLADayCountType
@@ -15006,7 +15190,11 @@ input IssueFilter {
   """
   addedToCyclePeriod: CyclePeriodComparator
   """
-  Age (created -> now) comparator, defined if the issue is still open.
+  Conditions on when the issue joined its current project. Changing projects resets this time; removing the project clears it. Issues added to a project before this time was recorded have none.
+  """
+  addedToProjectAt: NullableDateComparator
+  """
+  Compares the elapsed time from creation to the start of the query's database transaction. The duration is null for completed or canceled issues. Accepts ISO 8601 durations or milliseconds.
   """
   ageTime: NullableDurationComparator
   """
@@ -15070,7 +15258,7 @@ input IssueFilter {
   """
   cycle: NullableCycleFilter
   """
-  Cycle time (started -> completed) comparator.
+  Compares the elapsed time from work starting to completion. The duration is null if either timestamp is missing. Accepts ISO 8601 durations or milliseconds.
   """
   cycleTime: NullableDurationComparator
   """
@@ -15162,7 +15350,7 @@ input IssueFilter {
   """
   lastAppliedTemplate: NullableTemplateFilter
   """
-  Lead time (created -> completed) comparator.
+  Compares the elapsed time from creation to completion. The duration is null for issues without a completion time. Accepts ISO 8601 durations or milliseconds.
   """
   leadTime: NullableDurationComparator
   """
@@ -15258,13 +15446,17 @@ input IssueFilter {
   """
   title: StringComparator
   """
-  Triage time (entered triaged -> triaged) comparator.
+  Compares the elapsed time from entering triage to leaving triage. The duration is null if either timestamp is missing. Accepts ISO 8601 durations or milliseconds.
   """
   triageTime: NullableDurationComparator
   """
   Conditions on when the issue last left triage. The value is unset before triage is completed and after re-entering triage.
   """
   triagedAt: NullableDateComparator
+  """
+  Conditions on the team whose triage the issue last left. It stays set when the issue later moves to another team. Use null: true for issues without a recorded team, including issues triaged before the team was recorded.
+  """
+  triagedFromTeam: NullableTeamFilter
   """
   Filters by the last meaningful update time. Some background changes do not advance it. Use `gte` and `lt` together to select a time window.
   """
@@ -18107,6 +18299,14 @@ input IssueUpdateInput {
   """
   removedReleaseIds: [String!]
   """
+  The time at which the issue will breach its SLA. Pass null to remove the SLA (also clears slaStartedAt and risk thresholds, even on closed issues). Setting a non-null time requires SLA access on the workspace, an open issue status, and a time after the SLA start time. Setting an SLA clears dueDate.
+  """
+  slaBreachesAt: DateTime
+  """
+  The time at which the issue’s SLA started. Requires the issue to have an SLA (either already set or provided via slaBreachesAt in the same update), cannot be in the future, and must be before the SLA breach time. Omit when changing slaBreachesAt to reset the start time to the current time, or pass null together with slaBreachesAt: null to clear the SLA.
+  """
+  slaStartedAt: DateTime
+  """
   How to count time for the issue’s SLA: all for calendar days, or onlyBusinessDays for the team’s working days. Omit it to keep the current setting. Changing it recalculates the risk thresholds for an existing SLA.
   """
   slaType: SLADayCountType
@@ -19011,9 +19211,9 @@ type LabelNotificationSubscription implements Entity & Node & NotificationSubscr
   """
   initiative: Initiative
   """
-  The label subscribed to.
+  The label subscribed to. Null if the subscriber can no longer access it.
   """
-  label: IssueLabel!
+  label: IssueLabel
   """
   The notification event types that this subscription will deliver to the subscriber.
   """
@@ -19239,7 +19439,7 @@ type Mutation {
     """
     displayIconUrl: String
     """
-    Optional attachment ID that may be provided through the API.
+    The identifier in UUID format. If none is provided, the backend will generate one.
     """
     id: String
     """
@@ -19276,7 +19476,7 @@ type Mutation {
     """
     displayIconUrl: String
     """
-    Optional attachment ID that may be provided through the API.
+    The identifier in UUID format. If none is provided, the backend will generate one.
     """
     id: String
     """
@@ -19301,7 +19501,7 @@ type Mutation {
     """
     displayIconUrl: String
     """
-    Optional attachment ID that may be provided through the API.
+    The identifier in UUID format. If none is provided, the backend will generate one.
     """
     id: String
     """
@@ -19330,7 +19530,7 @@ type Mutation {
     """
     displayIconUrl: String
     """
-    Optional attachment ID that may be provided through the API.
+    The identifier in UUID format. If none is provided, the backend will generate one.
     """
     id: String
     """
@@ -19341,6 +19541,10 @@ type Mutation {
     The kind of link between the issue and the pull request.
     """
     linkKind: GitLinkKind
+    """
+    Whether to skip the linkback comment that Linear posts on the pull request or merge request for this link. Applies only to GitHub pull request and GitLab merge request links. Defaults to false.
+    """
+    skipLinkback: Boolean
     """
     The title to use for the attachment.
     """
@@ -19363,7 +19567,7 @@ type Mutation {
     """
     displayIconUrl: String
     """
-    Optional attachment ID that may be provided through the API.
+    The identifier in UUID format. If none is provided, the backend will generate one.
     """
     id: String
     """
@@ -19378,6 +19582,10 @@ type Mutation {
     The path name to the project including any (sub)groups. E.g. linear/main/client.
     """
     projectPathWithNamespace: String!
+    """
+    Whether to skip the linkback comment that Linear posts on the pull request or merge request for this link. Applies only to GitHub pull request and GitLab merge request links. Defaults to false.
+    """
+    skipLinkback: Boolean
     """
     The title to use for the attachment.
     """
@@ -19404,7 +19612,7 @@ type Mutation {
     """
     displayIconUrl: String
     """
-    Optional attachment ID that may be provided through the API.
+    The identifier in UUID format. If none is provided, the backend will generate one.
     """
     id: String
     """
@@ -19433,7 +19641,7 @@ type Mutation {
     """
     displayIconUrl: String
     """
-    Optional attachment ID that may be provided through the API.
+    The identifier in UUID format. If none is provided, the backend will generate one.
     """
     id: String
     """
@@ -19466,7 +19674,7 @@ type Mutation {
     """
     displayIconUrl: String
     """
-    Optional attachment ID that may be provided through the API.
+    The identifier in UUID format. If none is provided, the backend will generate one.
     """
     id: String
     """
@@ -19495,7 +19703,7 @@ type Mutation {
     """
     displayIconUrl: String
     """
-    Optional attachment ID that may be provided through the API.
+    The identifier in UUID format. If none is provided, the backend will generate one.
     """
     id: String
     """
@@ -19528,13 +19736,17 @@ type Mutation {
     """
     displayIconUrl: String
     """
-    The id for the attachment.
+    The identifier in UUID format. If none is provided, the backend will generate one.
     """
     id: String
     """
     The issue for which to link the url. Can be a UUID or issue identifier (e.g., 'LIN-123').
     """
     issueId: String!
+    """
+    Whether to skip the linkback comment that Linear posts on the pull request or merge request for this link. Applies only to GitHub pull request and GitLab merge request links. Defaults to false.
+    """
+    skipLinkback: Boolean
     """
     The title to use for the attachment.
     """
@@ -19557,7 +19769,7 @@ type Mutation {
     """
     displayIconUrl: String
     """
-    Optional attachment ID that may be provided through the API.
+    The identifier in UUID format. If none is provided, the backend will generate one.
     """
     id: String
     """
@@ -19776,7 +19988,7 @@ type Mutation {
     id: String!
   ): CustomerNeedArchivePayload!
   """
-  Records a customer request against an issue. Provide input.issueId and optionally identify the customer, add Markdown feedback, or link a source attachment. Multiple needs can be recorded for the same customer and issue.
+  Records customer feedback, optionally linked to an issue. Unlinked requests require Customer Signals to be enabled. You can identify the customer, add Markdown feedback, or link a source attachment. Multiple requests can be recorded for the same customer and issue.
   """
   customerNeedCreate(
     """
@@ -19917,7 +20129,7 @@ type Mutation {
     input: CustomerUpdateInput!
   ): CustomerPayload!
   """
-  Finds a customer using the supplied UUID, external ID, Slack channel, or domains, and updates it; otherwise creates one. A name is required when no customer matches. Unlike customerUpdate, this operation can override integration-managed fields, and a tierName can create a new customer tier.
+  Finds a customer using the supplied UUID, external ID, Slack channel, or domains, and updates it; otherwise creates one. A name is required when no customer matches. Unlike customerUpdate, this operation can override integration-managed fields, and a tierName can create a new customer tier when the caller has permission to manage customer settings.
   """
   customerUpsert(
     """
@@ -19926,7 +20138,7 @@ type Mutation {
     input: CustomerUpsertInput!
   ): CustomerPayload!
   """
-  Archives a cycle and removes its current issues from it. The issues themselves are not archived. An inherited cycle must be managed through its parent team.
+  Archives a cycle and removes its current issues from it. The issues themselves are not archived. An inherited cycle must be managed through its parent team. Requires permission to manage the team.
   """
   cycleArchive(
     """
@@ -19953,7 +20165,7 @@ type Mutation {
     input: CycleShiftAllInput!
   ): CyclePayload!
   """
-  Starts the upcoming cycle as of midnight today. Completes the previous cycle if it has not yet ended. Only the next upcoming (not yet started) cycle for the team can be started.
+  Starts the upcoming cycle as of midnight today. Completes the previous cycle if it has not yet ended. Only the next upcoming (not yet started) cycle for the team can be started. Requires permission to manage the team.
   """
   cycleStartUpcomingCycleToday(
     """
@@ -19962,7 +20174,7 @@ type Mutation {
     id: String!
   ): CyclePayload!
   """
-  Updates a cycle’s name, description, or schedule and returns the resulting cycle. Date changes can shorten adjacent cycles to prevent overlap. You cannot change an active cycle’s start or a completed cycle’s dates, or edit inherited cycles directly.
+  Updates a cycle’s name, description, or schedule and returns the resulting cycle. Date changes can shorten adjacent cycles to prevent overlap. You cannot change an active cycle’s start or a completed cycle’s dates, or edit inherited cycles directly. Requires permission to manage the team.
   """
   cycleUpdate(
     """
@@ -19975,7 +20187,7 @@ type Mutation {
     input: CycleUpdateInput!
   ): CyclePayload!
   """
-  Creates a document in a project, issue, or release, with optional initial Markdown content. The returned document includes its assigned UUID and metadata; select content to read the resulting body.
+  Creates a document in a project, team, issue, or release, as a page under another document with parentDocumentId, or in your private documents with personalUserId, with optional initial Markdown content. The returned document includes its assigned UUID and metadata; select content to read the resulting body.
   """
   documentCreate(
     """
@@ -19984,7 +20196,7 @@ type Mutation {
     input: DocumentCreateInput!
   ): DocumentPayload!
   """
-  Moves a document to the trash and archives it, including the sub-documents covered by its archive cascade. It is not permanently removed by this mutation. You must be allowed to manage the document; use documentUnarchive to restore it.
+  Moves a document to the trash and archives it, including the sub-documents covered by its archive cascade. It is not permanently removed by this mutation. You must be allowed to manage the document, or to edit it when it is a page of a private document; use documentUnarchive to restore it.
   """
   documentDelete(
     """
@@ -19997,7 +20209,24 @@ type Mutation {
     ifParentDocumentId: String
   ): DocumentArchivePayload!
   """
-  Restores a trashed document and its eligible sub-documents. You must be allowed to manage the restored documents. If the containing resource is archived, restore that resource first.
+  Shares a document and its sub-documents with workspace members at a role. On a personal document only the owner can share it. On any other document the owner, an owner of one of its teams, or a workspace admin can, the people must be able to see the document, and the role must be above its general access. People it is newly shared with are subscribed to the document. Users who already have another role move to the given one.
+  """
+  documentShare(
+    """
+    The identifier of the document to share.
+    """
+    id: String!
+    """
+    The role to share the document at. Defaults to edit.
+    """
+    role: DocumentShareRole = edit
+    """
+    The identifiers of the users to share the document with.
+    """
+    userIds: [String!]!
+  ): DocumentPayload!
+  """
+  Restores a trashed document and its eligible sub-documents. You must be allowed to manage the restored documents, or to edit them when they are pages of a private document. If the containing resource is archived, restore that resource first.
   """
   documentUnarchive(
     """
@@ -20005,6 +20234,19 @@ type Mutation {
     """
     id: String!
   ): DocumentArchivePayload!
+  """
+  Stops sharing a document and its sub-documents with users. Whoever can manage access to the document can remove anyone it is shared with; anyone else can only remove themselves.
+  """
+  documentUnshare(
+    """
+    The identifier of the document to stop sharing.
+    """
+    id: String!
+    """
+    The identifiers of the users to remove from the document.
+    """
+    userIds: [String!]!
+  ): DocumentPayload!
   """
   Updates a document’s metadata or replaces its Markdown body. You must have edit access to the document. Supplying a different container moves the document there, which can affect access; omitted fields are left unchanged.
   """
@@ -20019,7 +20261,32 @@ type Mutation {
     input: DocumentUpdateInput!
   ): DocumentPayload!
   """
-  [Internal] Changes what people outside a document's teams can do with a document in a public team or in a project with a public team: edit, comment, or view. It can't be above the document's general access. Only the owner of the document, an owner of one of its teams, or a workspace admin can change it. Comment and view need an owner who can access the document.
+  Changes what users other than the owner can do with a document that is not personal: edit, comment, or view. Only the owner of the document, an owner of one of its teams, or a workspace admin can change it. Comment and view need an owner who can access the document.
+  """
+  documentUpdateGeneralAccess(
+    """
+    Whether to also change the sub-documents whose level equals the document's level before the change. Sub-documents with another level, without an owner who can access them, or that the user cannot loosen keep their level.
+    """
+    applyToSubDocuments: Boolean = false
+    """
+    The new general access level: edit, comment, or view.
+    """
+    generalAccess: String!
+    """
+    The identifier of the document.
+    """
+    id: String!
+    """
+    The general access level of this document when the change was confirmed. When given, the change fails if the document has another level now.
+    """
+    previousGeneralAccess: String
+    """
+    The users whose roles to remove where this change makes the role give more access than the new level. It removes only those roles from this document and from each sub-document this change also changes. It leaves roles that were already above the document's previous level. Users who can't open the document's container keep their roles, because a role is their only access to it. If the change leaves a document's levels as they are, no role is removed from it.
+    """
+    removeCollaboratorIds: [String!]
+  ): DocumentPayload!
+  """
+  Changes what people outside a document's teams can do with a document in a public team or in a project with a public team: edit, comment, or view. It can't be above the document's general access. Only the owner of the document, an owner of one of its teams, or a workspace admin can change it. Comment and view need an owner who can access the document.
   """
   documentUpdateWorkspaceAccess(
     """
@@ -20682,6 +20949,10 @@ type Mutation {
   """
   integrationGithubConnect(
     """
+    [Internal] Set to true to keep the organization's code access integration and use this basic GitHub App installation for pull request linking and GitHub Issues sync in the repositories that the code access app cannot read.
+    """
+    addLinkingInstallation: Boolean = false
+    """
     The GitHub grant code that's exchanged for OAuth tokens.
     """
     code: String!
@@ -20951,10 +21222,6 @@ type Mutation {
     The Sentry installationId to connect with.
     """
     installationId: String!
-    """
-    The slug of the Sentry organization being connected.
-    """
-    organizationSlug: String!
   ): IntegrationPayload!
   """
   Connects a Slack workspace to the main Linear Slack app using an OAuth grant. Reconnecting an archived connection restores it with fresh credentials. Connecting multiple Slack workspaces requires the corresponding plan feature; the same Slack workspace cannot have two active connections or belong to another Linear workspace's connection.
@@ -21457,7 +21724,7 @@ type Mutation {
     issueImportId: String!
   ): IssueImportDeletePayload!
   """
-  Saves the supplied mappings and schedules creation of Linear records from the fetched source data. The import must be inProgress; otherwise the mappings are saved but success is false. A successful response means processing was accepted, not that it has finished. Linear-to-Linear migrations can only be managed from the Linear app.
+  Saves the supplied mappings and schedules creation of Linear records from the fetched source data. Fails without saving the mappings when an external-service import has not finished fetching its source data. The import must be inProgress; otherwise the mappings are saved but success is false. A successful response means processing was accepted, not that it has finished. Linear-to-Linear migrations can only be managed from the Linear app.
   """
   issueImportProcess(
     """
@@ -21470,7 +21737,7 @@ type Mutation {
     mapping: JSONObject!
   ): IssueImportPayload!
   """
-  Saves mapping choices without starting the import. For external-service imports, supply the full replacement mapping. Requires workspace import permission; Linear-to-Linear migrations can only be managed from the Linear app.
+  Saves mapping choices without starting the import. For external-service imports, supply the full replacement mapping, and wait until the import has fetched its source data. Requires workspace import permission; Linear-to-Linear migrations can only be managed from the Linear app.
   """
   issueImportUpdate(
     """
@@ -21913,7 +22180,7 @@ type Mutation {
     input: OAuthApplicationCreateInput!
   ): OAuthApplicationCreatePayload!
   """
-  [ALPHA] Replaces the client secret for an application created by the caller and returns the new secret. Store it before discarding the response; it cannot be retrieved later. Tokens issued through client_credentials are revoked, while tokens from the authorization-code flow remain valid. The caller must be able to manage the application’s credentials, including its private-team access, as well as have workspace API management permission.
+  [ALPHA] Replaces the client secret for an application created by the caller and returns the new secret. Store it before discarding the response; it cannot be retrieved later. The old secret stops working at once, as does a previous secret that a planned rotation kept working. Tokens issued through client_credentials are revoked, while tokens from the authorization-code flow remain valid. The caller must be able to manage the application’s credentials, including its private-team access, as well as have workspace API management permission.
   """
   oauthApplicationRotateSecret(
     """
@@ -22166,6 +22433,19 @@ type Mutation {
     """
     id: String!
   ): DeletePayload!
+  """
+  Moves a milestone and its issues to another project, including archived issues. The caller must have access to every issue in the milestone, and the milestone and destination project must be writable. If an issue's team is not part of the destination project, provide newIssueTeamId or addIssueTeamToProject. The returned team snapshots can be passed to the undo inputs when moving the milestone back to its original project.
+  """
+  projectMilestoneMove(
+    """
+    The identifier of the project milestone to move.
+    """
+    id: String!
+    """
+    The project to move the milestone to, as well as any additional options need to make a successful move, or undo a previous move.
+    """
+    input: ProjectMilestoneMoveInput!
+  ): ProjectMilestoneMovePayload!
   """
   Updates a milestone in a project you can edit, including an archived milestone. Omitted fields keep their current values. Changing projectId moves the milestone and clears its links from issue drafts in the previous project.
   """
@@ -22518,7 +22798,7 @@ type Mutation {
     id: String!
   ): ReleaseStageArchivePayload!
   """
-  Creates a new release stage in a pipeline. Non-started stages must use default names and colors and are unique by type; creating a canonical duplicate returns the existing stage. Started stages can optionally be frozen, but at least one non-frozen started stage must remain.
+  Creates a new release stage in a pipeline. Continuous pipelines accept only the completed stage. Non-started stages must use default names and colors and are unique by type; creating a canonical duplicate returns the existing stage. Started stages can optionally be frozen, but at least one non-frozen started stage must remain.
   """
   releaseStageCreate(
     """
@@ -22527,7 +22807,7 @@ type Mutation {
     input: ReleaseStageCreateInput!
   ): ReleaseStagePayload!
   """
-  Unarchives a release stage.
+  Unarchives a release stage. Continuous pipelines accept only the completed stage.
   """
   releaseStageUnarchive(
     """
@@ -22727,7 +23007,7 @@ type Mutation {
     input: TeamCreateInput!
   ): TeamPayload!
   """
-  Permanently deletes all cycles for a team and disables cycles. Issues are kept, but their cycle associations are removed. Requires permission to manage the team.
+  Permanently deletes all cycles for a team. Cycles must be disabled on the team first. Issues are kept, but their cycle associations are removed. Requires permission to manage the team.
   """
   teamCyclesDelete(
     """
@@ -22788,6 +23068,52 @@ type Mutation {
     """
     input: TeamMembershipUpdateInput!
   ): TeamMembershipPayload!
+  """
+  Pins an existing document or external link to a team home.
+  """
+  teamPinnedResourceCreate(input: TeamPinnedResourceCreateInput!): TeamPinnedResourcePayload!
+  """
+  Removes a pinned resource from a team home.
+  """
+  teamPinnedResourceDelete(
+    """
+    The team pinned resource id.
+    """
+    id: String!
+  ): DeletePayload!
+  """
+  Updates a pinned resource (section and/or order).
+  """
+  teamPinnedResourceUpdate(
+    """
+    The team pinned resource id.
+    """
+    id: String!
+    input: TeamPinnedResourceUpdateInput!
+  ): TeamPinnedResourcePayload!
+  """
+  Creates a titled section on a team home for grouping pinned resources.
+  """
+  teamResourceSectionCreate(input: TeamResourceSectionCreateInput!): TeamResourceSectionPayload!
+  """
+  Deletes a team resource section. Its pins that are not cards are removed from the team home, and its cards stay.
+  """
+  teamResourceSectionDelete(
+    """
+    The section id.
+    """
+    id: String!
+  ): DeletePayload!
+  """
+  Updates a team resource section.
+  """
+  teamResourceSectionUpdate(
+    """
+    The section id.
+    """
+    id: String!
+    input: TeamResourceSectionUpdateInput!
+  ): TeamResourceSectionPayload!
   """
   Restores an archived team and cancels its scheduled deletion while the grace period still permits cancellation. Requires workspace team-management permission, access to the team, and capacity for another active team on the workspace’s plan.
   """
@@ -23184,6 +23510,52 @@ type Mutation {
     """
     input: WorkflowStateUpdateInput!
   ): WorkflowStatePayload!
+  """
+  Pins a workspace document or link to the workspace home.
+  """
+  workspacePinnedResourceCreate(input: WorkspacePinnedResourceCreateInput!): WorkspacePinnedResourcePayload!
+  """
+  Removes a pin from the workspace home.
+  """
+  workspacePinnedResourceDelete(
+    """
+    The workspace pinned resource id.
+    """
+    id: String!
+  ): DeletePayload!
+  """
+  Moves or reorders a workspace home pin.
+  """
+  workspacePinnedResourceUpdate(
+    """
+    The workspace pinned resource id.
+    """
+    id: String!
+    input: WorkspacePinnedResourceUpdateInput!
+  ): WorkspacePinnedResourcePayload!
+  """
+  Creates a titled section on the workspace home for grouping pinned resources.
+  """
+  workspaceResourceSectionCreate(input: WorkspaceResourceSectionCreateInput!): WorkspaceResourceSectionPayload!
+  """
+  Deletes a workspace home section. Its pins that are not cards are removed from the workspace home, and its cards stay.
+  """
+  workspaceResourceSectionDelete(
+    """
+    The section id.
+    """
+    id: String!
+  ): DeletePayload!
+  """
+  Updates a workspace home section.
+  """
+  workspaceResourceSectionUpdate(
+    """
+    The section id.
+    """
+    id: String!
+    input: WorkspaceResourceSectionUpdateInput!
+  ): WorkspaceResourceSectionPayload!
 }
 
 """
@@ -24325,6 +24697,14 @@ input NullableDateComparator {
   Set to true to match resources with no value, or false to require a value. For example, `{ null: true }` finds unset values; `{ eq: null }` is not a substitute.
   """
   null: Boolean
+  """
+  Timezone for calendar dates. Saved views use one timezone for all date filters.
+  """
+  timezone: String
+  """
+  Matches today's calendar day, or its complement when false. Uses timezone, defaulting to UTC.
+  """
+  today: Boolean
 }
 
 """
@@ -24410,6 +24790,10 @@ input NullableDocumentFilter {
   """
   initiative: InitiativeFilter
   """
+  Conditions on whether the document is at the workspace level. Use `eq: true` for workspace documents and `eq: false` to leave them out.
+  """
+  isWorkspaceLevel: BooleanComparator
+  """
   Conditions on the issue that contains the document. This selects attached documents, not the issue’s own description.
   """
   issue: IssueFilter
@@ -24445,6 +24829,10 @@ input NullableDocumentFilter {
   Comparator for the document's searchable content.
   """
   searchableContent: ContentComparator
+  """
+  Filters that the users the document is shared with must satisfy, at any role. The owner of a personal document is not one of them.
+  """
+  sharedWith: UserCollectionFilter
   """
   Conditions on the document’s short URL identifier. This differs from its UUID and title.
   """
@@ -24510,7 +24898,7 @@ Filters an optional relation to initiatives. Use null to test whether the relati
 """
 input NullableInitiativeFilter {
   """
-  Comparator for the initiative activity type.
+  Not supported. Initiative activity is not stored on the server, so filters that set this field are rejected.
   """
   activityType: StringComparator
   """
@@ -24589,6 +24977,10 @@ input NullableInitiativeFilter {
   Conditions on distinct accessible projects linked to this initiative or its sub-initiatives. A project linked through several sub-initiatives is counted once.
   """
   projects: ProjectCollectionFilter
+  """
+  Comparator for the initiative's name and summary.
+  """
+  searchableContent: ContentComparator
   """
   Comparator for the initiative slug ID.
   """
@@ -24678,7 +25070,11 @@ input NullableIssueFilter {
   """
   addedToCyclePeriod: CyclePeriodComparator
   """
-  Age (created -> now) comparator, defined if the issue is still open.
+  Conditions on when the issue joined its current project. Changing projects resets this time; removing the project clears it. Issues added to a project before this time was recorded have none.
+  """
+  addedToProjectAt: NullableDateComparator
+  """
+  Compares the elapsed time from creation to the start of the query's database transaction. The duration is null for completed or canceled issues. Accepts ISO 8601 durations or milliseconds.
   """
   ageTime: NullableDurationComparator
   """
@@ -24742,7 +25138,7 @@ input NullableIssueFilter {
   """
   cycle: NullableCycleFilter
   """
-  Cycle time (started -> completed) comparator.
+  Compares the elapsed time from work starting to completion. The duration is null if either timestamp is missing. Accepts ISO 8601 durations or milliseconds.
   """
   cycleTime: NullableDurationComparator
   """
@@ -24834,7 +25230,7 @@ input NullableIssueFilter {
   """
   lastAppliedTemplate: NullableTemplateFilter
   """
-  Lead time (created -> completed) comparator.
+  Compares the elapsed time from creation to completion. The duration is null for issues without a completion time. Accepts ISO 8601 durations or milliseconds.
   """
   leadTime: NullableDurationComparator
   """
@@ -24934,13 +25330,17 @@ input NullableIssueFilter {
   """
   title: StringComparator
   """
-  Triage time (entered triaged -> triaged) comparator.
+  Compares the elapsed time from entering triage to leaving triage. The duration is null if either timestamp is missing. Accepts ISO 8601 durations or milliseconds.
   """
   triageTime: NullableDurationComparator
   """
   Conditions on when the issue last left triage. The value is unset before triage is completed and after re-entering triage.
   """
   triagedAt: NullableDateComparator
+  """
+  Conditions on the team whose triage the issue last left. It stays set when the issue later moves to another team. Use null: true for issues without a recorded team, including issues triaged before the team was recorded.
+  """
+  triagedFromTeam: NullableTeamFilter
   """
   Filters by the last meaningful update time. Some background changes do not advance it. Use `gte` and `lt` together to select a time window.
   """
@@ -25501,6 +25901,14 @@ input NullableTimelessDateComparator {
   Set to true to match resources with no value, or false to require a value. For example, `{ null: true }` finds unset values; `{ eq: null }` is not a substitute.
   """
   null: Boolean
+  """
+  Timezone for calendar dates. Saved views use one timezone for all date filters.
+  """
+  timezone: String
+  """
+  Matches today's calendar day, or its complement when false. Uses timezone, defaulting to UTC.
+  """
+  today: Boolean
 }
 
 """
@@ -27366,6 +27774,7 @@ enum OtherNotificationType {
   pullRequestCommentMention
   pullRequestCommented
   pullRequestMention
+  pullRequestReminder
   pullRequestRemovedFromMergeQueue
   pullRequestReviewRequested
   pullRequestReviewRerequested
@@ -30043,6 +30452,108 @@ input ProjectMilestoneFilter {
 }
 
 """
+Input for moving a project milestone to another project.
+"""
+input ProjectMilestoneMoveInput {
+  """
+  Whether to add each milestone issue's team to the project. This is needed when there is a mismatch between a project's teams and the milestone's issues' teams. Either this or newIssueTeamId is required in that situation to resolve constraints.
+  """
+  addIssueTeamToProject: Boolean
+  """
+  The team id to move the attached issues to. This is needed when there is a mismatch between a project's teams and the milestone's issues' teams. Either this or addIssueTeamToProject is required in that situation to resolve constraints.
+  """
+  newIssueTeamId: String
+  """
+  The identifier of the project to move the milestone to.
+  """
+  projectId: String!
+  """
+  A list of issue id to team ids, used for undoing a previous milestone move where the specified issues were moved from the specified teams.
+  """
+  undoIssueTeamIds: [ProjectMilestoneMoveIssueToTeamInput!]
+  """
+  A mapping of project id to a previous set of team ids, used for undoing a previous milestone move where the specified teams were added to the project.
+  """
+  undoProjectTeamIds: ProjectMilestoneMoveProjectTeamsInput
+}
+
+type ProjectMilestoneMoveIssueToTeam {
+  """
+  The identifier of the issue to restore to its previous team. Must match an issue in the milestone.
+  """
+  issueId: String!
+  """
+  The team id in this relationship
+  """
+  teamId: String!
+}
+
+"""
+Used for ProjectMilestoneMoveInput to describe a mapping between an issue and its team.
+"""
+input ProjectMilestoneMoveIssueToTeamInput {
+  """
+  The identifier of the issue to restore to its previous team. Must match an issue in the milestone.
+  """
+  issueId: String!
+  """
+  The team id in this relationship
+  """
+  teamId: String!
+}
+
+"""
+The result of a project milestone move mutation.
+"""
+type ProjectMilestoneMovePayload {
+  """
+  Synchronization cursor used by Linear clients. External integrations can ignore this field.
+  """
+  lastSyncId: Float!
+  """
+  A snapshot of the issues that were moved to new teams, if the user selected to do it, containing an array of mappings between an issue and its previous team. Store on the client to use for undoing a previous milestone move.
+  """
+  previousIssueTeamIds: [ProjectMilestoneMoveIssueToTeam!]
+  """
+  A snapshot of the project that had new teams added to it, if the user selected to do it, containing an array of mappings between a project and its previous teams. Store on the client to use for undoing a previous milestone move.
+  """
+  previousProjectTeamIds: ProjectMilestoneMoveProjectTeams
+  """
+  The project milestone that was created or updated.
+  """
+  projectMilestone: ProjectMilestone!
+  """
+  Whether the operation was successful.
+  """
+  success: Boolean!
+}
+
+type ProjectMilestoneMoveProjectTeams {
+  """
+  The project id
+  """
+  projectId: String!
+  """
+  The team ids for the project
+  """
+  teamIds: [String!]!
+}
+
+"""
+Used for ProjectMilestoneMoveInput to describe a snapshot of a project and its team ids
+"""
+input ProjectMilestoneMoveProjectTeamsInput {
+  """
+  The project id
+  """
+  projectId: String!
+  """
+  The team ids for the project
+  """
+  teamIds: [String!]!
+}
+
+"""
 The result of a project milestone mutation.
 """
 type ProjectMilestonePayload {
@@ -30269,9 +30780,9 @@ type ProjectNotificationSubscription implements Entity & Node & NotificationSubs
   """
   notificationSubscriptionTypes: [String!]!
   """
-  The project subscribed to.
+  The project subscribed to. Null if the subscriber can no longer access it.
   """
-  project: Project!
+  project: Project
   """
   The user who will receive notifications from this subscription.
   """
@@ -32693,6 +33204,10 @@ input PushSubscriptionCreateInput {
   """
   data: String!
   """
+  Optional base64url-encoded 256-bit AES-GCM key for encrypting web push notification payloads before RFC 8291 transport.
+  """
+  encryptionKey: String
+  """
   The identifier in UUID v4 format. If none is provided, the backend will generate one.
   """
   id: String
@@ -34781,6 +35296,14 @@ type Query {
   """
   recentReleasesByAccessKey(
     """
+    Returns releases after this release in the same order. Pass the ID of the last release from the previous page, and keep `includeArchived` unchanged between pages. A started release moves up when it is updated, so it can be skipped or repeated while you page.
+    """
+    after: String
+    """
+    Includes archived releases alongside active ones. Defaults to false. Completed releases are archived automatically six months after completion when they have no unarchived issues. Deleted releases and releases of archived pipelines are never returned.
+    """
+    includeArchived: Boolean = false
+    """
     Maximum number of releases to return. Defaults to 20 and is capped at 100.
     """
     limit: Int
@@ -35071,6 +35594,10 @@ type Query {
     """
     before: String
     """
+    Filter returned documents.
+    """
+    filter: DocumentFilter
+    """
     The maximum number of results to return, starting after `after` if supplied. Between 1 and 250. Defaults to 50 when neither `first` nor `last` is supplied. Cannot be combined with `last` or `before`.
     """
     first: Int
@@ -35087,7 +35614,7 @@ type Query {
     """
     last: Int
     """
-    Orders results by creation time or last meaningful update time. Defaults to `createdAt`. Results are newest first with `first` and oldest first with `last`; use the returned `endCursor` as `before` to continue backward. Cannot be combined with custom `sort` options on fields that support them.
+    Orders results by creation time or last meaningful update time, newest first with `first` and oldest first with `last`. Omit to order results by relevance.
     """
     orderBy: PaginationOrderBy
     """
@@ -35132,7 +35659,7 @@ type Query {
     """
     last: Int
     """
-    Orders results by creation time or last meaningful update time. Defaults to `createdAt`. Results are newest first with `first` and oldest first with `last`; use the returned `endCursor` as `before` to continue backward. Cannot be combined with custom `sort` options on fields that support them.
+    Orders results by creation time or last meaningful update time, newest first with `first` and oldest first with `last`. Omit to order results by relevance.
     """
     orderBy: PaginationOrderBy
     """
@@ -35173,7 +35700,7 @@ type Query {
     """
     last: Int
     """
-    Orders results by creation time or last meaningful update time. Defaults to `createdAt`. Results are newest first with `first` and oldest first with `last`; use the returned `endCursor` as `before` to continue backward. Cannot be combined with custom `sort` options on fields that support them.
+    Orders results by creation time or last meaningful update time, newest first with `first` and oldest first with `last`. Omit to order results by relevance.
     """
     orderBy: PaginationOrderBy
     """
@@ -35283,6 +35810,24 @@ type Query {
     """
     orderBy: PaginationOrderBy
   ): TeamMembershipConnection!
+  """
+  Returns the resources pinned on a team home.
+  """
+  teamPinnedResources(
+    """
+    The team whose pinned team home resources to retrieve.
+    """
+    teamId: String!
+  ): [TeamPinnedResource!]!
+  """
+  Returns the sections shown on a team home.
+  """
+  teamResourceSections(
+    """
+    The team whose team home sections to retrieve.
+    """
+    teamId: String!
+  ): [TeamResourceSection!]!
   """
   All teams whose issues the user can access. This includes public teams and private teams the user is a member of. This may differ from `administrableTeams`, which returns teams whose settings the user can change but whose issues they don't necessarily have access to.
   """
@@ -35474,6 +36019,88 @@ type Query {
     orderBy: PaginationOrderBy
   ): UsageAlertConnection!
   """
+  [ALPHA] The workspace's AI credit balance and the credit grants it is made of. Requires the workspace billing permission. API keys and OAuth tokens also need the `admin` scope.
+  """
+  usageCreditBalance: UsageCreditBalance!
+  """
+  [ALPHA] Usage sessions with billed AI spend in a period, ordered by start time ascending, then ID ascending. Includes spend regardless of whether it is covered by credit. Pending charges and spend without a session are excluded. Spend is included by the start time of its billing bucket; buckets are not split at the requested period boundaries. Requires the workspace billing permission. API keys and OAuth tokens also need the `admin` scope.
+  """
+  usageSessions(
+    """
+    Cursor to continue after. Use the previous page's endCursor and keep the report options unchanged. Cannot be combined with last or before.
+    """
+    after: String
+    """
+    Cursor to continue before. Pair with last and the previous page's startCursor, keeping the report options unchanged. Cannot be combined with first or after.
+    """
+    before: String
+    """
+    End of the period, exclusive. At most 100 days after startsAt.
+    """
+    endsAt: DateTime!
+    """
+    Filter returned usage sessions.
+    """
+    filter: UsageSpendFilter
+    """
+    Number of results to return after the cursor, or from the start. Between 1 and 250. Defaults to 50 when neither first nor last is supplied. Cannot be combined with last or before.
+    """
+    first: Int
+    """
+    Number of results to return before the cursor, or from the end. Between 1 and 250. Results keep the same order as forward pages. Cannot be combined with first or after.
+    """
+    last: Int
+    """
+    Start of the period, inclusive.
+    """
+    startsAt: DateTime!
+  ): UsageSessionSpendConnection!
+  """
+  [ALPHA] Billed AI spend in a period, with one row for each time bucket and group that has spend. Includes spend regardless of whether it is covered by credit. Pending charges are excluded. Spend is included by the start time of its billing bucket; buckets are not split at the requested period boundaries. Rows are ordered by bucket start ascending, then group identity ascending. Requires the workspace billing permission. API keys and OAuth tokens also need the `admin` scope.
+  """
+  usageSpend(
+    """
+    Cursor to continue after. Use the previous page's endCursor and keep the report options unchanged. Cannot be combined with last or before.
+    """
+    after: String
+    """
+    Cursor to continue before. Pair with last and the previous page's startCursor, keeping the report options unchanged. Cannot be combined with first or after.
+    """
+    before: String
+    """
+    End of the period, exclusive. At most 100 days after startsAt.
+    """
+    endsAt: DateTime!
+    """
+    Limits the spend that is counted.
+    """
+    filter: UsageSpendFilter
+    """
+    Number of results to return after the cursor, or from the start. Between 1 and 250. Defaults to 50 when neither first nor last is supplied. Cannot be combined with last or before.
+    """
+    first: Int
+    """
+    Dimension to split spend by. At most one value. When omitted or empty, returns one row for each time bucket that has spend.
+    """
+    groupBy: [UsageSpendDimension!]
+    """
+    Size of each time bucket. Defaults to none, which returns one bucket for the whole period.
+    """
+    interval: UsageSpendInterval = none
+    """
+    Number of results to return before the cursor, or from the end. Between 1 and 250. Results keep the same order as forward pages. Cannot be combined with first or after.
+    """
+    last: Int
+    """
+    Start of the period, inclusive.
+    """
+    startsAt: DateTime!
+    """
+    IANA time zone for day, week and month boundaries. Defaults to UTC.
+    """
+    timeZone: String = "UTC"
+  ): UsageSpendConnection!
+  """
   Fetches a specific user by their ID.
   """
   user(
@@ -35638,6 +36265,14 @@ type Query {
     """
     orderBy: PaginationOrderBy
   ): WorkflowStateConnection!
+  """
+  Returns the resources pinned on the workspace home.
+  """
+  workspacePinnedResources: [WorkspacePinnedResource!]!
+  """
+  Returns the sections shown on the workspace home.
+  """
+  workspaceResourceSections: [WorkspaceResourceSection!]!
 }
 
 """
@@ -37598,7 +38233,7 @@ type ReleaseStageConnection {
 }
 
 """
-The stage name, display color, type, and position within a pipeline. Custom stages use the started type. Other types use the pipeline’s standard names and colors; only started stages can be frozen.
+The stage name, display color, type, and position within a pipeline. Custom stages use the started type. Other types use the pipeline’s standard names and colors; only started stages can be frozen. Continuous pipelines accept only the completed stage.
 """
 input ReleaseStageCreateInput {
   """
@@ -39364,23 +39999,21 @@ type Subscription {
   """
   Triggered when a document is archived
   """
-  documentArchived: Document!
+  documentArchived(
+    """
+    Optional filter for document subscription events.
+    """
+    filter: DocumentSubscriptionFilter
+  ): Document!
   """
   Triggered when a document content is created
   """
-  documentContentCreated: DocumentContent!
-  """
-  Triggered when a document content draft is created
-  """
-  documentContentDraftCreated: DocumentContentDraft!
-  """
-  Triggered when a document content draft is deleted
-  """
-  documentContentDraftDeleted: DocumentContentDraft!
-  """
-  Triggered when a document content draft is updated
-  """
-  documentContentDraftUpdated: DocumentContentDraft!
+  documentContentCreated(
+    """
+    Optional filter for document content subscription events.
+    """
+    filter: DocumentContentSubscriptionFilter
+  ): DocumentContent!
   """
   Triggered when a document content revision is created
   """
@@ -39396,19 +40029,39 @@ type Subscription {
   """
   Triggered when a document content is updated
   """
-  documentContentUpdated: DocumentContent!
+  documentContentUpdated(
+    """
+    Optional filter for document content subscription events.
+    """
+    filter: DocumentContentSubscriptionFilter
+  ): DocumentContent!
   """
   Triggered when a document is created
   """
-  documentCreated: Document!
+  documentCreated(
+    """
+    Optional filter for document subscription events.
+    """
+    filter: DocumentSubscriptionFilter
+  ): Document!
   """
   Triggered when a document is unarchived
   """
-  documentUnarchived: Document!
+  documentUnarchived(
+    """
+    Optional filter for document subscription events.
+    """
+    filter: DocumentSubscriptionFilter
+  ): Document!
   """
   Triggered when a document is updated
   """
-  documentUpdated: Document!
+  documentUpdated(
+    """
+    Optional filter for document subscription events.
+    """
+    filter: DocumentSubscriptionFilter
+  ): Document!
   """
   Triggered when a draft is created
   """
@@ -40213,6 +40866,10 @@ type Team implements Node {
   """
   parent: Team
   """
+  Documents and external links pinned to the team home, optionally grouped under sections.
+  """
+  pinnedResources: [TeamPinnedResource!]!
+  """
   Whether the team is private. Private teams are only visible to their members and require an explicit invitation to join.
   """
   private: Boolean! @deprecated(reason: "Use `Team.visibility` instead.")
@@ -40294,6 +40951,10 @@ type Team implements Node {
   Whether an issue needs to have a priority set before leaving triage.
   """
   requirePriorityToLeaveTriage: Boolean!
+  """
+  Sections shown on the team home that group pinned resources.
+  """
+  resourceSections: [TeamResourceSection!]!
   """
   The time the team was retired from active use. Retired teams retain their data but no longer accept new issues or members. Null when the team is active; retirement is separate from archiving a team for deletion.
   """
@@ -40986,9 +41647,9 @@ type TeamNotificationSubscription implements Entity & Node & NotificationSubscri
   """
   subscriber: User!
   """
-  The team subscribed to.
+  The team subscribed to. Null if the subscriber can no longer access it.
   """
-  team: Team!
+  team: Team
   """
   When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp.
   """
@@ -41044,6 +41705,10 @@ type TeamPinnedResource implements Node {
   """
   archivedAt: DateTime
   """
+  Sort order of this pin among the key documents of its home. Null orders the card by its sortOrder.
+  """
+  cardSortOrder: Float
+  """
   The resource’s recorded creation time, in UTC. Imports may preserve an earlier creation time.
   """
   createdAt: DateTime!
@@ -41068,6 +41733,10 @@ type TeamPinnedResource implements Node {
   """
   section: TeamResourceSection
   """
+  Whether the pin shows as a card under the home's key documents instead of a row. Only document pins can be cards.
+  """
+  showAsCard: Boolean!
+  """
   Sort order of this pin among pins with the same team and section (including pins without a section).
   """
   sortOrder: Float!
@@ -41083,6 +41752,84 @@ type TeamPinnedResource implements Node {
   The user who last updated the pin. Null if the user was deleted.
   """
   updatedBy: User
+}
+
+"""
+Input for creating a team pinned resource.
+"""
+input TeamPinnedResourceCreateInput {
+  """
+  Sort order among the key documents of the home.
+  """
+  cardSortOrder: Float
+  """
+  Pin this document. Exactly one of documentId or entityExternalLinkId must be set.
+  """
+  documentId: String
+  """
+  Pin this external link. Exactly one of documentId or entityExternalLinkId must be set.
+  """
+  entityExternalLinkId: String
+  """
+  Optional id in UUID v4 format; generated if omitted.
+  """
+  id: String
+  """
+  Optional section on that team home to place the pin under. Without one, a pin that is not a card goes in the team home's top section.
+  """
+  sectionId: String
+  """
+  Whether to show the pin as a card under the home's key documents instead of a row. Only document pins can be cards.
+  """
+  showAsCard: Boolean
+  """
+  Explicit sort order within the team/section scope.
+  """
+  sortOrder: Float
+  """
+  The team home to pin on.
+  """
+  teamId: String!
+}
+
+"""
+The result of a team pinned resource mutation.
+"""
+type TeamPinnedResourcePayload {
+  """
+  Synchronization cursor used by Linear clients. External integrations can ignore this field.
+  """
+  lastSyncId: Float!
+  """
+  Whether the operation succeeded.
+  """
+  success: Boolean!
+  """
+  The pin that was created or updated.
+  """
+  teamPinnedResource: TeamPinnedResource
+}
+
+"""
+Input for updating a pinned resource row.
+"""
+input TeamPinnedResourceUpdateInput {
+  """
+  Sort order among the key documents of the home, or null to order the card by its sort order.
+  """
+  cardSortOrder: Float
+  """
+  Move the pin to this section, or null to leave the pin without a section. A pin that is not a card and has no section goes in the team home's top section.
+  """
+  sectionId: String
+  """
+  Show the pin as a card under the home's key documents (true) or as a row (false). Only document pins can be cards.
+  """
+  showAsCard: Boolean
+  """
+  Sort order among pins with the same team and section.
+  """
+  sortOrder: Float
 }
 
 """
@@ -41106,6 +41853,10 @@ type TeamResourceSection implements Node {
   """
   id: ID!
   """
+  Whether this is the default section of the team home. A team home has at most one default section, and the server owns it.
+  """
+  isDefault: Boolean!
+  """
   Sort order of this section among other sections on the same team home.
   """
   sortOrder: Float!
@@ -41125,6 +41876,60 @@ type TeamResourceSection implements Node {
   The user who last updated the section. Null if the user was deleted.
   """
   updatedBy: User
+}
+
+"""
+Input for creating a team resource section on a team home.
+"""
+input TeamResourceSectionCreateInput {
+  """
+  Optional id in UUID v4 format; generated if omitted.
+  """
+  id: String
+  """
+  Sort order among sections on the team home.
+  """
+  sortOrder: Float
+  """
+  The team whose home page will show this section.
+  """
+  teamId: String!
+  """
+  The section title.
+  """
+  title: String!
+}
+
+"""
+The result of a team resource section mutation.
+"""
+type TeamResourceSectionPayload {
+  """
+  Synchronization cursor used by Linear clients. External integrations can ignore this field.
+  """
+  lastSyncId: Float!
+  """
+  Whether the operation succeeded.
+  """
+  success: Boolean!
+  """
+  The section that was created or updated.
+  """
+  teamResourceSection: TeamResourceSection
+}
+
+"""
+Input for updating a team resource section.
+"""
+input TeamResourceSectionUpdateInput {
+  """
+  Sort order among sections on the team home.
+  """
+  sortOrder: Float
+  """
+  The section title.
+  """
+  title: String
 }
 
 """
@@ -42451,6 +43256,10 @@ enum UsageAlertType {
   Prepaid usage credits crossed below the low-balance threshold.
   """
   lowBalance
+  """
+  Workspace spend reached a workspace spend limit.
+  """
+  spendLimitReached
 }
 
 """
@@ -42473,6 +43282,447 @@ input UsageAlertTypeComparator {
   Values to exclude from the match. For scalar comparisons, an empty list adds no restriction.
   """
   nin: [UsageAlertType!]
+}
+
+"""
+The workspace's AI credit balance.
+"""
+type UsageCreditBalance {
+  """
+  Credit that any AI feature can use, minus usage billed when no credit was left, in USD. Negative when the workspace owes more than it has. Does not include credit limited to specific features; those grants appear in grants with a non-empty features list. Usage from the last minute or two may not be included yet.
+  """
+  balanceUsd: Float!
+  """
+  Credit grants that can be spent now, in the order they are spent. balanceUsd is the remaining amount of the grants with an empty features list, minus usage billed when no credit was left. The other grants can only pay for the listed features.
+  """
+  grants(
+    """
+    Returns results after this cursor. Pair with `first` and the previous page's `endCursor` to fetch the next page. Keep the filters and ordering unchanged between pages. Cannot be combined with `last` or `before`.
+    """
+    after: String
+    """
+    Returns results before this cursor. Pair with `last` to paginate backward, using a cursor returned by the same connection. Keep the filters and ordering unchanged between pages. Cannot be combined with `first` or `after`.
+    """
+    before: String
+    """
+    The maximum number of results to return, starting after `after` if supplied. Between 1 and 250. Defaults to 50 when neither `first` nor `last` is supplied. Cannot be combined with `last` or `before`.
+    """
+    first: Int
+    """
+    The maximum number of results to return, ending before `before` if supplied. Between 1 and 250. Cannot be combined with `first` or `after`.
+    """
+    last: Int
+  ): UsageCreditGrantConnection!
+}
+
+"""
+An amount of AI credit added to the workspace.
+"""
+type UsageCreditGrant {
+  """
+  When the grant expires. Any amount still remaining is lost.
+  """
+  expiresAt: DateTime!
+  """
+  Features this grant can pay for. Empty means any AI feature.
+  """
+  features: [UsageFeature!]!
+  """
+  The unique identifier of the grant.
+  """
+  id: ID!
+  """
+  The amount the grant started with, in USD.
+  """
+  initialAmountUsd: Float!
+  """
+  The amount of the grant not yet spent, in USD.
+  """
+  remainingAmountUsd: Float!
+  """
+  When the grant became available.
+  """
+  startsAt: DateTime!
+}
+
+"""
+A page of results. Read `nodes` for the resources, or `edges` if you also need a cursor for each result. Use `pageInfo` to fetch further pages; a connection may contain fewer results than the requested page size.
+"""
+type UsageCreditGrantConnection {
+  """
+  The page's results paired with their cursors.
+  """
+  edges: [UsageCreditGrantEdge!]!
+  """
+  The resources on this page, in the same order as `edges`. Empty when no results match or no more results remain in the requested direction.
+  """
+  nodes: [UsageCreditGrant!]!
+  """
+  Cursors and availability of pages before and after this one.
+  """
+  pageInfo: PageInfo!
+}
+
+"""
+A result and its pagination cursor.
+"""
+type UsageCreditGrantEdge {
+  """
+  An opaque cursor for this result. Pass it unchanged to `before` or `after`.
+  """
+  cursor: String!
+  """
+  The resource at this position in the result list.
+  """
+  node: UsageCreditGrant!
+}
+
+"""
+An AI feature whose usage is billed against credits.
+"""
+enum UsageFeature {
+  """
+  Loop runs, including coding sessions a Loop starts.
+  """
+  agentAutomation
+  """
+  Linear Code coding sessions.
+  """
+  codingAgent
+  """
+  Linear Review pull request reviews.
+  """
+  linearReview
+  """
+  Triage autopilot work on issues that enter triage.
+  """
+  triageAutopilot
+}
+
+"""
+Compares the billed AI feature. All supplied conditions must match.
+"""
+input UsageFeatureComparator {
+  """
+  Matches the given value.
+  """
+  eq: UsageFeature
+  """
+  Values to include in the match. For scalar comparisons, matches any listed value. An empty list matches nothing.
+  """
+  in: [UsageFeature!]
+  """
+  Excludes the given value.
+  """
+  neq: UsageFeature
+  """
+  Values to exclude from the match. For scalar comparisons, an empty list adds no restriction.
+  """
+  nin: [UsageFeature!]
+}
+
+"""
+Filters stored Loop attribution. All supplied conditions must match.
+"""
+input UsageLoopFilter {
+  """
+  Compares the stored attributed Loop ID.
+  """
+  id: IDComparator
+  """
+  True matches spend with no attributed Loop; false requires an attributed Loop.
+  """
+  null: Boolean
+}
+
+"""
+A usage session and its billed spend in the requested period. Multiple usage sessions can refer to the same coding session.
+"""
+type UsageSessionSpend {
+  """
+  The coding session. Null when absent, deleted or inaccessible to the caller.
+  """
+  agentSession: AgentSession
+  """
+  The coding session ID, for Linear Code sessions.
+  """
+  agentSessionId: String
+  """
+  Billed spend for this usage session in the requested period, in USD, regardless of whether it is covered by credit.
+  """
+  amountUsd: Float!
+  """
+  The feature the session's spend was billed to.
+  """
+  feature: UsageFeature!
+  """
+  The usage session ID.
+  """
+  id: ID!
+  """
+  The issue. Null when absent, deleted or inaccessible to the caller.
+  """
+  issue: Issue
+  """
+  The issue a coding session worked on.
+  """
+  issueId: String
+  """
+  When the session last had billed activity. Can be after the period end.
+  """
+  lastActivityAt: DateTime!
+  """
+  The Loop. Null when absent, deleted or inaccessible to the caller.
+  """
+  loop: WorkflowDefinition
+  """
+  The Loop ID, for Loop runs.
+  """
+  loopId: String
+  """
+  When the session started. Can be before the period start.
+  """
+  startedAt: DateTime!
+  """
+  The team. Null when absent, deleted or inaccessible to the caller.
+  """
+  team: Team
+  """
+  The team the session's spend is attributed to. Null for spend with no team.
+  """
+  teamId: String
+  """
+  Total billed spend for this usage session, including outside the requested period, in USD.
+  """
+  totalAmountUsd: Float!
+  """
+  The user. Null when absent, deleted or inaccessible to the caller.
+  """
+  user: User
+  """
+  The user who started the session. Null for Loop runs and workspace spend, such as triage autopilot.
+  """
+  userId: String
+}
+
+"""
+A page of results. Read `nodes` for the resources, or `edges` if you also need a cursor for each result. Use `pageInfo` to fetch further pages; a connection may contain fewer results than the requested page size.
+"""
+type UsageSessionSpendConnection {
+  """
+  The page's results paired with their cursors.
+  """
+  edges: [UsageSessionSpendEdge!]!
+  """
+  The resources on this page, in the same order as `edges`. Empty when no results match or no more results remain in the requested direction.
+  """
+  nodes: [UsageSessionSpend!]!
+  """
+  Cursors and availability of pages before and after this one.
+  """
+  pageInfo: PageInfo!
+}
+
+"""
+A result and its pagination cursor.
+"""
+type UsageSessionSpendEdge {
+  """
+  An opaque cursor for this result. Pass it unchanged to `before` or `after`.
+  """
+  cursor: String!
+  """
+  The resource at this position in the result list.
+  """
+  node: UsageSessionSpend!
+}
+
+"""
+A page of AI spend rows and totals for the filtered period.
+"""
+type UsageSpendConnection {
+  """
+  The page's results paired with their cursors.
+  """
+  edges: [UsageSpendRowEdge!]!
+  """
+  The resources on this page, in the same order as `edges`. Empty when no results match or no more results remain in the requested direction.
+  """
+  nodes: [UsageSpendRow!]!
+  """
+  Cursors and availability of pages before and after this one.
+  """
+  pageInfo: PageInfo!
+  """
+  Total billed spend in the requested period after filters are applied, in USD, before pagination.
+  """
+  totalAmountUsd: Float!
+  """
+  Distinct usage sessions with spend in the filtered period before pagination. Not the sum of row counts, because a session can appear in several rows.
+  """
+  totalSessionCount: Int!
+}
+
+"""
+Dimension used to group AI spend.
+"""
+enum UsageSpendDimension {
+  """
+  The AI feature the spend was billed to.
+  """
+  feature
+  """
+  The Loop for Loop runs, the user for other user spend, or neither for workspace spend.
+  """
+  source
+  """
+  The team the spend is attributed to.
+  """
+  team
+}
+
+"""
+Limits AI spend by stored attribution. All supplied conditions must match. Deleted or inaccessible entities retain their attribution IDs. Loop spend has no attributed user. To match workspace spend only, set both user: { null: true } and loop: { null: true }.
+"""
+input UsageSpendFilter {
+  """
+  Features to include. Coding sessions a Loop starts are billed to agentAutomation.
+  """
+  feature: UsageFeatureComparator
+  """
+  The Loop whose run the spend came from.
+  """
+  loop: UsageLoopFilter
+  """
+  The team the spend is attributed to.
+  """
+  team: UsageTeamFilter
+  """
+  Spend by the user, excluding Loops they created.
+  """
+  user: UsageUserFilter
+}
+
+"""
+Time bucket size for AI spend.
+"""
+enum UsageSpendInterval {
+  """
+  Calendar days in the requested time zone.
+  """
+  day
+  """
+  Calendar months in the requested time zone.
+  """
+  month
+  """
+  One bucket for the whole period.
+  """
+  none
+  """
+  Calendar weeks starting on Monday in the requested time zone.
+  """
+  week
+}
+
+"""
+Billed AI spend in one time bucket and attribution group.
+"""
+type UsageSpendRow {
+  """
+  Billed spend in this bucket and group, in USD, regardless of whether it is covered by credit.
+  """
+  amountUsd: Float!
+  """
+  End of the time bucket, exclusive, clipped to the requested period end.
+  """
+  endsAt: DateTime!
+  """
+  The feature, when grouped by feature.
+  """
+  feature: UsageFeature
+  """
+  The Loop. Null when absent, deleted or inaccessible to the caller.
+  """
+  loop: WorkflowDefinition
+  """
+  The Loop ID, when grouped by source and spend came from a Loop run.
+  """
+  loopId: String
+  """
+  Distinct usage sessions with spend in this bucket and group.
+  """
+  sessionCount: Int!
+  """
+  Start of the time bucket, clipped to the requested period start.
+  """
+  startsAt: DateTime!
+  """
+  The team. Null when absent, deleted or inaccessible to the caller.
+  """
+  team: Team
+  """
+  The team ID, when grouped by team. Null for spend with no team.
+  """
+  teamId: String
+  """
+  The user. Null when absent, deleted or inaccessible to the caller.
+  """
+  user: User
+  """
+  The user ID, when grouped by source and a user started the spend.
+  """
+  userId: String
+}
+
+"""
+A result and its pagination cursor.
+"""
+type UsageSpendRowEdge {
+  """
+  An opaque cursor for this result. Pass it unchanged to `before` or `after`.
+  """
+  cursor: String!
+  """
+  The resource at this position in the result list.
+  """
+  node: UsageSpendRow!
+}
+
+"""
+Filters the stored team attribution of AI spend. All supplied conditions must match.
+"""
+input UsageTeamFilter {
+  """
+  Compares the stored team ID.
+  """
+  id: IDComparator
+  """
+  Whether each ID condition also includes the teams' descendants. Applies to both included and excluded IDs. Defaults to false.
+  """
+  includeSubTeams: Boolean
+  """
+  True matches spend with no team; false requires a team.
+  """
+  null: Boolean
+}
+
+"""
+Filters stored user attribution. All supplied conditions must match. Loops have no user.
+"""
+input UsageUserFilter {
+  """
+  Compares the stored attributed user ID.
+  """
+  id: IDComparator
+  """
+  Use { eq: true } for spend attributed to the authenticated user or { eq: false } for spend attributed to other users. Spend with no attributed user never matches.
+  """
+  isMe: BooleanComparator
+  """
+  True matches spend with no attributed user; false requires an attributed user.
+  """
+  null: Boolean
 }
 
 """
@@ -43087,6 +44337,7 @@ input UserFilter {
 The types of flags that the user can have.
 """
 enum UserFlagType {
+  addToChatShortcutUsed
   agentExamplesDismissed
   agentHomeHeadlineSeen
   agentHomePageNotice
@@ -43113,6 +44364,7 @@ enum UserFlagType {
   figmaPluginBannerDismissed
   figmaPromptDismissed
   helpIslandFeatureInsightsDismissed
+  homeCardsEmptyStateDismissed
   importBannerDismissed
   initiativesBannerDismissed
   insightsHelpDismissed
@@ -43125,6 +44377,7 @@ enum UserFlagType {
   migrateThemePreference
   milestoneOnboardingIsSeenAndDismissed
   pinnedDocumentsEmptyStateDismissed
+  privateDocumentMentionToastDismissed
   projectBacklogWelcomeDismissed
   projectBoardOnboardingIsSeenAndDismissed
   projectUpdatesWelcomeDismissed
@@ -43150,6 +44403,7 @@ enum UserFlagType {
   tryRoadmapsDismissed
   tryTriageDismissed
   updatedSlackThreadSyncIntegration
+  workbenchConnectDeviceDismissed
   workspaceSetupCompletedHidden
 }
 
@@ -43246,9 +44500,9 @@ type UserNotificationSubscription implements Entity & Node & NotificationSubscri
   """
   updatedAt: DateTime!
   """
-  The user subscribed to.
+  The user subscribed to. Null if the subscriber can no longer access it.
   """
-  user: User!
+  user: User
   """
   The type of user-specific view that further scopes a user notification subscription. Null if the subscription is not associated with a user view type.
   """
@@ -44514,7 +45768,7 @@ type ViewPreferencesValues {
   """
   projectGroupOrdering: String @deprecated(reason: "Use groupOrderingMode instead.")
   """
-  The project grouping. Values: statusType, activity, leadTeam, lead, member, health, none, status, priority, label, labelGroup, roadmap, initiative, subInitiative, team, startDate, targetDate, rolloutStage.
+  The project grouping. Values: statusType, activity, leadTeam, lead, member, health, none, status, priority, label, labelGroup, roadmap, initiative, subInitiative, team, startDate, targetDate, rolloutStage, customer.
   """
   projectGrouping: String
   """
@@ -44566,7 +45820,7 @@ type ViewPreferencesValues {
   """
   projectShowEmptySubGroupsTimeline: String
   """
-  The project sub-grouping. Values: statusType, activity, leadTeam, lead, member, health, none, status, priority, label, labelGroup, roadmap, initiative, subInitiative, team, startDate, targetDate, rolloutStage.
+  The project sub-grouping. Values: statusType, activity, leadTeam, lead, member, health, none, status, priority, label, labelGroup, roadmap, initiative, subInitiative, team, startDate, targetDate, rolloutStage, customer.
   """
   projectSubGrouping: String
   """
@@ -44605,6 +45859,14 @@ type ViewPreferencesValues {
   The release pipelines view ordering. Values: title, type, releases, latestRelease.
   """
   releasePipelinesViewOrdering: String
+  """
+  Whether agent and bot reviews without a decision, such as comments and running reviews, show on review list items. Approvals and change requests always show. Null if the preference is unset.
+  """
+  reviewFieldAgentActivity: Boolean
+  """
+  Whether to show the Autopilot indicator on review list items. It does not turn Autopilot on or off. Null if the preference is unset.
+  """
+  reviewFieldAutopilot: Boolean
   """
   Whether to show the review avatar field.
   """
@@ -44645,6 +45907,10 @@ type ViewPreferencesValues {
   Whether to show reviewer avatars on review list items. Null if the preference is unset.
   """
   reviewFieldReviewers: Boolean
+  """
+  Whether to show the pull request risk level on review list items. Null if the preference is unset.
+  """
+  reviewFieldRisk: Boolean
   """
   Whether to show the most pressing SLA from connected issues on review list items. Null if the preference is unset.
   """
@@ -45008,6 +46274,10 @@ type Webhook implements Node {
   """
   enabled: Boolean!
   """
+  Up to 50 recorded delivery failures for this webhook in the current workspace, newest first.
+  """
+  failures: [WebhookFailureEvent!]!
+  """
   The resource's unique UUID. This stays unchanged when the resource is renamed or moved; use it for stored references and mutations.
   """
   id: ID!
@@ -45105,6 +46375,40 @@ type WebhookEdge {
   The resource at this position in the result list.
   """
   node: Webhook!
+}
+
+"""
+A record of a failed webhook delivery attempt. Created when a webhook payload could not be successfully delivered to the destination URL, either due to an HTTP error response or a network failure. Each failure event captures the HTTP status code (if available), the response body or error message, and a stable execution ID that is shared across retries of the same delivery.
+"""
+type WebhookFailureEvent {
+  """
+  The time at which the entity was created.
+  """
+  createdAt: DateTime!
+  """
+  A stable identifier for the webhook delivery attempt. This ID remains the same across retries of the same payload, making it useful for correlating multiple failure events that belong to the same logical delivery.
+  """
+  executionId: String!
+  """
+  The HTTP status code returned by the webhook recipient. Null if the request failed before receiving a response (e.g., DNS resolution failure, connection timeout).
+  """
+  httpStatus: Float
+  """
+  The unique identifier of the entity.
+  """
+  id: ID!
+  """
+  The HTTP response body returned by the recipient, or the error message if the request failed before receiving a response. Truncated to 1000 characters.
+  """
+  responseOrError: String
+  """
+  The URL that the webhook was trying to push to.
+  """
+  url: String!
+  """
+  The webhook that this failure event is associated with.
+  """
+  webhook: Webhook!
 }
 
 """
@@ -46119,4 +47423,224 @@ type WorkspaceAnnouncementNotification implements Entity & Node & Notification {
   Related workspace announcement.
   """
   workspaceAnnouncementId: String!
+}
+
+"""
+References a workspace-level document or external link pinned to the workspace home. Pinning does not move the underlying resource.
+"""
+type WorkspacePinnedResource implements Node {
+  """
+  When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources still exist but are normally excluded from lists unless `includeArchived` is true.
+  """
+  archivedAt: DateTime
+  """
+  Sort order of this pin among the key documents of its home. Null orders the card by its sortOrder.
+  """
+  cardSortOrder: Float
+  """
+  The resource’s recorded creation time, in UTC. Imports may preserve an earlier creation time.
+  """
+  createdAt: DateTime!
+  """
+  The user who created the pin. Null if the user was deleted.
+  """
+  creator: User
+  """
+  The pinned document, when the pin targets a document.
+  """
+  document: Document
+  """
+  The pinned external link, when the pin targets a link.
+  """
+  entityExternalLink: EntityExternalLink
+  """
+  The resource's unique UUID. This stays unchanged when the resource is renamed or moved; use it for stored references and mutations.
+  """
+  id: ID!
+  """
+  The section this pin is grouped under on the workspace home. Null if the pin is not in a section.
+  """
+  section: WorkspaceResourceSection
+  """
+  Whether the pin shows as a card under the home's key documents instead of a row. Only document pins can be cards.
+  """
+  showAsCard: Boolean!
+  """
+  Sort order of this pin among pins in the same section (or among pins without a section).
+  """
+  sortOrder: Float!
+  """
+  When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp.
+  """
+  updatedAt: DateTime!
+  """
+  The user who last updated the pin. Null if the user was deleted.
+  """
+  updatedBy: User
+}
+
+"""
+Input for pinning a workspace document or link to the workspace home.
+"""
+input WorkspacePinnedResourceCreateInput {
+  """
+  Sort order among the key documents of the home.
+  """
+  cardSortOrder: Float
+  """
+  Pin this workspace document. Exactly one of documentId or entityExternalLinkId must be set.
+  """
+  documentId: String
+  """
+  Pin this workspace link. Exactly one of documentId or entityExternalLinkId must be set.
+  """
+  entityExternalLinkId: String
+  """
+  Optional id in UUID v4 format; generated if omitted.
+  """
+  id: String
+  """
+  Optional section on the workspace home to place the pin under. Without one, a pin that is not a card goes in the top section.
+  """
+  sectionId: String
+  """
+  Whether to show the pin as a card under the home's key documents instead of a row. Only document pins can be cards.
+  """
+  showAsCard: Boolean
+  """
+  Explicit sort order within the section.
+  """
+  sortOrder: Float
+}
+
+"""
+The result of a workspace pinned resource mutation.
+"""
+type WorkspacePinnedResourcePayload {
+  """
+  Synchronization cursor used by Linear clients. External integrations can ignore this field.
+  """
+  lastSyncId: Float!
+  """
+  Whether the operation succeeded.
+  """
+  success: Boolean!
+  """
+  The pin that was created or updated.
+  """
+  workspacePinnedResource: WorkspacePinnedResource
+}
+
+"""
+Input for updating a workspace home pin.
+"""
+input WorkspacePinnedResourceUpdateInput {
+  """
+  Sort order among the key documents of the home, or null to order the card by its sort order.
+  """
+  cardSortOrder: Float
+  """
+  Move the pin to this section, or null to leave it without a section. A pin that is not a card and has no section goes in the workspace home's top section.
+  """
+  sectionId: String
+  """
+  Show the pin as a card under the home's key documents (true) or as a row (false). Only document pins can be cards.
+  """
+  showAsCard: Boolean
+  """
+  Sort order among pins in the same section.
+  """
+  sortOrder: Float
+}
+
+"""
+A titled section on the workspace home that groups pinned resources (documents and external links). Sections only organize the workspace home and do not change where resources live.
+"""
+type WorkspaceResourceSection implements Node {
+  """
+  When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources still exist but are normally excluded from lists unless `includeArchived` is true.
+  """
+  archivedAt: DateTime
+  """
+  The resource’s recorded creation time, in UTC. Imports may preserve an earlier creation time.
+  """
+  createdAt: DateTime!
+  """
+  The user who created the section. Null if the creator was deleted.
+  """
+  creator: User
+  """
+  The resource's unique UUID. This stays unchanged when the resource is renamed or moved; use it for stored references and mutations.
+  """
+  id: ID!
+  """
+  Whether this is the default section of the workspace home. A workspace home has at most one default section, and the server owns it.
+  """
+  isDefault: Boolean!
+  """
+  Sort order of this section among other sections on the workspace home.
+  """
+  sortOrder: Float!
+  """
+  The section title shown on the workspace home.
+  """
+  title: String!
+  """
+  When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp.
+  """
+  updatedAt: DateTime!
+  """
+  The user who last updated the section. Null if the user was deleted.
+  """
+  updatedBy: User
+}
+
+"""
+Input for creating a section on the workspace home.
+"""
+input WorkspaceResourceSectionCreateInput {
+  """
+  Optional id in UUID v4 format; generated if omitted.
+  """
+  id: String
+  """
+  Sort order among sections on the workspace home.
+  """
+  sortOrder: Float
+  """
+  The section title.
+  """
+  title: String!
+}
+
+"""
+The result of a workspace resource section mutation.
+"""
+type WorkspaceResourceSectionPayload {
+  """
+  Synchronization cursor used by Linear clients. External integrations can ignore this field.
+  """
+  lastSyncId: Float!
+  """
+  Whether the operation succeeded.
+  """
+  success: Boolean!
+  """
+  The section that was created or updated.
+  """
+  workspaceResourceSection: WorkspaceResourceSection
+}
+
+"""
+Input for updating a section on the workspace home.
+"""
+input WorkspaceResourceSectionUpdateInput {
+  """
+  Sort order among sections on the workspace home.
+  """
+  sortOrder: Float
+  """
+  The section title.
+  """
+  title: String
 }
