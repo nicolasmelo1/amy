@@ -284,6 +284,7 @@ export async function patchComposition(
     readonly revision?: string;
     readonly resolve?: (spec: string) => string;
     readonly mounted?: MountedOperations;
+    readonly write?: (file: { readonly path: string; readonly text: string }) => void;
   },
 ): Promise<PatchReport> {
   const target = await compositionTarget(home, name, config, options.resolve, options.mounted);
@@ -310,21 +311,12 @@ export async function patchComposition(
       { path: target.diagramPath, text: outcome.files.diagram },
       { path: target.bindingsPath, text: outcome.files.bindings },
     ];
-    publishComposition(writes);
-    const applied = revisionOf({ diagram: outcome.files.diagram, bindings: outcome.files.bindings });
-    publishedCompositions.set(writes, { diagramPath: target.diagramPath, bindingsPath: target.bindingsPath, revision: applied });
-    return { diff, writes, revision: applied };
+    publishComposition(writes, options.write);
+    return { diff, writes, revision: revisionOf({ diagram: outcome.files.diagram, bindings: outcome.files.bindings }) };
   } finally {
     lock?.release();
   }
 }
-
-/** What a patch already published, so a caller that publishes the report it got writes nothing a second time. */
-const publishedCompositions = new WeakMap<readonly { readonly path: string; readonly text: string }[], {
-  readonly diagramPath: string;
-  readonly bindingsPath: string;
-  readonly revision: string;
-}>();
 
 /** Waits a bounded time for the one composition lock, then gives up with a refusal a person can act on. */
 async function lockComposition(diagramPath: string): Promise<HeldLock> {
@@ -346,6 +338,8 @@ function unchanged(): PatchProblem {
 }
 
 /**
+ * @public Used by the composition proofs to inject a failing writer; production calls it through `patchComposition`.
+ *
  * Publishes several files as one step: each is written whole, and a write that
  * fails puts back every file already moved, so a pair is either both new or
  * both as they were. The writer is a parameter so a test can make the second
@@ -356,15 +350,6 @@ export function publishComposition(
   files: readonly { readonly path: string; readonly text: string }[],
   write: (file: { readonly path: string; readonly text: string }) => void = (file) => writeAtomically(file.path, file.text),
 ): void {
-  const published = publishedCompositions.get(files);
-  if (published !== undefined) {
-    const current = {
-      diagram: fs.readFileSync(published.diagramPath, "utf-8"),
-      bindings: fs.existsSync(published.bindingsPath) ? fs.readFileSync(published.bindingsPath, "utf-8") : null,
-    };
-    if (revisionOf(current) === published.revision) return;
-    throw new Error(`stale_revision: the composition changed after the patch at ${published.revision} was published; read it again`);
-  }
   const before = files.map((file) => ({ path: file.path, text: fs.existsSync(file.path) ? fs.readFileSync(file.path, "utf-8") : null }));
   const written: number[] = [];
   try {

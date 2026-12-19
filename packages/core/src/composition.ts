@@ -486,36 +486,40 @@ export function unifiedDiff(before: string, after: string, file: string): string
   const left = lines(before);
   const right = lines(after);
   const start = firstDifference(left, right);
-  const end = lastDifference(left, right);
-  const from = Math.max(0, start - 3);
-  const context = 3;
-  const kept = Math.min(context, left.length - end - 1, right.length - end - 1);
-  const removed = left.slice(from, end + 1 + kept);
-  const added = right.slice(from, end + 1 + kept);
+  let suffix = 0;
+  while (suffix < left.length - start && suffix < right.length - start && left[left.length - 1 - suffix] === right[right.length - 1 - suffix]) suffix += 1;
+  const beforeContext = Math.min(3, start);
+  const afterContext = Math.min(3, suffix);
+  const from = start - beforeContext;
+  const leftEnd = left.length - suffix;
+  const rightEnd = right.length - suffix;
+  const leftHunk = left.slice(from, leftEnd + afterContext);
+  const rightHunk = right.slice(from, rightEnd + afterContext);
+  const body = [
+    ...left.slice(from, start).map((line) => ` ${line}`),
+    ...left.slice(start, leftEnd).map((line) => `-${line}`),
+    ...right.slice(start, rightEnd).map((line) => `+${line}`),
+    ...left.slice(leftEnd, leftEnd + afterContext).map((line) => ` ${line}`),
+  ];
+  const leftStart = leftHunk.length === 0 ? 0 : from + 1;
+  const rightStart = rightHunk.length === 0 ? 0 : from + 1;
   return [
     `--- a/${file}`,
     `+++ b/${file}`,
-    `@@ -${from + 1},${removed.length} +${from + 1},${added.length} @@`,
-    ...removed.map((line) => `-${line}`),
-    ...added.map((line) => `+${line}`),
+    `@@ -${leftStart},${leftHunk.length} +${rightStart},${rightHunk.length} @@`,
+    ...body,
     "",
   ].join("\n");
 }
 
 function lines(text: string): string[] {
-  return text.replace(/\n$/, "").split("\n");
+  return text === "" ? [] : text.replace(/\n$/, "").split("\n");
 }
 
 function firstDifference(left: readonly string[], right: readonly string[]): number {
   let at = 0;
   while (at < left.length && at < right.length && left[at] === right[at]) at += 1;
   return at;
-}
-
-function lastDifference(left: readonly string[], right: readonly string[]): number {
-  let at = 0;
-  while (at < left.length && at < right.length && left[left.length - 1 - at] === right[right.length - 1 - at]) at += 1;
-  return Math.max(0, Math.min(left.length, right.length) - 1 - at);
 }
 
 /** One JSON value as the generated module writes it: keys sorted, so the same value writes the same text. */

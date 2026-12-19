@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "gate": "workflow-three-pieces",
-  "implementation_sha256": "5d2f6e101e6cb4f7e602f5cca662cb2a3fdf136bd8533883c678a97986bccb7f",
+  "implementation_sha256": "fc4187414f6da1a6fafaa5c0517b774fadae24816d7db1f4e8666bf1f116743a",
   "runs": [
     {
       "scenario": "workflow-three-pieces",

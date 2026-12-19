@@ -399,7 +399,7 @@
     "packages/cli/tests/chat-runs-a-mounted-operation.test.ts": "sha256:309a878a0fd38a0aecfc59b6de8628f955260d0a5a6bce4126d70f62ac3a9e1c",
     "packages/cli/src/chat-action.ts": "sha256:f91154cb79f2b978990f357c63ed6e49c2c3faafb3cdcf86ef509db255800d77",
     "packages/cli/src/operations/argv.ts": "sha256:09904a9caaf7b146a6257ed7a085339bc4751626b99d7bb370eccbf700a509b4",
-    "packages/cli/src/index.ts": "sha256:0bd365565180a42ae8f8be9eec413b0230e6becaf7d779c1f3fb4d186ca2d709",
+    "packages/cli/src/index.ts": "sha256:8168a230c78c7ac75351e4c47efedd86bd77d163ec47b7f23ac03a58182ef1bf",
     "packages/cli/src/plugin-commands.ts": "sha256:05675452f09b97d1b394ab552ddc7f6e93e670b3ca76e125f24de05e0000d763",
     "docs/guides/the-chat.md": "sha256:22d16013b405b50fd53b9162c550580f6103c814f93a9875570f41224194f2ee",
     "package-lock.json": "sha256:8a243b003651eb0140d591b55f0b09e5aecb5a387482a0d69366efe728a27464"

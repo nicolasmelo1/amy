@@ -121,7 +121,7 @@ import {
 import { ANSWERED, register } from "./operations/commands.js";
 import { installContract } from "./operations/contract.js";
 import { refreshPricesWhenStale } from "./prices.js";
-import { checkComposition, compositionOf, exportWorkflow, inspectWorkflow, localWorkflow, patchComposition, publishComposition, workflowsDirectory, writeWorkflow } from "./workflow.js";
+import { checkComposition, compositionOf, exportWorkflow, inspectWorkflow, localWorkflow, patchComposition, workflowsDirectory, writeWorkflow } from "./workflow.js";
 import { addWorkflowInto } from "./workflow-add.js";
 import { ForkTarget, applyForkUpdates, treeDigest, forkTargets, mergeForks, prepareForks, profileForkDirectories, readRecord, readTree, writeMarkedMerges, writeRecord, writeTree } from "./fork.js";
 import { aboveRelease, belowRelease, compareVersions, Copy, firstParty, firstPartyCopies, Held, isRange, line, localRoot, migrateSettingsFile, move, Release, restore, Root, roots, survey, versionIn } from "./update.js";
@@ -3621,7 +3621,6 @@ if (!falsifier("stale_skill_command_names")) {
           return;
         }
         if (report.writes) {
-          publishComposition(report.writes);
           console.log(`applied ${report.revision}`);
           return;
         }
