@@ -155,10 +155,10 @@ Authenticate gh and git with GitHub
 Log in to a GitHub account
 
   -c, --clipboard[=true|false]          Copy one-time OAuth device code to clipboard
-      --expiring[=true|false]           Prefer expiring credentials that gh refreshes automatically, if the host supports them
   -p, --git-protocol string             The protocol to use for git operations on this host: {ssh|https}
   -h, --hostname string                 The hostname of the GitHub instance to authenticate with
       --insecure-storage[=true|false]   Save authentication credentials in plain text instead of credential store
+      --no-expiring[=true|false]        Do not request expiring credentials
   -s, --scopes strings                  Additional authentication scopes to request
       --skip-ssh-key[=true|false]       Skip generate/upload SSH key prompt
   -w, --web[=true|false]                Open a browser to authenticate
@@ -168,8 +168,9 @@ Log in to a GitHub account
 
 Log out of a GitHub account
 
-  -h, --hostname string   The hostname of the GitHub instance to log out of
-  -u, --user string       The account to log out of
+  -h, --hostname string          The hostname of the GitHub instance to log out of
+      --no-revoke[=true|false]   Remove local credentials without revoking the GitHub CLI OAuth token
+  -u, --user string              The account to log out of
 
 ### gh auth refresh [flags]
 
@@ -543,6 +544,62 @@ View a discussion (preview)
   -t, --template string         Format JSON output using a Go template; see "gh help formatting"
   -w, --web[=true|false]        Open a discussion in the browser
 
+## gh event <command>
+
+Listen to GitHub events (preview)
+
+### gh event listen [flags]
+
+Wait for events on a specific resource
+
+      --count int             Exit after this many events (default 1)
+      --event type            Event type to listen to; repeat or separate with commas for more than one
+      --follow[=true|false]   Keep listening for events until stopped
+  -q, --jq expression         Filter each event using a jq expression
+      --resource string       URL of the pull request to listen to
+      --subscription string   ID of an existing subscription to listen to
+  -t, --template string       Format each event using a Go template; see "gh help formatting"
+      --timeout duration      Exit with status 8 after this long, in seconds or as a duration such as 30s or 10m
+
+### gh event subscription <command>
+
+Manage event subscriptions (preview)
+
+#### gh event subscription create [flags]
+
+Create an event subscription (preview)
+
+      --event type        Event type to subscribe to; repeat or separate with commas for more than one
+  -q, --jq expression     Filter JSON output using a jq expression
+      --json fields       Output JSON with the specified fields
+      --resource string   URL of the resource to subscribe to
+  -t, --template string   Format JSON output using a Go template; see "gh help formatting"
+
+#### gh event subscription delete <id>
+
+Delete an event subscription (preview)
+
+#### gh event subscription list [flags]
+
+List event subscriptions (preview)
+
+  -q, --jq expression     Filter JSON output using a jq expression
+      --json fields       Output JSON with the specified fields
+  -L, --limit int         Maximum number of subscriptions to list (default 30)
+  -t, --template string   Format JSON output using a Go template; see "gh help formatting"
+
+Aliases
+
+gh event subscription ls
+
+#### gh event subscription view <id> [flags]
+
+View an event subscription (preview)
+
+  -q, --jq expression     Filter JSON output using a jq expression
+      --json fields       Output JSON with the specified fields
+  -t, --template string   Format JSON output using a Go template; see "gh help formatting"
+
 ## gh extension
 
 Manage gh extensions
@@ -562,7 +619,8 @@ Enter a UI for browsing, adding, and removing extensions
 
 Create a new extension
 
-  --precompiled string   Create a precompiled extension. Possible values: go, other
+  --hash-algorithm string   Git object hash algorithm for the extension repository: {sha1|sha256}
+  --precompiled string      Create a precompiled extension. Possible values: go, other
 
 ### gh extension exec <name> [args]
 
@@ -1188,6 +1246,7 @@ Revert a pull request
 Add a review to a pull request
 
   -a, --approve[=true|false]           Approve pull request
+      --attach file                    Attach an image or video file, in '<file>#<image alt text>' format
   -b, --body string                    Specify the body of a review
   -F, --body-file file                 Read body text from file (use "-" to read from standard input)
   -c, --comment[=true|false]           Comment on a pull request
@@ -1630,6 +1689,7 @@ Create a new repository
       --disable-issues[=true|false]         Disable issues in the new repository
       --disable-wiki[=true|false]           Disable wiki in the new repository
   -g, --gitignore string                    Specify a gitignore template for the repository
+      --hash-algorithm string               Git object hash algorithm for the new repository: {sha1|sha256}
   -h, --homepage URL                        Repository home page URL
       --include-all-branches[=true|false]   Include all branches from template repository
       --internal[=true|false]               Make the new repository internal
@@ -2187,7 +2247,7 @@ gh skill add, gh skills add
 
 List installed skills (preview)
 
-      --agent string      Filter by target agent: {github-copilot|claude-code|cursor|codex|gemini-cli|antigravity|antigravity-cli|antigravity2.0|adal|amp|augment|bob|cline|codebuddy|command-code|continue|cortex|crush|deepagents|devin|droid|firebender|goose|grok|iflow-cli|junie|kilo|kimi-cli|kiro-cli|kode|mcpjam|mistral-vibe|mux|neovate|openclaw|opencode|openhands|pi|pochi|qoder|qwen-code|replit|roo|trae|trae-cn|universal|warp|zencoder}
+      --agent string      Filter by target agent: {github-copilot|claude-code|cursor|codex|gemini-cli|antigravity|antigravity-cli|antigravity2.0|adal|amp|augment|bob|cline|codebuddy|command-code|continue|cortex|crush|deepagents|devin|droid|firebender|goose|grok|iflow-cli|junie|kilo|kimi-cli|kiro-cli|kode|mcpjam|mistral-vibe|mux|neovate|openclaw|opencode|openhands|pi|pochi|qoder|qwen-code|replit|roo|trae|trae-cn|universal|warp|wp-studio|zencoder}
       --dir string        Scan a custom directory for installed skills
   -q, --jq expression     Filter JSON output using a jq expression
       --json fields       Output JSON with the specified fields

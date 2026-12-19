@@ -58,6 +58,19 @@ profile's child from seeing a sibling's keys.
 
 `HermesHarness` now refuses a skill turn before running when a different copy of the skill exists in `<cwd>/.hermes/skills/<name>/SKILL.md`, matching Hermes's project-tier precedence alongside profile-local and `skills.external_dirs` checks. When `hermes setup` cannot write `skills.external_dirs`, the failure now names the exact `hermes -p <profile> config set skills.external_dirs '...'` command to run. Contract validation for Codex and Hermes now inspects every `turn/start` input item and all one-shot CLI flags, and all seven skill-turn, setup and contract guarantees carry executable `SF_FALSIFIER` proofs.
 
+### A workflow can be composed from the operations a mount offers, and a patch publishes the pair.
+
+`minor` · `@amykit/cli`, `@amykit/core`, `@amykit/workflow-testkit`
+
+`amy contract` now names each operation's contract fingerprint and marks the ones a profile does
+not mount as unusable, `amy workflow export --json` projects the diagram, the managed bindings,
+the handwritten states and a revision digest, `amy workflow patch` previews a revision-bound edit
+and writes `workflow.mmd` with a generated `bindings.generated.ts` as one recoverable step under a
+composition lock that rechecks the revision and reports any restore failure, and
+`amy workflow check --json` reports the outcomes nothing proves. Composition lived in three
+commands that each knew a different shape of the same workflow; a binding written against a moved
+contract was only refused at mount, after the edit had already landed.
+
 ### Update Codex CLI protocol compatibility pin to `0.177.x` and add automated harness refresh job in `.github/workflows/contracts.yml`.
 
 `patch` · `@amykit/plugin-codex`

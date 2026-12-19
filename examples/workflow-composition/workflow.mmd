@@ -1,0 +1,14 @@
+stateDiagram-v2
+    [*] --> TRIAGE
+    TRIAGE --> DRAFTED: STRONG
+    TRIAGE --> REVISED: WEAK
+    TRIAGE --> STOPPED: ats.unavailable
+    REVISED --> TRIAGE: the resume was rewritten, so it is classified again
+    DRAFTED --> REVIEWED: OK
+    REVIEWED --> DONE: the person approved it
+    REVIEWED --> STOPPED: the person declined it
+    DONE --> [*]
+    STOPPED --> [*]
+    class TRIAGE step
+    class REVISED step
+    class DRAFTED step

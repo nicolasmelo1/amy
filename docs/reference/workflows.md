@@ -21,6 +21,7 @@ How one workflow calls another, as `PR_OPEN` calls `pull-request`:
 | Workflow | Profile name | States | What it does |
 | :-- | :-- | :-- | :-- |
 | `@amykit/plugin-prove` | `prove` | 7 | Proves a phase against the real system: one workflow walks the scenario each brief settled, through the operations the mounted plugins offer. |
+| `@amykit/workflow-composition` | `composition` | 6 | The composition example: a resume is classified, rewritten, drafted and approved, and the bindings its steps declare are generated into TypeScript. |
 | `@amykit/workflow-errand` | `errand` | 5 | Something said in passing becomes work: capture it, do it, say what happened. |
 | `@amykit/workflow-feature-grooming` | `feature-grooming` | 2 | Feature grooming against read-only base-branch source snapshots. |
 | `@amykit/workflow-look-check` | `look-check` | 5 | The look-check workflow: a page is compared with its design, and the pixel difference it reports is classified before the look ships. |
@@ -57,6 +58,28 @@ Proves a phase against the real system: one workflow walks the scenario each bri
 | 5 | `RUNNING` | working |
 | 6 | `ASKING` | waiting |
 | 7 | `PROVEN` | terminal |
+
+### `@amykit/workflow-composition`
+
+The composition example: a resume is classified, rewritten, drafted and approved, and the bindings its steps declare are generated into TypeScript.
+
+|  |  |
+| :-- | :-- |
+| Profile name | `composition` |
+| Source | `examples/workflow-composition` |
+| Starts in | `TRIAGE` |
+| Terminal | `STOPPED`, `DONE` |
+| Waits in | _nowhere_ |
+| Actions it emits | `step:DRAFTED`, `step:REVISED`, `step:TRIAGE` |
+
+| # | State | Kind |
+| :-- | :-- | :-- |
+| 1 | `TRIAGE` | initial |
+| 2 | `DRAFTED` | working |
+| 3 | `REVISED` | working |
+| 4 | `STOPPED` | terminal |
+| 5 | `REVIEWED` | working |
+| 6 | `DONE` | terminal |
 
 ### `@amykit/workflow-errand`
 

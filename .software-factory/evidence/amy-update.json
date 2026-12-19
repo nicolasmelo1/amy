@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "gate": "amy-update",
-  "implementation_sha256": "44161c09e492caa7d7e01ae656366acf154dda425d8ccdd389be72db07537fe0",
+  "implementation_sha256": "40ae87e19fc9e2ca82b5245eed6b6385a3b32c7856dfaf90577b5740d9323beb",
   "runs": [
     {
       "scenario": "amy-update",

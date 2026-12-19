@@ -1,0 +1,322 @@
+{
+  "plan": "docs/design/a-workflow-is-composed-from-what-is-mounted.md",
+  "unmodifiedPassed": true,
+  "executedTests": [
+    {
+      "file": "examples/workflow-composition/tests/walkthrough.test.ts",
+      "name": "the shipped composition example composition_example_walkthrough_and_retry_patch",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition contract_projection_and_fingerprint",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition export_json_composition_projection",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition patch_dry_run_cas_and_atomic_apply",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition apply_publishes_the_pair_once",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition publish_reports_a_restore_failure_beside_the_write_that_failed",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition concurrent_writers_serialize_and_keep_the_winner_whole",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition composition_reads_every_plugin_the_profile_mounts",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition patch_refusals_leave_files_unchanged",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition skill_docs_and_stock_mermaid_example",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.property.test.ts",
+      "name": "a managed composition is a deterministic function of what is declared nondeterministic_bindings_generation",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a workflow composed from its bindings generated_bindings_mount_and_refuse_drift",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted check_proves_only_the_outcomes_something_exercises",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted patch_refuses_a_diagram_that_drops_an_outcome_its_binding_declares",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted diff_previews_creation_insertion_and_removal",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted patch_refuses_adopting_a_handwritten_state_as_a_step",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted patch_refuses_dropping_a_state_whose_route_is_written_by_hand",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch refuse what a mount would patch_refuses_every_shape_a_managed_edit_may_not_take",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch refuse what a mount would check_proves_a_successful_value_without_a_classifier",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/workflow-testkit/tests/composition.test.ts",
+      "name": "a workflow's outcomes, checked against its mounted contracts outcome_coverage_and_structured_diagnostics",
+      "status": "passed",
+      "failureMessages": []
+    }
+  ],
+  "falsifierRuns": [
+    {
+      "criterionId": "A1",
+      "falsifier": "omit_operation_fingerprint",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A1",
+      "falsifier": "mark_unmounted_operation_usable",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A2",
+      "falsifier": "omit_revision_in_export_json",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A2",
+      "falsifier": "omit_opaque_custom_states",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A3",
+      "falsifier": "apply_patch_without_flag",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A3",
+      "falsifier": "ignore_stale_revision",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A3",
+      "falsifier": "skip_rollback_on_second_rename_error",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A4",
+      "falsifier": "overwrite_hand_edited_bindings",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A4",
+      "falsifier": "allow_custom_state_patch",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A5",
+      "falsifier": "nondeterministic_bindings_generation",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A5",
+      "falsifier": "drop_unread_mermaid_line_on_patch",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A6",
+      "falsifier": "auto_rebind_changed_contract",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A6",
+      "falsifier": "emit_invalid_operation_step",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A7",
+      "falsifier": "pass_check_with_unproved_outcome",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A7",
+      "falsifier": "omit_diagnostic_repair_context",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A8",
+      "falsifier": "rewrite_custom_state_on_retry_patch",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A9",
+      "falsifier": "stale_skill_command_names",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A10",
+      "falsifier": "ignore_composition_lock",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A11",
+      "falsifier": "skip_rollback_on_second_rename_error",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    }
+  ],
+  "evidenceDigests": {
+    "packages/cli/tests/workflow-composition.test.ts": "sha256:5bed72e6f657c3d84719816da0b82fd6055798750cf6aadbc4975bf74b84bab0",
+    "packages/core/tests/composition.test.ts": "sha256:b0967f2fd0c624167f1694efeda331afe999cdc4ebd8a1dd4c7eadc05b6a0ad7",
+    "packages/core/tests/composition.property.test.ts": "sha256:e68ae04f44fecdbdd65d1c7a2e65572585ac84050e3a6d13c98560a476c36b59",
+    "packages/workflow-testkit/tests/composition.test.ts": "sha256:fc8fe4316f3b8583dc29110c7123273c57c034e6aa837255fb3d715b0544df8d",
+    "examples/workflow-composition/tests/walkthrough.test.ts": "sha256:fa630b49d51029c0279de4c90082dbfcdd74c5bf746b27ac49c8fc187110aa40",
+    "packages/core/src/composition.ts": "sha256:5d5491629b630ceac51965bee6a4a7a55bf9480d7656f9359a7262e5dd661cf0",
+    "packages/core/src/define-workflow.ts": "sha256:a7b5095dcc7298e6e124124c7b8da927c583f8f2c8ab56547f21751ad393b976",
+    "packages/core/src/plugin.ts": "sha256:3952d285b2c81fb68c5cbabfc34fbe810c0872364207dd74daea3f01fabaffb7",
+    "packages/core/src/operation.ts": "sha256:db08c0c53ebd347c0ac9da0daa6660f170ab07955ea3184d09a0629b2e20ac05",
+    "packages/core/src/index.ts": "sha256:26834fa9e9dce46326f64e4b0ce87861886c209bdffefd8f5cba0b4148f849ed",
+    "packages/workflow-testkit/src/composition.ts": "sha256:bbfd26c1a260e6d6c8bb2df5f73a8e1a269e391eceed7c6d4244ea5349fb2895",
+    "packages/workflow-testkit/src/index.ts": "sha256:f76d87685408e55c407c3726907ea1e75bb8b7d6f03d783c498e93dd1589170f",
+    "packages/cli/src/operations/contract.ts": "sha256:ceb40cb79088191f870fa04cfb622a9980c9c8b91bec52f7f006a3b5deacc771",
+    "packages/cli/src/workflow.ts": "sha256:33cced71d4a50d76a92c5cafb18a45ef9f59a88b6e50e2074f518144f95ac8a1",
+    "packages/cli/src/index.ts": "sha256:8168a230c78c7ac75351e4c47efedd86bd77d163ec47b7f23ac03a58182ef1bf",
+    "packages/cli/skills/amy-workflow/SKILL.md": "sha256:4c056389ea1547d67b5fbbc782105e07de4ac18f90cd603219e5ba5b0fe5286b",
+    "scripts/docs/sources/packages.ts": "sha256:8ccdc3f7acc795cca660dacbe3eec2ab253647f0b7059da7c866aee7cd8f8ec3",
+    "examples/workflow-composition/package.json": "sha256:a03cefa03bbf7000a97b0d16b8008d884b177b10963d8bdbba4be9252432371d",
+    "examples/workflow-composition/tsconfig.json": "sha256:9539b4d778dcd8c34ab88d065a86a8915dc6384bb33fe975ffd3dca4ba2d1567",
+    "examples/workflow-composition/README.md": "sha256:551962cb0fc089153cfc18dc3d23bd8c926d2995e3206faaa09c26493535f4aa",
+    "examples/workflow-composition/workflow.mmd": "sha256:2552314e667fcbdf208b485799a99011eb5991ca17e5f6146967d7bec2a971c7",
+    "examples/workflow-composition/bindings.generated.ts": "sha256:42cbb9519d77264b1c7a08a81819e59b564fef1da2ecef698e8671674a13ad40",
+    "examples/workflow-composition/index.ts": "sha256:14a1a50a4d982f9db954f9e125ef423fc25aa8dc5f2cb44d24e133a44b65cf50",
+    "tsconfig.json": "sha256:78ac03a5f0e4d8a4ae4b6bef11b1235a8851c1279f406af532932685e73c4629",
+    "package-lock.json": "sha256:8a243b003651eb0140d591b55f0b09e5aecb5a387482a0d69366efe728a27464",
+    "examples/README.md": "sha256:f16499d98da592b84b77579297f46fc5425d1dc6c780d264b5fd61c8853818d9",
+    "docs/guides/compose-workflows.md": "sha256:220c0c57ed5dd7558fa35a1d7fc94d4493c29bcf3de1aef3d1d09684a8161e84",
+    "docs/guides/write-a-workflow.md": "sha256:85eb92a29bba7f6315be0091d639a78a7334853e00259b971d7492639880871d",
+    "docs/reference/cli.md": "sha256:97166b6500a0e8846153b734ab053648ebac4334e397189290e2929752ade7e7",
+    "docs/catalog/index.md": "sha256:af0c7f195046ad95a43b94474117d8dc5748b8fd84de87bf1f7737dc75ff84b0",
+    "docs/concepts/architecture.md": "sha256:4449b50f0ff2a4a9fa0040747140b5dda4b7b32b45d6271529c2738466983944",
+    "docs/concepts/plugins.md": "sha256:27720179f39fcc0caff991b313d77a4a15b0bb2d253fe0d81f1f9244eb767a46",
+    "docs/concepts/workflows.md": "sha256:3698fe662d0dbfadb57a685b3de3caa0261f8dfc1ecd5bbb0f0b26b75517541c",
+    "docs/reference/plugins.md": "sha256:5c6a2918bc2a8fe28c42bcfab62f82805ff892e3bf5cf7da801be3ce7aeeeb38",
+    "docs/reference/workflows.md": "sha256:df755eeee810ac5d173a2809bcbfeae419927756ef6253cad074458eb87a208e",
+    "docs/start/workflows-and-profiles.md": "sha256:0d2756d99c62a6ead798b0f2f0605abbd94c410192b2d40d6c0af22a9c7b1279"
+  },
+  "observedBoundaries": [
+    "built-cli",
+    "supervisor"
+  ]
+}
