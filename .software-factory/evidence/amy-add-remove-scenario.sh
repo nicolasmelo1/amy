@@ -44,6 +44,7 @@ cp -R "$work/third-party" "$work/tarball-workflow"
 "$tsx" "$here/amy-add-remove/rename.ts" "$work/tarball-workflow"
 mkdir -p "$work/tarballs"
 "$npm_real" pack "$work/tarball-workflow" --pack-destination "$work/tarballs" >/dev/null
+afterhours=$(ls "$work"/tarballs/*.tgz)
 "$tsx" "$here/lib/publish.ts" "$here/amy-add-remove/plugin-extra" "$work/plugin-extra"
 
 # amy keeps its state in one place per machine, so this run gets its own.
@@ -90,55 +91,14 @@ for arg in "\$@"; do
 done
 # Paths here have no spaces; eval expands a tarball glob once a name has
 # become its path. The packed group shares the registry's version, so the
-# packages an install reaches are pinned, or npm pairs a new plugin with the
-# registry's agent-kit. Only what is reached: the root's own dependencies, what
-# the command asks for, and their packed closure, so a workflow's plugins
-# arrive only when amy asks for them.
+# packages an install reaches are pinned: without that npm pairs a new plugin
+# with the registry's agent-kit, or looks for this checkout's new version on
+# the registry before the release has published it. Only what is reached: the
+# root's own dependencies, what the command asks for, and their closure.
 if [ -n "\$prefix" ] && [ -f "\$prefix/package.json" ]; then
-  node - "\$prefix/package.json" "$work/lib/packages" "$work" "\$@" <<'NODE'
-const fs = require("node:fs");
-const path = require("node:path");
-const { execFileSync } = require("node:child_process");
-const [manifest, tarballs, work, ...asked] = process.argv.slice(2);
-const body = JSON.parse(fs.readFileSync(manifest, "utf8"));
-const packed = Object.fromEntries(fs.readdirSync(tarballs).filter((file) => file.endsWith(".tgz")).map((file) => {
-  const name = file.replace(/-\d+\.\d+\.\d+.*\.tgz$/, "").replace(/^amykit-/, "@amykit/");
-  return [name, path.join(tarballs, file)];
-}));
-const manifestOf = (place) => place.endsWith(".tgz")
-  ? JSON.parse(execFileSync("tar", ["-xzOf", place, "package/package.json"], { encoding: "utf8" }))
-  : JSON.parse(fs.readFileSync(path.join(place, "package.json"), "utf8"));
-const needs = (place) => {
-  const one = manifestOf(place);
-  return Object.keys({ ...one.dependencies, ...one.peerDependencies });
-};
-// The same names the stand-in maps to artifacts above, read for what they depend on.
-const thirdParty = { "@acme/workflow-oncall": path.join(work, "third-party"), "@acme/plugin-extra": path.join(work, "plugin-extra") };
-const seeds = Object.keys(body.dependencies ?? {});
-for (const arg of asked) {
-  if (packed[arg]) seeds.push(arg);
-  else if (thirdParty[arg]) seeds.push(...needs(thirdParty[arg]));
-  else if (arg.startsWith("https://example.test/")) {
-    for (const file of fs.readdirSync(path.join(work, "tarballs"))) seeds.push(...needs(path.join(work, "tarballs", file)));
-  }
-}
-const reached = new Set();
-const visit = (name) => {
-  if (!packed[name] || reached.has(name)) return;
-  reached.add(name);
-  needs(packed[name]).forEach(visit);
-};
-seeds.forEach(visit);
-// What the invocation names, npm writes into the manifest itself, as a path
-// relative to the root; an absolute pin for the same name conflicts with it.
-const pinned = Object.fromEntries([...reached].filter((name) => !asked.includes(name)).map((name) => [name, "file:" + packed[name]]));
-// npm 11 accepts an override only when the same direct dependency names the
-// identical file spec. Installing a tarball positionally leaves the manifest
-// without that match and silently omits the fixed workspace graph.
-body.dependencies = { ...body.dependencies, ...pinned };
-body.overrides = { ...body.overrides, ...pinned };
-fs.writeFileSync(manifest, JSON.stringify(body, null, 2) + "\n");
-NODE
+  "$repo/node_modules/.bin/tsx" "$here/lib/pin-packed.ts" "\$prefix/package.json" "$work/lib/packages" \
+    "@acme/workflow-oncall=$work/third-party" "@acme/plugin-extra=$work/plugin-extra" \
+    "https://example.test/workflow-afterhours.tgz=$afterhours" -- "\$@"
   rm -rf "\$prefix/node_modules/@amykit/agent-kit"
 fi
 status=0

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tddProblems, type TddInput, type RedEvidence } from "../tdd.js";
+import { changedPaths, isVersionOnlyManifestChange, tddProblems, type TddInput, type RedEvidence } from "../tdd.js";
 import type { Step } from "../held.js";
 
 const PLAN_TEXT = `---
@@ -289,5 +289,48 @@ describe("TDD enforcement", () => {
       },
     ];
     expect(tddProblems(makeInput(steps, validRedEvidence()))).toEqual([]);
+  });
+});
+
+describe("a version bump is not a plan implementation", () => {
+  const manifest = (version: string, core: string, rest: Record<string, unknown> = {}) =>
+    `${JSON.stringify({ name: "@amykit/cli", version, dependencies: { "@amykit/core": `^${core}` }, ...rest }, null, 2)}\n`;
+
+  it("recognizes a manifest that only moved versions and workspace ranges", () => {
+    expect(isVersionOnlyManifestChange(manifest("0.10.0", "0.10.0"), manifest("0.11.0", "0.11.0"))).toBe(true);
+  });
+
+  it("does not mistake a new dependency, a third-party range or another field for a version bump", () => {
+    const before = manifest("0.10.0", "0.10.0", { dependencies: { "@amykit/core": "^0.10.0", commander: "^14.0.0" } });
+    const added = manifest("0.11.0", "0.11.0", { dependencies: { "@amykit/core": "^0.11.0", commander: "^14.0.0", yaml: "^2.9.0" } });
+    const thirdParty = manifest("0.11.0", "0.11.0", { dependencies: { "@amykit/core": "^0.11.0", commander: "^15.0.0" } });
+    const described = manifest("0.11.0", "0.11.0", { description: "moved" });
+    expect(isVersionOnlyManifestChange(before, added)).toBe(false);
+    expect(isVersionOnlyManifestChange(before, thirdParty)).toBe(false);
+    expect(isVersionOnlyManifestChange(before, described)).toBe(false);
+    expect(isVersionOnlyManifestChange(undefined, manifest("0.11.0", "0.11.0"))).toBe(false);
+  });
+
+  it("leaves a version-only manifest commit out of what a change moved", () => {
+    const steps: Step[] = [
+      {
+        id: "release",
+        files: ["plugins/prove/package.json"],
+        plans: new Map(),
+        text: () => manifest("0.11.0", "0.11.0"),
+        before: () => manifest("0.10.0", "0.10.0"),
+      },
+      { id: "code", files: ["plugins/prove/src/plugin.ts"], plans: new Map(), text: () => "changed", before: () => "old" },
+    ];
+    expect([...changedPaths(steps)].sort()).toEqual(["plugins/prove/src/plugin.ts"]);
+  });
+
+  it("keeps a manifest in the change when it also changed something else", () => {
+    const before = manifest("0.10.0", "0.10.0");
+    const after = manifest("0.11.0", "0.11.0", { description: "moved" });
+    const steps: Step[] = [
+      { id: "real", files: ["plugins/prove/package.json"], plans: new Map(), text: () => after, before: () => before },
+    ];
+    expect([...changedPaths(steps)]).toEqual(["plugins/prove/package.json"]);
   });
 });
