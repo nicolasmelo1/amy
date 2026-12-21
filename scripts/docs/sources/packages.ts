@@ -475,7 +475,7 @@ function contextFor(plugin: IntrospectedPlugin, offered: ReadonlyMap<string, unk
         exitCode: 0,
         stdout:
           command === "codex" && args.join(" ") === "--version"
-            ? "codex-cli 0.177.0"
+            ? "codex-cli 0.179.0"
             : "",
         stderr: "",
       }),

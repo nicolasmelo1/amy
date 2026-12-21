@@ -15,7 +15,7 @@ describe("Codex usage", () => {
       runner: new ScriptedRunner([
         {
           match: (command, args) => command === "codex" && args[0] === "--version",
-          result: { stdout: "codex-cli 0.177.4" },
+          result: { stdout: "codex-cli 0.179.4" },
         },
       ]),
       now: () => new Date(),
