@@ -261,6 +261,24 @@ function startWriter(script: string, home: string, requestFile: string): Started
   return { mounted, done };
 }
 
+/**
+ * Lets every writer that can reach the publish step arrive there before any of
+ * them writes. With the lock held the second writer is blocked at the lock
+ * file; with the lock ignored nothing blocks it, so both arrive and write the
+ * same revision whatever the boot spread.
+ */
+async function contendWriters(home: string, requestFiles: readonly string[], lockFile: string): Promise<void> {
+  const ready = requestFiles.map((file) => path.join(home, `ready-${path.basename(file, ".json")}`));
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    const arrived = ready.filter((file) => fs.existsSync(file)).length;
+    if (arrived === ready.length || (arrived > 0 && fs.existsSync(lockFile))) break;
+    if (Date.now() >= deadline) throw new Error("no writer reached the publish step");
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  fs.writeFileSync(path.join(home, "go"), "");
+}
+
 /** What one writer process reported after its patch attempt. */
 interface WriterReport {
   readonly problems: readonly string[];
@@ -532,15 +550,20 @@ describe("amy workflow composition", () => {
       fs.writeFileSync(file, JSON.stringify({ revision: projection.about.revision, diagram, bindings: { TRIAGE: triageBinding(), REVISED: revisedBinding() } }));
     }
     const script = path.join(home, "writer.mts");
+    const coreIndex = pathToFileURL(fileURLToPath(new URL("../../core/src/index.ts", import.meta.url))).href;
     const cliConfig = pathToFileURL(fileURLToPath(new URL("../src/config.ts", import.meta.url))).href;
     const cliWorkflow = pathToFileURL(fileURLToPath(new URL("../src/workflow.ts", import.meta.url))).href;
     fs.writeFileSync(script, `import fs from "node:fs";
+import path from "node:path";
+import { writeAtomically } from ${JSON.stringify(coreIndex)};
 import { loadConfig } from ${JSON.stringify(cliConfig)};
 import { patchComposition } from ${JSON.stringify(cliWorkflow)};
 
 async function main(): Promise<void> {
   const [home, requestFile] = process.argv.slice(2);
   const request = JSON.parse(fs.readFileSync(requestFile!, "utf8")) as { revision: string };
+  const who = path.basename(requestFile!, ".json");
+  let announced = false;
   const report = await patchComposition(home!, "composed", loadConfig(home!), {
     request,
     apply: true,
@@ -548,6 +571,14 @@ async function main(): Promise<void> {
     mounted: async () => {
       process.stdout.write("mounted\\n");
       return new Map();
+    },
+    write: (file) => {
+      if (!announced) {
+        announced = true;
+        fs.writeFileSync(path.join(home!, \`ready-\${who}\`), "");
+        while (!fs.existsSync(path.join(home!, "go"))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+      }
+      writeAtomically(file.path, file.text);
     },
   });
   process.stdout.write(JSON.stringify({ problems: report.problems?.map((one) => one.code) ?? [], revision: report.revision ?? null }) + "\\n");
@@ -566,6 +597,7 @@ main().catch((error) => { console.error(error); process.exit(1); });
     } finally {
       held?.release();
     }
+    await contendWriters(home, [requestA, requestB], lockFile);
     const [doneA, doneB] = await Promise.all([a.done, b.done]);
     expect(doneA.stderr).toBe("");
     expect(doneB.stderr).toBe("");
