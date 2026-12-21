@@ -876,7 +876,7 @@
   "evidenceDigests": {
     "packages/cli/tests/update.test.ts": "sha256:cbeb24c38a543f8510b332e05e39d67f928fffc522881efa1faeccd031da3cc7",
     "packages/cli/tests/auto-update.test.ts": "sha256:f3e62742c7c400639fde64eb5f9cd31e385f05aa6af6f0b48409bb4f627c7978",
-    "packages/cli/tests/supervisor.test.ts": "sha256:6affa96ce4757760007fabc38b788ebf803317424f204c35ad0895aa4da5d7b6",
+    "packages/cli/tests/supervisor.test.ts": "sha256:723e14985b1b2b2c2b1f5d77529cfe33019f854a7d9883a2335248c1328217a9",
     "packages/cli/tests/daemon-update-claim.property.test.ts": "sha256:87d21525f463e29cbdc72db86598fe15a6b223f5c530e7b59e51b2c6895b0d1e",
     "packages/cli/src/index.ts": "sha256:8168a230c78c7ac75351e4c47efedd86bd77d163ec47b7f23ac03a58182ef1bf",
     "packages/cli/src/auto-update.ts": "sha256:2892da68d84fcf5724d934db1154369913ee722ef6913e024e7f1f1faf6c1ee7",
