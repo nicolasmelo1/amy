@@ -38,8 +38,8 @@ test -x "$amy" || { echo "the installer produced no command" >&2; exit 1; }
 "$repo/node_modules/.bin/tsx" "$here/lib/publish.ts" "$here/a-brief-is-groomed-through-amy/project" "$work/project"
 
 # npm answers the @amykit names from the tarballs the command install made,
-# with this checkout's core swapped in after it writes the root — the same
-# stand-in the installed-plugins scenario uses, for the same reason.
+# pins the packed closure they reach, and swaps this checkout's core in after
+# it writes the root — the same stand-in installed-plugins uses.
 cat > "$work/bin/npm" <<STANDIN
 #!/bin/sh
 set -eu
@@ -47,7 +47,7 @@ args=""
 for arg in "\$@"; do
   case "\$arg" in
     @amykit/*)
-      stem=\$(printf '%s' "\${arg#@amykit/}" | tr '/' '-')
+      stem=\$(printf '%s' "\${arg#@amykit/}" | sed 's/@.*//' | tr '/' '-')
       args="\$args '$work/lib/packages/amykit-\$stem-'*'.tgz'"
       ;;
     *) args="\$args '\$arg'" ;;
@@ -59,6 +59,9 @@ for arg in "\$@"; do
   if [ "\$previous" = "--prefix" ]; then prefix="\$arg"; fi
   previous="\$arg"
 done
+if [ -n "\$prefix" ] && [ -f "\$prefix/package.json" ]; then
+  "$repo/node_modules/.bin/tsx" "$here/lib/pin-packed.ts" "\$prefix/package.json" "$work/lib/packages" -- "\$@"
+fi
 status=0
 eval "'$npm_real' \$args" || status=\$?
 core="\$prefix/node_modules/@amykit/core"
@@ -97,6 +100,8 @@ YAML
 # `amy setup` asks a person one question at a time, and a scenario has no
 # person to answer it. The installed-plugins scenario is the one that proves
 # the install path itself.
+mkdir -p .amy/plugins
+printf '{ "name": "amy-plugins", "private": true }\n' > .amy/plugins/package.json
 "$work/bin/npm" install --prefix "$work/home/.amy/plugins" \
   @amykit/plugin-file-queue @amykit/plugin-file-store @amykit/plugin-file-brief-store \
   @amykit/plugin-serial-engine @amykit/plugin-notify-fanout \
