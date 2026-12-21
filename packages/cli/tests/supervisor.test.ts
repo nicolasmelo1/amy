@@ -433,6 +433,18 @@ describe.runIf(REAL && process.platform === "darwin")("a macOS profile chooses i
   };
   const askedNothing = (machine: Machine) => !fs.existsSync(machine.asked);
 
+  /**
+   * A supervised start that rides out launchd's respawn throttle: the CLI waits
+   * 30 s for the loop's pid and launchd brings a first spawn that exited back
+   * after 30 s, so the command can give up just as the agent returns. Asking
+   * once more rides through that; a real refusal still comes back.
+   */
+  function startedUnderLaunchd(machine: Machine, ...args: string[]): ReturnType<typeof spawnSync> {
+    const first = machine.amy(...args);
+    if (first.stderr === "" || !String(first.stderr).includes("no loop said its pid")) return first;
+    return machine.amy(...args);
+  }
+
   /** Every machine is unloaded and removed whatever the assertions did. */
   afterEach(() => {
     for (const machine of machines.splice(0)) {
@@ -444,13 +456,13 @@ describe.runIf(REAL && process.platform === "darwin")("a macOS profile chooses i
   it("writes Background where the profile names none, Standard where it does, and launchd loads both (A3)", async () => {
     const machine = aMachine(["probe", "sibling"], { own: { sibling: "macos:\n  processType: Standard\n" } });
 
-    const started = machine.amy("start", "--every", "1");
+    const started = startedUnderLaunchd(machine, "start", "--every", "1");
     expect(started.stderr).toBe("");
     expect(machine.processTypeIn("probe")).toBe("Background");
     expect(await machine.loaded("probe")).toBe(true);
     expect(alive(machine.recorded("probe"))).toBe(true);
 
-    const sibling = machine.amy("--workflow", "sibling", "start", "--every", "1");
+    const sibling = startedUnderLaunchd(machine, "--workflow", "sibling", "start", "--every", "1");
     expect(sibling.stderr).toBe("");
     expect(machine.processTypeIn("sibling")).toBe("Standard");
     expect(await machine.loaded("sibling")).toBe(true);
@@ -461,8 +473,8 @@ describe.runIf(REAL && process.platform === "darwin")("a macOS profile chooses i
 
   it("stops the service, and a start after the config changed loads the new type, leaving the sibling alone (A4)", async () => {
     const machine = aMachine(["probe", "sibling"], { own: { sibling: "macos:\n  processType: Standard\n" } });
-    expect(machine.amy("start", "--every", "1").status).toBe(0);
-    expect(machine.amy("--workflow", "sibling", "start", "--every", "1").status).toBe(0);
+    expect(startedUnderLaunchd(machine, "start", "--every", "1").status).toBe(0);
+    expect(startedUnderLaunchd(machine, "--workflow", "sibling", "start", "--every", "1").status).toBe(0);
     const earlier = machine.recorded("probe");
     const siblingPid = machine.recorded("sibling");
     expect(alive(earlier)).toBe(true);
@@ -479,7 +491,7 @@ describe.runIf(REAL && process.platform === "darwin")("a macOS profile chooses i
     const own = profileConfig(machine.home, "probe");
     fs.mkdirSync(path.dirname(own), { recursive: true });
     fs.writeFileSync(own, "macos:\n  processType: Standard\n");
-    const restarted = machine.amy("start", "--every", "1");
+    const restarted = startedUnderLaunchd(machine, "start", "--every", "1");
     expect(restarted.stderr).toBe("");
     expect(machine.processTypeIn("probe")).toBe("Standard");
     expect(await machine.loaded("probe")).toBe(true);
@@ -566,7 +578,7 @@ describe.runIf(REAL && process.platform === "darwin")("a macOS profile chooses i
     expect(fs.existsSync(machine.plist("probe"))).toBe(false);
     expect(fs.existsSync(path.join(machine.home, "profiles", "probe", "daemon.pid"))).toBe(false);
 
-    const recovered = machine.amy("start", "--every", "1");
+    const recovered = startedUnderLaunchd(machine, "start", "--every", "1");
     expect(recovered.status).toBe(0);
     expect(recovered.stdout).toMatch(/under launchd: pid \d+/);
     expect(alive(machine.recorded("probe"))).toBe(true);
