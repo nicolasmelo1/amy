@@ -67,6 +67,8 @@ for version in 1.0.0 1.1.0; do
   mkdir -p "$work/tarballs/pager-$version"
   "$npm_real" pack "$work/pager-$version" --pack-destination "$work/tarballs/pager-$version" >/dev/null
 done
+pager100=$(ls "$work"/tarballs/pager-1.0.0/*.tgz)
+pager110=$(ls "$work"/tarballs/pager-1.1.0/*.tgz)
 "$tsx" "$here/lib/publish.ts" "$here/a-plugin-of-your-own/workflow-paging" "$work/workflow-paging"
 
 export HOME="$work/home"
@@ -116,6 +118,17 @@ for arg in "\$@"; do
   if [ "\$previous" = "--prefix" ]; then prefix="\$arg"; fi
   previous="\$arg"
 done
+# The packed closure the install reaches is pinned before npm resolves it: the
+# workflow depends on \`@amykit/core\` at this checkout's version, which the
+# registry has not published until the release job does.
+pin=""
+case "\$prefix" in *"/profiles/"*) pin="--overrides" ;; esac
+if [ -n "\$prefix" ] && [ -f "\$prefix/package.json" ]; then
+  "$repo/node_modules/.bin/tsx" "$here/lib/pin-packed.ts" "\$prefix/package.json" "$work/lib/packages" \$pin \
+    "@acme/workflow-paging=$work/workflow-paging" \
+    "@acme/plugin-pager@1.1.0=$pager110" \
+    "@acme/plugin-pager=$pager100" -- "\$@"
+fi
 status=0
 eval "'$npm_real' \$args" || status=\$?
 core="\$prefix/node_modules/@amykit/core"
