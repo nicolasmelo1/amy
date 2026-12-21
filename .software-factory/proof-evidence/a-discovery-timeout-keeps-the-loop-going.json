@@ -687,7 +687,7 @@
   ],
   "evidenceDigests": {
     "packages/cli/tests/daemon.test.ts": "sha256:d3a144ffe75e7743102ae67b5e5e860041d1d10bdf3a9df6212322fe7c13ba12",
-    "packages/cli/tests/discovery.test.ts": "sha256:0e49f43f16955e60519a650d8d5a71b52b60dee2f0c3e4e77b7576a9a71cb45f",
+    "packages/cli/tests/discovery.test.ts": "sha256:224f9099e89f4c30da237075c6a80ebd7e3016529e669d105a435b8067feff8d",
     "packages/cli/tests/config.test.ts": "sha256:8dc8471f2d6c74f24149977981b3e1a28f53bddec43a13d18ecc8f0cee5ec7fb",
     "packages/cli/src/daemon.ts": "sha256:a3c44ffc0e04e7bf68b34b26c5cbc42e8ab968cd0f00855842638439cb5fba42",
     "packages/cli/src/pass.ts": "sha256:320b9ee6e0b69641aa2c8b26c32af035ea03b6e0b74cd12362dc43074a49c035",
@@ -700,7 +700,6 @@
     "docs/start/security.md": "sha256:d2b166702c106c62379e6fd0e76fcfc0c91b4251d7f162ee2b1943e93bf294bd"
   },
   "observedBoundaries": [
-    "built-cli",
-    "supervisor"
+    "built-cli"
   ]
 }
