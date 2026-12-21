@@ -103,6 +103,15 @@ It also means the news page ships *with* the release rather than after it: by
 the time the version pull request is reviewed, "Coming next" is empty and the
 changelogs it describes exist.
 
+The bump also moves the bytes every digest that pins a proof to the tree covers:
+a gate whose activation names a `package.json`, and a delivered plan whose proof
+evidence digests one. `scripts/refresh-release-evidence.ts`, the last step of
+`release:version`, re-runs each stale gate's scenario and re-seals it, and
+re-runs each stale plan's proof gate, so the version pull request carries
+evidence proved against the bumped tree instead of arriving red. A
+`package.json` commit that only moves versions is not a plan implementation,
+so `check:plans` does not count it as production work either.
+
 It needs `dist` to be built, because the generator asks each plugin what it
 mounts by registering it. The release job builds before the changesets action
 runs, and locally the generator says so rather than guessing.

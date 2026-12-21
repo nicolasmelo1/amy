@@ -83,6 +83,67 @@ export function classifyPath(file: string, declaredProofFiles: ReadonlySet<strin
   return "production";
 }
 
+const DEPENDENCY_FIELDS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"] as const;
+const SEMVER_TOKEN = /\d+\.\d+\.\d+/g;
+
+/** An object's keys in a stable order, so two manifests compare by content alone. */
+function sortedKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortedKeys);
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, entry]) => [key, sortedKeys(entry)]),
+  );
+}
+
+/** A manifest with the fields a version bump moves reduced to their shape. */
+function withoutVersionBump(text: string): string {
+  const parsed = JSON.parse(text) as unknown;
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return JSON.stringify(sortedKeys(parsed));
+  const manifest: Record<string, unknown> = { ...(parsed as Record<string, unknown>) };
+  delete manifest.version;
+  for (const field of DEPENDENCY_FIELDS) {
+    const dependencies = manifest[field];
+    if (dependencies === null || typeof dependencies !== "object" || Array.isArray(dependencies)) continue;
+    manifest[field] = Object.fromEntries(
+      Object.entries(dependencies as Record<string, unknown>).map(([name, range]) => [
+        name,
+        name.startsWith("@amykit/") && typeof range === "string" ? range.replace(SEMVER_TOKEN, "v") : range,
+      ]),
+    );
+  }
+  return JSON.stringify(sortedKeys(manifest));
+}
+
+/**
+ * Whether a manifest edit only moved versions: its own `version`, or the
+ * range it names a workspace package by. A release bump rewrites every
+ * manifest and changes nothing else; counting it as production would make
+ * every in-flight plan that touches a package.json look like implementation
+ * that skipped its proofs.
+ */
+export function isVersionOnlyManifestChange(before: string | undefined, after: string | undefined): boolean {
+  if (before === undefined || after === undefined) return false;
+  try {
+    return withoutVersionBump(before) === withoutVersionBump(after);
+  } catch {
+    return false;
+  }
+}
+
+/** The paths a change moved for a reason other than a version bump. */
+export function changedPaths(steps: readonly Step[]): Set<string> {
+  const changed = new Set<string>();
+  for (const step of steps) {
+    for (const file of step.files) {
+      if (/(?:^|\/)package\.json$/.test(file) && isVersionOnlyManifestChange(step.before?.(file), step.text?.(file))) continue;
+      changed.add(file);
+    }
+  }
+  return changed;
+}
+
 function validateEvidenceSnapshots(input: TddInput, evidence: RedEvidence, proofFiles: ReadonlySet<string>): string[] {
   const problems: string[] = [];
   const expectedName = input.planFile.split("/").pop();

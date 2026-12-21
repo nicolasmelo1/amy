@@ -13,7 +13,7 @@ import { heldProblems } from "./plans/held.js";
 import { readChange } from "./plans/history.js";
 import { obligationProblems, type MechanismCatalogEntry } from "./plans/obligations.js";
 import { reproduceRedAgainstBase } from "./plans/runner.js";
-import { classifyPath, tddProblems, type RedEvidence } from "./plans/tdd.js";
+import { changedPaths, classifyPath, tddProblems, type RedEvidence } from "./plans/tdd.js";
 
 const toolRoot = path.resolve(import.meta.dirname, "..");
 const repo = process.cwd();
@@ -112,7 +112,7 @@ const authored = held.groomed.flatMap((name) => {
 const SHARED_FILES = new Set(["CONTRIBUTING.md", "README.md", "package.json", "package-lock.json"]);
 const isSharedFile = (file: string) => SHARED_FILES.has(file) || file.startsWith("docs/");
 
-const changedFiles = new Set(change.steps.flatMap((step) => step.files));
+const changedFiles = changedPaths(change.steps);
 const explicitNames = new Set<string>(held.groomed);
 for (const step of change.steps) {
   for (const f of step.files) {

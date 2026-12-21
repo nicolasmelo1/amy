@@ -46,6 +46,7 @@ for (const arg of asked) {
   const local = thirdParty[arg];
   if (packed[arg]) seeds.push(arg);
   else if (local) seeds.push(...needs(local));
+  else if (fs.existsSync(arg) && fs.statSync(arg).isDirectory() && fs.existsSync(path.join(arg, "package.json"))) seeds.push(...needs(arg));
 }
 const reached = new Set<string>();
 const visit = (name: string): void => {
