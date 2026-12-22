@@ -26,7 +26,16 @@ const CONFIG = section("hermes config --help");
 function flagsIn(sectionText: string): { allows: Set<string>; values: Set<string> } {
   const allows = new Set<string>();
   const values = new Set<string>();
-  const words = sectionText.split(/\s+/);
+  // Python 3.13's argparse writes `-z, --oneshot PROMPT` where older ones wrote
+  // `-z PROMPT, --oneshot PROMPT`. An option line of the first kind is spelled
+  // out as the second, so each alias keeps the metavariable they share; an
+  // optional `[VALUE]` is spelled out too, and still counts as no value.
+  const spelledOut = sectionText.replace(
+    /^( +)(-[\w-]+, -[\w, -]*[\w-]) (\[?[A-Z][A-Z_]*\]?)(?= {2}|$)/gm,
+    (_, indent: string, flags: string, metavar: string) =>
+      indent + flags.split(", ").map((flag) => `${flag} ${metavar}`).join(", "),
+  );
+  const words = spelledOut.split(/\s+/);
   for (let index = 0; index < words.length; index += 1) {
     const word = words[index]!;
     if (!/^--?[a-z][a-z-]*$/i.test(word)) continue;

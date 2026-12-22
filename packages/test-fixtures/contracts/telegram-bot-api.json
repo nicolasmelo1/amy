@@ -1,5 +1,5 @@
 {
-  "version": "10.4",
+  "version": "10.5",
   "types": {
     "AcceptedGiftTypes": {
       "unlimited_gifts": {
@@ -363,6 +363,80 @@
     "BotDescription": {
       "description": {
         "type": "String",
+        "required": true
+      }
+    },
+    "BotFullInfo": {
+      "id": {
+        "type": "Integer",
+        "required": true
+      },
+      "is_bot": {
+        "type": "True",
+        "required": true
+      },
+      "first_name": {
+        "type": "String",
+        "required": true
+      },
+      "username": {
+        "type": "String",
+        "required": false
+      },
+      "active_usernames": {
+        "type": "Array of String",
+        "required": false
+      },
+      "can_join_groups": {
+        "type": "Boolean",
+        "required": true
+      },
+      "can_read_all_group_messages": {
+        "type": "Boolean",
+        "required": true
+      },
+      "supports_guest_queries": {
+        "type": "Boolean",
+        "required": true
+      },
+      "supports_inline_queries": {
+        "type": "Boolean",
+        "required": true
+      },
+      "inline_query_placeholder": {
+        "type": "String",
+        "required": false
+      },
+      "needs_inline_query_location": {
+        "type": "Boolean",
+        "required": true
+      },
+      "can_connect_to_business": {
+        "type": "Boolean",
+        "required": true
+      },
+      "has_main_web_app": {
+        "type": "Boolean",
+        "required": true
+      },
+      "has_topics_enabled": {
+        "type": "Boolean",
+        "required": true
+      },
+      "allows_users_to_create_topics": {
+        "type": "Boolean",
+        "required": true
+      },
+      "has_topic_sidebar": {
+        "type": "Boolean",
+        "required": true
+      },
+      "can_manage_bots": {
+        "type": "Boolean",
+        "required": true
+      },
+      "supports_join_request_queries": {
+        "type": "Boolean",
         "required": true
       }
     },
@@ -4086,8 +4160,8 @@
         "required": true,
         "value": "expandable_blockquote"
       },
-      "text": {
-        "type": "RichText",
+      "blocks": {
+        "type": "Array of InputRichBlock",
         "required": true
       },
       "credit": {
@@ -6626,8 +6700,8 @@
         "required": true,
         "value": "expandable_blockquote"
       },
-      "text": {
-        "type": "RichText",
+      "blocks": {
+        "type": "Array of RichBlock",
         "required": true
       },
       "credit": {
@@ -8378,46 +8452,6 @@
       "added_to_attachment_menu": {
         "type": "True",
         "required": false
-      },
-      "can_join_groups": {
-        "type": "Boolean",
-        "required": false
-      },
-      "can_read_all_group_messages": {
-        "type": "Boolean",
-        "required": false
-      },
-      "supports_guest_queries": {
-        "type": "Boolean",
-        "required": false
-      },
-      "supports_inline_queries": {
-        "type": "Boolean",
-        "required": false
-      },
-      "can_connect_to_business": {
-        "type": "Boolean",
-        "required": false
-      },
-      "has_main_web_app": {
-        "type": "Boolean",
-        "required": false
-      },
-      "has_topics_enabled": {
-        "type": "Boolean",
-        "required": false
-      },
-      "allows_users_to_create_topics": {
-        "type": "Boolean",
-        "required": false
-      },
-      "can_manage_bots": {
-        "type": "Boolean",
-        "required": false
-      },
-      "supports_join_request_queries": {
-        "type": "Boolean",
-        "required": false
       }
     },
     "UserChatBoosts": {
@@ -8839,6 +8873,10 @@
       },
       "from_attachment_menu": {
         "type": "Boolean",
+        "required": false
+      },
+      "inviter": {
+        "type": "User",
         "required": false
       }
     }
@@ -10729,7 +10767,7 @@
     },
     "getMe": {
       "parameters": {},
-      "returns": "User"
+      "returns": "BotFullInfo"
     },
     "getMyCommands": {
       "parameters": {
@@ -13579,6 +13617,71 @@
         "photo": {
           "type": "InputProfilePhoto",
           "required": true
+        }
+      },
+      "returns": "True"
+    },
+    "setMySettings": {
+      "parameters": {
+        "supports_inline_queries": {
+          "type": "Boolean",
+          "required": false
+        },
+        "inline_query_placeholder": {
+          "type": "String",
+          "required": false
+        },
+        "needs_inline_query_location": {
+          "type": "Boolean",
+          "required": false
+        },
+        "inline_feedback_share_denominator": {
+          "type": "Integer",
+          "required": false
+        },
+        "can_join_groups": {
+          "type": "Boolean",
+          "required": false
+        },
+        "can_read_all_group_messages": {
+          "type": "Boolean",
+          "required": false
+        },
+        "can_connect_to_business": {
+          "type": "Boolean",
+          "required": false
+        },
+        "can_manage_bots": {
+          "type": "Boolean",
+          "required": false
+        },
+        "supports_guest_queries": {
+          "type": "Boolean",
+          "required": false
+        },
+        "supports_join_request_queries": {
+          "type": "Boolean",
+          "required": false
+        },
+        "has_topics_enabled": {
+          "type": "Boolean",
+          "required": false
+        },
+        "allows_users_to_create_topics": {
+          "type": "Boolean",
+          "required": false
+        },
+        "has_topic_sidebar": {
+          "type": "Boolean",
+          "required": false
+        },
+        "can_communicate_with_bots": {
+          "type": "Boolean",
+          "required": false
+        },
+        "callback_query_mode": {
+          "type": "String",
+          "required": false
         }
       },
       "returns": "True"

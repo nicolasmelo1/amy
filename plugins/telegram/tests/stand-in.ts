@@ -63,7 +63,22 @@ export function botApiStandIn(options: StandInOptions = {}) {
 
   const started = (args: Record<string, unknown>) => Number(args.chat_id) === OPERATOR && options.started !== false;
   const methods: Record<string, (args: Record<string, unknown>) => unknown> = {
-    getMe: () => ({ ...user(BOT_ID, true), username: "amy_work_bot", ...(options.topicsEnabled === false ? {} : { has_topics_enabled: true }) }),
+    getMe: () => ({
+      ...user(BOT_ID, true),
+      username: "amy_work_bot",
+      can_join_groups: false,
+      can_read_all_group_messages: false,
+      supports_guest_queries: false,
+      supports_inline_queries: false,
+      needs_inline_query_location: false,
+      can_connect_to_business: false,
+      has_main_web_app: false,
+      has_topics_enabled: options.topicsEnabled !== false,
+      allows_users_to_create_topics: false,
+      has_topic_sidebar: false,
+      can_manage_bots: false,
+      supports_join_request_queries: false,
+    }),
     getChat: (args) => started(args)
       ? {
           ...chat(OPERATOR),

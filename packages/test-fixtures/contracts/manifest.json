@@ -1,5 +1,5 @@
 {
-  "vendoredAt": "2026-12-19T00:29:41.684Z",
+  "vendoredAt": "2026-12-22T21:06:46.801Z",
   "documents": [
     {
       "name": "github-graphql",
@@ -13,7 +13,7 @@
       "file": "github-rest.json.gz",
       "url": "https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json",
       "publisher": "GitHub — the OpenAPI description of the github.com REST API",
-      "sha256": "fa4e89b4a2a9f465c143fbd1f364c117748f6cd75931dfbbd33207383d4c9f9b"
+      "sha256": "4dce9e1717057156657c7206ad42bff60f6ca1e6982a4525d75ad5fcc2f1ceb3"
     },
     {
       "name": "linear-graphql",
@@ -48,8 +48,8 @@
       "file": "telegram-bot-api.json",
       "url": "https://core.telegram.org/bots/api",
       "publisher": "Telegram — the Bot API reference page, derived into its types and methods",
-      "version": "10.4",
-      "sha256": "71fe445580ad15cb9dbce18a2450c84404e61f927fa2777bc9d4b93e9ef7c996"
+      "version": "10.5",
+      "sha256": "3425eb8082a11d419446e06f71f13caea2639bc4dbb968bc901f6634b7862751"
     }
   ],
   "harnesses": [
@@ -60,7 +60,7 @@
       "url": "https://github.com/openai/codex/releases/tag/rust-v0.166.0",
       "releases": "https://api.github.com/repos/openai/codex/releases",
       "generator": "codex app-server generate-json-schema --out <dir> (codex-cli 0.166.0)",
-      "sha256": "133cd12bc2937b3c61f065b7d929e3c58e5041877cd55fdee76f01d82145ae2c"
+      "sha256": "e054cea8a3ffc3e1848c46e8bcba95be8f575db6341164e78dfa23accee038d5"
     },
     {
       "name": "hermes-cli",
@@ -69,7 +69,7 @@
       "url": "https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.0",
       "releases": "https://api.github.com/repos/NousResearch/hermes-agent/releases",
       "generator": "hermes --version; hermes --help; hermes profile create --help; hermes config --help (tag v0.23.0, commit 2bd378ed)",
-      "sha256": "2c6c58edbfb939cd2f54742d503be56d4bd2afc0ad5a7bb47a9d62887eb41277"
+      "sha256": "62eda20546f52adfe877567e77277883c2b7da55acc804929c6e44ca002054f3"
     }
   ]
 }
