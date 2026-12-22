@@ -1,6 +1,6 @@
 {
   "name": "@amykit/workflow-composition",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "The composition example: a resume is classified, rewritten, drafted and approved, and the bindings its steps declare are generated into TypeScript.",
   "type": "module",
   "license": "MIT",
@@ -35,10 +35,10 @@
     "prepack": "npm run build"
   },
   "dependencies": {
-    "@amykit/core": "^0.10.0",
+    "@amykit/core": "^0.11.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@amykit/workflow-testkit": "^0.10.0"
+    "@amykit/workflow-testkit": "^0.11.0"
   }
 }

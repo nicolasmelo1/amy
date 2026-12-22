@@ -1,5 +1,30 @@
 # @amykit/workflow-testkit
 
+## 0.11.0
+
+### Minor Changes
+
+- 54046d3: A workflow can be composed from the operations a mount offers, and a patch publishes the pair.
+  
+  `amy contract` now names each operation's contract fingerprint and marks the ones a profile does
+  not mount as unusable, `amy workflow export --json` projects the diagram, the managed bindings,
+  the handwritten states and a revision digest, `amy workflow patch` previews a revision-bound edit
+  and writes `workflow.mmd` with a generated `bindings.generated.ts` as one recoverable step under a
+  composition lock that rechecks the revision and reports any restore failure, and
+  `amy workflow check --json` reports the outcomes nothing proves. Composition lived in three
+  commands that each knew a different shape of the same workflow; a binding written against a moved
+  contract was only refused at mount, after the edit had already landed.
+
+### Patch Changes
+
+- Updated dependencies [cb05525]
+- Updated dependencies [fee222d]
+- Updated dependencies [d08ba32]
+- Updated dependencies [54046d3]
+- Updated dependencies [265315f]
+- Updated dependencies [d4e9dda]
+  - @amykit/core@0.11.0
+
 ## 0.10.0
 
 ### Patch Changes
