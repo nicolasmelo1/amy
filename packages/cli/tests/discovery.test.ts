@@ -362,9 +362,12 @@ describe("how often the daemon looks at the world", () => {
       expect(looked).toEqual([0, 4, 8]);
 
       // Each look that ran out of time is said, once; a skipped pass is not a
-      // miss, so there are as many reports as looks.
-      const said = loop.said();
-      const misses = said.split("\n").filter((line) => line.includes("discovery ran out of time"));
+      // miss, so there are as many reports as looks. The last pass is marked
+      // in the trace before its report crosses the output pipe, so wait for
+      // the reports rather than reading mid-pipe.
+      const missLines = () => loop.said().split("\n").filter((line) => line.includes("discovery ran out of time"));
+      await until(() => missLines().length >= looked.length, `${looked.length} discovery miss report(s)`);
+      const misses = missLines();
       expect(misses).toHaveLength(looked.length);
       expect(misses[0]).toContain("discovery ran out of time: probe.test did not answer within 5 ms; the work already queued still moved");
 
