@@ -19,6 +19,11 @@ dead-code detector, a dependency audit, `sf check` and `sf verify`. **If it is
 not in there it is not gated.** CI runs the same steps; the scenarios run
 separately, with `npm run e2e`.
 
+A vendored contract its publisher moved is a warning for a while, then red. A
+weekly job downloads them all again, after installing the codex and hermes that
+write two of them, and opens a pull request. Why:
+[the contracts job runs on a clean runner](../../plans/the-contracts-job-runs-on-a-clean-runner.md).
+
 ## The rules, and the thing that makes them worth having
 
 This repository runs [software factory](https://github.com/nicolasmelo1/software-factory)
