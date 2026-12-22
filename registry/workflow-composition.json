@@ -5,11 +5,11 @@
   "title": "@amykit/workflow-composition",
   "description": "The composition example: a resume is classified, rewritten, drafted and approved, and the bindings its steps declare are generated into TypeScript.",
   "dependencies": [
-    "@amykit/core@^0.10.0",
+    "@amykit/core@^0.11.0",
     "zod@^4.6.7"
   ],
   "devDependencies": [
-    "@amykit/workflow-testkit@^0.10.0"
+    "@amykit/workflow-testkit@^0.11.0"
   ],
   "files": [
     {
@@ -34,7 +34,7 @@
       "path": "examples/workflow-composition/package.json",
       "type": "registry:file",
       "target": "forks/workflow-composition/package.json",
-      "content": "{\n  \"name\": \"@amykit/workflow-composition\",\n  \"version\": \"0.10.0\",\n  \"description\": \"The composition example: a resume is classified, rewritten, drafted and approved, and the bindings its steps declare are generated into TypeScript.\",\n  \"type\": \"module\",\n  \"license\": \"MIT\",\n  \"author\": \"Nicolas Melo\",\n  \"homepage\": \"https://github.com/nicolasmelo1/amy#readme\",\n  \"bugs\": \"https://github.com/nicolasmelo1/amy/issues\",\n  \"repository\": {\n    \"type\": \"git\",\n    \"url\": \"git+https://github.com/nicolasmelo1/amy.git\",\n    \"directory\": \"examples/workflow-composition\"\n  },\n  \"publishConfig\": {\n    \"access\": \"public\",\n    \"registry\": \"https://registry.npmjs.org\"\n  },\n  \"main\": \"./dist/index.js\",\n  \"types\": \"./dist/index.d.ts\",\n  \"exports\": {\n    \".\": {\n      \"types\": \"./dist/index.d.ts\",\n      \"import\": \"./dist/index.js\"\n    }\n  },\n  \"files\": [\n    \"dist\",\n    \"workflow.mmd\",\n    \"bindings.generated.ts\"\n  ],\n  \"scripts\": {\n    \"build\": \"tsc --build\",\n    \"typecheck\": \"tsc --noEmit\",\n    \"prepack\": \"npm run build\"\n  },\n  \"dependencies\": {\n    \"@amykit/core\": \"^0.10.0\",\n    \"zod\": \"^4.6.7\"\n  },\n  \"devDependencies\": {\n    \"@amykit/workflow-testkit\": \"^0.10.0\"\n  }\n}\n"
+      "content": "{\n  \"name\": \"@amykit/workflow-composition\",\n  \"version\": \"0.11.0\",\n  \"description\": \"The composition example: a resume is classified, rewritten, drafted and approved, and the bindings its steps declare are generated into TypeScript.\",\n  \"type\": \"module\",\n  \"license\": \"MIT\",\n  \"author\": \"Nicolas Melo\",\n  \"homepage\": \"https://github.com/nicolasmelo1/amy#readme\",\n  \"bugs\": \"https://github.com/nicolasmelo1/amy/issues\",\n  \"repository\": {\n    \"type\": \"git\",\n    \"url\": \"git+https://github.com/nicolasmelo1/amy.git\",\n    \"directory\": \"examples/workflow-composition\"\n  },\n  \"publishConfig\": {\n    \"access\": \"public\",\n    \"registry\": \"https://registry.npmjs.org\"\n  },\n  \"main\": \"./dist/index.js\",\n  \"types\": \"./dist/index.d.ts\",\n  \"exports\": {\n    \".\": {\n      \"types\": \"./dist/index.d.ts\",\n      \"import\": \"./dist/index.js\"\n    }\n  },\n  \"files\": [\n    \"dist\",\n    \"workflow.mmd\",\n    \"bindings.generated.ts\"\n  ],\n  \"scripts\": {\n    \"build\": \"tsc --build\",\n    \"typecheck\": \"tsc --noEmit\",\n    \"prepack\": \"npm run build\"\n  },\n  \"dependencies\": {\n    \"@amykit/core\": \"^0.11.0\",\n    \"zod\": \"^4.6.7\"\n  },\n  \"devDependencies\": {\n    \"@amykit/workflow-testkit\": \"^0.11.0\"\n  }\n}\n"
     },
     {
       "path": "examples/workflow-composition/tsconfig.json",
@@ -51,9 +51,9 @@
   ],
   "meta": {
     "package": "@amykit/workflow-composition",
-    "version": "0.10.0",
+    "version": "0.11.0",
     "repository": "git+https://github.com/nicolasmelo1/amy.git",
     "directory": "examples/workflow-composition",
-    "tag": "@amykit/workflow-composition@0.10.0"
+    "tag": "@amykit/workflow-composition@0.11.0"
   }
 }

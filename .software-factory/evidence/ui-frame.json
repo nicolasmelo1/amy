@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "gate": "ui-frame",
-  "implementation_sha256": "314005f720b5b11b03d74633fa098399852137059ccf8d9a26bb0d972a4be3f9",
+  "implementation_sha256": "77d735952e278dacdcc8e7c34458a3fb27cb4ff1ea252f64023e02f811901791",
   "runs": [
     {
       "scenario": "ui-frame",
       "status": "passed",
       "actor": "Claude (agent), running .software-factory/evidence/ui-frame-scenario.sh against the packed and installed @amykit/ui, @amykit/ui-conformance and stub renderers from another process on macOS, for Nicolas Melo",
       "report": ".software-factory/evidence/ui-frame-run.json",
-      "report_sha256": "612d003b7df2ad171119b923587e1444843d7998757a01046b62637af04a16f7",
+      "report_sha256": "e27afdd9e2452e5645fb5b90decd0c8ee91f822e8261e5983a7dc0a7bd5c4363",
       "required_assertions": []
     }
   ]

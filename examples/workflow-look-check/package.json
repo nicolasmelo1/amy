@@ -1,6 +1,6 @@
 {
   "name": "@amykit/workflow-look-check",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "The look-check workflow: a page is compared with its design, and the pixel difference it reports is classified before the look ships.",
   "type": "module",
   "license": "MIT",
@@ -29,14 +29,14 @@
     "workflow.mmd"
   ],
   "dependencies": {
-    "@amykit/core": "^0.10.0"
+    "@amykit/core": "^0.11.0"
   },
   "devDependencies": {
-    "@amykit/plugin-agent-browser": "^0.10.0",
+    "@amykit/plugin-agent-browser": "^0.11.0",
     "@amykit/test-fixtures": "^0.1.0",
-    "@amykit/workflow-testkit": "^0.10.0"
+    "@amykit/workflow-testkit": "^0.11.0"
   },
   "peerDependencies": {
-    "@amykit/plugin-agent-browser": "^0.10.0"
+    "@amykit/plugin-agent-browser": "^0.11.0"
   }
 }
