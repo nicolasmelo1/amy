@@ -22,7 +22,7 @@ separately, with `npm run e2e`.
 A vendored contract its publisher moved is a warning for a while, then red. A
 weekly job downloads them all again, after installing the codex and hermes that
 write two of them, and opens a pull request. Why:
-[the contracts job runs on a clean runner](../../plans/the-contracts-job-runs-on-a-clean-runner.md).
+[the contracts job runs on a clean runner](../../docs/design/the-contracts-job-runs-on-a-clean-runner.md).
 
 ## The rules, and the thing that makes them worth having
 

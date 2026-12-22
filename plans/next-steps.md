@@ -90,4 +90,3 @@ The next foundation after An action acts is composable MAD: durable outcomes, op
 
 | 78 | [A lockfile moves with the advisory](a-lockfile-moves-with-the-advisory.md) |
 | 79 | [A terminal knows what the work is doing](a-terminal-knows-what-the-work-is-doing.md) |
-| 80 | [The contracts job runs on a clean runner](the-contracts-job-runs-on-a-clean-runner.md) |

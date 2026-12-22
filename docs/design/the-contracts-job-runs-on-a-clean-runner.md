@@ -14,8 +14,8 @@ touches:
   - packages/test-fixtures/contracts/manifest.json
   - plugins/telegram/tests/stand-in.ts
 criteria:
-  - { id: A1, statement: "the refresh job installs the pinned codex and hermes before it downloads the contracts", proof: "deferred:test:scripts/tests/contracts-workflow.test.ts", sources: [S1, S2] }
-  - { id: A2, statement: "the harness refresh pull request carries every file the refresh rewrites, the evidence stand-ins included", proof: "deferred:test:scripts/tests/contracts-workflow.test.ts", sources: [S3] }
+  - { id: A1, statement: "the refresh job installs the pinned codex and hermes before it downloads the contracts", proof: "test:scripts/tests/contracts-workflow.test.ts", sources: [S1, S2], done: true }
+  - { id: A2, statement: "the harness refresh pull request carries every file the refresh rewrites, the evidence stand-ins included", proof: "test:scripts/tests/contracts-workflow.test.ts", sources: [S3], done: true }
 crosses:
   - { mechanism: mount-and-capabilities, answer: n/a, why: "a scheduled workflow and the script it calls; nothing amy mounts or dispatches changes" }
 guarantee:
