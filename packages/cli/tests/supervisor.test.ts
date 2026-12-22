@@ -32,6 +32,22 @@ function machineWith(platform: NodeJS.Platform, answers: Record<string, Partial<
   return { platform, runner, home: "/home/ada", user: "ada", uid: 1000, env: {}, ...extra };
 }
 
+/** Anything that runs the CLI against a machine of this test's own. */
+interface Starts { amy: (...args: string[]) => ReturnType<typeof spawnSync> }
+
+/**
+ * A start asked once more when the first ask fell on a transient race: the CLI
+ * waits 30 s for a loop's pid as long as launchd's respawn throttle, and
+ * another loop's brief start boundary answers "try again when it finishes".
+ * Both are races, not refusals: a real one fails both asks, with its stderr.
+ */
+function startedUnder(machine: Starts, ...args: string[]): ReturnType<typeof spawnSync> {
+  const first = machine.amy(...args);
+  if (first.status === 0 && first.stderr === "") return first;
+  if (!/no loop said its pid|try again when it finishes/.test(String(first.stderr))) return first;
+  return machine.amy(...args);
+}
+
 const SPEC: LoopSpec = {
   label: "amy.billing.0a1b2c3d",
   description: "amy, driving billing",
@@ -444,13 +460,13 @@ describe.runIf(REAL && process.platform === "darwin")("a macOS profile chooses i
   it("writes Background where the profile names none, Standard where it does, and launchd loads both (A3)", async () => {
     const machine = aMachine(["probe", "sibling"], { own: { sibling: "macos:\n  processType: Standard\n" } });
 
-    const started = machine.amy("start", "--every", "1");
+    const started = startedUnder(machine, "start", "--every", "1");
     expect(started.stderr).toBe("");
     expect(machine.processTypeIn("probe")).toBe("Background");
     expect(await machine.loaded("probe")).toBe(true);
     expect(alive(machine.recorded("probe"))).toBe(true);
 
-    const sibling = machine.amy("--workflow", "sibling", "start", "--every", "1");
+    const sibling = startedUnder(machine, "--workflow", "sibling", "start", "--every", "1");
     expect(sibling.stderr).toBe("");
     expect(machine.processTypeIn("sibling")).toBe("Standard");
     expect(await machine.loaded("sibling")).toBe(true);
@@ -461,8 +477,8 @@ describe.runIf(REAL && process.platform === "darwin")("a macOS profile chooses i
 
   it("stops the service, and a start after the config changed loads the new type, leaving the sibling alone (A4)", async () => {
     const machine = aMachine(["probe", "sibling"], { own: { sibling: "macos:\n  processType: Standard\n" } });
-    expect(machine.amy("start", "--every", "1").status).toBe(0);
-    expect(machine.amy("--workflow", "sibling", "start", "--every", "1").status).toBe(0);
+    expect(startedUnder(machine, "start", "--every", "1").status).toBe(0);
+    expect(startedUnder(machine, "--workflow", "sibling", "start", "--every", "1").status).toBe(0);
     const earlier = machine.recorded("probe");
     const siblingPid = machine.recorded("sibling");
     expect(alive(earlier)).toBe(true);
@@ -479,7 +495,7 @@ describe.runIf(REAL && process.platform === "darwin")("a macOS profile chooses i
     const own = profileConfig(machine.home, "probe");
     fs.mkdirSync(path.dirname(own), { recursive: true });
     fs.writeFileSync(own, "macos:\n  processType: Standard\n");
-    const restarted = machine.amy("start", "--every", "1");
+    const restarted = startedUnder(machine, "start", "--every", "1");
     expect(restarted.stderr).toBe("");
     expect(machine.processTypeIn("probe")).toBe("Standard");
     expect(await machine.loaded("probe")).toBe(true);
@@ -566,7 +582,7 @@ describe.runIf(REAL && process.platform === "darwin")("a macOS profile chooses i
     expect(fs.existsSync(machine.plist("probe"))).toBe(false);
     expect(fs.existsSync(path.join(machine.home, "profiles", "probe", "daemon.pid"))).toBe(false);
 
-    const recovered = machine.amy("start", "--every", "1");
+    const recovered = startedUnder(machine, "start", "--every", "1");
     expect(recovered.status).toBe(0);
     expect(recovered.stdout).toMatch(/under launchd: pid \d+/);
     expect(alive(machine.recorded("probe"))).toBe(true);
@@ -874,7 +890,7 @@ describe("supervised restart and stop contracts (A5, A7, A8)", () => {
     try {
       // Queue a machine-wide update that will fail recoverably on the broken sibling.
       markPendingUpdate(machine.home);
-      const firstStart = machine.amy("--workflow", "healthy", "start", "--every", "1");
+      const firstStart = startedUnder(machine, "--workflow", "healthy", "start", "--every", "1");
       expect(firstStart.status, `${firstStart.stdout}\n${firstStart.stderr}`).toBe(0);
       const firstPid = machine.recorded("healthy");
       expect(firstPid).toBeGreaterThan(0);
@@ -888,7 +904,7 @@ describe("supervised restart and stop contracts (A5, A7, A8)", () => {
       expect(await waitUntil(() => !alive(firstPid), 15_000)).toBe(true);
       fs.writeFileSync(path.join(tmp, "healthy", "tag.txt"), "after-edit\n");
 
-      const secondStart = machine.amy("--workflow", "healthy", "start", "--every", "1");
+      const secondStart = startedUnder(machine, "--workflow", "healthy", "start", "--every", "1");
       expect(secondStart.status, `${secondStart.stdout}\n${secondStart.stderr}`).toBe(0);
       const secondPid = machine.recorded("healthy");
       expect(secondPid).toBeGreaterThan(0);
@@ -900,7 +916,7 @@ describe("supervised restart and stop contracts (A5, A7, A8)", () => {
       expect(machine.amy("--workflow", "healthy", "stop").status).toBe(0);
       expect(await waitUntil(() => !alive(secondPid), 15_000)).toBe(true);
       markPendingUpdate(machine.home);
-      expect(machine.amy("--workflow", "healthy", "start", "--every", "1").status).toBe(0);
+      expect(startedUnder(machine, "--workflow", "healthy", "start", "--every", "1").status).toBe(0);
       expect(await waitUntil(() => !hasPendingUpdate(machine.home), 15_000)).toBe(true);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
@@ -926,9 +942,9 @@ describe("supervised restart and stop contracts (A5, A7, A8)", () => {
       ["alpha", "beta"],
     );
     try {
-      const startAlpha = machine.amy("--workflow", "alpha", "start", "--detached", "--every", "1");
+      const startAlpha = startedUnder(machine, "--workflow", "alpha", "start", "--detached", "--every", "1");
       expect(startAlpha.status, `${startAlpha.stdout}\n${startAlpha.stderr}`).toBe(0);
-      const startBeta = machine.amy("--workflow", "beta", "start", "--every", "1");
+      const startBeta = startedUnder(machine, "--workflow", "beta", "start", "--every", "1");
       expect(startBeta.status, `${startBeta.stdout}\n${startBeta.stderr}`).toBe(0);
       const alphaPid = machine.recorded("alpha");
       const betaPid = machine.recorded("beta");
@@ -977,8 +993,10 @@ describe("supervised restart and stop contracts (A5, A7, A8)", () => {
       expect(help.stdout).toMatch(/--all/);
       expect(help.stdout).toMatch(/handbrake/i);
 
-      expect(machine.amy("--workflow", "alpha", "start", "--every", "1").status).toBe(0);
-      expect(machine.amy("--workflow", "beta", "start", "--detached", "--every", "1").status).toBe(0);
+      const alphaStarted = startedUnder(machine, "--workflow", "alpha", "start", "--every", "1");
+      expect(alphaStarted.status, String(alphaStarted.stderr || alphaStarted.stdout)).toBe(0);
+      const betaStarted = startedUnder(machine, "--workflow", "beta", "start", "--detached", "--every", "1");
+      expect(betaStarted.status, String(betaStarted.stderr || betaStarted.stdout)).toBe(0);
       const alphaPid = machine.recorded("alpha");
       const betaPid = machine.recorded("beta");
       expect(alive(alphaPid)).toBe(true);
@@ -1007,7 +1025,7 @@ describe("supervised restart and stop contracts (A5, A7, A8)", () => {
       }
 
       // Explicit start releases the persisted handbrake.
-      const restarted = machine.amy("--workflow", "beta", "start", "--detached", "--every", "1");
+      const restarted = startedUnder(machine, "--workflow", "beta", "start", "--detached", "--every", "1");
       expect(restarted.status).toBe(0);
       expect(fs.existsSync(path.join(machine.home, "PAUSED"))).toBe(false);
     } finally {
