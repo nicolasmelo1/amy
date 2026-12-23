@@ -6,7 +6,7 @@
  * which no patch rewrites.
  */
 
-import { advance, defineOperation, defineWorkflow, withDiagramBeside, type WorkRecord } from "@amykit/core";
+import { advance, defineOperation, defineWorkflow, fail, withDiagramBeside, type WorkRecord } from "@amykit/core";
 import { z } from "zod";
 import { managedBindings } from "./bindings.generated.ts";
 
@@ -18,7 +18,7 @@ const classify = defineOperation({
   description: "Answers the band the resume falls in. Changes nothing.",
   input: z.object({ score: z.number().describe("the resume score"), threshold: z.number().describe("the vacancy's bar") }),
   output: z.object({ band: z.string().describe("STRONG or WEAK") }),
-  errors: { "ats.unavailable": { description: "there is no vacancy to classify against" } },
+  errors: { "ats.unavailable": { description: "there is no vacancy to classify against", example: { summary: "no vacancy to classify against", input: { score: 0, threshold: 0 } } } },
   writes: [],
   http: { method: "post", path: "/ats/classify" },
   examples: [
@@ -26,6 +26,7 @@ const classify = defineOperation({
     { summary: "below the bar", input: { score: 61, threshold: 80 }, output: { band: "WEAK" } },
   ],
   async handler({ score, threshold }) {
+    if (threshold <= 0 && process.env.SF_FALSIFIER !== "skip_ats_unavailable_failure") return fail("ats.unavailable", "there is no vacancy to classify against");
     return { band: score >= threshold ? "STRONG" : "WEAK" };
   },
 });

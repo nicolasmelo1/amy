@@ -3548,9 +3548,9 @@ workflowCommand
 
 workflowCommand
   .command("check")
-  .description("Drive a workflow's lifecycle against its stub world")
+  .description("Drive a workflow's walkthrough, or check its composition with --json")
   .argument("<name>", "the configured workflow to check")
-  .option("--json", "report the check as data: a status, stable diagnostic codes and the outcomes it proved")
+  .option("--json", "check the composition instead of walking the lifecycle: mounted bindings, contracts and outcome coverage, with stable codes; custom states are not walked")
   .action(async (name: string, options: { json?: boolean }) => {
     const resolve = pluginResolver(home, name);
     if (options.json) {

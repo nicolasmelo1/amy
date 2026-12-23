@@ -596,7 +596,7 @@ export function compositionCheck(input: {
     diagnostics.push(finding(
       "outcome_unproved",
       `\`${state}\` binds \`${operation.id}\`, and no example or fixture exercises ${unproved.map((outcome) => `\`${outcome}\``).join(" or ")}`,
-      `Give \`${operation.id}\` an example whose output classifies each outcome, or a fixture naming it, and check again.`,
+      `Give \`${operation.id}\` an example whose output classifies each outcome, or an \`errors[code].example\` on the error, or a fixture naming it, and check again.`,
       { state, operation: operation.id, pointer: "/outcomes" },
     ));
   }
@@ -604,9 +604,10 @@ export function compositionCheck(input: {
 }
 
 /**
- * The outcomes something actually reaches: what a fixture names, and what each
- * example of the operation lands on. An example proves the one outcome its
- * output classifies to, and a business error is never proved by an example.
+ * The outcomes something actually reaches: what a fixture names, what each
+ * example of the operation lands on, and each declared error that carries its
+ * own example. An example proves the one outcome its output classifies to; an
+ * error is proved by its declared example, never by a successful output.
  */
 function provedBy(
   definition: OperationStepDefinition,
@@ -617,6 +618,9 @@ function provedBy(
   const proved = new Set<string>((fixtures?.[operation.id] ?? []).map((one) => one.outcome));
   for (const example of operation.examples ?? []) {
     proved.add(definition.classify === undefined ? SUCCESS : classifyOutput(definition.classify, example.output));
+  }
+  for (const [code, error] of Object.entries(operation.errors ?? {})) {
+    if (error.example !== undefined) proved.add(code);
   }
   return proved;
 }

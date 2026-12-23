@@ -119,7 +119,12 @@ An update refuses a live loop. The CLI and first-party packages move as a
 release; third-party registry ranges keep their intent, and path or URL
 pins stay pinned. If a new package cannot import or a profile cannot
 mount, the update rolls back. Read the refusal and fix the config or
-package before retrying. A fork keeps its own source and local edits; update that source separately.
+package before retrying. A path install such as `amy add ../plugin-pager` is a
+pin: `amy update` reports it as pinned and leaves it alone, so add the directory
+again from its new version. A fork made with `--fork` keeps the upstream
+release it came from; `amy update` three-way merges each new release into it,
+keeping your edits, and stops the whole install when an upstream change touches
+a line you edited, leaving the fork unchanged and a marked merge beside it.
 See [amy update](../design/amy-update.md).
 
 Automatic updates run at a workflow invocation or daemon lifecycle

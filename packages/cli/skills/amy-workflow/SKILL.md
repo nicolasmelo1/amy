@@ -325,28 +325,48 @@ states whose decision is handwritten (`opaque`), the source paths and a
 
 ```sh
 amy workflow export oncall --json > composition.json
+cp "$(jq -r .about.sources.diagram composition.json)" drawn.mmd
+# edit drawn.mmd; add or change the bindings of states it marks `class NAME step`
+jq -n --arg revision "$(jq -r .about.revision composition.json)" \
+      --rawfile diagram drawn.mmd \
+      --argjson bindings "$(jq .bindings composition.json)" \
+      '{revision: $revision, diagram: $diagram, bindings: $bindings}' > request.json
 ```
 
-Draw the edit into `workflow.mmd` and write it into the same JSON: a request
-carries `revision`, `diagram` and `bindings`. `amy workflow patch` validates
-both files in memory, shows a unified diff, and writes nothing until `--apply`
-with the revision it was read at:
+The request carries `revision`, `diagram` and `bindings`; patch validates both
+files in memory against the mounted contracts, shows a unified diff, and
+writes nothing until `--apply` with the revision it was read at:
 
 ```sh
-amy workflow patch oncall --file patch.json                     # the diff
-amy workflow patch oncall --file patch.json --apply --revision rev1:...
+amy workflow patch oncall --file request.json                  # the diff
+amy workflow patch oncall --file request.json --apply --revision "$(jq -r .about.revision composition.json)"
 ```
 
-It refuses a stale revision, an operation this workflow does not bring, a
+It refuses a stale revision, an operation the profile does not mount, a
 contract that moved, a write the binding does not claim, a `bindings.generated.ts`
 somebody edited by hand, and any edit to a state whose decision is handwritten.
 A refusal changes no file. The managed module is generated: one typed
-`operationStep` per bound state, consumed by the same single `defineWorkflow`,
-and nothing else in `index.ts` is rewritten.
+`operationStep` per bound state, consumed by the same single `defineWorkflow`
+as `steps: managedBindings`, and nothing else in `index.ts` is rewritten.
 
-`amy workflow check --json` reports the outcomes no example or fixture
-exercises, with a stable code, the state, the operation, a JSON pointer and the
-repair. A check that cannot prove an outcome fails; it never passes quietly.
+`amy workflow check --json` checks the composition: contracts, writes and
+outcome coverage, with a status, stable codes, the state, the operation, a JSON
+pointer, the repair and the outcomes it proved. Without `--json`, `amy workflow
+check` runs the walkthrough against the stub world; a passed composition check
+does not prove states whose decisions are handwritten, and it is declarative:
+it reads examples and `errors[code].example` without running a handler or
+validating the example input. Test the behaviour separately.
+
+An outcome is proved by an example whose output classifies to it, or for a
+declared business error by `errors[code].example = { summary, input }` on the
+operation, printed by `amy contract` under `x-amy-errors`. An error with no
+example fails the check with `outcome_unproved`; a check that cannot prove an
+outcome never passes quietly.
+
+For a workflow that runs from editable source (`~/.amy/workflows/<name>/index.ts`)
+a patch is used on the next look. For a published package that runs compiled
+`dist/index.js`, run `npm run build` after a patch before a new process can use
+the binding.
 
 ## Making it drivable
 

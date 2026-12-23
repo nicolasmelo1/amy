@@ -50,6 +50,15 @@ export const LIMITS: Readonly<Partial<Record<PageKind, number>>> = {
   example: 1500,
 };
 
+/** Written lines a page may hold: code counts, generated blocks and front matter do not. */
+const LINE_LIMITS: Readonly<Partial<Record<PageKind, number>>> = {
+  readme: 120,
+  guide: 300,
+  concept: 300,
+  example: 100,
+  page: 300,
+};
+
 /**
  * Every page a user reads, repository-relative.
  *
@@ -325,14 +334,52 @@ function proseSize(text: string, kind: PageKind): number {
     .trim().length;
 }
 
-/** A page over its kind's limit, naming the page, its size and the limit. */
+/** The lines a page's author writes: code counts, front matter and generated blocks do not. */
+function writtenLines(text: string): number {
+  if (isWhollyGenerated(text)) return 0;
+  const lines = text.split("\n");
+  let frontmatter = lines[0]?.trim() === "---";
+  let generated: string | null = null;
+  let count = 0;
+  for (const [index, line] of lines.entries()) {
+    if (frontmatter) {
+      if (index > 0 && line.trim() === "---") frontmatter = false;
+      continue;
+    }
+    if (generated !== null) {
+      const closed = GENERATED_CLOSE.exec(line)?.[1];
+      if (closed === generated) generated = null;
+      continue;
+    }
+    const opened = GENERATED_OPEN.exec(line)?.[1];
+    if (opened !== undefined) {
+      generated = opened;
+      continue;
+    }
+    count += 1;
+  }
+  return count;
+}
+
+/** A page over its kind's prose or written-line limit, naming the page, its size and the limit. */
 export function limitIn(file: string, text: string): Finding[] {
   const kind = kindOf(file);
+  const found: Finding[] = [];
   const limit = LIMITS[kind];
-  if (limit === undefined) return [];
-  const size = proseSize(text, kind);
-  if (size <= limit) return [];
-  return [{ file, line: 1, rule: "limit", detail: `${size} prose characters, over the ${kind} limit of ${limit}` }];
+  if (limit !== undefined) {
+    const size = proseSize(text, kind);
+    if (size > limit) {
+      found.push({ file, line: 1, rule: "limit", detail: `${size} prose characters, over the ${kind} limit of ${limit}` });
+    }
+  }
+  const lineLimit = LINE_LIMITS[kind];
+  if (lineLimit !== undefined) {
+    const lines = writtenLines(text);
+    if (lines > lineLimit) {
+      found.push({ file, line: 1, rule: "limit", detail: `${lines} written lines, over the ${kind} line limit of ${lineLimit}` });
+    }
+  }
+  return found;
 }
 
 /** An example's introduction opens with one sentence saying what it does. */

@@ -233,9 +233,11 @@ link targets, HTML comments and generated blocks are blanked; front matter's
   `not just`, `isn't just`, `not only` and `not merely`, and a list of words and phrases (`SLOP` in the file) taken from
   [Wikipedia's signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing)
   and from amy's own taglines. Review still reads for what a list cannot catch.
-- **A prose limit.** The root README, a guide, a concept page and an example's
-  introduction each have a ceiling in characters (`LIMITS`); code and generated
-  blocks do not count.
+- **A prose limit and a line limit.** The root README, a guide, a concept page
+  and an example's introduction each have a ceiling in characters (`LIMITS`);
+  code and generated blocks do not count there. A written-line ceiling
+  (`LINE_LIMITS`) counts every line the author writes, code included, and skips
+  front matter and generated blocks, so a guide cannot hide length in code.
 - **Code that compiles.** Every `ts` fence on a page under `docs/guides/` or
   `docs/concepts/` is typechecked against the repository's source, by
   `scripts/docs/tests/examples.test.ts` rather than the docs check, because it

@@ -18,6 +18,12 @@ export interface ErrorEnvelope {
 /** One error an operation says it can return, documented like the rest of it. */
 export interface DeclaredError {
   readonly description: string;
+  /**
+   * What reaches this error: its summary, and an input the operation answers
+   * with it. `amy workflow check --json` reads its presence as the proof of
+   * the error's outcome.
+   */
+  readonly example?: { readonly summary: string; readonly input: unknown };
 }
 
 /** An input with the output it produces, for the documentation and the tests. */
@@ -409,7 +415,7 @@ function errorsOf(operation: Operation): Json {
   const declared = Object.entries(operation.errors ?? {});
   return {
     allOf: [{ $ref: "#/components/schemas/Error" }],
-    "x-amy-errors": Object.fromEntries(declared.map(([code, error]) => [code, { description: error.description }])),
+    "x-amy-errors": Object.fromEntries(declared.map(([code, error]) => [code, { description: error.description, ...(error.example === undefined ? {} : { example: error.example }) }])),
   };
 }
 
