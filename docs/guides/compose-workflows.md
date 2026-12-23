@@ -258,5 +258,5 @@ profile. See [What a project is](what-a-project-is.md) and
 
 - [Write a workflow](write-a-workflow.md): the callee you call is written the same way.
 - [A workflow is composed from what is mounted](../design/a-workflow-is-composed-from-what-is-mounted.md): what a managed patch may write, and what it refuses.
-- [The composition recipe closes the loop](../../plans/the-composition-recipe-closes-the-loop.md): a business error proved by its operation's example.
+- [The composition recipe closes the loop](../../docs/design/the-composition-recipe-closes-the-loop.md): a business error proved by its operation's example.
 - [Configuration](../reference/configuration.md): every profile setting.

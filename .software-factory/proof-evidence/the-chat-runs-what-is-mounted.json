@@ -396,7 +396,7 @@
   "evidenceDigests": {
     "packages/cli/tests/chat-action.test.ts": "sha256:75b0b1208e163cb199030d73b1224575b278252e79cee7b94a81a42e38620bb8",
     "packages/cli/tests/plugin-commands.test.ts": "sha256:3d1d5e0509b14c1aefb6c51d8eb348ed8a7ebdd4ad5c1417668c1c7b32aa984b",
-    "packages/cli/tests/chat-runs-a-mounted-operation.test.ts": "sha256:309a878a0fd38a0aecfc59b6de8628f955260d0a5a6bce4126d70f62ac3a9e1c",
+    "packages/cli/tests/chat-runs-a-mounted-operation.test.ts": "sha256:0b17a4aef185477f69689211e7e6db9042dcfdfefaa5ed72345865399a521c20",
     "packages/cli/src/chat-action.ts": "sha256:f91154cb79f2b978990f357c63ed6e49c2c3faafb3cdcf86ef509db255800d77",
     "packages/cli/src/operations/argv.ts": "sha256:09904a9caaf7b146a6257ed7a085339bc4751626b99d7bb370eccbf700a509b4",
     "packages/cli/src/index.ts": "sha256:147e25ef8c43f1bd1a0f77fcf24a5f785ff851e4c175dbb1ff668f0e9f9bf9e8",
