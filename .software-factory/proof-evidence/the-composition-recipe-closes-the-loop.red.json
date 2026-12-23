@@ -1,0 +1,72 @@
+{
+  "plan": "plans/the-composition-recipe-closes-the-loop.md",
+  "base": "b4e67f81c1246193f13eaaad000e1db4a56ed31b",
+  "proofDigests": {
+    "packages/core/tests/operation.test.ts": "sha256:d683d8e0e77f0d6346edb41853364625b81a96ebde7ea08c51cf085e3ca2734d",
+    "packages/core/tests/composition.test.ts": "sha256:2596149f9d42bd318e9d1052bb58cffa9e740082b530f41e6c5d4aa428c16425",
+    "examples/workflow-composition/tests/walkthrough.test.ts": "sha256:17d3a01a0a30e24428dcfbd5090176f338e190ee5330a87d3a3aecf58dcbe871",
+    "packages/cli/tests/workflow-composition.test.ts": "sha256:df83739bbcb68e47982c512886bd9ec5c9ce08b71c3890adf7efa6b91931bd6b",
+    "scripts/docs/tests/prose.test.ts": "sha256:53618e275810b1de16d4677018382a6ef54790925d401f2a47505bf1ddc82109"
+  },
+  "sourceDigests": {
+    "packages/core/src/operation.ts": "sha256:db08c0c53ebd347c0ac9da0daa6660f170ab07955ea3184d09a0629b2e20ac05",
+    "packages/core/src/composition.ts": "sha256:5d5491629b630ceac51965bee6a4a7a55bf9480d7656f9359a7262e5dd661cf0",
+    "packages/cli/src/index.ts": "sha256:8168a230c78c7ac75351e4c47efedd86bd77d163ec47b7f23ac03a58182ef1bf",
+    "packages/cli/skills/amy-workflow/SKILL.md": "sha256:4c056389ea1547d67b5fbbc782105e07de4ac18f90cd603219e5ba5b0fe5286b",
+    "examples/workflow-composition/index.ts": "sha256:14a1a50a4d982f9db954f9e125ef423fc25aa8dc5f2cb44d24e133a44b65cf50",
+    "examples/workflow-composition/tsconfig.json": "sha256:9539b4d778dcd8c34ab88d065a86a8915dc6384bb33fe975ffd3dca4ba2d1567",
+    "docs/guides/compose-workflows.md": "sha256:220c0c57ed5dd7558fa35a1d7fc94d4493c29bcf3de1aef3d1d09684a8161e84",
+    "docs/guides/write-a-workflow.md": "sha256:85eb92a29bba7f6315be0091d639a78a7334853e00259b971d7492639880871d",
+    "docs/guides/install-a-plugin.md": "sha256:0d19486dcf14b7c2f80fca35725e7aafdfe69d0b822a686336dbab184d971051",
+    "docs/start/quickstart.md": "sha256:bf5d2e4e0ac03229024d1e193276bb1252b7550c010a8259ecb91c55638c33e9",
+    "docs/reference/cli.md": "sha256:97166b6500a0e8846153b734ab053648ebac4334e397189290e2929752ade7e7",
+    "docs/development/contributing.md": "sha256:e62ec58bcf32a8286739d94b312159358f0d7dd5866ba9445f6baedb3c412e80",
+    "docs/development/documentation.md": "sha256:48186077c1818ee16cfc884553a65d6f8abd6a652a09f45698b19b015e576558",
+    "CONTRIBUTING.md": "sha256:c5b3da8ab7ade37daa0d090afcd02d1bbfc5cc2cbb0993b6b2e4bf9ccbc33f7a",
+    "scripts/docs/prose.ts": "sha256:fa37ba10d1542abdeef3b1d936b37d814c087d6dae711f361837ef6e6ebe63ed"
+  },
+  "results": [
+    {
+      "criterionId": "A1",
+      "proof": "test:packages/core/tests/operation.test.ts#declared_error_example_is_in_the_contract",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A2",
+      "proof": "test:packages/core/tests/composition.test.ts#check_proves_a_business_error_from_its_declared_example",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A3",
+      "proof": "test:examples/workflow-composition/tests/walkthrough.test.ts#composition_example_walkthrough_and_retry_patch test:packages/cli/tests/workflow-composition.test.ts#business_error_coverage_through_the_cli",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A4",
+      "proof": "test:examples/workflow-composition/tests/walkthrough.test.ts#composition_example_walks_a_declared_business_error_to_stopped",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A5",
+      "proof": "test:examples/workflow-composition/tests/walkthrough.test.ts#composition_recipe_patches_source_binding_end_to_end test:examples/workflow-composition/tests/walkthrough.test.ts#composition_recipe_patches_built_package_after_rebuild",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A6",
+      "proof": "test:packages/cli/tests/workflow-composition.test.ts#guides_walk_the_whole_composition_recipe",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A7",
+      "proof": "test:scripts/docs/tests/prose.test.ts#line_limit_counts_code_and_skips_generated_blocks",
+      "status": "failed",
+      "failureKind": "assertion"
+    }
+  ]
+}

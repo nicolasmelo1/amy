@@ -123,13 +123,26 @@ describe("a page's prose limit", () => {
   }
 
   it("does not count code or a generated block", () => {
-    const code = `# Title\n\nShort.\n\n\`\`\`ts\n${"const a = 1;\n".repeat(2000)}\`\`\`\n`;
+    const code = `# Title\n\nShort.\n\n\`\`\`ts\n${"const a = 1; ".repeat(2000)}\n\`\`\`\n`;
     expect(limitIn("docs/guides/write-a-workflow.md", code)).toEqual([]);
   });
 
   it("counts only an example's introduction, above its reference", () => {
     const page = `# errand\n\nOne sentence.\n\n<!-- amy:generated reference -->\n\n${"word ".repeat(1000)}\n\n<!-- amy:end reference -->\n`;
     expect(limitIn("examples/workflow-errand/README.md", page)).toEqual([]);
+  });
+
+  it("line_limit_counts_code_and_skips_generated_blocks", () => {
+    const code = `# Title\n\n\`\`\`ts\n${"const line = 1;\n".repeat(310)}\`\`\`\n`;
+    const [finding] = limitIn("docs/guides/write-a-workflow.md", code);
+    expect(finding?.file).toBe("docs/guides/write-a-workflow.md");
+    expect(finding?.detail).toMatch(/^31\d written lines, over the guide line limit of 300$/);
+
+    const generated = `# Title\n\n<!-- amy:generated big-table -->\n${"row\n".repeat(400)}<!-- amy:end big-table -->\n`;
+    expect(limitIn("docs/guides/write-a-workflow.md", generated)).toEqual([]);
+
+    const generatedSf = `# Title\n\n<!-- sf:generated big-table -->\n${"row\n".repeat(400)}<!-- sf:end big-table -->\n`;
+    expect(limitIn("docs/development/the-factory.md", generatedSf)).toEqual([]);
   });
 });
 

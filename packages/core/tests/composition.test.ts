@@ -238,6 +238,30 @@ describe("a composition the check and the patch hold to what is mounted", () => 
     expect(whole.covered.TRIAGE).toEqual(expect.arrayContaining(["high", "low", "composition.scores.missing"]));
   });
 
+  it("check_proves_a_business_error_from_its_declared_example", () => {
+    const steps = { TRIAGE: binding() };
+    const workflow = workflowWith(steps);
+    // The error carries its own example: no fixture is needed to prove the outcome.
+    const explained = {
+      ...grade,
+      errors: {
+        "composition.scores.missing": {
+          description: "there is no score to grade",
+          example: { summary: "the score is missing", input: { score: -1 } },
+        },
+      },
+    } as Operation;
+    const proved = composition.compositionCheck!({ workflow, steps, operations: new Map([[explained.id, explained]]) });
+    expect(proved.status).toBe("passed");
+    expect(proved.diagnostics).toEqual([]);
+    expect(proved.covered.TRIAGE).toEqual(expect.arrayContaining(["high", "low", "composition.scores.missing"]));
+
+    // Without that example the same binding fails, naming the error nobody proved.
+    const missing = composition.compositionCheck!({ workflow, steps, operations: offered });
+    expect(missing.status).toBe("failed");
+    expect(missing.diagnostics.map((one) => one.message).join("\n")).toContain("composition.scores.missing");
+  });
+
   it("patch_refuses_a_diagram_that_drops_an_outcome_its_binding_declares", () => {
     const files = pair();
     // The binding still leaves on the declared error, and the drawing routes it nowhere.
