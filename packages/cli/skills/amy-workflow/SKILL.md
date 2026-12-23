@@ -363,10 +363,11 @@ operation, printed by `amy contract` under `x-amy-errors`. An error with no
 example fails the check with `outcome_unproved`; a check that cannot prove an
 outcome never passes quietly.
 
-For a workflow that runs from editable source (`~/.amy/workflows/<name>/index.ts`)
-a patch is used on the next look. For a published package that runs compiled
-`dist/index.js`, run `npm run build` after a patch before a new process can use
-the binding.
+The recipe edits editable source (`~/.amy/workflows/<name>/index.ts` or a
+package checkout). A published or installed package runs compiled `dist/index.js`
+and ships no `index.ts` or `tsconfig.json`, so patch and run `npm run build`
+(as `prepack` does) in its checkout, then reinstall it (remove and add the
+path again) or publish and update; until then the old binding runs.
 
 ## Making it drivable
 

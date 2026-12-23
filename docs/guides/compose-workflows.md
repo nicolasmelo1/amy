@@ -156,7 +156,7 @@ turn; a concurrent one moves them at once and reaches the same record. Why:
 ## Compose what is mounted
 
 A state that runs an operation a [plugin](../concepts/glossary.md#plugin)
-offers is a step, and its binding is data. `amy contract` prints the
+offers is a step, its binding data. `amy contract` prints the
 operations this install can reach, each with the fingerprint its binding must
 name and whether the [profile](../concepts/glossary.md#profile) you are editing
 may use it.
@@ -180,7 +180,7 @@ amy workflow export --json oncall > composition.json
 ```
 
 A binding carries `operation`, the `contract` fingerprint, `input` pointers
-into the record, `outcomes`, and an optional `classify`. The patch writes
+into the record, `outcomes`, and optional `classify`. The patch writes
 `workflow.mmd` and `bindings.generated.ts`, and refuses a stale revision, an
 unmounted operation, a moved contract, an unclaimed write, a hand-edited module
 and a change to a handwritten state. Your one `defineWorkflow` imports the
@@ -193,29 +193,28 @@ import { managedBindings } from "./bindings.generated.ts";
 export const plugin = defineWorkflow({ /* … */ steps: managedBindings });
 ```
 
-The recipe edits files beside the workflow entry. A profile loading editable
-source (`~/.amy/workflows/<name>/index.ts`) uses the new binding on the next
-look. A published package runs compiled `dist/index.js`, so after a patch run
-`npm run build` (as `prepack` does); until then the compiled module keeps the
-old one.
+The recipe edits editable source: a local workflow under
+`~/.amy/workflows/<name>` or a package checkout whose `index.ts` the profile loads. A published package runs compiled `dist/index.js` and
+ships no `index.ts` or `tsconfig.json`, so build in its checkout: patch,
+run `npm run build` (as `prepack` does), then reinstall (remove and add the path again) or publish and update. Until then the old binding runs.
 
 `amy workflow check --json <name>` checks the composition: it validates
 bindings against mounted contracts, verifies every declared outcome, and
 reports a status, diagnostic codes and the covered outcomes. Without `--json`,
 `amy workflow check <name>` runs the walkthrough against the stub world
-instead. A passed composition check does not prove the states whose decisions
-are handwritten; only the walkthrough does.
+instead. A passed composition check does not prove handwritten states;
+only the walkthrough does.
 
 The check is declarative: it reads examples and `errors[code].example`, never
-runs a handler or validates the example's input; a passing check says outcomes
-are declared, not that the code returns them. Prove behaviour with a test that
+runs a handler or validates example input; passing says outcomes are
+declared, not returned. Prove behaviour with a test that
 drives the step through the error example's input, checks the returned error
 code and the drawn edge (in the shipped example, `TRIAGE` to `STOPPED` for
 `ats.unavailable`); removing `fail("ats.unavailable", ...)` must fail that test.
 
-Every outcome needs a proof. An example proves the outcome its output
+Every outcome needs proof. An example proves the outcome its output
 classifies to. A declared business error is proved by `errors[code].example`
-on the operation, a summary and an input that reaches it, printed by
+on the operation, a summary and an input reaching it, printed by
 `amy contract` under `x-amy-errors`. An error with no example fails with
 `outcome_unproved`.
 
