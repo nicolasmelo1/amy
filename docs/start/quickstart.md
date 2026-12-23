@@ -67,8 +67,9 @@ amy status                # says whether the loop is up, and since when
 amy stop                  # ends it
 ```
 
-`amy start` is enough on its own. Its loop discovers new work on every pass, so
-there is nothing to run before it. Where the machine has a supervisor (launchd,
+`amy start` is enough on its own. Its loop looks for new work on its first
+pass and then every few passes (`discoverySkipLoops`, default `3`), so there is
+nothing to run before it. Where the machine has a supervisor (launchd,
 systemd or Task Scheduler), the loop runs under it and is started again if it
 dies; `--detached` runs it without one.
 

@@ -878,14 +878,14 @@
     "packages/cli/tests/auto-update.test.ts": "sha256:f3e62742c7c400639fde64eb5f9cd31e385f05aa6af6f0b48409bb4f627c7978",
     "packages/cli/tests/supervisor.test.ts": "sha256:723e14985b1b2b2c2b1f5d77529cfe33019f854a7d9883a2335248c1328217a9",
     "packages/cli/tests/daemon-update-claim.property.test.ts": "sha256:87d21525f463e29cbdc72db86598fe15a6b223f5c530e7b59e51b2c6895b0d1e",
-    "packages/cli/src/index.ts": "sha256:8168a230c78c7ac75351e4c47efedd86bd77d163ec47b7f23ac03a58182ef1bf",
+    "packages/cli/src/index.ts": "sha256:147e25ef8c43f1bd1a0f77fcf24a5f785ff851e4c175dbb1ff668f0e9f9bf9e8",
     "packages/cli/src/auto-update.ts": "sha256:2892da68d84fcf5724d934db1154369913ee722ef6913e024e7f1f1faf6c1ee7",
     "packages/cli/src/env.ts": "sha256:3acd53ed1ad7e261d7050fdc90506109391ef8e9a406dbb79e6b8b6507679c4f",
-    "docs/reference/cli.md": "sha256:97166b6500a0e8846153b734ab053648ebac4334e397189290e2929752ade7e7",
+    "docs/reference/cli.md": "sha256:4748174bb4b3bef6af5befb6949f532e46f99b28b56516b2e36a2da4bb498845",
     "docs/reference/configuration.md": "sha256:842c77a43c778bbae06dec1d948c33b9a10bbc7a5a09a1a9806836b4dc4e6894",
-    "docs/guides/compose-workflows.md": "sha256:220c0c57ed5dd7558fa35a1d7fc94d4493c29bcf3de1aef3d1d09684a8161e84",
+    "docs/guides/compose-workflows.md": "sha256:db7d9e48203d699fa4203c0172a0f7eb6c93b5cacb7ddc1b8ba871f1b190f2e5",
     "docs/start/installation.md": "sha256:7d42402fc27bc1646c39e8756ef9442dd33ae715f3f633b4b054364921215eda",
-    "CONTRIBUTING.md": "sha256:c5b3da8ab7ade37daa0d090afcd02d1bbfc5cc2cbb0993b6b2e4bf9ccbc33f7a"
+    "CONTRIBUTING.md": "sha256:410c2c1d88ecff27591796e11b2aeab95bc124332a760f27b74a60545d2bd29c"
   },
   "observedBoundaries": [
     "built-cli",

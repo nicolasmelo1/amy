@@ -7,53 +7,28 @@ order: 4
 
 # Write a workflow
 
-A [workflow](../concepts/glossary.md#workflow) is your process, kept in a
-directory of yours. It is a package only if you decide to share it
+A [workflow](../concepts/glossary.md#workflow) is your process in a directory of
+yours; it is a package only if you share it
 ([a workflow is yours, not a package](../design/a-workflow-is-yours-not-a-package.md)).
-Create a working directory before editing it:
+Create and check it; the shortcut also writes the
+[profile](../concepts/glossary.md#profile) in `~/.amy/config.yaml`:
 
 ```sh
-amy workflow new oncall      # writes ~/.amy/workflows/oncall and a profile naming it
-amy workflow check oncall    # drives it against a stub world before it drives real work
-```
-
-The shortcut also writes the [profile](../concepts/glossary.md#profile)
-in `~/.amy/config.yaml`:
-
-```yaml
-workflows:
-  oncall:
-    workflow: oncall      # the directory under ~/.amy/workflows; a package name once published
+amy workflow new oncall      # writes ~/.amy/workflows/oncall and the profile naming it
+amy workflow check oncall    # walks it against a stub world before real work
 ```
 
 Start with a [diagram](../concepts/glossary.md#diagram) and bind what each
-[state](../concepts/glossary.md#state) does in one `defineWorkflow` call.
-For a new workflow, prefer `operationStep`, then `step` with a custom
-[action](../concepts/glossary.md#action). Use a handwritten decision when
-neither can express the next move. Reuse an existing lifecycle with `call`.
-The scaffold's manual decision is a placeholder.
-Why: [a workflow is one declaration](../design/a-workflow-is-one-declaration.md).
+[state](../concepts/glossary.md#state) does in one `defineWorkflow` call. Prefer
+`operationStep`, then `step` with a custom [action](../concepts/glossary.md#action),
+and a handwritten decision only when neither expresses the move; reuse a
+lifecycle with `call`. Why: [a workflow is one declaration](../design/a-workflow-is-one-declaration.md).
 
 ## Start with an operation
 
-Inspect the mounted [plugin](../concepts/glossary.md#plugin) operations with
-`amy contract`. [Look-check](../../examples/workflow-look-check) binds
+`amy contract` prints the mounted [plugin](../concepts/glossary.md#plugin)
+operations. [Look-check](../../examples/workflow-look-check) binds
 `browser.diff-screenshot` directly:
-
-```mermaid
-stateDiagram-v2
-    [*] --> MEASURED
-    MEASURED --> SHIPPED: identical
-    MEASURED --> REVIEW: tolerated
-    MEASURED --> FIXES: regression
-    MEASURED --> UNSUPPORTED: browser.failed
-    REVIEW --> SHIPPED
-    FIXES --> MEASURED
-    FIXES --> UNSUPPORTED
-    SHIPPED --> [*]
-    UNSUPPORTED --> [*]
-    class MEASURED step
-```
 
 ```ts
 import { operationStep } from "@amykit/core";
@@ -61,10 +36,7 @@ import { operationStep } from "@amykit/core";
 export const measured = operationStep({
   operation: "browser.diff-screenshot",
   contract: "op1:32d6cb0dadd0bd2e",
-  input: {
-    baseline: { from: "record", pointer: "/baseline" },
-    threshold: { from: "record", pointer: "/threshold" },
-  },
+  input: { baseline: { from: "record", pointer: "/baseline" }, threshold: { from: "record", pointer: "/threshold" } },
   outcomes: ["identical", "tolerated", "regression", "browser.failed"],
   classify: {
     rules: [
@@ -76,23 +48,17 @@ export const measured = operationStep({
 });
 ```
 
-In `defineWorkflow`, pass `steps: { MEASURED: measured }`. The binding reads
-the baseline and optional threshold from the [record](../concepts/glossary.md#record)
-using JSON Pointers, runs the operation and classifies its validated output.
-Rules are tried in order. The first match wins; `otherwise` covers the rest.
-With no classifier, success is `OK`. A declared business error uses its
-code as the outcome. Unexpected execution failures do not select an error
-edge. The diagram owns the destinations.
-
-Review a changed schema before updating the pinned fingerprint and
-[its test](../../examples/workflow-look-check/tests/bindings.test.ts).
-The [example README](../../examples/workflow-look-check/README.md) covers
-installation and input. If no operation fits, write an action step.
+Pass `steps: { MEASURED: measured }` in `defineWorkflow`. The binding reads the
+[record](../concepts/glossary.md#record) with JSON Pointers and classifies the
+output: the first matching rule wins, `otherwise` covers the rest, no classifier
+leaves `OK`, and a declared business error leaves its code; unexpected failures
+never take an error edge. Update the fingerprint after a schema change ([its
+test](../../examples/workflow-look-check/tests/bindings.test.ts)); see the
+[README](../../examples/workflow-look-check/README.md) for input.
 
 ## The diagram: where work can go
 
-For an on-call workflow, draw the states in `workflow.mmd`. `[*] -->` marks
-the start, an arrow into `[*]` an end, and `class … waiting` a wait.
+Draw the states in `workflow.mmd`: `[*] -->` marks the start, an arrow into `[*]` an end, and `class … waiting` a wait.
 
 <!-- amy:file workflow.mmd -->
 ```mermaid
@@ -108,13 +74,11 @@ stateDiagram-v2
     class done anywhere
 ```
 
-Giving up ends at `escalated`, distinct from success. `anywhere` allows
-any nonterminal state to move to `done`.
+Giving up ends at `escalated`, not success; `anywhere` lets any nonterminal state move to `done`.
 
 ## steps: one action, one outcome
 
-The pager has no operation yet. `received` sends the page through the
-pager [port](../concepts/glossary.md#port) and leaves on `paged`:
+`received` pages through the pager [port](../concepts/glossary.md#port) and leaves on `paged`:
 
 <!-- amy:file steps.ts -->
 ```ts
@@ -125,46 +89,37 @@ export const steps = {
 };
 ```
 
-The handler writes the outcome after sending the page; a thrown error
-fails the look. The next look takes the labelled edge without sending again.
-A new visit acts again. A crash before saving the fold can repeat an effect.
-
-Each outcome needs its own drawn edge. `received` needs no manual decision.
-Steps make the workflow managed: undrawn automatic moves are refused before
-effects, including moves from hooks. See [MAD and BEP](../concepts/mad-and-bep.md).
+The handler writes the outcome after sending; a thrown error fails the look. The
+next look follows the labelled edge without sending again. Each outcome needs a
+drawn edge; steps make the workflow managed, so undrawn moves are refused. See
+[MAD and BEP](../concepts/mad-and-bep.md).
 
 ## Compose what is mounted
 
-Prefer a step bound to an operation that already exists over an action you write.
-`amy contract` prints what this install can reach, with the fingerprint the
-binding must name. Draw the step in `workflow.mmd` with `class NAME step`, then
-let the tool write the binding: `amy workflow export --json <name>` shows the
-composition, and `amy workflow patch <name> --file <request.json>` previews the
-edit and publishes it with `--apply` and the revision it was read at. The
-generated `bindings.generated.ts` holds the typed `operationStep` declarations
-your one `defineWorkflow` imports; nothing else in `index.ts` is rewritten, and
-a binding written against a contract that has since moved is refused at mount
-and at patch. `amy workflow check --json <name>` names every outcome no example
-or fixture exercises, and a check with an unproved outcome fails.
+Prefer an operation step over a new action. `amy contract` prints the
+fingerprint; draw `class NAME step` and let the tool write the binding:
+`amy workflow export --json <name>` prints the composition and revision,
+`amy workflow patch <name> --file request.json` previews an edit, and
+`--apply --revision` publishes `workflow.mmd` and `bindings.generated.ts`.
+`defineWorkflow` imports `managedBindings`; nothing else in `index.ts` is
+rewritten. `amy workflow check --json <name>` checks the composition; without
+`--json` it walks the stub world. The recipe and the build step for a compiled
+package are in [Compose workflows](compose-workflows.md#compose-what-is-mounted).
 
 ## actions: what happens in the world
 
-Name the handler in `actions`. It receives the scoped ports, the work and
-the effect. A compatible mounted method can be named with `{ port, method }`;
-see [Actions](../concepts/actions.md).
+Name each handler in `actions`; it receives the scoped ports, the work and the
+effect, or `{ port, method }` for a mounted method. See [Actions](../concepts/actions.md).
 
 <!-- amy:file actions.ts -->
 ```ts
 import type { Action, ActionContext, WorkRecord } from "@amykit/core";
 
-/** The port this workflow pages through, mounted by a plugin. */
 export interface Pager {
   open(): Promise<string[]>;
   page(id: string, who: "primary" | "secondary"): Promise<void>;
-  acknowledged(id: string): Promise<boolean>;
-  resolved(id: string): Promise<boolean>;
+  acknowledged(id: string): Promise<boolean>; resolved(id: string): Promise<boolean>;
 }
-
 interface Scope { readonly ports: { readonly pager: Pager }; announce(text: string): Promise<void> }
 
 export const actions = {
@@ -173,35 +128,28 @@ export const actions = {
     work.outcomes.page = { outcome: "paged" };
   },
   escalate: async ({ ports }: Scope, { record }: ActionContext) => ports.pager.page(record.id, "secondary"),
-  // A failed channel becomes a `notify.failed` line; it never costs the work a move.
   announce: async ({ announce }: Scope, _work: ActionContext, effect: Action) => announce(String(effect.text)),
 };
 
 export function remember(record: WorkRecord): WorkRecord { return record; }
 ```
 
-`remember` folds custom outcomes. The [engine](../concepts/glossary.md#engine)
-already moved the record and counted attempts; use `moved.from` for its
-previous state. Steps save their outcomes without a custom fold.
+`remember` folds custom outcomes; the [engine](../concepts/glossary.md#engine)
+already moved the record and counted attempts, so read `moved.from` for its
+previous state. Steps need no custom fold.
 
 ## decide: where it goes next
 
-Write a decision only for behavior a step cannot express. Here `paged`
-waits for acknowledgement or a timeout; that depends on the world and
-policy, rather than the finite result of sending a page. Each handwritten
-decision receives the record, what `observe` saw and the policy. It returns
-`advance` to a drawn state, `act` to run actions and stay, `wait` to look
-again later, or `settled`. Terminal states may settle without a decision.
-Keep decisions pure. Expose policy settings in `configSchema` so a profile
-can change them.
+Write a decision only for behavior a step cannot express: here `paged` waits
+for acknowledgement or a deadline. A decision receives the record, what
+`observe` saw and the policy, and returns `advance`, `act`, `wait` or `settled`;
+keep it pure and expose policy settings in `configSchema`.
 
 <!-- amy:file decide.ts -->
 ```ts
 import { advance, wait, type Plan, type WorkRecord } from "@amykit/core";
 
-/** Everything from outside, gathered by `observe` before any decision. */
 export interface Seen { acknowledged: boolean; resolved: boolean; now: Date }
-
 export const policy = { ackWithinMs: 15 * 60_000, lookEveryMs: 60_000 };
 type Decision = (record: WorkRecord, seen: Seen, chosen: typeof policy) => Plan;
 
@@ -215,50 +163,31 @@ export const decide = {
   },
 } satisfies Record<string, Decision>;
 
-/** Asked before any decision: an incident that resolved itself closes wherever it is. */
 export function before(record: WorkRecord, seen: Seen): Plan | undefined {
   return seen.resolved && record.state !== "done" ? advance("done", "the incident resolved itself") : undefined;
 }
-
-/** Handed every decision: each move is said in the channel. */
-export function after(decision: Plan): Plan {
-  return decision.kind === "advance"
-    ? { ...decision, effects: [...decision.effects, { type: "announce", text: decision.why }] }
-    : decision;
-}
 ```
 
-`before` may replace a decision; `after` may change the resulting plan.
-Write each `why` for the person reading the log.
-
-Then `index.ts` declares the policy, asks for the port and passes the new pieces:
+`before` may replace a decision; write each `why` for the person reading the
+log. `index.ts` declares the policy and joins the pieces:
 
 <!-- amy:file index.ts -->
 ```ts
 import { defineWorkflow, port, type ConfigSchema } from "@amykit/core";
 import { actions, remember, type Pager } from "./actions.ts";
-import { after, before, decide, policy, type Seen } from "./decide.ts";
+import { before, decide, policy, type Seen } from "./decide.ts";
 import { steps } from "./steps.ts";
 
 export const plugin = defineWorkflow({
   name: "oncall",
-  // Each policy number, so a profile's `settings.policy` can change it.
-  configSchema: {
-    "policy.ackWithinMs": { type: "number", default: 900_000, description: "how long a page waits before it escalates" },
-    "policy.lookEveryMs": { type: "number", default: 60_000, description: "how often a waiting page is looked at" },
-  } satisfies ConfigSchema,
+  configSchema: {} satisfies ConfigSchema,
   policy,
   needs: { pager: port<Pager>() },
   record: () => ({}),
-  before,
-  steps,
-  decide,
-  after,
+  before, steps, decide,
   discover: async ({ ports }) => ports.pager.open(),
   observe: async ({ ports, ctx }, record): Promise<Seen> => ({
-    acknowledged: await ports.pager.acknowledged(record.id),
-    resolved: await ports.pager.resolved(record.id),
-    now: ctx.now(),
+    acknowledged: await ports.pager.acknowledged(record.id), resolved: await ports.pager.resolved(record.id), now: ctx.now(),
   }),
   actions,
   remember: (_scope, record) => remember(record),
@@ -266,14 +195,12 @@ export const plugin = defineWorkflow({
 ```
 
 Something must mount the `pager` port: a plugin of yours
-([Write a plugin](write-a-plugin.md)) or one you install, listed under
-the profile's `plugins`.
+([Write a plugin](write-a-plugin.md)) or one you install under the profile's `plugins`.
 
 ## The walkthrough test
 
 Run `amy workflow check oncall` while editing and `npm test` in its directory.
-The scaffold's `index.test.ts` mounts the workflow and hands its runtime to
-`conforms`:
+The scaffold's `index.test.ts` hands the mounted runtime to `conforms`:
 
 ```ts
 import { describe, it } from "node:test";
@@ -281,50 +208,32 @@ import { withDiagramBeside, type WorkflowRuntime } from "@amykit/core";
 import { conforms } from "@amykit/workflow-testkit";
 import { plugin } from "./index.ts";
 
-declare const runtime: WorkflowRuntime; // what index.test.ts mounted
+declare const runtime: WorkflowRuntime;
 const drawn = withDiagramBeside(plugin, import.meta.url);
-let acknowledged = false; // what the stand-in pager answers
-
+let acknowledged = false;
 conforms(drawn.workflow, {
   runner: { describe, it },
   runtime: () => runtime,
-  worlds: [
-    { name: "somebody acknowledges", meanwhile: [() => { acknowledged = true; }] },
-    { name: "nobody acknowledges" },
-  ],
+  worlds: [{ name: "acknowledged", meanwhile: [() => { acknowledged = true; }] }, { name: "no answer" }],
 });
 ```
 
-Mount a stand-in pager beside `drawn`. `meanwhile` runs while work waits.
-Add `everyEdge: true` once every outcome has a world: it refuses a drawn
-arrow no world walks. Cover each outcome with a world and assert the action
-is not repeated on advance. For a loop, test a fresh visit too. See
-[a testkit proves the machine](../design/a-testkit-proves-the-machine.md)
-and [Testing](../build/testing.md#the-conformance-suite).
-
-Run `sf check` for the scaffold's static rules:
-[the guardrails ship with the workflow](../design/the-guardrails-ship-with-the-workflow.md).
+Mount a stand-in pager beside `drawn`; `meanwhile` runs while work waits. Add
+`everyEdge: true` once every outcome has a world; for a loop test a fresh visit
+too. See [a testkit proves the machine](../design/a-testkit-proves-the-machine.md),
+[Testing](../build/testing.md#the-conformance-suite), and
+[the guardrails](../design/the-guardrails-ship-with-the-workflow.md) for `sf check`'s rules.
 
 ## Mistakes the host cannot catch
 
-Boot checks declarations and `amy workflow check` checks the walk. Avoid:
-
-| Mistake | What it costs |
-| :-- | :-- |
-| I/O or clock reads in Decide | The walk cannot replay it |
-| Folding attempts in `remember` | Retries count twice |
-| No refusal end | Giving up looks like success |
-| A ceiling checked after an agent call | It cannot stop that call |
-
-## When to split it into more files
-
-Split shared types, bindings and handlers into files as they grow.
-Keep `index.ts` as the declaration and `workflow.mmd` as the topology.
+Avoid I/O or clock reads in decide, folding attempts in `remember`, a workflow
+with no refusal end, and a ceiling checked after an agent call. Split shared
+types, bindings and handlers into files as they grow; keep `index.ts` the
+declaration and `workflow.mmd` the topology.
 
 ## What the shortcut writes
 
-These are the unchanged files the shortcut writes. Replace the placeholder
-with the step-first design above.
+Replace these placeholders with the step-first design above.
 
 <!-- amy:scaffold workflow.mmd -->
 ```mermaid
@@ -387,8 +296,7 @@ export const plugin = defineWorkflow({
 });
 ```
 
-The scaffold runs from `received` to `done`. `npm run build` compiles it
-for publishing.
+The scaffold runs from `received` to `done`; `npm run build` compiles it for publishing.
 
 ## Next
 

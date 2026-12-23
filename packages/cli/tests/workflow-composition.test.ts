@@ -143,7 +143,7 @@ function elsewhereBinding(): Record<string, unknown> {
 
 /** The workflow's own declaration, written beside its diagram: one defineWorkflow, no JSON import. */
 function workflowEntry(): string {
-  return `import { defineOperation, defineWorkflow, operationStep } from "@amykit/core";
+  return `import { defineOperation, defineWorkflow, fail, operationStep } from "@amykit/core";
 import { z } from "zod";
 
 const classify = defineOperation({
@@ -161,6 +161,7 @@ const classify = defineOperation({
     { summary: "below the bar", input: { score: 55, threshold: 80 }, output: { band: "WEAK" } },
   ],
   async handler({ score, threshold }) {
+    if (threshold <= 0) return fail("ats.unavailable", "there is no vacancy to classify against");
     return { band: score >= threshold ? "STRONG" : "WEAK" };
   },
 });
@@ -693,6 +694,76 @@ main().catch((error) => { console.error(error); process.exit(1); });
     expect(`${customised.stdout}${customised.stderr}`).toContain("custom_state_edit");
     expect(filesOf()).toEqual(published);
   }, 30_000);
+
+  it("business_error_coverage_through_the_cli", () => {
+    const entry = path.join(directory, "index.ts");
+    const declared = fs.readFileSync(entry, "utf-8");
+    const WITHOUT = 'errors: { "ats.unavailable": { description: "there is no vacancy to classify against" } }';
+    const WITH = 'errors: { "ats.unavailable": { description: "there is no vacancy to classify against", example: { summary: "no vacancy to classify against", input: { score: 0, threshold: 0 } } } }';
+    expect(declared).toContain(WITHOUT);
+
+    // The example declares ats.unavailable and routes it, yet no example or fixture proves it: the check fails loudly.
+    const unproved = amy(home, ["workflow", "check", "composed", "--json"]);
+    expect(unproved.status).not.toBe(0);
+    const failed = jsonOf(unproved) as { status: string; diagnostics: readonly { code: string; message: string }[]; covered: Record<string, string[]> };
+    expect(failed.status).toBe("failed");
+    expect(failed.diagnostics.map((one) => one.code)).toContain("outcome_unproved");
+    expect(failed.diagnostics.map((one) => one.message).join("\n")).toContain("ats.unavailable");
+
+    // The operation's own error example is the public proof path: with it the same check passes.
+    fs.writeFileSync(entry, declared.replace(WITHOUT, WITH));
+    const proved = amy(home, ["workflow", "check", "composed", "--json"]);
+    expect(proved.status).toBe(0);
+    const passed = jsonOf(proved) as { status: string; diagnostics: readonly unknown[]; covered: Record<string, string[]> };
+    expect(passed.status).toBe("passed");
+    expect(passed.diagnostics).toEqual([]);
+    expect(passed.covered.TRIAGE).toEqual(expect.arrayContaining(["STRONG", "WEAK", "ats.unavailable"]));
+  }, 30_000);
+
+  it("guides_walk_the_whole_composition_recipe", () => {
+    const root = fileURLToPath(new URL("../../../", import.meta.url));
+    const compose = fs.readFileSync(path.join(root, "docs/guides/compose-workflows.md"), "utf-8");
+    const quickstart = fs.readFileSync(path.join(root, "docs/start/quickstart.md"), "utf-8");
+    const install = fs.readFileSync(path.join(root, "docs/guides/install-a-plugin.md"), "utf-8");
+    const skill = fs.readFileSync(path.join(root, "packages/cli/skills/amy-workflow/SKILL.md"), "utf-8");
+
+    // The recipe runs from a read to an applied edit and a verified composition.
+    for (const step of ["amy workflow export --json", "jq -n", "request.json", "amy workflow patch", "--apply --revision", "managedBindings", "amy workflow check"]) {
+      expect(compose).toContain(step);
+    }
+    // The two check modes are named apart, and a composition check does not claim to walk custom states.
+    expect(compose).toMatch(/without `--json`|Without `--json`/);
+    expect(compose).toContain("walkthrough");
+    expect(compose).toContain("composition check");
+    expect(compose).toContain("errors[code].example");
+    expect(compose).toContain("x-amy-errors");
+    // The check is declarative; the guides say so and require a behaviour test for the error path.
+    expect(compose).toContain("declarative");
+    expect(compose).toMatch(/never\s+runs a handler/);
+    expect(compose).toContain("TRIAGE");
+    expect(compose).toContain("STOPPED");
+    expect(compose).toContain('fail("ats.unavailable"');
+    // Editable source and a compiled package are told apart, with the build step named.
+    expect(compose).toMatch(/editable\s+source/);
+    expect(compose).toContain("dist/index.js");
+    expect(compose).toContain("npm run build");
+    expect(skill).toContain("operation the profile does not mount");
+    expect(skill).not.toContain("operation this workflow does not bring");
+    expect(skill).toContain("declarative");
+    expect(skill).toContain("dist/index.js");
+
+    // The quickstart and fork paragraphs match the shipped configuration and update path.
+    expect(quickstart).not.toContain("discovers new work on every pass");
+    expect(quickstart).toContain("discoverySkipLoops");
+    expect(install).not.toContain("update that source separately");
+    expect(install).toMatch(/three-way merges|merges each new release/);
+
+    // The command help declares both modes.
+    const help = amy(home, ["workflow", "check", "--help"]);
+    expect(help.status).toBe(0);
+    expect(help.stdout).toMatch(/walkthrough/i);
+    expect(help.stdout).toMatch(/composition/i);
+  });
 
   it("skill_docs_and_stock_mermaid_example", () => {
     const root = fileURLToPath(new URL("../../../", import.meta.url));

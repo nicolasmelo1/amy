@@ -156,24 +156,77 @@ turn; a concurrent one moves them at once and reaches the same record. Why:
 ## Compose what is mounted
 
 A state that runs an operation a [plugin](../concepts/glossary.md#plugin)
-already offers is a step, and its binding is data. `amy contract` prints the operations this install can reach,
-each with the fingerprint its binding must name and whether the
-[profile](../concepts/glossary.md#profile) you are editing may use it. `amy workflow export --json <name>` prints the composition
-as it is: the drawn states, the managed bindings, the states whose decision is
-handwritten, the source paths and a revision digest. Neither command writes
-anything, and `workflow.mmd` stays the only place the topology lives.
+offers is a step, its binding data. `amy contract` prints the
+operations this install can reach, each with the fingerprint its binding must
+name and whether the [profile](../concepts/glossary.md#profile) you are editing
+may use it.
 
-`amy workflow patch <name> --file <request.json>` previews an edit as a diff and
-publishes it with `--apply` and the revision it was read at. The request carries
-that revision, the diagram you drew, and the bindings, and the patch refuses a
-stale revision, an operation the workflow does not bring, a moved contract, a
-write the binding does not claim, a generated module edited by hand, and any
-change to a state whose decision is handwritten. `bindings.generated.ts` is
-written from the bindings, never by hand, and one `defineWorkflow` imports it.
+Export the composition, then build the request from its revision and bindings.
+Draw the change in a copy of the diagram; the files on disk keep the exported
+revision.
 
-`amy workflow check --json <name>` says which outcomes nothing exercises, with a
-stable code, the state, the operation, a pointer and what to write to fix it.
-An outcome no example or fixture proves is not a passing check.
+```sh
+amy workflow export --json oncall > composition.json
+cp "$(jq -r .about.sources.diagram composition.json)" drawn.mmd
+# edit drawn.mmd, and add or change each state's binding in the jq below
+jq -n --arg revision "$(jq -r .about.revision composition.json)" \
+      --rawfile diagram drawn.mmd \
+      --argjson bindings "$(jq .bindings composition.json)" \
+      '{revision: $revision, diagram: $diagram, bindings: $bindings}' > request.json
+
+amy workflow patch oncall --file request.json
+amy workflow patch oncall --file request.json --apply --revision "$(jq -r .about.revision composition.json)"
+amy workflow export --json oncall > composition.json
+```
+
+A binding carries `operation`, the `contract` fingerprint, `input` pointers
+into the record, `outcomes`, and optional `classify`. The patch writes
+`workflow.mmd` and `bindings.generated.ts`, and refuses a stale revision, an
+unmounted operation, a moved contract, an unclaimed write, a hand-edited module
+and a change to a handwritten state. Your one `defineWorkflow` imports the
+generated module:
+
+<!-- amy:untyped a fragment of a larger index.ts -->
+```ts
+import { managedBindings } from "./bindings.generated.ts";
+
+export const plugin = defineWorkflow({ /* … */ steps: managedBindings });
+```
+
+The recipe edits editable source: a local workflow under
+`~/.amy/workflows/<name>` or a package checkout whose `index.ts` the profile loads. A published package runs compiled `dist/index.js` and
+ships no `index.ts` or `tsconfig.json`, so build in its checkout: patch,
+run `npm run build` (as `prepack` does), then reinstall (remove and add the path again) or publish and update. Until then the old binding runs.
+
+`amy workflow check --json <name>` checks the composition: it validates
+bindings against mounted contracts, verifies every declared outcome, and
+reports a status, diagnostic codes and the covered outcomes. Without `--json`,
+`amy workflow check <name>` runs the walkthrough against the stub world
+instead. A passed composition check does not prove handwritten states;
+only the walkthrough does.
+
+The check is declarative: it reads examples and `errors[code].example`, never
+runs a handler or validates example input; passing says outcomes are
+declared, not returned. Prove behaviour with a test that
+drives the step through the error example's input, checks the returned error
+code and the drawn edge (in the shipped example, `TRIAGE` to `STOPPED` for
+`ats.unavailable`); removing `fail("ats.unavailable", ...)` must fail that test.
+
+Every outcome needs proof. An example proves the outcome its output
+classifies to. A declared business error is proved by `errors[code].example`
+on the operation, a summary and an input reaching it, printed by
+`amy contract` under `x-amy-errors`. An error with no example fails with
+`outcome_unproved`.
+
+<!-- amy:untyped a fragment of an operation declaration -->
+```ts
+errors: {
+  "ats.unavailable": {
+    description: "there is no vacancy to classify against",
+    example: { summary: "no vacancy", input: { score: 0, threshold: 0 } },
+  },
+},
+```
 
 ## Mount several workflows
 
@@ -204,4 +257,5 @@ profile. See [What a project is](what-a-project-is.md) and
 
 - [Write a workflow](write-a-workflow.md): the callee you call is written the same way.
 - [A workflow is composed from what is mounted](../design/a-workflow-is-composed-from-what-is-mounted.md): what a managed patch may write, and what it refuses.
+- [The composition recipe closes the loop](../../docs/design/the-composition-recipe-closes-the-loop.md): a business error proved by its operation's example.
 - [Configuration](../reference/configuration.md): every profile setting.

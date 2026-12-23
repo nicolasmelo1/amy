@@ -107,6 +107,29 @@ describe("an operation declared once", () => {
     expect(document.paths["/greetings"]?.post?.["x-amy-writes"]).toEqual([]);
   });
 
+  it("declared_error_example_is_in_the_contract", () => {
+    const withExample = defineOperation({
+      ...greet,
+      id: "greeting.explained",
+      errors: {
+        "greeting.nobody": {
+          description: "the name was empty",
+          example: { summary: "an empty name", input: { name: "" } },
+        },
+      },
+    });
+    const document = contractDocument(defineContract([withExample]), INFO) as {
+      paths: Record<string, Record<string, Record<string, unknown>>>;
+    };
+    const answer = (document.paths["/greetings"]?.post?.responses as Record<string, Record<string, Record<string, Record<string, Record<string, unknown>>>>>)?.default
+      ?.content?.["application/json"]?.schema;
+    const errors = answer?.["x-amy-errors"] as Record<string, unknown>;
+    expect(errors["greeting.nobody"]).toEqual({
+      description: "the name was empty",
+      example: { summary: "an empty name", input: { name: "" } },
+    });
+  });
+
   it("keeps @amykit/core free of any runtime dependency", () => {
     const manifest = JSON.parse(readFileSync(resolve(here, "../package.json"), "utf8")) as Record<string, unknown>;
     expect(manifest.dependencies).toBeUndefined();

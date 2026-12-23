@@ -69,7 +69,7 @@ See [Workflows and profiles](../start/workflows-and-profiles.md).
 | [`amy update`](#amy-update) | Move this install forward: both roots, refusing to leave the machine half-updated |
 | [`amy workflow`](#amy-workflow) | What this install can drive, and what it keeps |
 | [`amy workflow add`](#amy-workflow-add) | Copy a workflow into one of your own, to call it there as code you own |
-| [`amy workflow check`](#amy-workflow-check) | Drive a workflow's lifecycle against its stub world |
+| [`amy workflow check`](#amy-workflow-check) | Drive a workflow's walkthrough, or check its composition with --json |
 | [`amy workflow export`](#amy-workflow-export) | Print a workflow's shape, which renders wherever Mermaid does; the shape itself is edited in workflow.mmd |
 | [`amy workflow list`](#amy-workflow-list) | Every workflow this install can drive |
 | [`amy workflow new`](#amy-workflow-new) | Write an editable workflow under ~/.amy/workflows |
@@ -418,7 +418,7 @@ amy workflow add <spec>
 
 ### `amy workflow check`
 
-Drive a workflow's lifecycle against its stub world
+Drive a workflow's walkthrough, or check its composition with --json
 
 ```sh
 amy workflow check [options] <name>
@@ -430,7 +430,7 @@ amy workflow check [options] <name>
 
 | Option | Default | What it does |
 | :-- | :-- | :-- |
-| `--json` |  | report the check as data: a status, stable diagnostic codes and the outcomes it proved |
+| `--json` |  | check the composition instead of walking the lifecycle: mounted bindings, contracts and outcome coverage, with stable codes; custom states are not walked |
 
 ### `amy workflow export`
 

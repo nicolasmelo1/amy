@@ -27,7 +27,7 @@ interface World {
 const children: ChildProcess[] = [];
 const roots: string[] = [];
 
-afterAll(() => {
+afterAll(async () => {
   for (const child of children) {
     try {
       if (child.pid) process.kill(-child.pid, "SIGTERM");
@@ -35,7 +35,38 @@ afterAll(() => {
       // already gone
     }
   }
-  for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
+  // A detached child still flushing its files when the root is removed leaves
+  // the remove half done (ENOTEMPTY). Wait for each child to end, then remove.
+  await Promise.all(children.map((child) => new Promise<void>((resolve) => {
+    if (child.exitCode !== null || child.signalCode !== null) return resolve();
+    const deadline = Date.now() + 5_000;
+    const check = () => {
+      if (child.exitCode !== null || child.signalCode !== null) return resolve();
+      if (Date.now() > deadline) {
+        try {
+          if (child.pid) process.kill(-child.pid, "SIGKILL");
+        } catch {
+          // already gone
+        }
+        return resolve();
+      }
+      setTimeout(check, 25);
+    };
+    child.once("exit", () => resolve());
+    check();
+  })));
+  for (const root of roots) {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        fs.rmSync(root, { recursive: true, force: true });
+        break;
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (attempt >= 20 || (code !== "ENOTEMPTY" && code !== "EBUSY")) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+    }
+  }
 });
 
 /** This process's environment as a program of its own sees it: the test runner marks its children as tests, and a loop that reads that mark stops being one. */

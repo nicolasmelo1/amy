@@ -1,0 +1,965 @@
+{
+  "plan": "docs/design/the-composition-recipe-closes-the-loop.md",
+  "unmodifiedPassed": true,
+  "executedTests": [
+    {
+      "file": "examples/workflow-composition/tests/walkthrough.test.ts",
+      "name": "the shipped composition example composition_example_walkthrough_and_retry_patch",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "examples/workflow-composition/tests/walkthrough.test.ts",
+      "name": "the shipped composition example composition_example_walks_a_declared_business_error_to_stopped",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "examples/workflow-composition/tests/walkthrough.test.ts",
+      "name": "the shipped composition example composition_recipe_patches_source_binding_end_to_end",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "examples/workflow-composition/tests/walkthrough.test.ts",
+      "name": "the shipped composition example composition_recipe_patches_built_package_after_rebuild",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a workflow composed from its bindings generated_bindings_mount_and_refuse_drift",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted check_proves_only_the_outcomes_something_exercises",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted check_proves_a_business_error_from_its_declared_example",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted patch_refuses_a_diagram_that_drops_an_outcome_its_binding_declares",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted diff_previews_creation_insertion_and_removal",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted patch_refuses_adopting_a_handwritten_state_as_a_step",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted patch_refuses_dropping_a_state_whose_route_is_written_by_hand",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch refuse what a mount would patch_refuses_every_shape_a_managed_edit_may_not_take",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch refuse what a mount would check_proves_a_successful_value_without_a_classifier",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation declared once runs a Zod operation and an ArkType operation alike through invoke",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation declared once puts both libraries' operations in the document, each schema in JSON Schema",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation declared once declared_error_example_is_in_the_contract",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation declared once keeps @amykit/core free of any runtime dependency",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation declared once refuses two operations with one id",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation declared once refuses two operations on one path and method in the document",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler refuses an input its schema rejects before the handler runs, naming the operation",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler refuses an output its schema rejects after the handler, naming the operation",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler serialises an ArkType refusal, whose own issues carry cycles",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler answers a declared error as itself",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler answers a code the operation never declared as internal",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler answers a throw as internal, naming the operation",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler refuses an id nothing declares",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "a streaming operation yields its named events through invoke, in order",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "a streaming operation ends on an event its schema refuses, as internal",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "a streaming operation puts every event's schema in the document",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke beside call still makes a call of the errand, with call and invoke both exported from the core",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "what review found the contract missing answers a validator that throws as internal, naming the operation, for a value and a stream alike",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "what review found the contract missing declares a path field of a body-taking method as a required path parameter, and leaves it out of the body",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "what review found the contract missing keeps a body that is an array an array, in its schema and its example",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "what review found the contract missing keeps a recursive schema's $defs resolvable inside the document",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "what review found the contract missing types a stream's events as its schemas take them, and hands them on as they return them",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "what review found the contract missing keeps a recursive schema's $defs resolvable when a field becomes a query parameter",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition contract_projection_and_fingerprint",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition export_json_composition_projection",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition patch_dry_run_cas_and_atomic_apply",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition apply_publishes_the_pair_once",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition publish_reports_a_restore_failure_beside_the_write_that_failed",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition concurrent_writers_serialize_and_keep_the_winner_whole",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition composition_reads_every_plugin_the_profile_mounts",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition patch_refusals_leave_files_unchanged",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition business_error_coverage_through_the_cli",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition guides_walk_the_whole_composition_recipe",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition skill_docs_and_stock_mermaid_example",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "the prose of a page in scope holds no count, slop, overlong page, unlinked term or unreachable note anywhere today",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "a hand-written count fails in a heading and in a sentence, naming the line",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "a hand-written count passes inside a marked generated table, and nowhere else is exempt",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "a hand-written count passes inside a block sf docs writes",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "a hand-written count reads a digit, a number-word, and either through emphasis",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "a hand-written count is not a version, a single thing, or a number before a verb",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "a hand-written count is read from the front matter's description too",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"em dash\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"em dash\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"en dash between spaces\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"en dash between spaces\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"not just\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"not just\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"isn't just\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"isn't just\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"not only\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"not only\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"not merely\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"not merely\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"delve\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"delve\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"tapestry\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"tapestry\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"testament\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"testament\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"pivotal\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"pivotal\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"crucial\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"crucial\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"intricacies\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"intricacies\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"meticulous\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"meticulous\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"vibrant\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"vibrant\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"garner\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"garner\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"showcase\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"showcase\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"highlighting\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"highlighting\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"underscore\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"underscore\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"fostering\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"fostering\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"enhance\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"enhance\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"leverage\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"leverage\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"multifaceted\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"multifaceted\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"seamless\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"seamless\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"robust\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"robust\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"powerful\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"powerful\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"landscape\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"landscape\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"serves as\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"serves as\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"stands as\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"stands as\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"boasts\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"boasts\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"quietly\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"quietly\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"genuinely\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"genuinely\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"simply\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"simply\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"truly\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"truly\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"essentially\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"essentially\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"actually\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"actually\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"leave it running\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"leave it running\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"the long part\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"the long part\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"somewhere else\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"somewhere else\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"the real point\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"the real point\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"the whole point\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"the whole point\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"worth pausing\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"worth pausing\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop fails on \"load-bearing\" in prose, naming file, line and pattern",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop passes on \"load-bearing\" in code, inline code and a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "slop is read case-insensitively and across a line break",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "what is allowed by decision passes an arrow, an exclamation mark, an emoji, a curly quote and deliberately",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "a page's prose limit fails a readme over 2000, naming the page, its size and the limit",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "a page's prose limit fails a guide over 6000, naming the page, its size and the limit",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "a page's prose limit fails a concept over 8000, naming the page, its size and the limit",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "a page's prose limit fails a example over 1500, naming the page, its size and the limit",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "a page's prose limit does not count code or a generated block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "a page's prose limit counts only an example's introduction, above its reference",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "a page's prose limit line_limit_counts_code_and_skips_generated_blocks",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "a glossary term in a guide fails when its first use does not link to its anchor, naming the page and the term",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "a glossary term in a guide passes when the first use links, whatever follows",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "a glossary term in a guide does not take the title as the first use, and finds a linked use after a code block",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "a glossary term in a guide does not take a heading, or a use in code, as the first use",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "a design note fails when no page outside docs/design and plans links it, naming the note",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "a design note passes when a page a user reads links it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "scripts/docs/tests/prose.test.ts",
+      "name": "a design note passes when listed as superseded by something that exists, and fails when the replacement does not",
+      "status": "passed",
+      "failureMessages": []
+    }
+  ],
+  "falsifierRuns": [
+    {
+      "criterionId": "A4",
+      "falsifier": "skip_ats_unavailable_failure",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    }
+  ],
+  "evidenceDigests": {
+    "packages/core/tests/operation.test.ts": "sha256:d683d8e0e77f0d6346edb41853364625b81a96ebde7ea08c51cf085e3ca2734d",
+    "packages/core/tests/composition.test.ts": "sha256:2596149f9d42bd318e9d1052bb58cffa9e740082b530f41e6c5d4aa428c16425",
+    "examples/workflow-composition/tests/walkthrough.test.ts": "sha256:17d3a01a0a30e24428dcfbd5090176f338e190ee5330a87d3a3aecf58dcbe871",
+    "packages/cli/tests/workflow-composition.test.ts": "sha256:df83739bbcb68e47982c512886bd9ec5c9ce08b71c3890adf7efa6b91931bd6b",
+    "scripts/docs/tests/prose.test.ts": "sha256:53618e275810b1de16d4677018382a6ef54790925d401f2a47505bf1ddc82109",
+    "packages/core/src/operation.ts": "sha256:8c3a935501248a6b644c35ce3a54db144f921d46c09658240dc6619d02955c20",
+    "packages/core/src/composition.ts": "sha256:2692c0e314161473af4b44c79bb29acd9ff5e5e6edb179fdebd1b53ed1c03255",
+    "packages/cli/src/index.ts": "sha256:147e25ef8c43f1bd1a0f77fcf24a5f785ff851e4c175dbb1ff668f0e9f9bf9e8",
+    "packages/cli/skills/amy-workflow/SKILL.md": "sha256:77a8f482602ae7c60d4187e7d20ff21d8d1d8a68e2c14e149ffe3c51e631bf28",
+    "examples/workflow-composition/index.ts": "sha256:198166d462f2d846cf398e23a40369c93c34f6614b818afe5a5ec09ec33b46c3",
+    "examples/workflow-composition/tsconfig.json": "sha256:51b6c894567222d08c8a0dd2be175f20f6d6b6a76a31cffc4ca07fbf953b679d",
+    "docs/guides/compose-workflows.md": "sha256:db7d9e48203d699fa4203c0172a0f7eb6c93b5cacb7ddc1b8ba871f1b190f2e5",
+    "docs/guides/write-a-workflow.md": "sha256:2a9102d84171ba7182bd2de79c84a217592edc104ca426c4cd720055d0fd458f",
+    "docs/guides/install-a-plugin.md": "sha256:8a9eda134a24d7820b35f163d1c868b5d6ad8e869a85b6c8513b8d3c5fd7b62a",
+    "docs/start/quickstart.md": "sha256:a1dc6a62897ecacff2106726ae2be4de2f919f5d0bf0bd1958b109c13b393836",
+    "docs/reference/cli.md": "sha256:4748174bb4b3bef6af5befb6949f532e46f99b28b56516b2e36a2da4bb498845",
+    "docs/development/contributing.md": "sha256:db8c2d3318fda816012f3d7bc297cbf3069d290129989ae0b41730556a6e376a",
+    "docs/development/documentation.md": "sha256:c9ea33897194043c09fac6be682079d3ae76e643522e27dd9b69fed95dbeb715",
+    "CONTRIBUTING.md": "sha256:410c2c1d88ecff27591796e11b2aeab95bc124332a760f27b74a60545d2bd29c",
+    "scripts/docs/prose.ts": "sha256:a9b838f96156418efcb1399788b98f01fdae79843017165cad97c6bf97990723"
+  },
+  "observedBoundaries": [
+    "built-cli"
+  ]
+}
