@@ -1,11 +1,5 @@
 ### hermes --version
 Hermes Agent v0.23.0 (2026.9.24) · stable · local 2bd378ed1b8d
-Install directory: /private/tmp/hermes-023
-Install method: git
-Python: 3.12.13
-OpenAI SDK: 2.24.0
-Update available — run 'hermes update'
-
 ### hermes --help
 usage: hermes [-h] [--version] [-z PROMPT] [--usage-file PATH] [--cpu-profile PATH] [-m MODEL]
               [--provider PROVIDER] [--reasoning LEVEL] [-t TOOLSETS] [--resume SESSION]
@@ -98,8 +92,7 @@ positional arguments:
 options:
   -h, --help            show this help message and exit
   --version, -V         Show version and exit
-  -z PROMPT, --oneshot PROMPT
-                        One-shot mode: send a single prompt and print ONLY the final response text
+  -z, --oneshot PROMPT  One-shot mode: send a single prompt and print ONLY the final response text
                         to stdout. No banner, no spinner, no tool previews, no session_id line.
                         Tools, memory, rules, and AGENTS.md in the CWD are loaded as normal;
                         approvals are auto-bypassed. Intended for scripts / pipes.
@@ -111,8 +104,7 @@ options:
                         (top functions) on exit. A relative PATH goes under the profile's
                         logs/profiles/. Adds overhead for as long as the process runs; under --tui
                         it profiles the launcher, not the agent backend.
-  -m MODEL, --model MODEL
-                        Model override for this invocation (e.g. anthropic/claude-sonnet-4.6).
+  -m, --model MODEL     Model override for this invocation (e.g. anthropic/claude-sonnet-4.6).
                         Applies to -z/--oneshot and --tui. Also settable via
                         HERMES_INFERENCE_MODEL env var.
   --provider PROVIDER   Provider override for this invocation (e.g. openrouter, anthropic).
@@ -123,24 +115,22 @@ options:
                         xhigh, max, or ultra. Overrides agent.reasoning_effort in config.yaml for
                         this run only; the persistent level lives there (or per-model under
                         agent.reasoning_overrides).
-  -t TOOLSETS, --toolsets TOOLSETS
+  -t, --toolsets TOOLSETS
                         Comma-separated toolsets to enable for this invocation. Applies to
                         -z/--oneshot and --tui.
-  --resume SESSION, -r SESSION
-                        Resume a previous session by ID or title, or pass 'latest' for the most
+  --resume, -r SESSION  Resume a previous session by ID or title, or pass 'latest' for the most
                         recent session (workspace-scoped, like -c with no name)
   --no-restore-cwd      Don't cd into a resumed session's recorded working directory.
   --in DIR              Change into DIR before starting or resuming. Combined with '--resume
                         latest' or -c, the most recent session for DIR's workspace is picked, and
                         the session stays in DIR (skips the recorded-cwd restore).
-  --continue [SESSION_NAME], -c [SESSION_NAME]
+  --continue, -c [SESSION_NAME]
                         Resume a session by name, or the most recent if no name given
   --worktree, -w        Run in an isolated git worktree (for parallel agents)
   --accept-hooks        Auto-approve any unseen shell hooks declared in config.yaml without a TTY
                         prompt. Equivalent to HERMES_ACCEPT_HOOKS=1 or hooks_auto_accept: true in
                         config.yaml. Use on CI / headless runs that can't prompt.
-  --skills SKILLS, -s SKILLS
-                        Preload one or more skills for the session (repeat flag or comma-separate)
+  --skills, -s SKILLS   Preload one or more skills for the session (repeat flag or comma-separate)
   --yolo                Bypass all dangerous command approval prompts (use at your own risk)
   --pass-session-id     Include the session ID in the agent's system prompt
   --checkpoints         Enable filesystem checkpoints before destructive file operations (use

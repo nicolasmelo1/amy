@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "gate": "plugin-telegram",
-  "implementation_sha256": "e989fcf9729bb9c728add56504f879914b45f367d8719bf15b9a5bdf44d4ac46",
+  "implementation_sha256": "f9d903aa9f569a164f625a4b5a92c1e29bc1e40ab9f8da7e779c03f069f92ea9",
   "runs": [
     {
       "scenario": "plugin-telegram",
       "status": "passed",
-      "actor": "Claude (agent), driving the installed executable with the Telegram plugin as ticket-to-qa's conversation, against a stand-in Bot API held to the vendored contract, the stand-in Linear, gh and agent, and real git, on macOS, for Nicolas Melo",
+      "actor": "Claude (agent), running .software-factory/evidence/plugin-telegram-scenario.sh on Linux (Docker), for pull request #303",
       "report": ".software-factory/evidence/plugin-telegram-run.json",
       "report_sha256": "dd4dca445d5edd7fc570dff433b7f87eb67e88784c4e850efe8e8597c717f2f9",
       "required_assertions": []

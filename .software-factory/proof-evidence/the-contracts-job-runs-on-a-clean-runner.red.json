@@ -1,0 +1,26 @@
+{
+  "plan": "plans/the-contracts-job-runs-on-a-clean-runner.md",
+  "base": "d4d75654f969be91c29fe89b67ec98f5a1fa9cc0",
+  "proofDigests": {
+    "scripts/tests/contracts-workflow.test.ts": "sha256:426d18760a473cec1208d5d007d8fc14fd88bb4d294b3b723c889f86b129ed31"
+  },
+  "sourceDigests": {
+    ".github/workflows/contracts.yml": "sha256:860748d1620e7a4c4a680c8ec7baaa9d0e81b93d9011a86b9899cfa84f747519",
+    "docs/development/the-gate.md": "sha256:8a7d08c795241f7b71c1715dc3bd8d722a9a7c4ab634fd5cf377b6c500ea9107",
+    "scripts/contracts.ts": "sha256:5bbf02c4006a95c9db4d330c609c3f80cd752e3fe191549a2683b8d92b7b3d77"
+  },
+  "results": [
+    {
+      "criterionId": "A1",
+      "proof": "deferred:test:scripts/tests/contracts-workflow.test.ts",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A2",
+      "proof": "deferred:test:scripts/tests/contracts-workflow.test.ts",
+      "status": "failed",
+      "failureKind": "assertion"
+    }
+  ]
+}

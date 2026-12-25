@@ -31,11 +31,6 @@ jobs:
       contents: write
       # Opens the refresh pull request and closes the one it supersedes.
       pull-requests: write
-    env:
-      # A pull request opened with the default token has its own CI held for
-      # a person's approval; one opened with a personal or app token runs it
-      # like any other. The default is the fallback, so the job still works.
-      PUSH_TOKEN: ${{ secrets.AMY_BOT_TOKEN || github.token }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -51,6 +46,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # contracts:update runs the pinned codex and hermes, which this clean
+      # runner lacks.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install the pinned harnesses
+        run: ./scripts/install-harnesses.sh
       - name: Download every contract again
         run: npm run contracts:update
         env:
@@ -76,7 +76,12 @@ jobs:
       - name: Open the refresh pull request
         if: steps.moved.outputs.moved == 'true'
         env:
-          GH_TOKEN: ${{ env.PUSH_TOKEN }}
+          # A pull request opened with the default token has its own CI held for
+          # a person's approval; one opened with a personal or app token runs it
+          # like any other. The default is the fallback, so the job still works.
+          # Named here and not on the job, out of the harnesses' reach.
+          PUSH_TOKEN: ${{ secrets.AMY_BOT_TOKEN || github.token }}
+          GH_TOKEN: ${{ secrets.AMY_BOT_TOKEN || github.token }}
           REPOSITORY: ${{ github.repository }}
         run: |
           branch="chore/contracts-refresh-$(date -u +%Y-%m-%d)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
@@ -124,10 +129,10 @@ jobs:
       - name: Whether any harness pin moved
         id: moved
         run: |
-          if [ -n "$(git status --porcelain -- plugins/codex scripts/docs/sources/packages.ts packages/cli)" ]; then
+          if [ -n "$(git status --porcelain -- plugins/codex scripts/docs/sources/packages.ts packages/cli .software-factory/evidence)" ]; then
             npm run registry:generate
             echo "moved=true" >> "$GITHUB_OUTPUT"
-            git diff --stat -- plugins/codex scripts/docs/sources/packages.ts packages/cli registry
+            git diff --stat -- plugins/codex scripts/docs/sources/packages.ts packages/cli .software-factory/evidence registry
           else
             echo "moved=false" >> "$GITHUB_OUTPUT"
           fi
@@ -147,7 +152,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git add plugins/codex scripts/docs/sources/packages.ts packages/cli registry
+          git add plugins/codex scripts/docs/sources/packages.ts packages/cli .software-factory/evidence registry
           git -c core.hooksPath=/dev/null commit -q \
             -m "chore(harnesses): refresh harness version pins" \
             -m "Refreshed by the scheduled contracts workflow; test suite outcome: ${SUITE_OUTCOME}."

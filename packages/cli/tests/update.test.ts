@@ -1803,7 +1803,9 @@ describe("an update that may have moved something", () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), "amy-incomplete-"));
   });
 
-  afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
+  // An accepted start() leaves a detached loop behind: it cannot mount and
+  // exits by itself, but may still be writing into home when the test ends.
+  afterEach(() => fs.rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 }));
 
   const start = () => {
     const cli = path.resolve(import.meta.dirname, "../dist/index.js");

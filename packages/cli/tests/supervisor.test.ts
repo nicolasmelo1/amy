@@ -636,6 +636,14 @@ describe("supervised restart and stop contracts (A5, A7, A8)", () => {
   }
 
   const created: HarnessMachine[] = [];
+  const scratch: string[] = [];
+
+  /** A test's own directory, removed only after the loops logging into it are stopped. */
+  function scratchDir(prefix: string): string {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+    scratch.push(dir);
+    return dir;
+  }
 
   function writeTickWorkflow(dir: string, name: string, tickLog: string, delayMs = 0): { dir: string; workflow: string; engine: string } {
     fs.mkdirSync(dir, { recursive: true });
@@ -864,10 +872,11 @@ describe("supervised restart and stop contracts (A5, A7, A8)", () => {
       }
       fs.rmSync(machine.home, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
     }
+    for (const dir of scratch.splice(0)) fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
   });
 
   it("supervised_restart_after_update_failure", async () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "amy-a5-wf-"));
+    const tmp = scratchDir("amy-a5-wf-");
     const tickLog = path.join(tmp, "ticks.log");
     const healthyWf = writeTickWorkflow(path.join(tmp, "healthy"), "healthy", tickLog);
     fs.writeFileSync(path.join(tmp, "healthy", "tag.txt"), "before-edit\n");
@@ -887,44 +896,40 @@ describe("supervised restart and stop contracts (A5, A7, A8)", () => {
       ].join("\n"),
       ["healthy", "sibling"],
     );
-    try {
-      // Queue a machine-wide update that will fail recoverably on the broken sibling.
-      markPendingUpdate(machine.home);
-      const firstStart = startedUnder(machine, "--workflow", "healthy", "start", "--every", "1");
-      expect(firstStart.status, `${firstStart.stdout}\n${firstStart.stderr}`).toBe(0);
-      const firstPid = machine.recorded("healthy");
-      expect(firstPid).toBeGreaterThan(0);
-      expect(alive(firstPid)).toBe(true);
-      expect(await waitUntil(() => fs.existsSync(tickLog) && fs.readFileSync(tickLog, "utf-8").includes("before-edit"), 15_000)).toBe(true);
-      // The recoverable failure consumed its attempt and did not hold the healthy loop down.
-      expect(hasPendingUpdate(machine.home)).toBe(false);
+    // Queue a machine-wide update that will fail recoverably on the broken sibling.
+    markPendingUpdate(machine.home);
+    const firstStart = startedUnder(machine, "--workflow", "healthy", "start", "--every", "1");
+    expect(firstStart.status, `${firstStart.stdout}\n${firstStart.stderr}`).toBe(0);
+    const firstPid = machine.recorded("healthy");
+    expect(firstPid).toBeGreaterThan(0);
+    expect(alive(firstPid)).toBe(true);
+    expect(await waitUntil(() => fs.existsSync(tickLog) && fs.readFileSync(tickLog, "utf-8").includes("before-edit"), 15_000)).toBe(true);
+    // The recoverable failure consumed its attempt and did not hold the healthy loop down.
+    expect(hasPendingUpdate(machine.home)).toBe(false);
 
-      // Supervised stop, edit setting, and restart -> new live PID ticking with edited setting.
-      expect(machine.amy("--workflow", "healthy", "stop").status).toBe(0);
-      expect(await waitUntil(() => !alive(firstPid), 15_000)).toBe(true);
-      fs.writeFileSync(path.join(tmp, "healthy", "tag.txt"), "after-edit\n");
+    // Supervised stop, edit setting, and restart -> new live PID ticking with edited setting.
+    expect(machine.amy("--workflow", "healthy", "stop").status).toBe(0);
+    expect(await waitUntil(() => !alive(firstPid), 15_000)).toBe(true);
+    fs.writeFileSync(path.join(tmp, "healthy", "tag.txt"), "after-edit\n");
 
-      const secondStart = startedUnder(machine, "--workflow", "healthy", "start", "--every", "1");
-      expect(secondStart.status, `${secondStart.stdout}\n${secondStart.stderr}`).toBe(0);
-      const secondPid = machine.recorded("healthy");
-      expect(secondPid).toBeGreaterThan(0);
-      expect(secondPid).not.toBe(firstPid);
-      expect(alive(secondPid)).toBe(true);
-      expect(await waitUntil(() => fs.readFileSync(tickLog, "utf-8").includes("after-edit"), 15_000)).toBe(true);
+    const secondStart = startedUnder(machine, "--workflow", "healthy", "start", "--every", "1");
+    expect(secondStart.status, `${secondStart.stdout}\n${secondStart.stderr}`).toBe(0);
+    const secondPid = machine.recorded("healthy");
+    expect(secondPid).toBeGreaterThan(0);
+    expect(secondPid).not.toBe(firstPid);
+    expect(alive(secondPid)).toBe(true);
+    expect(await waitUntil(() => fs.readFileSync(tickLog, "utf-8").includes("after-edit"), 15_000)).toBe(true);
 
-      // A subsequent pending update request still runs on the next start.
-      expect(machine.amy("--workflow", "healthy", "stop").status).toBe(0);
-      expect(await waitUntil(() => !alive(secondPid), 15_000)).toBe(true);
-      markPendingUpdate(machine.home);
-      expect(startedUnder(machine, "--workflow", "healthy", "start", "--every", "1").status).toBe(0);
-      expect(await waitUntil(() => !hasPendingUpdate(machine.home), 15_000)).toBe(true);
-    } finally {
-      fs.rmSync(tmp, { recursive: true, force: true });
-    }
+    // A subsequent pending update request still runs on the next start.
+    expect(machine.amy("--workflow", "healthy", "stop").status).toBe(0);
+    expect(await waitUntil(() => !alive(secondPid), 15_000)).toBe(true);
+    markPendingUpdate(machine.home);
+    expect(startedUnder(machine, "--workflow", "healthy", "start", "--every", "1").status).toBe(0);
+    expect(await waitUntil(() => !hasPendingUpdate(machine.home), 15_000)).toBe(true);
   }, 180_000);
 
   it("stop_mixed_background_workflows", async () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "amy-a7-wf-"));
+    const tmp = scratchDir("amy-a7-wf-");
     const alphaWf = writeTickWorkflow(path.join(tmp, "alpha-proj", "workflow"), "alpha", path.join(tmp, "alpha.log"));
     const betaWf = writeTickWorkflow(path.join(tmp, "beta-proj", "workflow"), "beta", path.join(tmp, "beta.log"));
     const machine = createMachine(
@@ -941,34 +946,30 @@ describe("supervised restart and stop contracts (A5, A7, A8)", () => {
       ].join("\n"),
       ["alpha", "beta"],
     );
-    try {
-      const startAlpha = startedUnder(machine, "--workflow", "alpha", "start", "--detached", "--every", "1");
-      expect(startAlpha.status, `${startAlpha.stdout}\n${startAlpha.stderr}`).toBe(0);
-      const startBeta = startedUnder(machine, "--workflow", "beta", "start", "--every", "1");
-      expect(startBeta.status, `${startBeta.stdout}\n${startBeta.stderr}`).toBe(0);
-      const alphaPid = machine.recorded("alpha");
-      const betaPid = machine.recorded("beta");
-      expect(alive(alphaPid)).toBe(true);
-      expect(alive(betaPid)).toBe(true);
-      expect(await machine.installed("beta")).toBe(true);
+    const startAlpha = startedUnder(machine, "--workflow", "alpha", "start", "--detached", "--every", "1");
+    expect(startAlpha.status, `${startAlpha.stdout}\n${startAlpha.stderr}`).toBe(0);
+    const startBeta = startedUnder(machine, "--workflow", "beta", "start", "--every", "1");
+    expect(startBeta.status, `${startBeta.stdout}\n${startBeta.stderr}`).toBe(0);
+    const alphaPid = machine.recorded("alpha");
+    const betaPid = machine.recorded("beta");
+    expect(alive(alphaPid)).toBe(true);
+    expect(alive(betaPid)).toBe(true);
+    expect(await machine.installed("beta")).toBe(true);
 
-      const stopped = machine.amy("stop");
-      expect(stopped.status, `${stopped.stdout}\n${stopped.stderr}`).toBe(0);
-      expect(stopped.stdout).toContain("alpha");
-      expect(stopped.stdout).toContain("beta");
-      expect(await waitUntil(() => !alive(alphaPid) && !alive(betaPid), 15_000)).toBe(true);
-      expect(await machine.installed("beta")).toBe(false);
+    const stopped = machine.amy("stop");
+    expect(stopped.status, `${stopped.stdout}\n${stopped.stderr}`).toBe(0);
+    expect(stopped.stdout).toContain("alpha");
+    expect(stopped.stdout).toContain("beta");
+    expect(await waitUntil(() => !alive(alphaPid) && !alive(betaPid), 15_000)).toBe(true);
+    expect(await machine.installed("beta")).toBe(false);
 
-      await new Promise((r) => setTimeout(r, REAL ? 35_000 : 1_500));
-      expect(alive(machine.recorded("alpha"))).toBe(false);
-      expect(alive(machine.recorded("beta"))).toBe(false);
-    } finally {
-      fs.rmSync(tmp, { recursive: true, force: true });
-    }
+    await new Promise((r) => setTimeout(r, REAL ? 35_000 : 1_500));
+    expect(alive(machine.recorded("alpha"))).toBe(false);
+    expect(alive(machine.recorded("beta"))).toBe(false);
   }, 180_000);
 
   it("stop_qualified_and_foreground_handbrake", async () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "amy-a8-wf-"));
+    const tmp = scratchDir("amy-a8-wf-");
     const betaLog = path.join(tmp, "beta.log");
     const alphaWf = writeTickWorkflow(path.join(tmp, "alpha-proj", "workflow"), "alpha", path.join(tmp, "alpha.log"));
     const betaWf = writeTickWorkflow(path.join(tmp, "beta-proj", "workflow"), "beta", betaLog, 500);
@@ -986,50 +987,46 @@ describe("supervised restart and stop contracts (A5, A7, A8)", () => {
       ].join("\n"),
       ["alpha", "beta"],
     );
+    // Help explains unqualified stop, --workflow qualified stop, and --all handbrake.
+    const help = machine.amy("stop", "--help");
+    expect(help.status).toBe(0);
+    expect(help.stdout).toMatch(/--all/);
+    expect(help.stdout).toMatch(/handbrake/i);
+
+    const alphaStarted = startedUnder(machine, "--workflow", "alpha", "start", "--every", "1");
+    expect(alphaStarted.status, String(alphaStarted.stderr || alphaStarted.stdout)).toBe(0);
+    const betaStarted = startedUnder(machine, "--workflow", "beta", "start", "--detached", "--every", "1");
+    expect(betaStarted.status, String(betaStarted.stderr || betaStarted.stdout)).toBe(0);
+    const alphaPid = machine.recorded("alpha");
+    const betaPid = machine.recorded("beta");
+    expect(alive(alphaPid)).toBe(true);
+    expect(alive(betaPid)).toBe(true);
+
+    // Qualified stop ends only alpha and leaves beta running.
+    const qualified = machine.amy("--workflow", "alpha", "stop");
+    expect(qualified.status).toBe(0);
+    expect(await waitUntil(() => !alive(alphaPid), 15_000)).toBe(true);
+    expect(alive(betaPid)).toBe(true);
+
+    // Explicit --all interrupts active foreground work and persists the handbrake until explicit start.
+    const fg = spawn(process.execPath, [CLI, "--workflow", "beta", "run", "--max", "20"], {
+      env: machine.env,
+      stdio: "ignore",
+    });
     try {
-      // Help explains unqualified stop, --workflow qualified stop, and --all handbrake.
-      const help = machine.amy("stop", "--help");
-      expect(help.status).toBe(0);
-      expect(help.stdout).toMatch(/--all/);
-      expect(help.stdout).toMatch(/handbrake/i);
-
-      const alphaStarted = startedUnder(machine, "--workflow", "alpha", "start", "--every", "1");
-      expect(alphaStarted.status, String(alphaStarted.stderr || alphaStarted.stdout)).toBe(0);
-      const betaStarted = startedUnder(machine, "--workflow", "beta", "start", "--detached", "--every", "1");
-      expect(betaStarted.status, String(betaStarted.stderr || betaStarted.stdout)).toBe(0);
-      const alphaPid = machine.recorded("alpha");
-      const betaPid = machine.recorded("beta");
-      expect(alive(alphaPid)).toBe(true);
-      expect(alive(betaPid)).toBe(true);
-
-      // Qualified stop ends only alpha and leaves beta running.
-      const qualified = machine.amy("--workflow", "alpha", "stop");
-      expect(qualified.status).toBe(0);
-      expect(await waitUntil(() => !alive(alphaPid), 15_000)).toBe(true);
-      expect(alive(betaPid)).toBe(true);
-
-      // Explicit --all interrupts active foreground work and persists the handbrake until explicit start.
-      const fg = spawn(process.execPath, [CLI, "--workflow", "beta", "run", "--max", "20"], {
-        env: machine.env,
-        stdio: "ignore",
-      });
-      try {
-        await new Promise((r) => setTimeout(r, 400));
-        const allStop = machine.amy("stop", "--all");
-        expect(allStop.status).toBe(0);
-        expect(await waitUntil(() => !alive(betaPid), 15_000)).toBe(true);
-        expect(await waitUntil(() => !alive(fg.pid), 5_000)).toBe(true);
-        expect(fs.existsSync(path.join(machine.home, "PAUSED"))).toBe(true);
-      } finally {
-        try { process.kill(fg.pid!, "SIGKILL"); } catch { /* exited */ }
-      }
-
-      // Explicit start releases the persisted handbrake.
-      const restarted = startedUnder(machine, "--workflow", "beta", "start", "--detached", "--every", "1");
-      expect(restarted.status).toBe(0);
-      expect(fs.existsSync(path.join(machine.home, "PAUSED"))).toBe(false);
+      await new Promise((r) => setTimeout(r, 400));
+      const allStop = machine.amy("stop", "--all");
+      expect(allStop.status).toBe(0);
+      expect(await waitUntil(() => !alive(betaPid), 15_000)).toBe(true);
+      expect(await waitUntil(() => !alive(fg.pid), 5_000)).toBe(true);
+      expect(fs.existsSync(path.join(machine.home, "PAUSED"))).toBe(true);
     } finally {
-      fs.rmSync(tmp, { recursive: true, force: true });
+      try { process.kill(fg.pid!, "SIGKILL"); } catch { /* exited */ }
     }
+
+    // Explicit start releases the persisted handbrake.
+    const restarted = startedUnder(machine, "--workflow", "beta", "start", "--detached", "--every", "1");
+    expect(restarted.status).toBe(0);
+    expect(fs.existsSync(path.join(machine.home, "PAUSED"))).toBe(false);
   }, 180_000);
 });

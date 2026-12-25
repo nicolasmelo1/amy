@@ -720,6 +720,11 @@
           "description": ""
         },
         {
+          "title": "The contracts job runs on a clean runner",
+          "path": "/design/the-contracts-job-runs-on-a-clean-runner",
+          "description": ""
+        },
+        {
           "title": "The errand is proven end to end",
           "path": "/design/the-errand-is-proven-end-to-end",
           "description": ""
@@ -3735,6 +3740,17 @@
       "file": "docs/design/the-config-is-written-by-what-is-mounted.md",
       "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/the-config-is-written-by-what-is-mounted.md",
       "title": "The config is written by what is mounted",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
+    },
+    {
+      "path": "/design/the-contracts-job-runs-on-a-clean-runner",
+      "file": "docs/design/the-contracts-job-runs-on-a-clean-runner.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/the-contracts-job-runs-on-a-clean-runner.md",
+      "title": "The contracts job runs on a clean runner",
       "description": "",
       "group": "",
       "order": 999,
