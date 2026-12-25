@@ -160,9 +160,11 @@ describe("a brief check sees what the mounted plugins offer", () => {
   it("refuses, naming the operation, when a mounted operation's input schema cannot be read, rather than handing a check one that accepts anything", async () => {
     const unreadable = { ...openPage, id: "browser.unreadable", http: { method: "post" as const, path: "/browser/unreadable" }, input: { "~standard": { ...openPage.input["~standard"], jsonSchema: { input: () => { throw new Error("no JSON Schema"); }, output: () => ({}) } } } };
     const outcome = await mount([{ name: "@acme/plugin-unreadable", operations: [unreadable], register() {} } as Plugin], {}, host);
-    if (!outcome.ok) throw new Error(outcome.problems.join("; "));
-
-    expect(() => operationsOffered(outcome.mounted)).toThrow("the operation `browser.unreadable` offers no input schema a brief check can read: no JSON Schema");
+    expect(outcome.ok).toBe(false);
+    if (!outcome.ok) {
+      expect(outcome.problems.join("\n")).toContain("browser.unreadable");
+      expect(outcome.problems.join("\n")).toContain("no JSON Schema");
+    }
   });
 
   it("hands the check every mounted operation's id and input schema, and refuses a section naming one no plugin offers", async () => {

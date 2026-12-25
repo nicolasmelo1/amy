@@ -2,10 +2,11 @@
   "schema_version": 1,
   "files": {
     "docs/development/the-factory.md": "3fe99e50dcbd7605407d4ee31742e55f75c99aa623b8356633122079c12bca71",
-    "docs/rules.md": "959c5c74c74018e6be0a57deab41fa51521658ef87edd7103d999ddf002afcd0",
+    "docs/rules.md": "6fa92a0c37c5858f617738265ed596046f9c0f86b90b2963a59526c9e36504e6",
     "packages/core/events.json": "41f32505a687babb62adb3c8da30d1e1727a1cf3b9c3d58a1d6dfdf3588b2b77",
     "packages/model-specs/specs.json": "510a95116df96792c6ee7b71876f27a201c6163e425664334adac1328cce65c8",
     "packages/services/openapi.json": "0895d90c073b3dbe7d71849addf3e92ab888f0caa42cee7da8d58089808cf93f",
+    "packages/services/surface.yaml": "b87c7feb270a3133e487a0c7b9c39a08eb8d000af9f985a98964d90e9c8ab6f8",
     "packages/ui/conformance/config.yaml": "5f23918134d5533df1876e7cac6e4f9016fbbbc29b963a503765a8e260ac43ed",
     "packages/ui/conformance/golden.json": "489cb45a30d8468263edb4330e5233bea8ef0024fadccb858038f2b040abe7fe",
     "packages/ui/frame.yaml": "38de6471ba58a7312e03324dc3d6cf0b6fe584b37f8abbbb4a4e123d67b0ce0b"

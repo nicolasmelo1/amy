@@ -55,7 +55,7 @@ describe("a person records a manual run as the proof", () => {
     const recorded = await invoke(contract, "prove.record", {
       unit: "PROJ-9", scenario: "paid-badge", by: "ada", assertion: ["badge@C1=passed", "pixels=unsupported"], against: ["staging"], revision: 3,
     }, context);
-    expect(recorded).toMatchObject({ kind: "output", output: { ranBy: "ada", manual: true, against: ["staging"], assertions: [{ id: "badge", criterion: "C1", status: "passed" }, { id: "pixels", status: "unsupported" }] } });
+    expect(recorded).toMatchObject({ kind: "output", output: { ranBy: "ada", manual: true, against: ["staging"], assertions: ["badge@C1=passed", "pixels=unsupported"] } });
 
     const shown = await invoke(contract, "prove.show", { unit: "PROJ-9", revision: 3 }, context);
     expect(shown).toMatchObject({ kind: "output", output: { proven: false, why: "the run was refused: `pixels` is unsupported: no reason given" } });

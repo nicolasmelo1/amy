@@ -1,0 +1,20 @@
+id: L4.EVERY_GATE_SCRIPT_IS_REGISTERED
+layer: L4
+title: Every gate script is registered
+severity: high
+statement: >-
+  Every gate script under packages/services/gates/ (excluding helpers and config
+  files) is referenced by an enabled rule in .software-factory/policy.yaml.
+why: >-
+  A gate script that exists on disk without being registered in policy.yaml
+  gives the illusion of a check while sf check never runs it, letting CI stay
+  green on unverified invariants.
+fix: >-
+  Add a rule under .software-factory/rules/, enable it in
+  .software-factory/policy.yaml with its mutation fixture, or remove the unused
+  gate script.
+ratchet: none
+check:
+  kind: command
+defaults:
+  run: '"$(git rev-parse --show-toplevel)/node_modules/.bin/tsx" "$(git rev-parse --show-toplevel)/packages/services/gates/every-gate-script-is-registered.ts"'

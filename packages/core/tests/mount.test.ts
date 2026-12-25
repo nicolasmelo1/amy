@@ -14,6 +14,9 @@ import { ActionContext, WORKFLOW_RUNTIME, WorkflowRuntime } from "../src/runtime
 import { acceptsAction, implementationOf, runAction, undeclaredIn } from "../src/dispatch.js";
 import { deferred } from "../src/deferred.js";
 
+import type { DeclaredOperation } from "../src/operation.js";
+import type { OperationSchema } from "../src/standard-schema.js";
+
 /** The services a host lends every plugin, with nothing that touches a machine. */
 const HOST: HostServices = {
   runner: { run: async () => ({ ok: true, exitCode: 0, stdout: "", stderr: "" }) },
@@ -1716,5 +1719,71 @@ describe("a core action's name is the core's", () => {
     }
 
     expect(refused).toEqual([]);
+  });
+});
+/** An operation schema a plugin declares, as the door rules read it. */
+function declaredSchema(json: Record<string, unknown>): OperationSchema {
+  return { "~standard": { jsonSchema: { input: () => json, output: () => json } } } as unknown as OperationSchema;
+}
+
+function declaredOperation(input: Record<string, unknown>): DeclaredOperation {
+  return {
+    id: "notes.read-note",
+    domain: "notes",
+    summary: "Reads one note.",
+    description: "Answers one note.",
+    input: declaredSchema(input),
+    output: declaredSchema({ type: "object", properties: { text: { type: "string" } } }),
+    errors: {},
+    writes: [],
+    http: { method: "post", path: "/notes" },
+    examples: [],
+    handler: async () => ({ text: "a" }),
+  } as unknown as DeclaredOperation;
+}
+
+describe("a plugin's operation schema at mount", () => {
+  const REFUSED: ReadonlyArray<readonly [string, Record<string, unknown>, readonly string[]]> = [
+    ["a ref to a ref", { type: "object", properties: { when: { $ref: "#/$defs/One" } }, $defs: { One: { $ref: "#/$defs/Two" }, Two: { type: "string" } } }, ["when"]],
+    ["a ref outside the document", { type: "object", properties: { when: { $ref: "https://example.test/schema.json" } } }, ["when"]],
+    ["allOf on the root", { allOf: [{ type: "object", properties: { id: { type: "string" } } }] }, ["input"]],
+    ["anyOf on a field", { type: "object", properties: { when: { anyOf: [{ type: "string" }, { type: "number" }] } } }, ["when"]],
+    ["oneOf on a field", { type: "object", properties: { when: { oneOf: [{ type: "string" }, { type: "number" }] } } }, ["when"]],
+    ["a nested object", { type: "object", properties: { when: { type: "object", properties: { at: { type: "string" } } } } }, ["when"]],
+    ["an array of objects", { type: "object", properties: { when: { type: "array", items: { type: "object", properties: { at: { type: "string" } } } } } }, ["when"]],
+    ["recursion", { type: "object", properties: { when: { $ref: "#/$defs/Loop" } }, $defs: { Loop: { $ref: "#/$defs/Loop" } } }, ["when"]],
+    ["a no- boolean", { type: "object", properties: { "no-color": { type: "boolean" } } }, ["no-color"]],
+    ["two fields normalising to one name", { type: "object", properties: { fooBar: { type: "string" }, "foo-bar": { type: "string" } } }, ["fooBar", "foo-bar"]],
+    ["a door's own name", { type: "object", properties: { json: { type: "boolean" }, help: { type: "boolean" }, invoke: { type: "string" } } }, ["json", "help", "invoke"]],
+  ];
+
+  it("a18_every_refused_shape_is_named_at_mount_with_no_door_loaded", async () => {
+    for (const [shape, json, fields] of REFUSED) {
+      const p = plugin("@amykit/plugin-refused", { operations: [declaredOperation(json)] });
+      const outcome = await mount([p], {}, HOST);
+      expect(outcome.ok, shape).toBe(false);
+      const said = outcome.ok ? "" : outcome.problems.join("\n");
+      expect(said, shape).toContain("@amykit/plugin-refused");
+      for (const field of fields) expect(said, shape).toContain(field);
+    }
+  });
+
+  it("lists every refusal of one schema in one answer", async () => {
+    const json = {
+      type: "object",
+      properties: { when: { anyOf: [{ type: "string" }] }, json: { type: "boolean" }, "no-color": { type: "boolean" } },
+    };
+    const p = plugin("@amykit/plugin-refused", { operations: [declaredOperation(json)] });
+    const outcome = await mount([p], {}, HOST);
+    expect(outcome.ok).toBe(false);
+    const problems = outcome.ok ? [] : outcome.problems;
+    expect(problems.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("mounts an operation whose schema is the accepted set", async () => {
+    const json = { type: "object", properties: { id: { type: "string" } }, required: ["id"] };
+    const p = plugin("@amykit/plugin-accepted", { operations: [declaredOperation(json)] });
+    const outcome = await mount([p], {}, HOST);
+    expect(outcome.ok).toBe(true);
   });
 });

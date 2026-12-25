@@ -175,9 +175,9 @@ function browser(opened: string[]): Plugin {
   });
   const snapshot = defineOperation({
     id: "browser.snapshot", domain: "browser", summary: "snapshot", description: "snapshot",
-    input: z.object({ interactive: z.boolean().default(false) }), output: z.object({ snapshot: z.string(), refs: z.record(z.string(), z.unknown()) }),
+    input: z.object({ interactive: z.boolean().default(false) }), output: z.object({ snapshot: z.string(), refs: z.array(z.string()) }),
     writes: [], http: { method: "post", path: "/browser/snapshot" }, examples: [],
-    async handler() { return { snapshot: '- status "Paid" [ref=e4]', refs: { e4: { role: "status", name: "Paid" } } }; },
+    async handler() { return { snapshot: '- status "Paid" [ref=e4]', refs: ['e4: status "Paid"'] }; },
   });
   return { name: "browser", operations: [open, snapshot], register() {} };
 }

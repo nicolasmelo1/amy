@@ -1,0 +1,811 @@
+{
+  "plan": "docs/design/every-endpoint-is-named-before-it-is-built.md",
+  "unmodifiedPassed": true,
+  "executedTests": [
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a1_the_surface_lists_every_operation_and_view",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a2_the_surface_and_the_registry_agree_on_every_operation",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a3_the_surface_and_the_registry_agree_on_every_view",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a4_a_flag_or_write_that_differs_from_the_registry_is_named",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a5_a_plan_that_is_not_on_the_board_is_named",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a6_ask_and_shell_operations_are_local_only",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a7_a_view_intent_naming_no_operation_is_named",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a8_the_surface_is_locked_and_its_unlocked_edit_is_a_fixture",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a9_start_ask_and_its_turn_are_local_only",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a10_one_operation_starts_an_ask",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a11_grooming_operations_are_local_only",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a12_a_thread_turn_is_routed_for_a_device",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a13_unpairing_a_device_is_local_only",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a14_the_devices_and_remote_access_are_local_only",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a15_pairing_is_approved_and_granted_on_the_socket",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a16_threads_are_in_the_surface",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry rejects unknown status values on operations and views",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "mount mounts nothing from nothing",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "mount ships the core actions before any plugin says a word",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "mount records the names of what mounted",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "mount hands a plugin its own validated settings and nobody else's",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "mount refuses a bad setting at boot, naming the plugin and the field",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "mount does not register a plugin whose settings were refused",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "mount refuses settings given to a plugin that has none",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "mount refuses two plugins claiming the same port",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "mount refuses two workflows, because the order of actions cannot be two things",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "mount lets a plugin add an action the core does not have, with its port",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions collects what several plugins add to one collection",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions refuses the same name twice in one collection",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions lets a consumer see a contribution made after it was mounted",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions hands a plugin the services the host lends, not its own",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions lets a plugin reach a port another plugin mounted",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions hands a workflow only the tracker writes it claimed",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions lets a cached writer use the capability its workflow declares",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions does not let a workflow retain an adapter-owned object before declaring itself",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions does not let a workflow retain an adapter object through an accessor descriptor",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions does not expose a mutable prototype or invoke a writer while a workflow registers",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions keeps a cached writer inert while an async workflow registers",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions rejects an awaited pre-registration writer without deadlocking boot",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions allows an async workflow to await a contract reader before registering",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions snapshots write declarations when the workflow mounts",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions classifies an implicitly mounted code-host alias from its reader contract",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions hands a workflow only the code-host writes it claimed",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions hands a workflow that claims no writes every code-host reader, ancestry included",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions does not expose adapter internals through a workflow's narrowed port",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions copies only the public action marker onto workflow-visible methods",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions attenuates a full mutable contract mounted only under a consumer alias",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions does not expose an unrecognised mutator mounted only under a consumer alias",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions does not expose helpers on a read-only tracker adapter",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions does not expose an unrecognised mutator on a workflow tracker port",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions attenuates a custom brief adapter with a mutating helper",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions attenuates an unrecognised mutator mounted only under a tracker-shaped alias",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions attenuates a mutable tracker mounted under a read-seam alias",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions preserves a mutable kind when a provider re-exports its deferred alias",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions leaves an independent feature seam available to the plugin that composes it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions attenuates a mutable adapter implicitly mounted by an action alias",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions attenuates an existing adapter when an action binds it through an alias",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions gives the serial engine the workflow's narrowed port rather than its own full context",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "contributions keeps acceptsAction markers when the engine reaches a claimed writer",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "unmetNeeds names an action whose port nothing mounted",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "unmetNeeds names an action nothing defines at all",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "unmetNeeds refuses a workflow that mutates the tracker while claiming no capability",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "unmetNeeds refuses every tracker mutation a core action performs",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "unmetNeeds refuses a workflow that mutates the code host while claiming no capability",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "unmetNeeds refuses at boot a plugin-bound code-host writer the workflow did not claim",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "unmetNeeds validates a core-named port binding by its actual method",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "unmetNeeds refuses a code-host writer bound to the tracker rather than accepting its foreign claim",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "unmetNeeds refuses at boot a plugin-bound writer through a consumer-named alias",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "unmetNeeds refuses an action-mounted writer with no mutable core contract",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "unmetNeeds refuses a runtime-only binding to an unrecognised mutable alias",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "unmetNeeds refuses a runtime-only unknown method bound directly to the tracker",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "unmetNeeds refuses at boot a runtime-only writer through a consumer-named alias",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "unmetNeeds refuses a claimed capability no mounted code host could honour",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "unmetNeeds accepts the claim a workflow makes for the writes it uses",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "unmetNeeds refuses a claimed capability no mounted tracker could honour",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "unmetNeeds finds nothing missing when everything the workflow named is there",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "one declaration per action refuses at boot an action declared with nothing behind it, naming it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "one declaration per action refuses an implementation that is neither a handler nor a port and a method",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "one declaration per action wires a port and a method without the workflow writing a handler",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "one declaration per action reaches every declared action through the same dispatch the engine uses",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "one declaration per action names a port-and-method whose port nothing mounted",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "one declaration per action names a port-and-method whose port has no such method",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "one declaration per action refuses a port-and-method whose method takes its own arguments, not an action",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "one declaration per action records a port-and-method that returned nothing, under its name",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "one declaration per action refuses a port-and-method that sends a catalogued action somewhere else",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "one declaration per action finds a plan's actions the runtime never declared",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "one declaration per action names a workflow that contributed no runtime",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "one declaration per action tells an author still on the old contract what to change",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a plugin that cannot mount lets a host require a workflow without changing ordinary plugin-only mounts",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a plugin that cannot mount requires the configured plugin rather than a workflow another plugin contributes",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a plugin that cannot mount becomes a problem with a name, not an anonymous throw",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a plugin that cannot mount does not count as mounted",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a deferred implementation mounts a port that needs a port listed after it, and hands it that port",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a deferred implementation hands every reader the built object, never the factory",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a deferred implementation builds before any `ready`, so a `ready` judges what was built",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a deferred implementation leaves a contribution that is itself a function exactly as it was given",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a deferred implementation refuses a build that throws at boot, naming its plugin",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a deferred implementation refuses only the build that threw, not the ones that read it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a deferred implementation refuses two builds that read each other, naming both",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a deferred implementation refuses a build that reads itself",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a deferred implementation refuses a read during `register`, when what it needs may not exist yet",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a deferred implementation refuses a build that returns a promise rather than an implementation",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a deferred implementation refuses a factory that rejects without leaving the rejection unhandled",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a deferred implementation lets one member of a collection read a sibling while it builds",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a deferred implementation builds each mount its own instance, exactly once, when two hosts mount in one process",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a deferred implementation still attenuates a deferred tracker for the workflow that reads it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a deferred implementation refuses a deferred port handed to `action`, which binds a built one",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a workflow drawn as a diagram mounts with the states the file beside it draws, and declares none",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a workflow drawn as a diagram starts a record in the state the diagram starts in",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a workflow drawn as a diagram refuses one that still declares its states, naming the workflow and the fields",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a workflow drawn as a diagram refuses a diagram it cannot read with the file and the line",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a workflow drawn as a diagram refuses a declaration whose host found no diagram at mount, naming the workflow and the file it needs",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a workflow drawn as a diagram refuses a declaration that declares its states and draws no diagram, rather than mounting the lists",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a workflow drawn as a diagram refuses a workflow registered by hand with a diagram beside it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a workflow drawn as a diagram refuses a workflow registered by hand where the host mounts only declarations, naming the plugin",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a workflow drawn as a diagram lets a declaration, and a plugin that registers no workflow, through the declarations-only host unchanged",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a workflow drawn as a diagram keeps a class plugin's private getters and methods working through the declarations-only host",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a workflow drawn as a diagram mounts a frozen adapter through the declarations-only host, and still refuses a frozen one that registers a workflow",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a workflow drawn as a diagram keeps a workflow without a diagram exactly as it declared itself",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a workflow drawn as a diagram finds the diagram beside a local workflow's own entry, and at a package's root",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a core action's name is the core's refuses at boot a handler for a core action in a workflow that does not need the catalogue's port, naming both",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a core action's name is the core's carries a called phase's own catalogue to the mount, and refuses a catalogue entry under a core action's name",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a core action's name is the core's finds no shipped workflow implementing a core action on a port it does not need",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a plugin's operation schema at mount a18_every_refused_shape_is_named_at_mount_with_no_door_loaded",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a plugin's operation schema at mount lists every refusal of one schema in one answer",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/mount.test.ts",
+      "name": "a plugin's operation schema at mount mounts an operation whose schema is the accepted set",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation-schema.test.ts",
+      "name": "an operation schema every door can spell a17_the_accepted_schema_mounts_and_every_door_spells_it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation-schema.test.ts",
+      "name": "an operation schema every door can spell refuses nested output schemas just like nested input schemas (S88)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation-schema.test.ts",
+      "name": "an operation schema every door can spell refuses unreadable schemas and arbitrary-key maps (additionalProperties)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation-schema.test.ts",
+      "name": "an operation schema every door can spell names non-object invalid field types without calling them objects",
+      "status": "passed",
+      "failureMessages": []
+    }
+  ],
+  "falsifierRuns": [],
+  "evidenceDigests": {
+    "packages/services/tests/surface.test.ts": "sha256:17f39e8f39f0ed0bebc32f4ffc27c09ed9399f52fab6ef1248861e2d895c8819",
+    "packages/core/tests/operation-schema.test.ts": "sha256:652760fcbb4bf61fc9d71d02b13d21e0f85276999d0c3263730fff3a92e71eb0",
+    "packages/core/tests/mount.test.ts": "sha256:4d63a17acb2182786f9d20a66fb12ab0310fb3d872e291e30211d15f9cc5c167",
+    "packages/services/surface.yaml": "sha256:b87c7feb270a3133e487a0c7b9c39a08eb8d000af9f985a98964d90e9c8ab6f8",
+    ".software-factory/policy.yaml": "sha256:f16cb31356f8026a25d2fd892a84a2fde6f3e7c03868e8fed0b3ac71f999448c",
+    ".software-factory/mutations/L2.GENERATED_FILES_ARE_LOCKED/packages/services/surface.yaml": "sha256:7b1365a2b0798e22ab87d7d03dc82881f3d69f13da1ff803afde502449093777",
+    "packages/core/src/operation-schema.ts": "sha256:544433fc72c093c50acf033ab6707310602b783732ddbd4d6f1aae402bde429f",
+    "packages/core/src/mount.ts": "sha256:8b113b56055b9024dced1c29492d7262d95970995396ed77b2aa5350f09d4e67",
+    "packages/services/gates/the-surface-is-the-registry.ts": "sha256:4302a2ca7c8ae1c333776a2968712afc9aea8cc050aba1dea8b9caa911bff837",
+    "docs/rules.md": "sha256:6fa92a0c37c5858f617738265ed596046f9c0f86b90b2963a59526c9e36504e6",
+    "docs/development/the-factory.md": "sha256:3fe99e50dcbd7605407d4ee31742e55f75c99aa623b8356633122079c12bca71",
+    "CONTRIBUTING.md": "sha256:2360556724b6e7703661e20049cd32f17ce86226be0f0c9b0cfffd48b012abaf",
+    "docs/development/the-gate.md": "sha256:12058d5a69d8e64318682736fa849b11b7ddac0dbcd71d03943ab58aba97e806",
+    "examples/workflow-ticket-to-qa/src/plugin.ts": "sha256:ce9e73a18daf1731f145f884a260d3804ffa1a39c5030d1bc75f518e0c1027f8",
+    "packages/services/gates/every-gate-script-is-registered.ts": "sha256:32f2e6aea008c377dbfde969fe6471e65564c7075f38d4c2a01f9cc32cbe5b34",
+    "plugins/agent-browser/src/plugin.ts": "sha256:45cfdaa5731a019e77c14822a1e27f25616f0a76040e78ddcc0ab52d5fa86ced",
+    "plugins/agent-relay/src/plugin.ts": "sha256:72cdda5b94a6120faea5ee1b2c7eb501ea0d56145adf9191baef92546d22764b",
+    "plugins/file-worktree/src/plugin.ts": "sha256:2f949624eb96869235ed1d2d66877f47ae64f39c44286b1fdee711ec09a660b8",
+    "plugins/prove/src/operations.ts": "sha256:c3df7242928f9d1bad4248c86e0fbbee4fef12f0e89132cf75ebf7d077262f5e"
+  },
+  "observedBoundaries": [
+    "built-cli"
+  ]
+}

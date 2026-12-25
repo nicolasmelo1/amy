@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "gate": "ticket-to-qa",
-  "implementation_sha256": "bf1843351a6fe4db67d3c09d24c758bf362fb3be1b1e0155eb0acbecbd41a670",
+  "implementation_sha256": "c13c34d5422601022e1509bb4ec886797990a8e50983416afe9fbb0423ff444e",
   "runs": [
     {
       "scenario": "ticket-to-qa",

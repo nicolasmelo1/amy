@@ -434,6 +434,17 @@
       "must_live_in": 0,
       "must_not_live_in": 0
     },
+    "L4.EVERY_GATE_SCRIPT_IS_REGISTERED": {
+      "severity": "high",
+      "scope": 0,
+      "exclude": 0,
+      "forbidden": 0,
+      "narrowed_patterns": 0,
+      "languages": 0,
+      "tools": 0,
+      "must_live_in": 0,
+      "must_not_live_in": 0
+    },
     "L4.EVERY_RULE_HAS_A_WHY": {
       "severity": "medium",
       "scope": 2,
@@ -508,6 +519,17 @@
       "must_not_live_in": 0
     },
     "L4.THE_CONTRACT_DOCUMENTS_ITSELF": {
+      "severity": "high",
+      "scope": 0,
+      "exclude": 0,
+      "forbidden": 0,
+      "narrowed_patterns": 0,
+      "languages": 0,
+      "tools": 0,
+      "must_live_in": 0,
+      "must_not_live_in": 0
+    },
+    "L4.THE_SURFACE_IS_THE_REGISTRY": {
       "severity": "high",
       "scope": 0,
       "exclude": 0,

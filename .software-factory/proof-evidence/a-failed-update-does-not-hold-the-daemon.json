@@ -885,7 +885,7 @@
     "docs/reference/configuration.md": "sha256:842c77a43c778bbae06dec1d948c33b9a10bbc7a5a09a1a9806836b4dc4e6894",
     "docs/guides/compose-workflows.md": "sha256:db7d9e48203d699fa4203c0172a0f7eb6c93b5cacb7ddc1b8ba871f1b190f2e5",
     "docs/start/installation.md": "sha256:7d42402fc27bc1646c39e8756ef9442dd33ae715f3f633b4b054364921215eda",
-    "CONTRIBUTING.md": "sha256:410c2c1d88ecff27591796e11b2aeab95bc124332a760f27b74a60545d2bd29c"
+    "CONTRIBUTING.md": "sha256:2360556724b6e7703661e20049cd32f17ce86226be0f0c9b0cfffd48b012abaf"
   },
   "observedBoundaries": [
     "built-cli",

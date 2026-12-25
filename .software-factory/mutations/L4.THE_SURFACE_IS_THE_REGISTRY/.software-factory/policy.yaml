@@ -1,0 +1,11 @@
+# Mutation fixture for L4.THE_SURFACE_IS_THE_REGISTRY. It is supposed to fail.
+version: 1
+project:
+  name: mutation-L4.THE_SURFACE_IS_THE_REGISTRY
+  languages: [typescript]
+docs:
+  scan: ["docs/**/*.md"]
+gates: {}
+rules:
+  L4.THE_SURFACE_IS_THE_REGISTRY:
+    enabled: true

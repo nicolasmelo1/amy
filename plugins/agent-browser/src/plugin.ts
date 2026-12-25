@@ -101,16 +101,25 @@ export function browserOperations(runner: CommandRunner) {
     summary: "Read the page's accessibility tree, with refs to act on",
     description: "Runs `agent-browser snapshot`; `interactive` keeps only elements one can act on (`-i`).",
     input: z.object({ interactive: z.boolean().default(false).describe("keep only interactive elements") }),
-    output: z.object({ snapshot: z.string().describe("tree"), refs: z.record(z.string(), z.unknown()).describe("refs") }),
+    output: z.object({ snapshot: z.string().describe("tree"), refs: z.array(z.string()).describe("refs") }),
     errors,
     writes: [],
     http: { method: "post", path: "/browser/snapshot" },
-    examples: [{ summary: "the tree", input: { interactive: true }, output: { snapshot: '- button "Pay" [ref=e1]', refs: { e1: { role: "button", name: "Pay" } } } }],
+    examples: [{ summary: "the tree", input: { interactive: true }, output: { snapshot: '- button "Pay" [ref=e1]', refs: ['e1: button "Pay"'] } }],
     async handler({ interactive }, context) {
       const ran = await browser(runner, context, "browser.snapshot", ["snapshot", ...(interactive ? ["-i"] : [])]);
       if (!ran.ok) return fail(FAILED, ran.why);
       const data = (ran.data ?? {}) as { snapshot?: unknown; refs?: unknown };
-      return { snapshot: typeof data.snapshot === "string" ? data.snapshot : "", refs: typeof data.refs === "object" && data.refs !== null ? data.refs as Record<string, unknown> : {} };
+      const rawRefs = typeof data.refs === "object" && data.refs !== null ? data.refs as Record<string, unknown> : {};
+      const refs = Object.entries(rawRefs).map(([id, value]) => {
+        if (typeof value === "object" && value !== null) {
+          const { role, name } = value as { role?: unknown; name?: unknown };
+          if (typeof role === "string" && typeof name === "string") return `${id}: ${role} "${name}"`;
+          if (typeof role === "string") return `${id}: ${role}`;
+        }
+        return id;
+      });
+      return { snapshot: typeof data.snapshot === "string" ? data.snapshot : "", refs };
     },
   });
 

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "gate": "plugin-next-steps",
-  "implementation_sha256": "2f1d8a804c632e2c4f5f776a07ebc3e2160742d5cc0f7c6e764d258247e64695",
+  "implementation_sha256": "d38d072e42af4d7b8b64a994b4e6f614d075146376ddfcd9e9ecf898dcb75219",
   "runs": [
     {
       "scenario": "plugin-next-steps",

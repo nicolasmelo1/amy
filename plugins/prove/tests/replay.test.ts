@@ -107,7 +107,7 @@ describe("an agent step is a loop", () => {
     world.harnessReplies = ['{"call":{"operation":"desktop.snapshot","input":{}}}', '{"call":{"operation":"desktop.click","input":{"ref":"@s1:e7"}}}', '{"done":true}'];
     const mounted = await world.mounted([operationsPlugin("desktop", {
       "app.launch": () => ({}),
-      "desktop.snapshot": () => ({ snapshot: "s1", tree: { children: [{ name: "Pay", ref_id: "@s1:e7" }] } }),
+      "desktop.snapshot": () => ({ snapshot: "s1", name: "Pay", ref_id: "@s1:e7" }),
       "desktop.click": (input) => (input.ref === "@s1:e7" ? { paid: true } : new Error(`no ${String(input.ref)}`)),
     })]);
 

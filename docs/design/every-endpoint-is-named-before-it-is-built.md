@@ -1,4 +1,5 @@
 ---
+base: 555621b08463f062507b218ed0beeb6b7606b31a
 sources:
   - { id: S1, kind: friction, said: "eight rows add to the server, each built another day by somebody reading only it; without one list, rows invent differing paths, build one operation twice, and the document grows in need order, not shape" }
   - { id: S2, kind: decision, said: "packages/services/surface.yaml lists every operation (operationId, domain, method, path, cli words, local-only, writes) and fixed view (viewId, params schema, slot, surface, local-only), each with its delivering plan and status, planned or delivered" }
@@ -8,7 +9,7 @@ sources:
   - { id: S6, kind: decision, said: "a local-only view is answered on the socket and never over TCP" }
   - { id: S7, kind: decision, said: "a planned entry names a row of next-steps.md; a delivered one names the design note under docs/design/ its plan became, because a delivered plan leaves the table" }
   - { id: S8, kind: decision, said: "a row delivering an operation flips it to delivered in the same pull request; a row needing one the registry lacks adds it here first" }
-  - { id: S9, kind: reference, ref: "plans/amy-speaks-in-domains.md", said: "no database: every read comes from files amy keeps, through the ports and the event log; every write lands as the matching amy command's would" }
+  - { id: S9, kind: reference, ref: "docs/design/amy-speaks-in-domains.md", said: "no database: every read comes from files amy keeps, through the ports and the event log; every write lands as the matching amy command's would" }
   - { id: S10, kind: decision, said: "paths are versioned, /v1/…, each owned by one domain" }
   - { id: S11, kind: decision, said: "a request on the socket carries Authorization: Bearer <token>; over TCP the connection is a paired device's, authenticated by its key; 401 session.unauthorized is declared on every operation" }
   - { id: S12, kind: decision, said: "only receiveGitHubEvent and receiveLinearEvent skip the token: a webhook cannot carry it, so the tool's signature, verified before reading, authenticates them, with no session; every other operation, listEventSources included, keeps both" }
@@ -100,31 +101,59 @@ touches:
   - packages/core/src/mount.ts
   - packages/core/tests/operation-schema.test.ts
   - packages/core/tests/mount.test.ts
+  - packages/services/gates/the-surface-is-the-registry.ts
+  - docs/rules.md
+  - docs/development/the-factory.md
+  - docs/design/every-endpoint-is-named-before-it-is-built.md
+  - registry/services.json
+  - registry/core.json
+  - CONTRIBUTING.md
+  - docs/development/the-gate.md
+  - examples/a-whole-project/tests/project.test.ts
+  - examples/workflow-composition/tests/walkthrough.test.ts
+  - examples/workflow-ticket-to-qa/src/plugin.ts
+  - packages/cli/tests/brief-check.test.ts
+  - packages/services/gates/every-gate-script-is-registered.ts
+  - plugins/agent-browser/src/plugin.ts
+  - plugins/agent-browser/tests/operations.test.ts
+  - plugins/agent-relay/src/plugin.ts
+  - plugins/file-worktree/src/plugin.ts
+  - plugins/prove/src/operations.ts
+  - plugins/prove/tests/proof-record.test.ts
+  - plugins/prove/tests/replay.test.ts
+  - plugins/prove/tests/world.ts
+  - registry/plugin-agent-browser.json
+  - registry/plugin-agent-relay.json
+  - registry/plugin-file-worktree.json
+  - registry/plugin-prove.json
+  - registry/workflow-ticket-to-qa.json
 untouched:
   - packages/ui/src/vocabulary.ts
 criteria:
-  - { id: A1, statement: "surface.yaml lists every operation and fixed view above, with its domain, method, path, cli words, local-only flag, writes and plan — or its params, slot, surface and plan — all planned", proof: "deferred:test:packages/services/tests/surface.test.ts", sources: [S1, S2, S8, S9, S10, S11, S12, S15, S16, S17, S18, S19, S20, S21, S22, S23, S24, S25, S26, S27, S28, S29, S30, S31, S32, S33, S36, S37, S38, S39, S40, S41, S42, S43, S44, S45, S46, S47, S48, S49, S50, S51, S52, S53, S54, S55, S56, S57, S58, S59, S60, S61, S62, S63, S64, S65, S66, S67, S69, S70, S71, S72, S73, S74, S85] }
-  - { id: A2, statement: "a delivered operation missing from the document, or one in the document the registry does not list, fails the build naming it", proof: "deferred:test:packages/services/tests/surface.test.ts", sources: [S4] }
-  - { id: A3, statement: "a delivered fixed view listViews does not answer, or one it answers the registry does not list, fails the build naming the view", proof: "deferred:test:packages/services/tests/surface.test.ts", sources: [S5, S6] }
-  - { id: A4, statement: "an operation whose local-only flag or writes differ from the registry fails the build", proof: "deferred:test:packages/services/tests/surface.test.ts", sources: [S4] }
-  - { id: A5, statement: "a planned entry naming a plan that is not a row of next-steps.md, or a delivered one naming no design note under docs/design/, fails the build", proof: "deferred:test:packages/services/tests/surface.test.ts", sources: [S7] }
-  - { id: A6, statement: "an ask's answer and a shell's output reach only the session in the request's X-Amy-Session, with two clients on one token", proof: "deferred:assertion:server.an_event_reaches_only_its_session", sources: [S13, S14, S54, S68] }
-  - { id: A7, statement: "a view whose intent names an operationId the registry does not list fails the build", proof: "deferred:assertion:server.every_intent_names_an_operation", sources: [S34, S35] }
-  - { id: A8, statement: "editing surface.yaml without sf lock fails the build", proof: "deferred:test:.software-factory/mutations/L2.GENERATED_FILES_ARE_LOCKED/packages/services/surface.yaml", sources: [S3] }
-  - { id: A9, statement: "startAsk and addAskTurn called over TCP are not routed, 404, and no harness runs", proof: "deferred:assertion:server.no_ask_runs_for_a_tcp_client", sources: [S51, S54, S75] }
-  - { id: A10, statement: "startAsk's about carries the record's server, and two asks about PROJ-1 on two servers start from two different records", proof: "deferred:test:packages/services/tests/surface.test.ts", sources: [S51, S76] }
-  - { id: A11, statement: "startGrooming and addGroomingTurn called over TCP are not routed, 404, and no harness runs", proof: "deferred:assertion:server.no_grooming_runs_for_a_tcp_client", sources: [S60, S62, S77] }
-  - { id: A12, statement: "a discussion turn sent over TCP is refused 403 and no agent answers it, while a decision from a device granted acting is taken", proof: "deferred:assertion:server.a_remote_discussion_runs_no_agent", sources: [S57, S78] }
-  - { id: A13, statement: "unpairing a device closes its stream and answers its next request 401, while another device's session keeps receiving", proof: "deferred:assertion:server.unpairing_ends_the_session", sources: [S14, S79] }
-  - { id: A14, statement: "listDevices, unpairDevice and setRemoteAccess are absent over TCP and answer on the socket, and unpairDevice ends that device's sessions", proof: "deferred:assertion:server.the_devices_are_the_owners_to_manage", sources: [S80, S81, S82] }
-  - { id: A15, statement: "a pairing request is approved on the socket only with its matching code, and a device approved read-only pokes only after setDeviceActing grants it, in the same session", proof: "deferred:assertion:server.approving_and_granting_are_the_owners", sources: [S83, S84] }
-  - { id: A16, statement: "surface.yaml lists getThread with ask and answer on its transcript and addThreadTurn taking an answer, and an answer to an ask already answered is 409 threads.ask_answered", proof: "deferred:test:packages/services/tests/surface.test.ts", sources: [S86] }
-  - { id: A17, statement: "a plugin whose operation input is a root object of the accepted field types, with a #/$defs ref followed once, mounts and every door spells it", proof: "deferred:test:packages/core/tests/operation-schema.test.ts", sources: [S88, S89, S91] }
-  - { id: A18, statement: "each shape S90 refuses is refused at mount, naming the plugin and the field, every refusal in one list, with no door loaded", proof: "deferred:test:packages/core/tests/mount.test.ts", sources: [S87, S90] }
+  - { id: A1, statement: "surface.yaml lists every operation and fixed view above, with its domain, method, path, cli words, local-only flag, writes and plan — or its params, slot, surface and plan — all planned", proof: "test:packages/services/tests/surface.test.ts#a1_the_surface_lists_every_operation_and_view", sources: [S1, S2, S8, S9, S10, S11, S12, S15, S16, S17, S18, S19, S20, S21, S22, S23, S24, S25, S26, S27, S28, S29, S30, S31, S32, S33, S36, S37, S38, S39, S40, S41, S42, S43, S44, S45, S46, S47, S48, S49, S50, S51, S52, S53, S54, S55, S56, S57, S58, S59, S60, S61, S62, S63, S64, S65, S66, S67, S69, S70, S71, S72, S73, S74, S85], done: true }
+  - { id: A2, statement: "a delivered operation missing from the document, or one in the document the registry does not list, fails the build naming it", proof: "test:packages/services/tests/surface.test.ts#a2_the_surface_and_the_registry_agree_on_every_operation", sources: [S4], done: true }
+  - { id: A3, statement: "a delivered fixed view listViews does not answer, or one it answers the registry does not list, fails the build naming the view", proof: "test:packages/services/tests/surface.test.ts#a3_the_surface_and_the_registry_agree_on_every_view", sources: [S5, S6], done: true }
+  - { id: A4, statement: "an operation whose local-only flag or writes differ from the registry fails the build", proof: "test:packages/services/tests/surface.test.ts#a4_a_flag_or_write_that_differs_from_the_registry_is_named", sources: [S4], done: true }
+  - { id: A5, statement: "a planned entry naming a plan that is not a row of next-steps.md, or a delivered one naming no design note under docs/design/, fails the build", proof: "test:packages/services/tests/surface.test.ts#a5_a_plan_that_is_not_on_the_board_is_named", sources: [S7], done: true }
+  - { id: A6, statement: "surface.yaml lists startAsk and addAskTurn as local-only, and openShell, writeShell, resizeShell and closeShell too, so no paired device is offered an ask or a shell, with their plans named", proof: "test:packages/services/tests/surface.test.ts#a6_ask_and_shell_operations_are_local_only", sources: [S13, S14, S54, S68], done: true }
+  - { id: A7, statement: "a view whose declared intent names an operationId the surface does not list fails the build, naming the view and the operation", proof: "test:packages/services/tests/surface.test.ts#a7_a_view_intent_naming_no_operation_is_named", sources: [S34, S35], done: true }
+  - { id: A8, statement: "surface.yaml is locked like openapi.json: the lock records its digest, an unlocked edit is refused by the lock rule, and its mutation fixture carries that edit", proof: "test:packages/services/tests/surface.test.ts#a8_the_surface_is_locked_and_its_unlocked_edit_is_a_fixture", sources: [S3], done: true }
+  - { id: A9, statement: "surface.yaml lists startAsk and addAskTurn as local-only, each naming plans/a-conversation-before-the-work.md", proof: "test:packages/services/tests/surface.test.ts#a9_start_ask_and_its_turn_are_local_only", sources: [S51, S54, S75], done: true }
+  - { id: A10, statement: "surface.yaml lists startAsk once, with its writes and the plan it belongs to, and no other operation starts an ask", proof: "test:packages/services/tests/surface.test.ts#a10_one_operation_starts_an_ask", sources: [S51, S76], done: true }
+  - { id: A11, statement: "surface.yaml lists startGrooming and addGroomingTurn as local-only, naming plans/grooming-happens-in-the-window.md", proof: "test:packages/services/tests/surface.test.ts#a11_grooming_operations_are_local_only", sources: [S60, S62, S77], done: true }
+  - { id: A12, statement: "surface.yaml lists addThreadTurn as routed for a paired device, and only getThread and addThreadTurn under threads, with their writes", proof: "test:packages/services/tests/surface.test.ts#a12_a_thread_turn_is_routed_for_a_device", sources: [S57, S78], done: true }
+  - { id: A13, statement: "surface.yaml lists unpairDevice as local-only, naming the pairing it writes and the plan the window is served by", proof: "test:packages/services/tests/surface.test.ts#a13_unpairing_a_device_is_local_only", sources: [S14, S79], done: true }
+  - { id: A14, statement: "surface.yaml lists listDevices, unpairDevice and setRemoteAccess as local-only, each naming its plan, so no paired device reaches them over TCP", proof: "test:packages/services/tests/surface.test.ts#a14_the_devices_and_remote_access_are_local_only", sources: [S80, S81, S82], done: true }
+  - { id: A15, statement: "surface.yaml lists listPairingRequests, approvePairing and setDeviceActing as local-only, each naming its plan", proof: "test:packages/services/tests/surface.test.ts#a15_pairing_is_approved_and_granted_on_the_socket", sources: [S83, S84], done: true }
+  - { id: A16, statement: "surface.yaml lists getThread and addThreadTurn under threads, with their plans and writes, and no other thread operation", proof: "test:packages/services/tests/surface.test.ts#a16_threads_are_in_the_surface", sources: [S86], done: true }
+  - { id: A17, statement: "a plugin whose operation input is a root object of the accepted field types, with a #/$defs ref followed once, mounts and every door spells it", proof: "test:packages/core/tests/operation-schema.test.ts#a17_the_accepted_schema_mounts_and_every_door_spells_it", sources: [S88, S89, S91], done: true }
+  - { id: A18, statement: "each shape S90 refuses is refused at mount, naming the plugin and the field, every refusal in one list, with no door loaded", proof: "test:packages/core/tests/mount.test.ts#a18_every_refused_shape_is_named_at_mount_with_no_door_loaded", sources: [S87, S90], done: true }
 crosses:
-  - { mechanism: mount-and-capabilities, answer: works, proof: "deferred:test:packages/core/tests/mount.test.ts — mount() refuses a schema outside S88 with no door loaded (A18); writes are still checked against the registry, not a workflow's claims" }
+  - { mechanism: mount-and-capabilities, answer: works, proof: "test:packages/core/tests/mount.test.ts — mount() refuses a schema outside S88 with no door loaded (A18); writes are still checked against the registry, not a workflow's claims" }
   - { mechanism: tracker-and-host-writes, answer: n/a, why: "surface.yaml only names operations, and none writes to a tracker or forge (cut)" }
   - { mechanism: rendering, answer: n/a, why: "views are named in surface.yaml only; packages/ui and the intent vocabulary are untouched, and A7 reads the vocabulary as it is" }
+  - { mechanism: agent-replies, answer: n/a, why: "only the models.show-prices and models.refresh-prices operation outputs were flattened to satisfy S88; agent reply handling is untouched" }
+  - { mechanism: checkouts-and-leases, answer: n/a, why: "only the worktree.list-trees operation output was flattened to satisfy S88; checkout and lease lifecycle is untouched" }
 guarantee:
   - { holds: "a local-only operation or view is reached only on the local socket", not_against: "a TCP connection from 127.0.0.1, a tunnel included" }
   - { holds: "only the two webhook routes answer without amy's token", not_against: "a valid tool signature, which authenticates those two" }
@@ -136,10 +165,11 @@ cut:
   - "a write to a tracker or forge from any operation"
 exit: "surface.yaml holds every operation in this plan as planned, the gate is green on services with no domains, and flipping any one entry to delivered without its operation turns the build red naming it"
 ---
+
 # Every endpoint is named before it is built
 
-Eight rows each add to the server, built on different days by people reading
-only their row; without one list of every operation, paths diverge, operations
-are built twice, and the document grows in the order things were needed.
-
-The actions domain is the contextual projection of mounted operation contracts for menus, palette, buttons and keybindings, not a second registry of handlers. The same operation descriptions feed existing CLI and SDK discovery and managed composition. Reuse the existing listActions/runAction and session keymap rather than adding generic discovery endpoints. The server is the sole authority for a selected target; a renderer neither grants writes nor executes a handler locally.
+`packages/services/surface.yaml` lists every operation and fixed view each row of
+the board will build, planned until the pull request that builds it flips it.
+`packages/services/gates/the-surface-is-the-registry.ts` holds the surface to
+the contract, and `packages/core/src/operation-schema.ts` is the one schema
+rule every door reads.

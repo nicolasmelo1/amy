@@ -36,57 +36,56 @@ The next foundation after An action acts is composable MAD: durable outcomes, op
 | 25 | [A run plays back without a model](a-run-plays-back-without-a-model.md) |
 | 26 | [A workflow learns from its mistakes](a-workflow-learns-from-its-mistakes.md) |
 | 27 | [A state has a ceiling of its own](a-state-has-a-ceiling-of-its-own.md) |
-| 28 | [Every endpoint is named before it is built](every-endpoint-is-named-before-it-is-built.md) |
-| 29 | [A plugin says what it is](a-plugin-says-what-it-is.md) |
-| 30 | [The command line holds no rule](the-command-line-holds-no-rule.md) |
-| 31 | [The window is served](the-window-is-served.md) |
-| 32 | [An event is a reason to look](an-event-is-a-reason-to-look.md) |
-| 33 | [A workflow starts on an event](a-workflow-starts-on-an-event.md) |
-| 34 | [A schedule puts work on the queue](a-schedule-puts-work-on-the-queue.md) |
-| 35 | [Another amy puts work on this one's queue](another-amy-puts-work-on-this-ones-queue.md) |
-| 36 | [The building blocks are drawn once](the-building-blocks-are-drawn-once.md) |
-| 37 | [The window is designed once](the-window-is-designed-once.md) |
-| 38 | [A renderer is chosen by name](a-renderer-is-chosen-by-name.md) |
-| 39 | [The work is listed everywhere](the-work-is-listed-everywhere.md) |
-| 40 | [What needs you is counted everywhere](what-needs-you-is-counted-everywhere.md) |
-| 41 | [A record is seen everywhere](a-record-is-seen-everywhere.md) |
-| 42 | [The workflows are seen everywhere](the-workflows-are-seen-everywhere.md) |
-| 43 | [The window takes plugins](the-window-takes-plugins.md) |
-| 44 | [A page is drawn only where it can be](a-page-is-drawn-only-where-it-can-be.md) |
-| 45 | [A conversation before the work](a-conversation-before-the-work.md) |
-| 46 | [The chat is one button away](the-chat-is-one-button-away.md) |
-| 47 | [Grooming happens in the window](grooming-happens-in-the-window.md) |
-| 48 | [The workplace opens where you work](the-workplace-opens-where-you-work.md) |
-| 49 | [A line opens in your editor](a-line-opens-in-your-editor.md) |
-| 50 | [Looks are configuration](looks-are-configuration.md) |
-| 51 | [The canvas can be seen another way](the-canvas-can-be-seen-another-way.md) |
-| 52 | [A skill ladder for your own steps](a-skill-ladder-for-your-own-steps.md) |
-| 53 | [Compatibility is a capability, not a version](compatibility-is-a-capability-not-a-version.md) |
-| 54 | [Work that is over goes away](work-that-is-over-goes-away.md) |
-| 55 | [An escalation can be withdrawn](an-escalation-can-be-withdrawn.md) |
-| 56 | [A skill for the half-step](a-skill-for-the-half-step.md) |
-| 57 | [A review thread can be replied to](a-review-thread-can-be-replied-to.md) |
-| 58 | [A child carries its roots](a-child-carries-its-roots.md) |
-| 59 | [An answered thread closes by policy](an-answered-thread-closes-by-policy.md) |
-| 60 | [A strong model reads the review first](a-strong-model-reads-the-review-first.md) |
-| 61 | [The review is remembered across rounds](the-review-is-remembered-across-rounds.md) |
-| 62 | [A picture is a comment too](a-picture-is-a-comment-too.md) |
-| 63 | [A review finding outlives the review](a-review-finding-outlives-the-review.md) |
-| 64 | [The performance guard can fail](the-performance-guard-can-fail.md) |
-| 65 | [One real ticket walks the lifecycle](one-real-ticket-walks-the-lifecycle.md) |
-| 66 | [A decision is asked of a port](a-decision-is-asked-of-a-port.md) |
-| 67 | [A decision model runs on this machine](a-decision-model-runs-on-this-machine.md) |
-| 68 | [A threshold is measured, not guessed](a-threshold-is-measured-not-guessed.md) |
-| 69 | [Any decision model is a plugin](any-decision-model-is-a-plugin.md) |
-| 70 | [A wait fits inside its deadline](a-wait-fits-inside-its-deadline.md) |
-| 71 | [The work phase reads its project's brief](the-work-phase-reads-its-projects-brief.md) |
-| 72 | [The review is handed the unit's work id](the-review-is-handed-the-unit-work-id.md) |
-| 73 | [The chat climbs its own ladder](the-chat-climbs-its-own-ladder.md) |
-| 74 | [A diverged branch is merged, not refused](a-diverged-branch-is-merged-not-refused.md) |
-| 75 | [Linear is read through its MCP server](linear-is-read-through-its-mcp-server.md) |
-| 76 | [A take says what it found](a-take-says-what-it-found.md) |
-| 77 | [A reply is said where the config names it](a-reply-is-said-where-the-config-names-it.md) |
+| 28 | [A plugin says what it is](a-plugin-says-what-it-is.md) |
+| 29 | [The command line holds no rule](the-command-line-holds-no-rule.md) |
+| 30 | [The window is served](the-window-is-served.md) |
+| 31 | [An event is a reason to look](an-event-is-a-reason-to-look.md) |
+| 32 | [A workflow starts on an event](a-workflow-starts-on-an-event.md) |
+| 33 | [A schedule puts work on the queue](a-schedule-puts-work-on-the-queue.md) |
+| 34 | [Another amy puts work on this one's queue](another-amy-puts-work-on-this-ones-queue.md) |
+| 35 | [The building blocks are drawn once](the-building-blocks-are-drawn-once.md) |
+| 36 | [The window is designed once](the-window-is-designed-once.md) |
+| 37 | [A renderer is chosen by name](a-renderer-is-chosen-by-name.md) |
+| 38 | [The work is listed everywhere](the-work-is-listed-everywhere.md) |
+| 39 | [What needs you is counted everywhere](what-needs-you-is-counted-everywhere.md) |
+| 40 | [A record is seen everywhere](a-record-is-seen-everywhere.md) |
+| 41 | [The workflows are seen everywhere](the-workflows-are-seen-everywhere.md) |
+| 42 | [The window takes plugins](the-window-takes-plugins.md) |
+| 43 | [A page is drawn only where it can be](a-page-is-drawn-only-where-it-can-be.md) |
+| 44 | [A conversation before the work](a-conversation-before-the-work.md) |
+| 45 | [The chat is one button away](the-chat-is-one-button-away.md) |
+| 46 | [Grooming happens in the window](grooming-happens-in-the-window.md) |
+| 47 | [The workplace opens where you work](the-workplace-opens-where-you-work.md) |
+| 48 | [A line opens in your editor](a-line-opens-in-your-editor.md) |
+| 49 | [Looks are configuration](looks-are-configuration.md) |
+| 50 | [The canvas can be seen another way](the-canvas-can-be-seen-another-way.md) |
+| 51 | [A skill ladder for your own steps](a-skill-ladder-for-your-own-steps.md) |
+| 52 | [Compatibility is a capability, not a version](compatibility-is-a-capability-not-a-version.md) |
+| 53 | [Work that is over goes away](work-that-is-over-goes-away.md) |
+| 54 | [An escalation can be withdrawn](an-escalation-can-be-withdrawn.md) |
+| 55 | [A skill for the half-step](a-skill-for-the-half-step.md) |
+| 56 | [A review thread can be replied to](a-review-thread-can-be-replied-to.md) |
+| 57 | [A child carries its roots](a-child-carries-its-roots.md) |
+| 58 | [An answered thread closes by policy](an-answered-thread-closes-by-policy.md) |
+| 59 | [A strong model reads the review first](a-strong-model-reads-the-review-first.md) |
+| 60 | [The review is remembered across rounds](the-review-is-remembered-across-rounds.md) |
+| 61 | [A picture is a comment too](a-picture-is-a-comment-too.md) |
+| 62 | [A review finding outlives the review](a-review-finding-outlives-the-review.md) |
+| 63 | [The performance guard can fail](the-performance-guard-can-fail.md) |
+| 64 | [One real ticket walks the lifecycle](one-real-ticket-walks-the-lifecycle.md) |
+| 65 | [A decision is asked of a port](a-decision-is-asked-of-a-port.md) |
+| 66 | [A decision model runs on this machine](a-decision-model-runs-on-this-machine.md) |
+| 67 | [A threshold is measured, not guessed](a-threshold-is-measured-not-guessed.md) |
+| 68 | [Any decision model is a plugin](any-decision-model-is-a-plugin.md) |
+| 69 | [A wait fits inside its deadline](a-wait-fits-inside-its-deadline.md) |
+| 70 | [The work phase reads its project's brief](the-work-phase-reads-its-projects-brief.md) |
+| 71 | [The review is handed the unit's work id](the-review-is-handed-the-unit-work-id.md) |
+| 72 | [The chat climbs its own ladder](the-chat-climbs-its-own-ladder.md) |
+| 73 | [A diverged branch is merged, not refused](a-diverged-branch-is-merged-not-refused.md) |
+| 74 | [Linear is read through its MCP server](linear-is-read-through-its-mcp-server.md) |
+| 75 | [A take says what it found](a-take-says-what-it-found.md) |
+| 76 | [A reply is said where the config names it](a-reply-is-said-where-the-config-names-it.md) |
 
 
-| 78 | [A lockfile moves with the advisory](a-lockfile-moves-with-the-advisory.md) |
-| 79 | [A terminal knows what the work is doing](a-terminal-knows-what-the-work-is-doing.md) |
+| 77 | [A lockfile moves with the advisory](a-lockfile-moves-with-the-advisory.md) |
+| 78 | [A terminal knows what the work is doing](a-terminal-knows-what-the-work-is-doing.md) |

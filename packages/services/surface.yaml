@@ -1,0 +1,66 @@
+# The surface: every operation and fixed view amy offers, named before it is
+# built (plans/every-endpoint-is-named-before-it-is-built.md).
+#
+# An entry is `planned` until the pull request that builds it flips it to
+# `delivered`; a delivered one is held to the contract (openapi.json) and its
+# plan has become the design note under docs/design. The gate
+# L4.THE_SURFACE_IS_THE_REGISTRY keeps the two in step.
+version: 1
+operations:
+  - { id: getCompatibility, domain: session, method: get, path: /v1/compatibility, cli: [], localOnly: false, writes: [], status: planned, plan: plans/the-window-is-served.md }
+  - { id: openSession, domain: session, method: post, path: /v1/sessions, cli: [], localOnly: false, writes: [], status: planned, plan: plans/the-window-is-served.md }
+  - { id: closeSession, domain: session, method: delete, path: "/v1/sessions/{sessionId}", cli: [], localOnly: false, writes: [], status: planned, plan: plans/the-window-is-served.md }
+  - { id: streamSession, domain: session, method: get, path: "/v1/sessions/{sessionId}/stream", cli: [], localOnly: false, writes: [], status: planned, plan: plans/the-window-is-served.md }
+  - { id: listViews, domain: views, method: get, path: /v1/views, cli: [], localOnly: false, writes: [], status: planned, plan: plans/the-window-is-served.md }
+  - { id: subscribeView, domain: views, method: post, path: "/v1/views/{viewId}/subscriptions", cli: [], localOnly: false, writes: [], status: planned, plan: plans/the-window-is-served.md }
+  - { id: unsubscribeView, domain: views, method: delete, path: "/v1/views/subscriptions/{subscriptionId}", cli: [], localOnly: false, writes: [], status: planned, plan: plans/the-window-is-served.md }
+  - { id: pokeWork, domain: work, method: post, path: "/v1/work/{profile}/{workId}/pokes", cli: [["poke"]], localOnly: false, writes: ["queue"], status: planned, plan: plans/the-window-is-served.md }
+  - { id: getHandbrake, domain: machine, method: get, path: /v1/machine/handbrake, cli: [], localOnly: false, writes: [], status: planned, plan: plans/the-workflows-are-seen-everywhere.md }
+  - { id: setHandbrake, domain: machine, method: put, path: /v1/machine/handbrake, cli: [["pause"], ["resume"]], localOnly: false, writes: ["stop-switch", "event-log"], status: planned, plan: plans/the-workflows-are-seen-everywhere.md }
+  - { id: getWorkflowDiagram, domain: workflows, method: get, path: "/v1/workflows/{profile}/diagram", cli: [["workflow", "export"]], localOnly: false, writes: [], status: planned, plan: plans/the-workflows-are-seen-everywhere.md }
+  - { id: saveWorkflowDiagram, domain: workflows, method: put, path: "/v1/workflows/{profile}/diagram", cli: [], localOnly: true, writes: ["workflow"], status: planned, plan: plans/the-workflows-are-seen-everywhere.md }
+  - { id: removeWorkflow, domain: workflows, method: delete, path: "/v1/workflows/{profile}", cli: [["remove"]], localOnly: true, writes: ["config"], status: planned, plan: plans/the-workflows-are-seen-everywhere.md }
+  - { id: getConfig, domain: settings, method: get, path: /v1/settings/config, cli: [], localOnly: true, writes: [], status: planned, plan: plans/the-workflows-are-seen-everywhere.md }
+  - { id: saveConfig, domain: settings, method: put, path: /v1/settings/config, cli: [], localOnly: true, writes: ["config"], status: planned, plan: plans/the-workflows-are-seen-everywhere.md }
+  - { id: setRemoteAccess, domain: settings, method: put, path: /v1/settings/remote, cli: [], localOnly: true, writes: ["remote-access"], status: planned, plan: plans/the-window-is-served.md }
+  - { id: listDevices, domain: devices, method: get, path: /v1/devices, cli: [], localOnly: true, writes: [], status: planned, plan: plans/the-window-is-served.md }
+  - { id: unpairDevice, domain: devices, method: delete, path: "/v1/devices/{deviceId}", cli: [], localOnly: true, writes: ["pairing"], status: planned, plan: plans/the-window-is-served.md }
+  - { id: listPairingRequests, domain: devices, method: get, path: /v1/devices/requests, cli: [], localOnly: true, writes: [], status: planned, plan: plans/the-window-is-served.md }
+  - { id: approvePairing, domain: devices, method: post, path: "/v1/devices/requests/{requestId}", cli: [], localOnly: true, writes: ["pairing"], status: planned, plan: plans/the-window-is-served.md }
+  - { id: setDeviceActing, domain: devices, method: put, path: "/v1/devices/{deviceId}/acting", cli: [], localOnly: true, writes: ["pairing"], status: planned, plan: plans/the-window-is-served.md }
+  - { id: listActions, domain: actions, method: get, path: /v1/actions, cli: [], localOnly: false, writes: [], status: planned, plan: plans/the-window-takes-plugins.md }
+  - { id: runAction, domain: actions, method: post, path: "/v1/actions/{action}", cli: [], localOnly: false, writes: [], status: planned, plan: plans/the-window-takes-plugins.md }
+  - { id: listHarnesses, domain: asks, method: get, path: /v1/asks/harnesses, cli: [], localOnly: false, writes: [], status: planned, plan: plans/a-conversation-before-the-work.md }
+  - { id: startAsk, domain: asks, method: post, path: /v1/asks, cli: [], localOnly: true, writes: ["ask"], status: planned, plan: plans/a-conversation-before-the-work.md }
+  - { id: listAsks, domain: asks, method: get, path: /v1/asks, cli: [], localOnly: false, writes: [], status: planned, plan: plans/a-conversation-before-the-work.md }
+  - { id: getAsk, domain: asks, method: get, path: "/v1/asks/{askId}", cli: [], localOnly: false, writes: [], status: planned, plan: plans/a-conversation-before-the-work.md }
+  - { id: addAskTurn, domain: asks, method: post, path: "/v1/asks/{askId}/turns", cli: [], localOnly: true, writes: ["ask", "event-log"], status: planned, plan: plans/a-conversation-before-the-work.md }
+  - { id: getThread, domain: threads, method: get, path: "/v1/threads/{profile}/{workId}", cli: [], localOnly: false, writes: [], status: planned, plan: plans/a-conversation-before-the-work.md }
+  - { id: addThreadTurn, domain: threads, method: post, path: "/v1/threads/{profile}/{workId}/turns", cli: [], localOnly: false, writes: ["thread"], status: planned, plan: plans/a-conversation-before-the-work.md }
+  - { id: searchTickets, domain: grooming, method: get, path: /v1/grooming/tickets, cli: [], localOnly: false, writes: [], status: planned, plan: plans/grooming-happens-in-the-window.md }
+  - { id: startGrooming, domain: grooming, method: post, path: /v1/grooming/sessions, cli: [], localOnly: true, writes: ["brief"], status: planned, plan: plans/grooming-happens-in-the-window.md }
+  - { id: getGrooming, domain: grooming, method: get, path: "/v1/grooming/sessions/{groomingId}", cli: [], localOnly: false, writes: [], status: planned, plan: plans/grooming-happens-in-the-window.md }
+  - { id: addGroomingTurn, domain: grooming, method: post, path: "/v1/grooming/sessions/{groomingId}/turns", cli: [], localOnly: true, writes: ["brief"], status: planned, plan: plans/grooming-happens-in-the-window.md }
+  - { id: receiveGitHubEvent, domain: events, method: post, path: /v1/events/github, cli: [], localOnly: false, writes: ["queue", "event-log"], status: planned, plan: plans/an-event-is-a-reason-to-look.md }
+  - { id: receiveLinearEvent, domain: events, method: post, path: /v1/events/linear, cli: [], localOnly: false, writes: ["queue", "event-log"], status: planned, plan: plans/an-event-is-a-reason-to-look.md }
+  - { id: listEventSources, domain: events, method: get, path: /v1/events/sources, cli: [], localOnly: false, writes: [], status: planned, plan: plans/an-event-is-a-reason-to-look.md }
+  - { id: listOpeners, domain: workplace, method: get, path: "/v1/workplace/{profile}/{workId}/openers", cli: [], localOnly: false, writes: [], status: planned, plan: plans/the-workplace-opens-where-you-work.md }
+  - { id: runOpener, domain: workplace, method: post, path: "/v1/workplace/{profile}/{workId}/openers/{opener}", cli: [], localOnly: true, writes: [], status: planned, plan: plans/the-workplace-opens-where-you-work.md }
+  - { id: openShell, domain: workplace, method: post, path: "/v1/workplace/{profile}/{workId}/shells", cli: [], localOnly: true, writes: [], status: planned, plan: plans/the-workplace-opens-where-you-work.md }
+  - { id: writeShell, domain: workplace, method: post, path: "/v1/workplace/shells/{shellId}/input", cli: [], localOnly: true, writes: [], status: planned, plan: plans/the-workplace-opens-where-you-work.md }
+  - { id: resizeShell, domain: workplace, method: put, path: "/v1/workplace/shells/{shellId}/size", cli: [], localOnly: true, writes: [], status: planned, plan: plans/the-workplace-opens-where-you-work.md }
+  - { id: closeShell, domain: workplace, method: delete, path: "/v1/workplace/shells/{shellId}", cli: [], localOnly: true, writes: [], status: planned, plan: plans/the-workplace-opens-where-you-work.md }
+views:
+  - { id: work.list, slot: nav2, surface: window, params: { type: object, properties: { query: { type: string } }, required: [] }, intents: ["pokeWork"], localOnly: false, status: planned, plan: plans/the-window-is-served.md }
+  - { id: work.detail, slot: canvas, surface: window, params: { type: object, properties: { profile: { type: string }, workId: { type: string } }, required: [profile, workId] }, intents: ["pokeWork"], localOnly: false, status: planned, plan: plans/the-window-is-served.md }
+  - { id: workflows.list, slot: nav2, surface: window, params: { type: object, properties: {} }, intents: [], localOnly: false, status: planned, plan: plans/the-workflows-are-seen-everywhere.md }
+  - { id: workflows.handbrake, slot: canvas, surface: window, params: { type: object, properties: {} }, intents: [], localOnly: false, status: planned, plan: plans/the-workflows-are-seen-everywhere.md }
+  - { id: settings.config, slot: canvas, surface: window, params: { type: object, properties: {} }, intents: ["saveConfig"], localOnly: true, status: planned, plan: plans/the-workflows-are-seen-everywhere.md }
+  - { id: work.log, slot: panel, surface: window, params: { type: object, properties: { profile: { type: string }, workId: { type: string } }, required: [] }, intents: [], localOnly: false, status: planned, plan: plans/a-record-is-seen-everywhere.md }
+  - { id: workflows.detail, slot: canvas, surface: window, params: { type: object, properties: { profile: { type: string } }, required: [profile] }, intents: ["saveWorkflowDiagram"], localOnly: false, status: planned, plan: plans/the-workflows-are-seen-everywhere.md }
+  - { id: menubar.menu, slot: menubar, surface: menubar, params: { type: object, properties: {} }, intents: [], localOnly: false, status: planned, plan: plans/the-work-is-listed-everywhere.md }
+  - { id: menubar.title, slot: menubar, surface: menubar, params: { type: object, properties: {} }, intents: [], localOnly: false, status: planned, plan: plans/what-needs-you-is-counted-everywhere.md }
+  - { id: work.thread, slot: panel, surface: window, params: { type: object, properties: { profile: { type: string }, workId: { type: string } }, required: [profile, workId] }, intents: ["addThreadTurn"], localOnly: false, status: planned, plan: plans/a-conversation-before-the-work.md }
+  - { id: asks.recent, slot: palette, surface: window, params: { type: object, properties: {} }, intents: [], localOnly: false, status: planned, plan: plans/a-conversation-before-the-work.md }
+  - { id: grooming.detail, slot: canvas, surface: window, params: { type: object, properties: { groomingId: { type: string } }, required: [groomingId] }, intents: [], localOnly: false, status: planned, plan: plans/grooming-happens-in-the-window.md }
+  - { id: work.diff, slot: canvas.tabs, surface: window, params: { type: object, properties: { profile: { type: string }, workId: { type: string } }, required: [profile, workId] }, intents: [], localOnly: false, status: planned, plan: plans/the-workplace-opens-where-you-work.md }

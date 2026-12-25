@@ -10,5 +10,5 @@ rules:
   L2.GENERATED_FILES_ARE_LOCKED:
     enabled: true
     options:
-        scope: ["generated/**", "packages/ui/frame.yaml"]
+        scope: ["generated/**", "packages/ui/frame.yaml", "packages/services/surface.yaml"]
         lock_file: ".software-factory/locks/generated.lock.json"

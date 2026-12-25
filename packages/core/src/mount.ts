@@ -14,6 +14,7 @@ import { Builds } from "./builds.js";
 import { checkoutsFromWorkspace, lentWhenRead } from "./checkouts.js";
 import { isDeferred } from "./deferred.js";
 import { MountedOperation, OPERATIONS_COLLECTION } from "./operation.js";
+import { operationSchemaRefusals, type DeclaredSchemaSide } from "./operation-schema.js";
 import { WORKFLOW_RUNTIME, WorkflowRuntime } from "./runtime.js";
 import { CommandRunner } from "./ports/CommandRunner.js";
 import { EventLog } from "./ports/EventLog.js";
@@ -951,6 +952,9 @@ function catalogued(mounted: Mounted, action: string, implementation: unknown, w
  */
 function offerOperations(plugin: Plugin, settings: Record<string, unknown>, host: HostServices, mounted: Mounted, problems: string[]): void {
   if (!plugin.operations?.length) return;
+  for (const operation of plugin.operations) {
+    problems.push(...operationSchemaRefusals(plugin.name, operation as unknown as DeclaredSchemaSide));
+  }
   const offered = mounted.contributions.get(OPERATIONS_COLLECTION) ?? new Map<string, object>();
   mounted.contributions.set(OPERATIONS_COLLECTION, offered);
   const scope = { state: host.paths.profile ?? host.paths.state, home: host.paths.state, settings };

@@ -1,0 +1,132 @@
+{
+  "plan": "plans/every-endpoint-is-named-before-it-is-built.md",
+  "base": "555621b08463f062507b218ed0beeb6b7606b31a",
+  "proofDigests": {
+    "packages/services/tests/surface.test.ts": "sha256:17f39e8f39f0ed0bebc32f4ffc27c09ed9399f52fab6ef1248861e2d895c8819",
+    "packages/core/tests/operation-schema.test.ts": "sha256:652760fcbb4bf61fc9d71d02b13d21e0f85276999d0c3263730fff3a92e71eb0",
+    "packages/core/tests/mount.test.ts": "sha256:4d63a17acb2182786f9d20a66fb12ab0310fb3d872e291e30211d15f9cc5c167"
+  },
+  "sourceDigests": {
+    ".software-factory/policy.yaml": "sha256:f601b4e9d3ddd2dc8e8de6a16a9b580fbfdb6c41689e2d57c1f7a8207d61ffa8",
+    "packages/core/src/mount.ts": "sha256:6dd44a75846d99c552afc49a72dc2955f42e7251386250db1715909b3fa7f79f",
+    "docs/rules.md": "sha256:959c5c74c74018e6be0a57deab41fa51521658ef87edd7103d999ddf002afcd0",
+    "docs/development/the-factory.md": "sha256:3fe99e50dcbd7605407d4ee31742e55f75c99aa623b8356633122079c12bca71",
+    "CONTRIBUTING.md": "sha256:410c2c1d88ecff27591796e11b2aeab95bc124332a760f27b74a60545d2bd29c",
+    "docs/development/the-gate.md": "sha256:9df2a15ffd7bd48ca5b381eb2994918f5e3ffcefbcbe7b58c94a8bf96911db02",
+    "examples/workflow-ticket-to-qa/src/plugin.ts": "sha256:c1ec9e30b215d244e9165bdadb95ca29937d3a03b17686130ba41a48359b0b68",
+    "plugins/agent-browser/src/plugin.ts": "sha256:82a7ee383518e5690c52d8c042177d0399a9bfb9dbdc5f5e959b2f032921981f",
+    "plugins/agent-relay/src/plugin.ts": "sha256:6acc671ec8db6f60280238f0359cea37f93d3271003b43062af3a69b7a7e5716",
+    "plugins/file-worktree/src/plugin.ts": "sha256:ff41cc1ce7cd9659af3832fd67f96f76749daf5441c2de2d37b31a52b5b9a788",
+    "plugins/prove/src/operations.ts": "sha256:48e1fec74acee66728138643bb81b9ca95eca39a6d551041fc851a0d8fd98fc5"
+  },
+  "results": [
+    {
+      "criterionId": "A1",
+      "proof": "test:packages/services/tests/surface.test.ts#a1_the_surface_lists_every_operation_and_view",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A2",
+      "proof": "test:packages/services/tests/surface.test.ts#a2_the_surface_and_the_registry_agree_on_every_operation",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A3",
+      "proof": "test:packages/services/tests/surface.test.ts#a3_the_surface_and_the_registry_agree_on_every_view",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A4",
+      "proof": "test:packages/services/tests/surface.test.ts#a4_a_flag_or_write_that_differs_from_the_registry_is_named",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A5",
+      "proof": "test:packages/services/tests/surface.test.ts#a5_a_plan_that_is_not_on_the_board_is_named",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A6",
+      "proof": "test:packages/services/tests/surface.test.ts#a6_ask_and_shell_operations_are_local_only",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A7",
+      "proof": "test:packages/services/tests/surface.test.ts#a7_a_view_intent_naming_no_operation_is_named",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A8",
+      "proof": "test:packages/services/tests/surface.test.ts#a8_the_surface_is_locked_and_its_unlocked_edit_is_a_fixture",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A9",
+      "proof": "test:packages/services/tests/surface.test.ts#a9_start_ask_and_its_turn_are_local_only",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A10",
+      "proof": "test:packages/services/tests/surface.test.ts#a10_one_operation_starts_an_ask",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A11",
+      "proof": "test:packages/services/tests/surface.test.ts#a11_grooming_operations_are_local_only",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A12",
+      "proof": "test:packages/services/tests/surface.test.ts#a12_a_thread_turn_is_routed_for_a_device",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A13",
+      "proof": "test:packages/services/tests/surface.test.ts#a13_unpairing_a_device_is_local_only",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A14",
+      "proof": "test:packages/services/tests/surface.test.ts#a14_the_devices_and_remote_access_are_local_only",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A15",
+      "proof": "test:packages/services/tests/surface.test.ts#a15_pairing_is_approved_and_granted_on_the_socket",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A16",
+      "proof": "test:packages/services/tests/surface.test.ts#a16_threads_are_in_the_surface",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A17",
+      "proof": "test:packages/core/tests/operation-schema.test.ts#a17_the_accepted_schema_mounts_and_every_door_spells_it",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A18",
+      "proof": "test:packages/core/tests/mount.test.ts#a18_every_refused_shape_is_named_at_mount_with_no_door_loaded",
+      "status": "failed",
+      "failureKind": "assertion"
+    }
+  ]
+}

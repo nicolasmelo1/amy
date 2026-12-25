@@ -78,6 +78,7 @@ held to a gate that is proven to work.
 | `L4.A_DELIVERED_PLAN_KEEPS_NO_PROMISE` | A delivered plan keeps no promise it did not prove |
 | `L4.CLAIM_CITES_ITS_EVIDENCE` | Every marked promise names the gate that proves it |
 | `L4.DOC_LINKS_RESOLVE` | Repo-relative documentation links resolve |
+| `L4.EVERY_GATE_SCRIPT_IS_REGISTERED` | Every gate script under packages/services/gates/ is registered and enabled in policy.yaml |
 | `L4.EVERY_RULE_HAS_A_WHY` | Every enabled rule is cited in prose, and every citation resolves |
 | `L4.PLAN_CRITERION_NAMES_ITS_CHECK` | Every acceptance criterion names the check that proves it |
 | `L4.PLAN_DECLARES_EXIT_CONDITION` | Every plan declares its exit condition and sits in the execution order |
@@ -85,6 +86,7 @@ held to a gate that is proven to work.
 | `L4.ROOT_FILES_ARE_DECLARED` | New top-level files are declared before they appear |
 | `L4.RULE_PROSE_NAMES_A_REAL_COMMAND` | Every command a rule's prose quotes is one this `sf` accepts |
 | `L4.THE_CONTRACT_DOCUMENTS_ITSELF` | Every operation, property, example and error in the contract is documented (docs/design/amy-speaks-in-domains.md) |
+| `L4.THE_SURFACE_IS_THE_REGISTRY` | Every endpoint and fixed view is named in surface.yaml before it is built (docs/design/every-endpoint-is-named-before-it-is-built.md) |
 | `L5.A_FIXTURE_READS_THE_CORE_VERSION` | An evidence fixture reads the core's version, never writes one |
 | `L5.EVERY_CHECK_HAS_A_MUTATION_TEST` | Every enabled rule has a mutation that proves it fires |
 | `L5.EVERY_PROPERTY_HAS_A_FALSIFIER` | Every property a plan cites is proven able to fail |
@@ -162,7 +164,7 @@ Counted from the policy on every build:
 
 <!-- amy:generated factory-counts -->
 
-This repository runs [software factory](https://github.com/nicolasmelo1/software-factory) on itself: **64 rules**, and `sf verify` proves every one fires against a broken fixture.
+This repository runs [software factory](https://github.com/nicolasmelo1/software-factory) on itself: **66 rules**, and `sf verify` proves every one fires against a broken fixture.
 
 **33 gates** each pin a claim to a scenario that drives the built artifact from another process, with the evidence sealed by digest. Touching covered code expires its proof, because the last run proved something that no longer exists.
 
