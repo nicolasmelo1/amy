@@ -89,3 +89,4 @@ The next foundation after An action acts is composable MAD: durable outcomes, op
 
 | 77 | [A lockfile moves with the advisory](a-lockfile-moves-with-the-advisory.md) |
 | 78 | [A terminal knows what the work is doing](a-terminal-knows-what-the-work-is-doing.md) |
+| 79 | [An install brings no compiler](an-install-brings-no-compiler.md) |
