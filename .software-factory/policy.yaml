@@ -1243,6 +1243,10 @@ rules:
         # from packages/services; a hand edit here is a contract nobody
         # declared (docs/design/amy-speaks-in-domains.md).
         - "packages/services/openapi.json"
+        # The surface every endpoint is named in before it is built, a hand
+        # edit as reviewable as the contract it answers
+        # (docs/design/amy-speaks-in-domains.md).
+        - "packages/services/surface.yaml"
   # L2 — Every frozen exception carries a future review date
   L2.NO_PERMANENT_EXCEPTION:
     enabled: true
@@ -1302,6 +1306,12 @@ rules:
     enabled: true
   # L4 — Every operation, property, example and error in the contract is documented (docs/design/amy-speaks-in-domains.md)
   L4.THE_CONTRACT_DOCUMENTS_ITSELF:
+    enabled: true
+  # L4 — Every endpoint and fixed view is named in surface.yaml before it is built (docs/design/every-endpoint-is-named-before-it-is-built.md)
+  L4.THE_SURFACE_IS_THE_REGISTRY:
+    enabled: true
+  # L4 — Every gate script under packages/services/gates/ is registered and enabled in policy.yaml
+  L4.EVERY_GATE_SCRIPT_IS_REGISTERED:
     enabled: true
   # L3 — Every declared error is an outcome some test produced (docs/design/amy-speaks-in-domains.md)
   L3.EVERY_DECLARED_ERROR_IS_TESTED:

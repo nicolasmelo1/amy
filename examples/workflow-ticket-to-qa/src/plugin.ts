@@ -34,21 +34,14 @@ import { Finding, gateLane, selfReviewLane } from "./lanes.js";
 
 type Settings = ConfigOf<typeof configSchema>;
 
-/** One person on the roster, as the roster operations answer it. */
-const member = z.object({
-  host: z.string().describe("login"),
-  tracker: z.string().describe("tracker"),
-  available: z.enum(["in", "out"]).describe("today"),
-});
-
 const roster = {
-  reviewers: z.array(member).describe("reviewers"),
-  qa: member.describe("qa"),
+  reviewers: z.array(z.string()).describe("reviewers"),
+  qa: z.string().describe("qa"),
 };
 
 /** The roster as an operation answers it: who, and whether they are in. */
 function rosterOutput(read: Roster) {
-  const one = (person: Roster["qa"]) => ({ host: person.host, tracker: person.tracker, available: person.available ? "in" as const : "out" as const });
+  const one = (person: Roster["qa"]) => `${person.host} (${person.tracker}, ${person.available ? "in" : "out"})`;
   return { reviewers: read.reviewers.map(one), qa: one(read.qa) };
 }
 
@@ -93,8 +86,8 @@ const showRoster = defineOperation({
     output: {
       confirmedOn: "2026-11-07",
       current: "current",
-      reviewers: [{ host: "ada", tracker: "ada@example.test", available: "in" }],
-      qa: { host: "grace", tracker: "grace@example.test", available: "in" },
+      reviewers: ["ada (ada@example.test, in)"],
+      qa: "grace (grace@example.test, in)",
     },
   }],
   async handler(_input, context) {
@@ -124,8 +117,8 @@ const confirmRosterOperation = defineOperation({
     input: {},
     output: {
       confirmedOn: "2026-11-07",
-      reviewers: [{ host: "ada", tracker: "ada@example.test", available: "in" }],
-      qa: { host: "grace", tracker: "grace@example.test", available: "in" },
+      reviewers: ["ada (ada@example.test, in)"],
+      qa: "grace (grace@example.test, in)",
     },
   }],
   async handler(_input, context) {

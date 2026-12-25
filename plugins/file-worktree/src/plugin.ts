@@ -84,17 +84,6 @@ function managed(context: OperationContext): Worktree {
   return context.port("worktree") as Worktree;
 }
 
-const tree = z.object({
-  workId: z.string().describe("work"),
-  workflow: z.string().describe("workflow"),
-  repo: z.string().describe("repo"),
-  branch: z.string().describe("branch"),
-  state: z.enum(["in-flight", "terminal", "orphaned"]).describe("state"),
-  tree: z.enum(["clean", "dirty"]).describe("tree"),
-  retention: z.enum(["held", "past retention"]).describe("retention"),
-  path: z.string().describe("path"),
-});
-
 /**
  * The trees, as this plugin's own operations: `amy worktrees`, `amy
  * worktrees remove` and `amy worktrees prune`.
@@ -112,7 +101,7 @@ const listTrees = defineOperation({
     "Lists every tree the mounted manager holds, with the state of the work it belongs to. An orphaned tree names work the store no longer holds; " +
     "`amy worktrees remove <workId> --force` recovers it. Changes nothing.",
   input: z.object({}),
-  output: z.array(tree).describe("worktrees"),
+  output: z.object({ worktrees: z.array(z.string()).describe("worktrees") }),
   writes: [],
   mount: true,
   http: { method: "get", path: "/worktrees" },
@@ -120,29 +109,26 @@ const listTrees = defineOperation({
   examples: [{
     summary: "one finished, clean tree",
     input: {},
-    output: [{
-      workId: "tickets/ACME-1",
-      workflow: "tickets",
-      repo: "acme/api",
-      branch: "acme-1-fix",
-      state: "terminal",
-      tree: "clean",
-      retention: "past retention",
-      path: "/home/amy/worktrees/tickets/ACME-1/api",
-    }],
+    output: {
+      worktrees: [
+        "tickets/ACME-1 | tickets | acme/api | acme-1-fix | terminal | clean | past retention | /home/amy/worktrees/tickets/ACME-1/api",
+      ],
+    },
   }],
   async handler(_input, context) {
     const states = await managed(context).states();
-    return states.map((state) => ({
-      workId: state.workId,
-      workflow: state.workflow,
-      repo: state.repo,
-      branch: state.branch || "(detached)",
-      state: state.state,
-      tree: state.clean ? "clean" as const : "dirty" as const,
-      retention: state.retentionEligible ? "past retention" as const : "held" as const,
-      path: state.path,
-    }));
+    return {
+      worktrees: states.map((state) => [
+        state.workId,
+        state.workflow,
+        state.repo,
+        state.branch || "(detached)",
+        state.state,
+        state.clean ? "clean" : "dirty",
+        state.retentionEligible ? "past retention" : "held",
+        state.path,
+      ].join(" | ")),
+    };
   },
 });
 

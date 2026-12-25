@@ -1,0 +1,22 @@
+id: L4.THE_SURFACE_IS_THE_REGISTRY
+layer: L4
+title: The surface is the registry
+severity: high
+statement: >-
+  packages/services/surface.yaml names every operation and fixed view before it
+  is built, and agrees with packages/services/openapi.json about every delivered
+  entry, with plans/next-steps.md for planned entries and docs/design/ for
+  delivered ones.
+why: >-
+  Eight rows add to the server independently; without one reviewed registry that
+  every build checks against the contract, rows invent differing paths, build
+  one operation twice, or ship an undocumented endpoint.
+fix: >-
+  Run `npx tsx packages/services/gates/the-surface-is-the-registry.ts` and
+  reconcile packages/services/surface.yaml with the contract or the board. See
+  docs/design/every-endpoint-is-named-before-it-is-built.md.
+ratchet: none
+check:
+  kind: command
+defaults:
+  run: '"$(git rev-parse --show-toplevel)/node_modules/.bin/tsx" "$(git rev-parse --show-toplevel)/packages/services/gates/the-surface-is-the-registry.ts"'

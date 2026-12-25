@@ -9,7 +9,7 @@
   "observed": {
     "assertions_run": 53,
     "assertions_failed": 0,
-    "node": "v22.22.2"
+    "node": "v24.24.0"
   },
   "assertions": [
     {
@@ -107,7 +107,7 @@
     {
       "type": "compose.a_push_that_is_not_a_fast_forward_is_refused_naming_the_branch",
       "status": "passed",
-      "detail": "Error: refusing to push amy/item-1 from /var/folders/sj/0mtp4h6x3yn4t4s67wz45m3h0000gn/T/amy-compose-kj20Nu/git/checkouts/widgets: origin/amy/item-1 holds commits this branch does not, so the push is not a fast-forward. Fetch, and bring amy/item-1 forward onto it before pushing again."
+      "detail": "Error: refusing to push amy/item-1 from /var/folders/sj/0mtp4h6x3yn4t4s67wz45m3h0000gn/T/amy-compose-H67CX6/git/checkouts/widgets: origin/amy/item-1 holds commits this branch does not, so the push is not a fast-forward. Fetch, and bring amy/item-1 forward onto it before pushing again."
     },
     {
       "type": "compose.a_refused_push_keeps_the_local_commit",
@@ -119,8 +119,8 @@
       "detail": {
         "published": true,
         "again": false,
-        "tip": "7bce7286a0bef0fb3d5413e7024342878b175f49",
-        "cut": "7bce7286a0bef0fb3d5413e7024342878b175f49"
+        "tip": "5121af85696a8764e8a85969c9f18c0351cc045b",
+        "cut": "5121af85696a8764e8a85969c9f18c0351cc045b"
       }
     },
     {
@@ -411,11 +411,11 @@
       "detail": [
         {
           "repo": "acme/widgets",
-          "head": "8b8df9f463d2ed7a847341b64c146e20fb0bd747"
+          "head": "e86125e1100e70670edb0220c93ffd3b4040aeb1"
         },
         {
           "repo": "acme/gadgets",
-          "head": "8f92eed90550388e81fb1e1b07a90e41ab7616a7"
+          "head": "9fc59aa9f6e0c0692209aede7723d3f1a94cef02"
         }
       ]
     },

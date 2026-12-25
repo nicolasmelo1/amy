@@ -7,7 +7,7 @@ but do not delete a rule's section while the rule is enabled:
 `L4.EVERY_RULE_HAS_A_WHY` fails when enforcement and prose come apart.
 
 <!-- sf:generated rules-summary -->
-**75 rules shipped**, 64 enabled here, 11 switched off, 64 carrying a mutation fixture, 1 violations frozen.
+**77 rules shipped**, 66 enabled here, 11 switched off, 66 carrying a mutation fixture, 1 violations frozen.
 
 Frozen, with a date the build fails on: `L1.COMPLEXITY_CEILING` by 2027-03-03.
 <!-- sf:end rules-summary -->
@@ -23,7 +23,7 @@ A layer with nothing enabled is a deliberate choice, and
 | **L1** | Grain | how the code reads | 7 | 6 |
 | **L2** | Contract | no drift from the source of truth | 9 | 8 |
 | **L3** | Effect | a real actor achieved the outcome | 4 | 3 |
-| **L4** | Cadence | docs, plans and rules stay attached | 11 | 10 |
+| **L4** | Cadence | docs, plans and rules stay attached | 13 | 12 |
 | **L5** | Meta | the guardrail is proven to fire | 4 | 4 |
 | **L6** | Hazard | the defect classes this repository hunts | 19 | 14 |
 
@@ -429,6 +429,16 @@ Every repo-relative link in tracked markdown points at a path that exists.
 
 **Fix.** Fix the path, or delete the reference. If the target is planned but not built, say so in the sentence instead of linking to it.
 
+### L4.EVERY_GATE_SCRIPT_IS_REGISTERED
+
+**Every gate script is registered**
+
+Every gate script under packages/services/gates/ (excluding helpers and config files) is referenced by an enabled rule in .software-factory/policy.yaml.
+
+**Why.** A gate script that exists on disk without being registered in policy.yaml gives the illusion of a check while sf check never runs it, letting CI stay green on unverified invariants.
+
+**Fix.** Add a rule under .software-factory/rules/, enable it in .software-factory/policy.yaml with its mutation fixture, or remove the unused gate script.
+
 ### L4.EVERY_RULE_HAS_A_WHY
 
 **Every enabled rule is cited in prose, and every citation resolves**
@@ -498,6 +508,16 @@ Every operation in packages/services/openapi.json has an id, a summary, a descri
 **Why.** The contract is where --help, the OpenAPI document and the SDK's editor hints all read their words, so no door documents itself by hand. A missing description is a command nobody can learn, an example missing is a shape nobody can see, and an error that is not the envelope is one every client has to special-case. An agent writing an operation skips each of them first, because nothing fails without them.
 
 **Fix.** Run `npm run build`, which writes the document from the contract, then `npx tsx packages/services/gates/documents-itself.ts` and add what each line names to the operation's declaration — never to openapi.json, which is generated and locked. See docs/design/amy-speaks-in-domains.md.
+
+### L4.THE_SURFACE_IS_THE_REGISTRY
+
+**The surface is the registry**
+
+packages/services/surface.yaml names every operation and fixed view before it is built, and agrees with packages/services/openapi.json about every delivered entry, with plans/next-steps.md for planned entries and docs/design/ for delivered ones.
+
+**Why.** Eight rows add to the server independently; without one reviewed registry that every build checks against the contract, rows invent differing paths, build one operation twice, or ship an undocumented endpoint.
+
+**Fix.** Run `npx tsx packages/services/gates/the-surface-is-the-registry.ts` and reconcile packages/services/surface.yaml with the contract or the board. See docs/design/every-endpoint-is-named-before-it-is-built.md.
 
 ## L5 — Meta: the guardrail is proven to fire
 

@@ -318,7 +318,7 @@
     "packages/core/tests/composition.test.ts": "sha256:2596149f9d42bd318e9d1052bb58cffa9e740082b530f41e6c5d4aa428c16425",
     "packages/core/tests/composition.property.test.ts": "sha256:e68ae04f44fecdbdd65d1c7a2e65572585ac84050e3a6d13c98560a476c36b59",
     "packages/workflow-testkit/tests/composition.test.ts": "sha256:fc8fe4316f3b8583dc29110c7123273c57c034e6aa837255fb3d715b0544df8d",
-    "examples/workflow-composition/tests/walkthrough.test.ts": "sha256:17d3a01a0a30e24428dcfbd5090176f338e190ee5330a87d3a3aecf58dcbe871",
+    "examples/workflow-composition/tests/walkthrough.test.ts": "sha256:9166c1e0960b6c835e244f7f77dda417fe10cc04f14b4bd4190dc60248e694b7",
     "packages/core/src/composition.ts": "sha256:2692c0e314161473af4b44c79bb29acd9ff5e5e6edb179fdebd1b53ed1c03255",
     "packages/core/src/define-workflow.ts": "sha256:a7b5095dcc7298e6e124124c7b8da927c583f8f2c8ab56547f21751ad393b976",
     "packages/core/src/plugin.ts": "sha256:3952d285b2c81fb68c5cbabfc34fbe810c0872364207dd74daea3f01fabaffb7",

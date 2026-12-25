@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "gate": "amy-answers-in-the-chat",
-  "implementation_sha256": "b77272c92aca9f3f55cbf359a835997cf08a7a47eeda2e145e6d302fb31fa031",
+  "implementation_sha256": "3e5ba55888055faa0f01b1e1e86f6d6afa01669bdcde9494f40fbcaa83c1c418",
   "runs": [
     {
       "scenario": "amy-answers-in-the-chat",

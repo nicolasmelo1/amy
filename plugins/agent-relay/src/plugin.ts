@@ -49,14 +49,7 @@ const showPrices = defineOperation({
   input: z.object({}),
   output: z.object({
     source: z.string().describe("source"),
-    models: z.array(z.object({
-      model: z.string().describe("model"),
-      input: z.number().describe("in $/M"),
-      output: z.number().describe("out $/M"),
-      cacheRead: z.number().optional().describe("cache read $/M"),
-      cacheWrite: z.number().optional().describe("cache write $/M"),
-      threshold: z.number().int().optional().describe("rates change above, tokens"),
-    })).describe("models"),
+    models: z.array(z.string()).describe("models"),
     note: z.string().describe("note"),
   }),
   writes: [],
@@ -65,21 +58,20 @@ const showPrices = defineOperation({
   examples: [{
     summary: "one model",
     input: {},
-    output: { source: "vendored", models: [{ model: "claude-sonnet-5-5", input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 }], note: "prices are believed, not billed" },
+    output: { source: "vendored", models: ["claude-sonnet-5-5: in=3 out=15 cacheRead=0.3 cacheWrite=3.75"], note: "prices are believed, not billed" },
   }],
   async handler(_input, context) {
     const { home } = scopeOf(context, "models.show-prices");
     const table = specTable(home);
     return {
       source: table.source,
-      models: table.models.map((spec) => ({
-        model: spec.model,
-        input: perMillion(spec.inputPerToken),
-        output: perMillion(spec.outputPerToken),
-        ...(spec.cacheReadPerToken === undefined ? {} : { cacheRead: perMillion(spec.cacheReadPerToken) }),
-        ...(spec.cacheWritePerToken === undefined ? {} : { cacheWrite: perMillion(spec.cacheWritePerToken) }),
-        ...(spec.thresholdTokens ? { threshold: spec.thresholdTokens } : {}),
-      })),
+      models: table.models.map((spec) => {
+        const parts = [`in=${perMillion(spec.inputPerToken)}`, `out=${perMillion(spec.outputPerToken)}`];
+        if (spec.cacheReadPerToken !== undefined) parts.push(`cacheRead=${perMillion(spec.cacheReadPerToken)}`);
+        if (spec.cacheWritePerToken !== undefined) parts.push(`cacheWrite=${perMillion(spec.cacheWritePerToken)}`);
+        if (spec.thresholdTokens) parts.push(`threshold=${spec.thresholdTokens}`);
+        return `${spec.model}: ${parts.join(" ")}`;
+      }),
       note: table.note,
     };
   },
@@ -98,12 +90,7 @@ const refreshPrices = defineOperation({
   }),
   output: z.object({
     outcome: z.enum(["written", "dry-run", "fresh"]).describe("outcome"),
-    changes: z.array(z.object({
-      model: z.string().describe("model"),
-      field: z.string().describe("rate"),
-      was: z.number().describe("was $/M"),
-      now: z.number().describe("now $/M"),
-    })).describe("changed"),
+    changes: z.array(z.string()).describe("changed"),
     unmatched: z.array(z.string()).describe("models.dev does not know"),
     file: z.string().optional().describe("wrote"),
   }),
@@ -122,7 +109,7 @@ const refreshPrices = defineOperation({
 
     const report = await refreshed(home);
     if ("reason" in report) return fail("models.unreachable", `the price table was left as it was: ${report.reason}`);
-    const changes = report.changed.map((change) => ({ model: change.model, field: change.field, was: perMillion(change.was), now: perMillion(change.now) }));
+    const changes = report.changed.map((change) => `${change.model}.${change.field}: ${perMillion(change.was)} -> ${perMillion(change.now)}`);
     if (dryRun) return { outcome: "dry-run" as const, changes, unmatched: report.unmatched };
 
     const file = path.join(home, OVERRIDE_FILE);

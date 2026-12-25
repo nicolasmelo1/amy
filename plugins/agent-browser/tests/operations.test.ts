@@ -21,7 +21,7 @@ describe("the browser plugin drives agent-browser", () => {
     const at = context(defaults(browserSettings));
 
     expect(await invoke(contract, "browser.open", { url: "https://shop.localhost" }, at)).toEqual({ kind: "output", output: { opened: "https://shop.localhost" } });
-    expect(await invoke(contract, "browser.snapshot", { interactive: true }, at)).toMatchObject({ kind: "output", output: { refs: { e1: { name: "Pay" } } } });
+    expect(await invoke(contract, "browser.snapshot", { interactive: true }, at)).toMatchObject({ kind: "output", output: { refs: ['e1: button "Pay"'] } });
     expect(await invoke(contract, "browser.act", { action: "click", ref: "e1" }, at)).toEqual({ kind: "output", output: { done: "click @e1" } });
     expect(await invoke(contract, "browser.act", { action: "fill", ref: "@e2", text: "--ada" }, at)).toEqual({ kind: "output", output: { done: "fill @e2" } });
     expect(await invoke(contract, "browser.diff-snapshot", { baseline: "a.tree" }, at)).toMatchObject({ kind: "output", output: { identical: false, additions: 1, removals: 0 } });

@@ -18,14 +18,7 @@ export function proofsOfScope(scope: Pick<OperationScope, "state">): ProofStore 
 
 const status = z.enum(["passed", "failed", "unsupported"]);
 
-const assertionInput = z.object({
-  id: z.string().min(1),
-  criterion: z.string().min(1).optional(),
-  status,
-  why: z.string().optional(),
-});
-
-const proofOutput = z.object({
+const proofFields = {
   unit: z.string(),
   scenario: z.string(),
   outcome: z.enum(["proven", "refused"]),
@@ -33,11 +26,45 @@ const proofOutput = z.object({
   ranBy: z.string(),
   manual: z.boolean(),
   against: z.array(z.string()),
-  codeDigest: z.string().nullable(),
+  codeDigest: z.string().optional(),
   briefRevision: z.number(),
   at: z.string(),
-  assertions: z.array(assertionInput),
-});
+  assertions: z.array(z.string()),
+};
+
+const proofOutput = z.object(proofFields);
+
+function formatAssertion(one: { readonly id: string; readonly criterion?: string; readonly status: string }): string {
+  return `${one.id}${one.criterion ? `@${one.criterion}` : ""}=${one.status}`;
+}
+
+function flatProof(proof: {
+  readonly unit: string;
+  readonly scenario: string;
+  readonly outcome: "proven" | "refused";
+  readonly refused?: string;
+  readonly ranBy: string;
+  readonly manual: boolean;
+  readonly against: readonly string[];
+  readonly codeDigest: string | null;
+  readonly briefRevision: number;
+  readonly at: string;
+  readonly assertions: readonly { readonly id: string; readonly criterion?: string; readonly status: string }[];
+}) {
+  return {
+    unit: proof.unit,
+    scenario: proof.scenario,
+    outcome: proof.outcome,
+    ...(proof.refused !== undefined ? { refused: proof.refused } : {}),
+    ranBy: proof.ranBy,
+    manual: proof.manual,
+    against: [...proof.against],
+    ...(proof.codeDigest !== null ? { codeDigest: proof.codeDigest } : {}),
+    briefRevision: proof.briefRevision,
+    at: proof.at,
+    assertions: proof.assertions.map(formatAssertion),
+  };
+}
 
 /**
  * A run a person did by hand, recorded as the proof. The record makes it a
@@ -69,8 +96,8 @@ const recordProof = defineOperation({
     summary: "a person proved the badge by hand",
     input: { unit: "PROJ-12", scenario: "paid-invoice-badge", by: "ada", assertion: ["badge@C1=passed"], revision: 3 },
     output: {
-      unit: "PROJ-12", scenario: "paid-invoice-badge", outcome: "proven", ranBy: "ada", manual: true, against: [], codeDigest: null, briefRevision: 3,
-      at: "2026-11-08T12:00:00.000Z", assertions: [{ id: "badge", criterion: "C1", status: "passed" }],
+      unit: "PROJ-12", scenario: "paid-invoice-badge", outcome: "proven", ranBy: "ada", manual: true, against: [], briefRevision: 3,
+      at: "2026-11-08T12:00:00.000Z", assertions: ["badge@C1=passed"],
     },
   }],
   async handler(input, context) {
@@ -98,7 +125,7 @@ const recordProof = defineOperation({
       at: new Date().toISOString(),
     };
     proofsOfScope(scopeOf(context, "prove.record")).write(proof);
-    return proof;
+    return flatProof(proof);
   },
 });
 
@@ -116,7 +143,17 @@ const showStanding = defineOperation({
   output: z.object({
     proven: z.boolean().describe("proven"),
     why: z.string().optional().describe("why not"),
-    proof: proofOutput.optional(),
+    unit: proofFields.unit.optional(),
+    scenario: proofFields.scenario.optional(),
+    outcome: proofFields.outcome.optional(),
+    refused: proofFields.refused,
+    ranBy: proofFields.ranBy.optional(),
+    manual: proofFields.manual.optional(),
+    against: proofFields.against.optional(),
+    codeDigest: proofFields.codeDigest,
+    briefRevision: proofFields.briefRevision.optional(),
+    at: proofFields.at.optional(),
+    assertions: proofFields.assertions.optional(),
   }),
   writes: [],
   http: { method: "get", path: "/prove/proofs/{unit}" },
@@ -129,8 +166,8 @@ const showStanding = defineOperation({
   async handler(input, context) {
     const standing = proofsOfScope(scopeOf(context, "prove.show")).standing(input.unit, { codeDigest: input.digest ?? null, briefRevision: input.revision });
     return standing.proven
-      ? { proven: true, proof: { ...standing.proof, assertions: [...standing.proof.assertions], against: [...standing.proof.against] } }
-      : { proven: false, why: standing.why, ...(standing.proof ? { proof: { ...standing.proof, assertions: [...standing.proof.assertions], against: [...standing.proof.against] } } : {}) };
+      ? { proven: true, ...flatProof(standing.proof) }
+      : { proven: false, why: standing.why, ...(standing.proof ? flatProof(standing.proof) : {}) };
   },
 });
 

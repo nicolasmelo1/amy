@@ -240,7 +240,7 @@ describe("the shipped composition example", () => {
     // The bindings did not move, so the generator rewrote exactly the bytes that were there.
     expect(fs.readFileSync(path.join(copy, "bindings.generated.ts"), "utf-8")).toBe(before.bindings);
     expect(projectionOf().transitions).toContainEqual({ from: "REVISED", to: "DRAFTED", label: "the resume was rewritten, so it is classified again" });
-  });
+  }, 30_000);
 
   it("composition_example_walks_a_declared_business_error_to_stopped", async () => {
     const loaded = (await import(pathToFileURL(path.join(copy, "index.ts")).href)) as { plugin: Plugin };

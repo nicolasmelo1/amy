@@ -1144,6 +1144,11 @@
         },
         {
           "depth": 3,
+          "title": "A plugin's operation schema is one flat shape every door spells, refused at mount naming the plugin and the field.",
+          "slug": "a-plugins-operation-schema-is-one-flat-shape-every-door-spells-refused-at-mount-naming-the-plugin-and-the-field"
+        },
+        {
+          "depth": 3,
           "title": "**A business error is proved by its own example, and the composition recipe runs**",
           "slug": "a-business-error-is-proved-by-its-own-example-and-the-composition-recipe-runs"
         },
@@ -5988,6 +5993,11 @@
         },
         {
           "depth": 3,
+          "title": "L4.EVERY_GATE_SCRIPT_IS_REGISTERED",
+          "slug": "l4everygatescriptisregistered"
+        },
+        {
+          "depth": 3,
           "title": "L4.EVERY_RULE_HAS_A_WHY",
           "slug": "l4everyrulehasawhy"
         },
@@ -6020,6 +6030,11 @@
           "depth": 3,
           "title": "L4.THE_CONTRACT_DOCUMENTS_ITSELF",
           "slug": "l4thecontractdocumentsitself"
+        },
+        {
+          "depth": 3,
+          "title": "L4.THE_SURFACE_IS_THE_REGISTRY",
+          "slug": "l4thesurfaceistheregistry"
         },
         {
           "depth": 2,
@@ -12285,7 +12300,8 @@
               "packages/ui/frame.yaml",
               "packages/ui/conformance/golden.json",
               "packages/ui/conformance/config.yaml",
-              "packages/services/openapi.json"
+              "packages/services/openapi.json",
+              "packages/services/surface.yaml"
             ]
           }
         },
@@ -12356,6 +12372,13 @@
         "reason": ""
       },
       {
+        "id": "L4.EVERY_GATE_SCRIPT_IS_REGISTERED",
+        "enabled": true,
+        "settings": {},
+        "title": "Every gate script under packages/services/gates/ is registered and enabled in policy.yaml",
+        "reason": ""
+      },
+      {
         "id": "L4.EVERY_RULE_HAS_A_WHY",
         "enabled": true,
         "settings": {},
@@ -12417,6 +12440,13 @@
         "enabled": true,
         "settings": {},
         "title": "Every operation, property, example and error in the contract is documented (docs/design/amy-speaks-in-domains.md)",
+        "reason": ""
+      },
+      {
+        "id": "L4.THE_SURFACE_IS_THE_REGISTRY",
+        "enabled": true,
+        "settings": {},
+        "title": "Every endpoint and fixed view is named in surface.yaml before it is built (docs/design/every-endpoint-is-named-before-it-is-built.md)",
         "reason": ""
       },
       {
@@ -12610,6 +12640,22 @@
   "changelog": {
     "releases": [],
     "unreleased": [
+      {
+        "id": "every-endpoint-is-named-before-it-is-built",
+        "title": "A plugin's operation schema is one flat shape every door spells, refused at mount naming the plugin and the field.",
+        "body": "Operation input is a flat root object of plain fields — a `string`, `number`, `integer`, `boolean`, a `string` enum or an array of those, optional or defaulted — with one `#/$defs` reference followed; anything else is refused at boot. `packages/services/surface.yaml` names every operation and fixed view amy offers before it is built, and `packages/services/gates/the-surface-is-the-registry.ts` holds it to the contract in the same pull request that flips it to delivered.",
+        "bumps": [
+          {
+            "package": "@amykit/core",
+            "level": "minor"
+          },
+          {
+            "package": "@amykit/services",
+            "level": "minor"
+          }
+        ],
+        "level": "minor"
+      },
       {
         "id": "the-composition-recipe-closes-the-loop",
         "title": "**A business error is proved by its own example, and the composition recipe runs**",

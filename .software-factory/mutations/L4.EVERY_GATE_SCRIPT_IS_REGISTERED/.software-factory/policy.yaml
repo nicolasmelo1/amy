@@ -1,0 +1,11 @@
+# Mutation fixture for L4.EVERY_GATE_SCRIPT_IS_REGISTERED. It is supposed to fail.
+version: 1
+project:
+  name: mutation-L4.EVERY_GATE_SCRIPT_IS_REGISTERED
+  languages: [typescript]
+docs:
+  scan: ["docs/**/*.md"]
+gates: {}
+rules:
+  L4.EVERY_GATE_SCRIPT_IS_REGISTERED:
+    enabled: true

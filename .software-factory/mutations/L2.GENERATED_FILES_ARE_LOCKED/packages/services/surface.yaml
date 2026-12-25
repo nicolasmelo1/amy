@@ -1,0 +1,6 @@
+# The surface, edited without `sf lock` in the same commit: work.detail moved
+# to another slot, which no reviewer was shown as a locked change.
+version: 1
+operations: []
+views:
+  - { id: work.detail, slot: nav2, surface: window, params: { type: object, properties: {} }, intents: [], localOnly: false, status: planned, plan: plans/the-window-is-served.md }
