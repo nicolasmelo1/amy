@@ -3,6 +3,108 @@
   "unmodifiedPassed": true,
   "executedTests": [
     {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a1_the_surface_lists_every_operation_and_view",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a2_the_surface_and_the_registry_agree_on_every_operation",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a3_the_surface_and_the_registry_agree_on_every_view",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a4_a_flag_or_write_that_differs_from_the_registry_is_named",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a5_a_plan_that_is_not_on_the_board_is_named",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a6_ask_and_shell_operations_are_local_only",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a7_a_view_intent_naming_no_operation_is_named",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a8_the_surface_is_locked_and_its_unlocked_edit_is_a_fixture",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a9_start_ask_and_its_turn_are_local_only",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a10_one_operation_starts_an_ask",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a11_grooming_operations_are_local_only",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a12_a_thread_turn_is_routed_for_a_device",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a13_unpairing_a_device_is_local_only",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a14_the_devices_and_remote_access_are_local_only",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a15_pairing_is_approved_and_granted_on_the_socket",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry a16_threads_are_in_the_surface",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/surface.test.ts",
+      "name": "the surface is the registry rejects unknown status values on operations and views",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
       "file": "packages/core/tests/mount.test.ts",
       "name": "mount mounts nothing from nothing",
       "status": "passed",
@@ -679,108 +781,6 @@
       "name": "an operation schema every door can spell names non-object invalid field types without calling them objects",
       "status": "passed",
       "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/surface.test.ts",
-      "name": "the surface is the registry a1_the_surface_lists_every_operation_and_view",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/surface.test.ts",
-      "name": "the surface is the registry a2_the_surface_and_the_registry_agree_on_every_operation",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/surface.test.ts",
-      "name": "the surface is the registry a3_the_surface_and_the_registry_agree_on_every_view",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/surface.test.ts",
-      "name": "the surface is the registry a4_a_flag_or_write_that_differs_from_the_registry_is_named",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/surface.test.ts",
-      "name": "the surface is the registry a5_a_plan_that_is_not_on_the_board_is_named",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/surface.test.ts",
-      "name": "the surface is the registry a6_ask_and_shell_operations_are_local_only",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/surface.test.ts",
-      "name": "the surface is the registry a7_a_view_intent_naming_no_operation_is_named",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/surface.test.ts",
-      "name": "the surface is the registry a8_the_surface_is_locked_and_its_unlocked_edit_is_a_fixture",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/surface.test.ts",
-      "name": "the surface is the registry a9_start_ask_and_its_turn_are_local_only",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/surface.test.ts",
-      "name": "the surface is the registry a10_one_operation_starts_an_ask",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/surface.test.ts",
-      "name": "the surface is the registry a11_grooming_operations_are_local_only",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/surface.test.ts",
-      "name": "the surface is the registry a12_a_thread_turn_is_routed_for_a_device",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/surface.test.ts",
-      "name": "the surface is the registry a13_unpairing_a_device_is_local_only",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/surface.test.ts",
-      "name": "the surface is the registry a14_the_devices_and_remote_access_are_local_only",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/surface.test.ts",
-      "name": "the surface is the registry a15_pairing_is_approved_and_granted_on_the_socket",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/surface.test.ts",
-      "name": "the surface is the registry a16_threads_are_in_the_surface",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/surface.test.ts",
-      "name": "the surface is the registry rejects unknown status values on operations and views",
-      "status": "passed",
-      "failureMessages": []
     }
   ],
   "falsifierRuns": [],
@@ -796,7 +796,14 @@
     "packages/services/gates/the-surface-is-the-registry.ts": "sha256:4302a2ca7c8ae1c333776a2968712afc9aea8cc050aba1dea8b9caa911bff837",
     "docs/rules.md": "sha256:6fa92a0c37c5858f617738265ed596046f9c0f86b90b2963a59526c9e36504e6",
     "docs/development/the-factory.md": "sha256:3fe99e50dcbd7605407d4ee31742e55f75c99aa623b8356633122079c12bca71",
-    "CONTRIBUTING.md": "sha256:2360556724b6e7703661e20049cd32f17ce86226be0f0c9b0cfffd48b012abaf"
+    "CONTRIBUTING.md": "sha256:2360556724b6e7703661e20049cd32f17ce86226be0f0c9b0cfffd48b012abaf",
+    "docs/development/the-gate.md": "sha256:12058d5a69d8e64318682736fa849b11b7ddac0dbcd71d03943ab58aba97e806",
+    "examples/workflow-ticket-to-qa/src/plugin.ts": "sha256:ce9e73a18daf1731f145f884a260d3804ffa1a39c5030d1bc75f518e0c1027f8",
+    "packages/services/gates/every-gate-script-is-registered.ts": "sha256:32f2e6aea008c377dbfde969fe6471e65564c7075f38d4c2a01f9cc32cbe5b34",
+    "plugins/agent-browser/src/plugin.ts": "sha256:45cfdaa5731a019e77c14822a1e27f25616f0a76040e78ddcc0ab52d5fa86ced",
+    "plugins/agent-relay/src/plugin.ts": "sha256:72cdda5b94a6120faea5ee1b2c7eb501ea0d56145adf9191baef92546d22764b",
+    "plugins/file-worktree/src/plugin.ts": "sha256:2f949624eb96869235ed1d2d66877f47ae64f39c44286b1fdee711ec09a660b8",
+    "plugins/prove/src/operations.ts": "sha256:c3df7242928f9d1bad4248c86e0fbbee4fef12f0e89132cf75ebf7d077262f5e"
   },
   "observedBoundaries": [
     "built-cli"

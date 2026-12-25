@@ -12,3 +12,6 @@ npm test
 
 `sf` is installed by the setup script; by hand it is
 `cargo install --git https://github.com/nicolasmelo1/software-factory --tag v0.4.4 --locked`.
+
+The surface every endpoint is named in before it is built is
+[every endpoint is named before it is built](docs/design/every-endpoint-is-named-before-it-is-built.md).
