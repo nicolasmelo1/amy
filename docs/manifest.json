@@ -630,6 +630,11 @@
           "description": ""
         },
         {
+          "title": "Every endpoint is named before it is built",
+          "path": "/design/every-endpoint-is-named-before-it-is-built",
+          "description": ""
+        },
+        {
           "title": "Every plugin is proven end to end",
           "path": "/design/every-plugin-is-proven-end-to-end",
           "description": ""
@@ -3358,6 +3363,17 @@
       "file": "docs/design/every-claim-and-path-agrees.md",
       "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/every-claim-and-path-agrees.md",
       "title": "Every claim and every path agrees",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
+    },
+    {
+      "path": "/design/every-endpoint-is-named-before-it-is-built",
+      "file": "docs/design/every-endpoint-is-named-before-it-is-built.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/every-endpoint-is-named-before-it-is-built.md",
+      "title": "Every endpoint is named before it is built",
       "description": "",
       "group": "",
       "order": 999,
