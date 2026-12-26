@@ -87,7 +87,15 @@ export class FileBriefStore implements BriefStore {
     return this.locked(id, async () => change(await this.get(id)));
   }
 
-  /** Holds one brief's lock across a callback, whatever it does with the file. */
+  /**
+   * Holds one brief's lock across a callback, whatever it does with the file.
+   *
+   * Safe transition from legacy `fs-ext` `flock` writers: an earlier version
+   * left 0-byte `<id>.json.lock` files. Core's `takeLock` treats an empty lock
+   * file as unowned and waits for its grace period before atomically replacing
+   * it via tombstone + rename, so a legacy writer finishing a brief update
+   * during an upgrade is not clobbered and stale empty lock files are recovered.
+   */
   private async locked<T>(id: BriefId, work: () => Promise<T>): Promise<T> {
     const lock = `${this.file(id)}.lock`;
     let held = takeLock(lock);

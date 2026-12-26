@@ -7,6 +7,7 @@ const LOCK = path.join(ROOT, "package-lock.json");
 
 interface PackageJson {
   name?: string;
+  private?: boolean;
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
   optionalDependencies?: Record<string, string>;
@@ -20,6 +21,8 @@ interface LockEntry {
   hasInstallScript?: boolean;
   dependencies?: Record<string, string>;
   optionalDependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
+  peerDependenciesMeta?: Record<string, { optional?: boolean }>;
 }
 
 interface Lockfile {
@@ -54,35 +57,57 @@ function sourceFiles(dir: string): string[] {
   return files;
 }
 
-/** Walks the runtime dependency closure of a workspace package in package-lock.json. */
-function runtimeClosure(workspacePath: string): Map<string, LockEntry> {
+/** Resolves a dependency from a package path in package-lock.json by walking up node_modules scopes. */
+function resolveDependency(from: string, dep: string): string | undefined {
+  let dir = from;
+  while (true) {
+    const candidate = dir ? `${dir}/node_modules/${dep}` : `node_modules/${dep}`;
+    const target = lock.packages[candidate];
+    if (target) {
+      return target.link && target.resolved ? target.resolved : candidate;
+    }
+    if (!dir) return undefined;
+    const idx = dir.lastIndexOf("/node_modules/");
+    dir = idx !== -1 ? dir.slice(0, idx) : "";
+  }
+}
+
+function entryDependencies(entry: LockEntry): { required: string[]; optional: string[] } {
+  const required = Object.keys(entry.dependencies ?? {});
+  const optional = Object.keys(entry.optionalDependencies ?? {});
+  for (const peer of Object.keys(entry.peerDependencies ?? {})) {
+    if (entry.peerDependenciesMeta?.[peer]?.optional) optional.push(peer);
+    else required.push(peer);
+  }
+  return { required, optional };
+}
+
+/** Walks the runtime dependency closure of a workspace package in package-lock.json, failing on unresolved required dependencies. */
+function runtimeClosure(workspacePath: string): { visited: Map<string, LockEntry>; unresolved: string[] } {
   const visited = new Map<string, LockEntry>();
+  const unresolved: string[] = [];
   const queue = [workspacePath];
   while (queue.length > 0) {
     const current = queue.shift()!;
     if (visited.has(current)) continue;
     const entry = lock.packages[current];
-    if (!entry) continue;
+    if (!entry) {
+      unresolved.push(`${workspacePath}: missing lockfile entry for ${current}`);
+      continue;
+    }
     visited.set(current, entry);
-    const deps = { ...entry.dependencies, ...entry.optionalDependencies };
-    for (const dep of Object.keys(deps)) {
-      const candidates = [
-        `${current}/node_modules/${dep}`,
-        `node_modules/${dep}`,
-      ];
-      for (const candidate of candidates) {
-        const target = lock.packages[candidate];
-        if (!target) continue;
-        if (target.link && target.resolved) {
-          queue.push(target.resolved);
-        } else {
-          queue.push(candidate);
-        }
-        break;
-      }
+    const { required, optional } = entryDependencies(entry);
+    for (const dep of required) {
+      const resolved = resolveDependency(current, dep);
+      if (resolved) queue.push(resolved);
+      else unresolved.push(`${workspacePath}: ${current} -> ${dep}`);
+    }
+    for (const dep of optional) {
+      const resolved = resolveDependency(current, dep);
+      if (resolved) queue.push(resolved);
     }
   }
-  return visited;
+  return { visited, unresolved };
 }
 
 describe("no native compiler on install", () => {
@@ -132,12 +157,29 @@ describe("no native compiler on install", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("ships @amykit/cli with no runtime dependency that runs an install script", () => {
-    const closure = runtimeClosure("packages/cli");
-    expect(closure.size).toBeGreaterThan(0);
-    const offenders = [...closure.entries()]
-      .filter(([, entry]) => entry.hasInstallScript === true)
-      .map(([at]) => at);
+  it("ships every published package with no runtime dependency that runs an install script", () => {
+    const published = workspaceManifests()
+      .map((manifest) => ({
+        dir: path.relative(ROOT, path.dirname(manifest)),
+        pkg: JSON.parse(fs.readFileSync(manifest, "utf8")) as PackageJson,
+      }))
+      .filter(({ pkg }) => !pkg.private);
+
+    expect(published.length).toBeGreaterThan(0);
+
+    const unresolvedAll: string[] = [];
+    const offenders: string[] = [];
+    for (const { dir } of published) {
+      const { visited, unresolved } = runtimeClosure(dir);
+      expect(visited.size).toBeGreaterThan(0);
+      unresolvedAll.push(...unresolved);
+      for (const [at, entry] of visited.entries()) {
+        if (entry.hasInstallScript === true) {
+          offenders.push(`${dir} -> ${at}`);
+        }
+      }
+    }
+    expect(unresolvedAll).toEqual([]);
     expect(offenders).toEqual([]);
   });
 });

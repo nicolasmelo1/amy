@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -120,6 +120,7 @@ describe("FileBriefStore", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     fs.rmSync(root, { recursive: true, force: true });
   });
 
@@ -213,17 +214,23 @@ describe("FileBriefStore", () => {
     const release = path.join(root, "lock-release");
     const holder = await holdLockInAnotherProcess(lock, ready, release);
 
+    let completed = false;
     const mutation = store.appendQuestion({
       id: "brief-1",
       question: { workId: "BILL-4021", question: "Does contention block the daemon?", at: NOW.toISOString() },
       at: NOW.toISOString(),
+    }).then((result) => {
+      completed = true;
+      return result;
     });
     let timerRan = false;
     await new Promise<void>((resolve) => setTimeout(() => { timerRan = true; resolve(); }, 10));
     expect(timerRan).toBe(true);
+    expect(completed).toBe(false);
 
     fs.writeFileSync(release, "release");
     await Promise.all([holder.held, mutation]);
+    expect(completed).toBe(true);
   });
 
   it("leaves no lock file behind once a write finishes", async () => {
@@ -247,6 +254,86 @@ describe("FileBriefStore", () => {
     expect(brief?.sections[0]?.body).toBe("Recovered write.");
     expect(brief?.questions).toHaveLength(1);
     expect(fs.readdirSync(root).filter((name) => name.includes(".lock"))).toEqual([]);
+  });
+
+  it("recovers from an empty lock file left behind by an earlier flock writer", async () => {
+    await seeded(store);
+    const lock = path.join(root, "brief-1.json.lock");
+    fs.writeFileSync(lock, "", "utf8");
+    const stale = new Date(Date.now() - 15_000);
+    fs.utimesSync(lock, stale, stale);
+
+    const updated = await store.appendQuestion({
+      id: "brief-1",
+      question: { workId: "BILL-4021", question: "Recovered from empty flock file?", at: NOW.toISOString() },
+      at: NOW.toISOString(),
+    });
+
+    expect(updated.questions).toHaveLength(1);
+    expect(fs.readdirSync(root).filter((name) => name.includes(".lock"))).toEqual([]);
+  });
+
+  it("recovers after a real writer process dies abruptly while holding the lock", async () => {
+    await seeded(store);
+    const lock = path.join(root, "brief-1.json.lock");
+    const ready = path.join(root, "crash-ready");
+    const coreEntry = pathToFileURL(path.join(process.cwd(), "packages/core/dist/index.js")).href;
+    const program = `
+      import fs from "node:fs";
+      import { takeLock } from ${JSON.stringify(coreEntry)};
+      const held = takeLock(process.env.AMY_LOCK);
+      if (!held) throw new Error("could not take brief lock");
+      fs.writeFileSync(process.env.AMY_READY, "ready");
+      setInterval(() => {}, 1000);
+    `;
+    const child = spawn(process.execPath, ["--input-type=module", "--eval", program], {
+      env: { ...process.env, AMY_LOCK: lock, AMY_READY: ready },
+      stdio: "inherit",
+    });
+    const exited = new Promise<void>((resolve) => {
+      child.once("exit", () => resolve());
+    });
+    await waitForFile(ready, exited);
+    child.kill("SIGKILL");
+    await exited;
+
+    const updated = await store.appendQuestion({
+      id: "brief-1",
+      question: { workId: "BILL-4021", question: "Recovered after SIGKILL?", at: NOW.toISOString() },
+      at: NOW.toISOString(),
+    });
+
+    expect(updated.questions).toHaveLength(1);
+    expect(fs.readdirSync(root).filter((name) => name.includes(".lock"))).toEqual([]);
+  });
+
+  it("fails fast with a diagnostic error when the filesystem refuses hard links with EPERM", async () => {
+    await seeded(store);
+    vi.spyOn(fs, "linkSync").mockImplementation(() => {
+      const error = Object.assign(new Error("EPERM: operation not permitted"), { code: "EPERM" });
+      throw error;
+    });
+
+    await expect(
+      store.write({ id: "brief-1", sections: [], explains: [], at: NOW.toISOString() }),
+    ).rejects.toThrow(/hard links are not permitted on this filesystem/);
+  });
+
+  it("recovers from a legacy directory lock whose owner process is gone", async () => {
+    await seeded(store);
+    const lock = path.join(root, "brief-1.json.lock");
+    fs.mkdirSync(lock);
+    fs.writeFileSync(path.join(lock, "owner.json"), JSON.stringify({ pid: 2147483647, stamp: "gone" }), "utf8");
+
+    const updated = await store.write({
+      id: "brief-1",
+      sections: [{ name: "Goal", body: "Recovered from directory lock." }],
+      explains: [],
+      at: NOW.toISOString(),
+    });
+
+    expect(updated.sections[0]?.body).toBe("Recovered from directory lock.");
+    expect(fs.existsSync(lock)).toBe(false);
   });
 
   it("refuses to append to a brief that does not exist", async () => {

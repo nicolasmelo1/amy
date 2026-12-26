@@ -184,68 +184,68 @@
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
-      "name": "under this machine's own supervisor, linux (A11) starts the loop under it, names it in the doctor, and a loop killed hard runs again with a new pid",
+      "name": "under this machine's own supervisor, darwin (A11) starts the loop under it, names it in the doctor, and a loop killed hard runs again with a new pid",
       "status": "passed",
       "failureMessages": []
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
-      "name": "under this machine's own supervisor, linux (A11) is not started again once stopped with amy stop, and nothing of it is left installed",
+      "name": "under this machine's own supervisor, darwin (A11) is not started again once stopped with amy stop, and nothing of it is left installed",
       "status": "passed",
       "failureMessages": []
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
-      "name": "under this machine's own supervisor, linux (A11) registers the Windows task with a logon trigger, launched by wscript, and leaves no Startup entry beside it (A16)",
+      "name": "under this machine's own supervisor, darwin (A11) registers the Windows task with a logon trigger, launched by wscript, and leaves no Startup entry beside it (A16)",
       "status": "skipped",
       "failureMessages": []
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type writes Background where the profile names none, Standard where it does, and launchd loads both (A3)",
-      "status": "skipped",
+      "status": "passed",
       "failureMessages": []
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type stops the service, and a start after the config changed loads the new type, leaving the sibling alone (A4)",
-      "status": "skipped",
+      "status": "passed",
       "failureMessages": []
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type refuses a machine block it cannot honour before it writes a plist or asks launchd (A2)",
-      "status": "skipped",
+      "status": "passed",
       "failureMessages": []
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type refuses a profile's own bad block without reading the machine's, and leaves the handbrake on (A2)",
-      "status": "skipped",
+      "status": "passed",
       "failureMessages": []
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type ignores a block it cannot honour when the machine has no supervisor, and starts detached (A2)",
-      "status": "skipped",
+      "status": "passed",
       "failureMessages": []
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type ignores a block it cannot honour for a detached start, which never writes an agent (A2)",
-      "status": "skipped",
+      "status": "passed",
       "failureMessages": []
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
       "name": "a macOS profile chooses its LaunchAgent's process type leaves no plist behind when launchd refuses the bootstrap, and the next start recovers (A7)",
-      "status": "skipped",
+      "status": "passed",
       "failureMessages": []
     },
     {
       "file": "packages/cli/tests/supervisor.test.ts",
       "name": "a macOS block no supervisor here reads starts the loop under this machine's supervisor",
-      "status": "passed",
+      "status": "skipped",
       "failureMessages": []
     },
     {
@@ -884,7 +884,7 @@
     "docs/reference/cli.md": "sha256:4748174bb4b3bef6af5befb6949f532e46f99b28b56516b2e36a2da4bb498845",
     "docs/reference/configuration.md": "sha256:842c77a43c778bbae06dec1d948c33b9a10bbc7a5a09a1a9806836b4dc4e6894",
     "docs/guides/compose-workflows.md": "sha256:db7d9e48203d699fa4203c0172a0f7eb6c93b5cacb7ddc1b8ba871f1b190f2e5",
-    "docs/start/installation.md": "sha256:19361b740ca07b3e1e9ee89477769e8284e3d55f266d4914c7fd389ee33144f7",
+    "docs/start/installation.md": "sha256:adda79b72c5bf3ec92d3782f49221d09e0ee5c543734390e6f6b44b23e506111",
     "CONTRIBUTING.md": "sha256:2360556724b6e7703661e20049cd32f17ce86226be0f0c9b0cfffd48b012abaf"
   },
   "observedBoundaries": [

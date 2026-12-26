@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "gate": "nothing-is-lost",
-  "implementation_sha256": "b42092c5d4c538cfe5353c97750dd2ab9ae5241495ec460f0ebebb2c5df3e0d8",
+  "implementation_sha256": "a53fc1207a28c1c0c1858d1380c5a46661ff28500e9eaa610fb93e5d4948fe41",
   "runs": [
     {
       "scenario": "nothing-is-lost",

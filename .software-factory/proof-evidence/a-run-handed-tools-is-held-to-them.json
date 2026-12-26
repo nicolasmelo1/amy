@@ -81,6 +81,150 @@
       "failureMessages": []
     },
     {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness hands a writing run a workspace it may write and a read-only run none, read off what reached the app-server",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness preserves app-server usage, computed pricing and completed outcome",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness preserves a failed app-server reply rather than manufacturing a completion",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness recognizes the structured usageLimitExceeded signal",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness recognizes the structured rateLimitExceeded signal",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness does not infer a limit from prose",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness uses actual app-server lifecycle and an isolated fresh CODEX_HOME",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness sends complete 0.166 requests with the expected methods and parameters",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness keeps its thirty-minute default when an optional timeout is undefined",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness preserves split multibyte stdout and stderr",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness keeps a streamed partial reply when a limited turn has no items",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness settles when a child ignores SIGTERM",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness keeps the app-server child on the runner cancellation lifecycle",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness keeps a handbrake terminal while the limited-turn reset lookup is pending",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness settles instead of hanging on missing executable",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness settles instead of hanging on premature child exit",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness settles instead of hanging on initialization timeout",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness settles instead of hanging on rate-limit lookup exit",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the captured protocol schema parses the captured 0.166.0 schema and retains every field the client sends",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "usage mapping subtracts cached input exactly once and says absent usage is absent",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "where the harness's own skills are (A6) follows the roots codex 0.166 reads, preferring ~/.agents/skills when it exists",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "lending a skill (A1, A2) links the skill under the fresh home and the link goes with the home",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "lending a skill (A1, A2) refuses a directory holding no SKILL.md before the turn starts",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "a run handed tools refuses it before the app-server starts, spending nothing — codex_refuses_tools",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
       "file": "plugins/claude/tests/ClaudeHarness.test.ts",
       "name": "how it calls the CLI asks for the stream, which is where a limit and its reset are said",
       "status": "passed",
@@ -573,150 +717,6 @@
       "failureMessages": []
     },
     {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness hands a writing run a workspace it may write and a read-only run none, read off what reached the app-server",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness preserves app-server usage, computed pricing and completed outcome",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness preserves a failed app-server reply rather than manufacturing a completion",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness recognizes the structured usageLimitExceeded signal",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness recognizes the structured rateLimitExceeded signal",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness does not infer a limit from prose",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness uses actual app-server lifecycle and an isolated fresh CODEX_HOME",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness sends complete 0.166 requests with the expected methods and parameters",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness keeps its thirty-minute default when an optional timeout is undefined",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness preserves split multibyte stdout and stderr",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness keeps a streamed partial reply when a limited turn has no items",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness settles when a child ignores SIGTERM",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness keeps the app-server child on the runner cancellation lifecycle",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness keeps a handbrake terminal while the limited-turn reset lookup is pending",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness settles instead of hanging on missing executable",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness settles instead of hanging on premature child exit",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness settles instead of hanging on initialization timeout",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness settles instead of hanging on rate-limit lookup exit",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the captured protocol schema parses the captured 0.166.0 schema and retains every field the client sends",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "usage mapping subtracts cached input exactly once and says absent usage is absent",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "where the harness's own skills are (A6) follows the roots codex 0.166 reads, preferring ~/.agents/skills when it exists",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "lending a skill (A1, A2) links the skill under the fresh home and the link goes with the home",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "lending a skill (A1, A2) refuses a directory holding no SKILL.md before the turn starts",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "a run handed tools refuses it before the app-server starts, spending nothing — codex_refuses_tools",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
       "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
       "name": "how it calls the CLI asks for one shot and for the account beside it",
       "status": "passed",
@@ -950,7 +950,7 @@
     "docs/concepts/harnesses.md": "sha256:1a6cac5a19464a1690e84f57555457f6bb20ae18925a8f2fbbc0f9007f03182c",
     "docs/reference/configuration.md": "sha256:842c77a43c778bbae06dec1d948c33b9a10bbc7a5a09a1a9806836b4dc4e6894",
     "docs/reference/plugins.md": "sha256:5c6a2918bc2a8fe28c42bcfab62f82805ff892e3bf5cf7da801be3ce7aeeeb38",
-    "docs/start/installation.md": "sha256:19361b740ca07b3e1e9ee89477769e8284e3d55f266d4914c7fd389ee33144f7",
+    "docs/start/installation.md": "sha256:adda79b72c5bf3ec92d3782f49221d09e0ee5c543734390e6f6b44b23e506111",
     "plugins/claude/README.md": "sha256:a3e4f8e38d53bb1d0c0bec3f02c21c4586e893276126e47066e25d2576eb634c",
     "plugins/codex/README.md": "sha256:172bbd6fd47fcfd61ad46ee7e97fae3a5907c5235faaf965d8ab439864bd4854",
     "plugins/hermes-agent/README.md": "sha256:ee5f372fe702fa09133297f47f84ecaddfd9637eabf65415a9e4afff8bdcfa2c",

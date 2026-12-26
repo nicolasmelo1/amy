@@ -18,12 +18,17 @@ touches:
   - registry/file-store.json
   - docs/changelog/index.md
   - docs/manifest.json
+  - docs/start/installation.md
+  - packages/core/src/process-lock.ts
+  - packages/core/tests/process-lock.test.ts
+  - .github/workflows/software-factory.yml
 criteria:
   - { id: A1, statement: "the brief store locks a brief's file with core's takeLock and keeps no lock of its own, and two writers in one process and in two processes still take turns", proof: "test:plugins/file-brief-store/tests/FileBriefStore.test.ts", sources: [S2, S5, S6] }
   - { id: A2, statement: "plugins/file-brief-store declares no fs-ext, package-lock.json carries no entry for it, and a brief written is still replaced whole with its questions carried", proof: "test:plugins/file-brief-store/tests/FileBriefStore.test.ts", sources: [S3, S6] }
   - { id: A3, statement: "a manifest, lockfile entry or import under packages/ or plugins/ naming fs-ext fails a check naming the package, and the shipped command depends on nothing that compiles on install", proof: "test:scripts/tests/no-native-compiler.test.ts", sources: [S1, S4] }
 crosses:
   - { mechanism: briefs, answer: works, proof: "A1; the brief store still writes only when its text moved, through the same read-modify-write under the lock" }
+  - { mechanism: process-locks, answer: works, proof: "A1; process-lock fails fast on EPERM when the lock path does not exist, tested in packages/core/tests/process-lock.test.ts" }
 guarantee:
   - { holds: "what a brief write does is unchanged: one record per id, its sections and questions carried, the file replaced whole", not_against: "the shape of the brief or the fields it carries, which this row does not touch" }
   - { holds: "no package amy publishes needs a native toolchain to install", not_against: "the harness plugins, which shell out to a harness the user installs themselves" }
