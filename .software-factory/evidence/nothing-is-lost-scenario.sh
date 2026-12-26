@@ -48,6 +48,44 @@ tsx="$repo/node_modules/.bin/tsx"
 "$tsx" "$here/lib/publish.ts" "$here/nothing-is-lost/finds-a-ticket" "$work/finds-a-ticket" >/dev/null
 test -f "$work/finds-a-ticket/index.js" || { echo "the workflow fixture was not published" >&2; exit 1; }
 
+# npm answers the @amykit names from the tarballs the command install made and
+# pins the packed closure they reach — the stand-in installed-plugins uses. From
+# the registry, this checkout's core would meet the plugins of the last release.
+npm_real=$(command -v npm)
+cat > "$work/bin/npm" <<STANDIN
+#!/bin/sh
+set -eu
+args=""
+for arg in "\$@"; do
+  case "\$arg" in
+    @amykit/*)
+      stem=\$(printf '%s' "\${arg#@amykit/}" | sed 's/@.*//' | tr '/' '-')
+      args="\$args '$work/tarballs/amykit-\$stem-'*'.tgz'"
+      ;;
+    *) args="\$args '\$arg'" ;;
+  esac
+done
+prefix=""
+previous=""
+for arg in "\$@"; do
+  if [ "\$previous" = "--prefix" ]; then prefix="\$arg"; fi
+  previous="\$arg"
+done
+if [ -n "\$prefix" ] && [ -f "\$prefix/package.json" ]; then
+  "$repo/node_modules/.bin/tsx" "$here/lib/pin-packed.ts" "\$prefix/package.json" "$work/tarballs" -- "\$@"
+fi
+status=0
+eval "'$npm_real' \$args" || status=\$?
+core="\$prefix/node_modules/@amykit/core"
+if [ "\$status" = 0 ] && [ -n "\$prefix" ] && [ -d "\$core" ]; then
+  rm -rf "\$core" && mkdir -p "\$core"
+  tar xzf $work/tarballs/amykit-core-*.tgz -C "\$core" --strip-components=1
+fi
+exit "\$status"
+STANDIN
+chmod +x "$work/bin/npm"
+export PATH="$work/bin:$PATH"
+
 export HOME="$work/home"
 mkdir -p "$HOME"
 cd "$HOME"
