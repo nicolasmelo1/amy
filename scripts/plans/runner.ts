@@ -315,11 +315,21 @@ function verifyReproducedResult(
   return [];
 }
 
+function lockfileDiffers(repo: string, worktreeDir: string): boolean {
+  const repoLock = path.join(repo, "package-lock.json");
+  const wtLock = path.join(worktreeDir, "package-lock.json");
+  if (!fs.existsSync(repoLock) || !fs.existsSync(wtLock)) return false;
+  return !fs.readFileSync(repoLock).equals(fs.readFileSync(wtLock));
+}
+
 function prepareReproWorktree(input: ReproduceRedInput, worktreeDir: string, env: NodeJS.ProcessEnv): string | undefined {
   const repoModules = path.join(input.repo, "node_modules");
   const wtModules = path.join(worktreeDir, "node_modules");
   let linkedModules: string | undefined;
-  if (fs.existsSync(repoModules) && !fs.existsSync(wtModules)) {
+  if (lockfileDiffers(input.repo, worktreeDir)) {
+    const npmBin = process.platform === "win32" ? "npm.cmd" : "npm";
+    execFileSync(npmBin, ["ci", "--ignore-scripts"], { cwd: worktreeDir, env, stdio: ["ignore", "pipe", "pipe"] });
+  } else if (fs.existsSync(repoModules) && !fs.existsSync(wtModules)) {
     fs.symlinkSync(repoModules, wtModules, process.platform === "win32" ? "junction" : "dir");
     linkedModules = wtModules;
   }
