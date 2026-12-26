@@ -1,5 +1,19 @@
 # @amykit/core
 
+## 0.12.0
+
+### Minor Changes
+
+- d4dfd2c: A plugin's operation schema is one flat shape every door spells, refused at mount naming the plugin and the field.
+  
+  Operation input is a flat root object of plain fields — a `string`, `number`, `integer`, `boolean`, a `string` enum or an array of those, optional or defaulted — with one `#/$defs` reference followed; anything else is refused at boot. `packages/services/surface.yaml` names every operation and fixed view amy offers before it is built, and `packages/services/gates/the-surface-is-the-registry.ts` holds it to the contract in the same pull request that flips it to delivered.
+
+### Patch Changes
+
+- d4d7565: **A business error is proved by its own example, and the composition recipe runs**
+  
+  `errors[code].example = { summary, input }` on an operation is printed by `amy contract` under `x-amy-errors` and satisfies `amy workflow check --json` for that error's outcome. The check is declarative: it reads declarations and never runs a handler, so the guides require a behaviour test for the error path. The composition recipe now covers editable source and built packages (rebuild with `npm run build`), with an executable end-to-end proof. The docs check also enforces a written-line limit that counts code and skips generated blocks, and the contributing guide lives in one place.
+
 ## 0.11.0
 
 ### Minor Changes

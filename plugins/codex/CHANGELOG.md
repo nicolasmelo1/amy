@@ -1,5 +1,15 @@
 # @amykit/plugin-codex
 
+## 0.12.0
+
+### Patch Changes
+
+- Updated dependencies [d4dfd2c]
+- Updated dependencies [d4d7565]
+  - @amykit/core@0.12.0
+  - @amykit/agent-kit@0.12.0
+  - @amykit/model-specs@0.12.0
+
 ## 0.11.0
 
 ### Patch Changes

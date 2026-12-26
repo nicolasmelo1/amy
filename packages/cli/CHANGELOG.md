@@ -1,5 +1,29 @@
 # @amykit/cli
 
+## 0.12.0
+
+### Patch Changes
+
+- d4d7565: **A business error is proved by its own example, and the composition recipe runs**
+  
+  `errors[code].example = { summary, input }` on an operation is printed by `amy contract` under `x-amy-errors` and satisfies `amy workflow check --json` for that error's outcome. The check is declarative: it reads declarations and never runs a handler, so the guides require a behaviour test for the error path. The composition recipe now covers editable source and built packages (rebuild with `npm run build`), with an executable end-to-end proof. The docs check also enforces a written-line limit that counts code and skips generated blocks, and the contributing guide lives in one place.
+- Updated dependencies [d4dfd2c]
+- Updated dependencies [d4d7565]
+  - @amykit/core@0.12.0
+  - @amykit/services@0.12.0
+  - @amykit/agent-kit@0.12.0
+  - @amykit/model-specs@0.12.0
+  - @amykit/workflow-setup@0.12.0
+  - @amykit/plugin-file-log@0.12.0
+  - @amykit/plugin-file-notes@0.12.0
+  - @amykit/plugin-file-queue@0.12.0
+  - @amykit/plugin-file-store@0.12.0
+  - @amykit/plugin-file-tasks@0.12.0
+  - @amykit/plugin-notify-fanout@0.12.0
+  - @amykit/plugin-serial-engine@0.12.0
+  - @amykit/plugin-terminal-conversation@0.12.0
+  - @amykit/ui@0.12.0
+
 ## 0.11.0
 
 ### Minor Changes
