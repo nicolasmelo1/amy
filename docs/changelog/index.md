@@ -22,6 +22,12 @@ npm run docs:changelog     # refresh the cache from GitHub
 
 <!-- amy:generated changelog-unreleased -->
 
+### Replace `fs-ext`'s `flock` with `@amykit/core`'s `takeLock` so installing `@amykit/cli` requires no native compiler or `node-gyp`.
+
+`patch` · `@amykit/plugin-file-brief-store`
+
+
+
 ### A plugin's operation schema is one flat shape every door spells, refused at mount naming the plugin and the field.
 
 `minor` · `@amykit/core`, `@amykit/services`
