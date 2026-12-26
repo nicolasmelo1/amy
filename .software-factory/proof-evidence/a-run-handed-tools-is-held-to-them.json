@@ -950,7 +950,7 @@
     "docs/concepts/harnesses.md": "sha256:1a6cac5a19464a1690e84f57555457f6bb20ae18925a8f2fbbc0f9007f03182c",
     "docs/reference/configuration.md": "sha256:842c77a43c778bbae06dec1d948c33b9a10bbc7a5a09a1a9806836b4dc4e6894",
     "docs/reference/plugins.md": "sha256:5c6a2918bc2a8fe28c42bcfab62f82805ff892e3bf5cf7da801be3ce7aeeeb38",
-    "docs/start/installation.md": "sha256:19361b740ca07b3e1e9ee89477769e8284e3d55f266d4914c7fd389ee33144f7",
+    "docs/start/installation.md": "sha256:31c84301dcb3d55af61de6705f5c04dab4dd0e53d54ce4bcbe75555afb067dc4",
     "plugins/claude/README.md": "sha256:a3e4f8e38d53bb1d0c0bec3f02c21c4586e893276126e47066e25d2576eb634c",
     "plugins/codex/README.md": "sha256:172bbd6fd47fcfd61ad46ee7e97fae3a5907c5235faaf965d8ab439864bd4854",
     "plugins/hermes-agent/README.md": "sha256:ee5f372fe702fa09133297f47f84ecaddfd9637eabf65415a9e4afff8bdcfa2c",

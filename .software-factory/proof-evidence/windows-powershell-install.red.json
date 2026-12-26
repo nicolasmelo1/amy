@@ -1,11 +1,12 @@
 {
   "plan": "plans/windows-powershell-install.md",
-  "base": "e237eeb23a69fc88bb6a7663341d5258922fe667",
+  "base": "727c813ec01a2a6d590b0a747e235fe9c71188ab",
   "proofDigests": {
-    "scripts/tests/install-ps1.test.ts": "sha256:814f7b3287f47efecbb4b1482e4b30f88d9e200b02be41d35dad2d3fe066893b"
+    "scripts/tests/install-ps1.test.ts": "sha256:2baf97d1f9c20d36714fb5ee8cd420f71e589e1e2cb4329c1c3a77e3b3cbe04c"
   },
   "sourceDigests": {
-    "docs/start/installation.md": "sha256:7d42402fc27bc1646c39e8756ef9442dd33ae715f3f633b4b054364921215eda"
+    "scripts/install.ps1": "sha256:4a18e5e733d14457f7c2f72f02b343b47d6dd8cf13b90b05c101fcea215a2db4",
+    "docs/start/installation.md": "sha256:19361b740ca07b3e1e9ee89477769e8284e3d55f266d4914c7fd389ee33144f7"
   },
   "results": [
     {
