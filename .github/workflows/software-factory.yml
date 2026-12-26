@@ -223,11 +223,10 @@ jobs:
             test "$NODE_24_RESULT" = success &&
             test "$NODE_26_RESULT" = success
 
-  # The one native module in the recommended set, on the platform it is most
-  # likely to break on. The shared-brief lock is fs-ext's `flock`, which is
-  # LockFileEx on Windows, and the installation guide promises Windows: this
-  # installs it the way `npm ci` does there, node-gyp build included, and runs
-  # the brief store's own suite, the cross-process lock tests among them.
+  # The shared-brief store uses core's process lock (staged hard-link publish
+  # and tombstone handover), and the installation guide promises Windows: this
+  # installs the workspace on Windows and runs the brief store's own suite,
+  # the cross-process lock tests among them.
   windows:
     runs-on: windows-latest
     env:

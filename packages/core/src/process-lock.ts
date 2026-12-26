@@ -164,7 +164,19 @@ function publish(file: string, content: string, at: Date | undefined): boolean {
     return true;
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
-    if (code === "EEXIST" || code === "EISDIR" || code === "EPERM") return false;
+    if (code === "EEXIST" || code === "EISDIR") return false;
+    if (code === "EPERM") {
+      // On Windows, linking over an existing directory can fail with EPERM.
+      // Only treat EPERM as contention when the lock path actually exists;
+      // otherwise the filesystem refused hard links permanently.
+      if (fs.existsSync(file)) return false;
+      const diagnostic = new Error(
+        `cannot create process lock at ${file}: hard links are not permitted on this filesystem (${code})`,
+        { cause: error },
+      ) as NodeJS.ErrnoException;
+      diagnostic.code = code;
+      throw diagnostic;
+    }
     throw error;
   } finally {
     fs.rmSync(staged, { force: true });
@@ -311,7 +323,16 @@ function entomb(file: string, tombstone: string, seen: Seen): boolean {
     const code = (error as NodeJS.ErrnoException).code;
     // Refused, or the lock seen is no longer there: buried by another, or
     // replaced by a new owner's file where a directory was seen.
-    if (code === "EEXIST" || code === "ENOTEMPTY" || code === "EPERM" || code === "ENOENT" || code === "EISDIR" || code === "ENOTDIR") return false;
+    if (code === "EEXIST" || code === "ENOTEMPTY" || code === "ENOENT" || code === "EISDIR" || code === "ENOTDIR") return false;
+    if (code === "EPERM") {
+      if (fs.existsSync(tombstone)) return false;
+      const diagnostic = new Error(
+        `cannot entomb process lock at ${file}: filesystem refused lock operation (${code})`,
+        { cause: error },
+      ) as NodeJS.ErrnoException;
+      diagnostic.code = code;
+      throw diagnostic;
+    }
     throw error;
   }
 }
