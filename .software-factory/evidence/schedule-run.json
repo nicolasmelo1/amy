@@ -1,0 +1,32 @@
+{
+  "scenario": "schedule",
+  "status": "passed",
+  "goal": "I want a task on the queue every Monday at nine without anybody saying it. Prove the built plugin, on a clock I move, calls the errand operation once when the job is due, does not call it again after a restart, runs one catch-up for a gap the machine slept through when missed is once, and runs none when it is skip.",
+  "artifact": {
+    "package": "@amykit/plugin-schedule",
+    "entry": "dist/index.js"
+  },
+  "observed": {
+    "assertions_run": 4,
+    "assertions_failed": 0,
+    "node": "v24.23.0"
+  },
+  "assertions": [
+    {
+      "type": "schedule.a_firing_puts_work_on_the_queue",
+      "status": "passed"
+    },
+    {
+      "type": "schedule.a_restart_does_not_fire_twice",
+      "status": "passed"
+    },
+    {
+      "type": "schedule.a_slept_gap_runs_once_under_once",
+      "status": "passed"
+    },
+    {
+      "type": "schedule.a_slept_gap_is_skipped_under_skip",
+      "status": "passed"
+    }
+  ]
+}

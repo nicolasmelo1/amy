@@ -99,3 +99,26 @@ describe("checkEvent", () => {
     expect(problems).toContain("budget.parked: detail.pending should be array, got object");
   });
 });
+
+describe("the schedule's lines", () => {
+  const fired = { at: AT, kind: "schedule.fired" as EventKind, detail: { job: "monday", operation: "errand.capture-task", due: AT, coalesced: 0 } };
+
+  it("accepts a firing, with or without the refusal its operation answered (schedule_events_are_in_the_contract)", () => {
+    expect(checkEvent(fired)).toEqual([]);
+    expect(checkEvent({ ...fired, detail: { ...fired.detail, error: "amy.input: refused" } })).toEqual([]);
+  });
+
+  it("accepts the mark that more due times followed the ones listed (schedule_events_are_in_the_contract)", () => {
+    expect(checkEvent({ ...fired, detail: { ...fired.detail, more: true } })).toEqual([]);
+    expect(checkEvent({ at: AT, kind: "schedule.skipped", detail: { job: "monday", due: AT, more: true } })).toEqual([]);
+  });
+
+  it("accepts a due time that was skipped (schedule_events_are_in_the_contract)", () => {
+    expect(checkEvent({ at: AT, kind: "schedule.skipped", detail: { job: "monday", due: AT } })).toEqual([]);
+  });
+
+  it("names the job a line forgot, and the time it was due (schedule_events_are_in_the_contract)", () => {
+    expect(checkEvent({ at: AT, kind: "schedule.skipped", detail: { due: AT } })).toContain("schedule.skipped: detail.job is required");
+    expect(checkEvent({ at: AT, kind: "schedule.fired", detail: { job: "monday", operation: "x", coalesced: 0 } })).toContain("schedule.fired: detail.due is required");
+  });
+});

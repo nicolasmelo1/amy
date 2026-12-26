@@ -100,6 +100,7 @@ plugins/
 ├── notify-inbox         Announcements as a file on disk plus a desktop notification.
 ├── plan-check           The quality bar for a drafted plan: the repository's own check, run in its checkout.
 ├── prove                Proves a phase against the real system: one workflow walks the scenario each brief settled, through the operations the mounted plugins offer.
+├── schedule             Jobs on a cron that put work on the queue while the loop runs.
 ├── serial-engine        Advances one work item by one move per tick.
 ├── slack                A Slack thread per piece of work, over the Web API, as the conversation port.
 ├── telegram             A topic per piece of work in the operator's private chat with a Telegram bot, as the conversation port.
@@ -162,6 +163,7 @@ anybody outside this repository.
 | `@amykit/plugin-notify-inbox` | plugin | `@amykit/core`, `@amykit/plugin-notify-fanout` |
 | `@amykit/plugin-plan-check` | plugin | `@amykit/core`, `@amykit/workflow-note-to-plan` |
 | `@amykit/plugin-prove` | workflow | `@amykit/core` |
+| `@amykit/plugin-schedule` | plugin | `@amykit/core` |
 | `@amykit/plugin-serial-engine` | plugin | `@amykit/core` |
 | `@amykit/plugin-slack` | plugin | `@amykit/core` |
 | `@amykit/plugin-telegram` | plugin | `@amykit/core` |

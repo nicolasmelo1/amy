@@ -112,6 +112,7 @@ the agent relay and the notification channels reach the fan-out.
 | `agent.skillTargets` | `antigravity` — `@amykit/plugin-antigravity`<br>`claude` — `@amykit/plugin-claude`<br>`codex` — `@amykit/plugin-codex`<br>`hermes` — `@amykit/plugin-hermes-agent` | _whichever plugin reads it_ |
 | `harness` | `antigravity` — `@amykit/plugin-antigravity`<br>`claude` — `@amykit/plugin-claude`<br>`codex` — `@amykit/plugin-codex`<br>`hermes` — `@amykit/plugin-hermes-agent` | `@amykit/agent-kit` |
 | `notify-channel` | `hermes` — `@amykit/plugin-notify-hermes`<br>`inbox` — `@amykit/plugin-notify-inbox` | _whichever plugin reads it_ |
+| `schedule` | `schedule` — `@amykit/plugin-schedule` | `@amykit/plugin-schedule` |
 | `usage` | `Antigravity` — `@amykit/plugin-antigravity`<br>`Claude` — `@amykit/plugin-claude`<br>`Codex` — `@amykit/plugin-codex`<br>`Hermes ()` — `@amykit/plugin-hermes-agent` | `@amykit/agent-kit` |
 | `workflow-runtime` | `composition` — `@amykit/workflow-composition`<br>`errand` — `@amykit/workflow-errand`<br>`feature-grooming` — `@amykit/workflow-feature-grooming`<br>`look-check` — `@amykit/workflow-look-check`<br>`note-to-plan` — `@amykit/workflow-note-to-plan`<br>`prove` — `@amykit/plugin-prove`<br>`pull-request` — `@amykit/workflow-pull-request`<br>`setup` — `@amykit/workflow-setup`<br>`ticket-to-qa` — `@amykit/workflow-ticket-to-qa` | `@amykit/agent-kit` |
 
@@ -185,6 +186,7 @@ never in a field on the plugin.
 | `@amykit/plugin-notify-hermes` | Announcements over Hermes, which already owns the messaging credentials. | `notify` | `notify-channel:hermes` |
 | `@amykit/plugin-notify-inbox` | Announcements as a file on disk plus a desktop notification. |  | `notify-channel:inbox` |
 | `@amykit/plugin-plan-check` | The quality bar for a drafted plan: the repository's own check, run in its checkout. | `plan-check` |  |
+| `@amykit/plugin-schedule` | Jobs on a cron that put work on the queue while the loop runs. |  | `schedule:schedule` |
 | `@amykit/plugin-serial-engine` | Advances one work item by one move per tick. | the engine |  |
 | `@amykit/plugin-slack` | A Slack thread per piece of work, over the Web API, as the conversation port. | `conversation` |  |
 | `@amykit/plugin-telegram` | A topic per piece of work in the operator's private chat with a Telegram bot, as the conversation port. | `conversation` |  |

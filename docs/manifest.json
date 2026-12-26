@@ -425,6 +425,11 @@
           "description": ""
         },
         {
+          "title": "A schedule puts work on the queue",
+          "path": "/design/a-schedule-puts-work-on-the-queue",
+          "description": ""
+        },
+        {
           "title": "A shipped workflow runs as a phase",
           "path": "/design/a-shipped-workflow-runs-as-a-phase",
           "description": ""
@@ -1149,6 +1154,11 @@
         },
         {
           "depth": 3,
+          "title": "**A schedule puts work on the queue: @amykit/plugin-schedule names jobs, each a cron and an operation that writes only the queue, and while the loop runs every due time calls its operation exactly once.**",
+          "slug": "a-schedule-puts-work-on-the-queue-amykitplugin-schedule-names-jobs-each-a-cron-and-an-operation-that-writes-only-the-queue-and-while-the-loop-runs-every-due-time-calls-its-operation-exactly-once"
+        },
+        {
+          "depth": 3,
           "title": "A plugin's operation schema is one flat shape every door spells, refused at mount naming the plugin and the field.",
           "slug": "a-plugins-operation-schema-is-one-flat-shape-every-door-spells-refused-at-mount-naming-the-plugin-and-the-field"
         },
@@ -1349,6 +1359,11 @@
           "depth": 2,
           "title": "Reading it",
           "slug": "reading-it"
+        },
+        {
+          "depth": 2,
+          "title": "A schedule writes two of them",
+          "slug": "a-schedule-writes-two-of-them"
         },
         {
           "depth": 2,
@@ -2541,6 +2556,17 @@
       "file": "docs/design/a-runner-keeps-the-environment-it-is-given.md",
       "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-runner-keeps-the-environment-it-is-given.md",
       "title": "A runner keeps the environment it is given",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
+    },
+    {
+      "path": "/design/a-schedule-puts-work-on-the-queue",
+      "file": "docs/design/a-schedule-puts-work-on-the-queue.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-schedule-puts-work-on-the-queue.md",
+      "title": "A schedule puts work on the queue",
       "description": "",
       "group": "",
       "order": 999,
@@ -5675,6 +5701,11 @@
         },
         {
           "depth": 3,
+          "title": "@amykit/plugin-schedule",
+          "slug": "amykitplugin-schedule"
+        },
+        {
+          "depth": 3,
           "title": "@amykit/plugin-serial-engine",
           "slug": "amykitplugin-serial-engine"
         },
@@ -7544,6 +7575,58 @@
         "summary": "nothing was due"
       },
       {
+        "kind": "schedule.fired",
+        "says": "A job came due and its operation was called, or refused, and which due time it answered.",
+        "requires": [],
+        "detail": [
+          {
+            "field": "job",
+            "type": "string"
+          },
+          {
+            "field": "operation",
+            "type": "string"
+          },
+          {
+            "field": "due",
+            "type": "string"
+          },
+          {
+            "field": "coalesced",
+            "type": "number"
+          },
+          {
+            "field": "more",
+            "type": "boolean?"
+          },
+          {
+            "field": "error",
+            "type": "string?"
+          }
+        ],
+        "summary": "a scheduled job came due and its operation was called"
+      },
+      {
+        "kind": "schedule.skipped",
+        "says": "A job came due while the loop was not running, and its missed setting said to skip it.",
+        "requires": [],
+        "detail": [
+          {
+            "field": "job",
+            "type": "string"
+          },
+          {
+            "field": "due",
+            "type": "string"
+          },
+          {
+            "field": "more",
+            "type": "boolean?"
+          }
+        ],
+        "summary": "a scheduled job came due while the loop was down, and was skipped"
+      },
+      {
         "kind": "stop.enforced",
         "says": "The engine obeyed the handbrake, and what it did not start.",
         "requires": [],
@@ -8665,6 +8748,15 @@
         ]
       },
       {
+        "collection": "schedule",
+        "contributors": [
+          {
+            "name": "schedule",
+            "package": "@amykit/plugin-schedule"
+          }
+        ]
+      },
+      {
         "collection": "usage",
         "contributors": [
           {
@@ -8799,6 +8891,10 @@
       {
         "variable": "SF_FALSIFIER",
         "package": "@amykit/plugin-hermes-agent"
+      },
+      {
+        "variable": "SF_FALSIFIER",
+        "package": "@amykit/plugin-schedule"
       },
       {
         "variable": "TELEGRAM_BOT_TOKEN",
@@ -9984,6 +10080,56 @@
           }
         ],
         "environment": []
+      },
+      {
+        "name": "@amykit/plugin-schedule",
+        "version": "0.11.0",
+        "kind": "plugin",
+        "description": "Jobs on a cron that put work on the queue while the loop runs.",
+        "directory": "plugins/schedule",
+        "npm": "https://www.npmjs.com/package/@amykit/plugin-schedule",
+        "source": "https://github.com/nicolasmelo1/amy/tree/main/plugins/schedule",
+        "readme": "plugins/schedule/README.md",
+        "mounts": [],
+        "contributes": [
+          {
+            "collection": "schedule",
+            "name": "schedule"
+          }
+        ],
+        "settings": [
+          {
+            "name": "graceMs",
+            "type": "number",
+            "required": false,
+            "default": 300000,
+            "description": "how late a firing may run and still be on time rather than missed, which is one loop turn and the work it waits behind. A turn held longer than this, by a long agent run, is a gap like a sleep: under `once` the time runs late as a catch-up, under `skip` it is skipped, not delayed"
+          },
+          {
+            "name": "jobs",
+            "type": "record",
+            "required": false,
+            "default": {},
+            "description": "the jobs, by name: `{ cron, operation, input, timezone, missed }`. `cron` is a five or six field expression, `operation` the id of a mounted operation that writes only the queue, and `input` what it is called with. A job whose `cron` or `timezone` is edited starts over: no time before the edit runs"
+          },
+          {
+            "name": "missed",
+            "type": "string",
+            "required": false,
+            "default": "once",
+            "description": "what a due time the loop was not running for becomes: `once` runs one catch-up per job and gap, folded into the first time after it that is on time, and `skip` runs none. A gap lists at most 1000 times per turn, and the line says when more followed. A job's own `missed` wins"
+          },
+          {
+            "name": "timezone",
+            "type": "string",
+            "required": false,
+            "default": "",
+            "description": "the time zone every cron is read in, as an IANA name like `America/Sao_Paulo`; empty is the machine's own. A job's own `timezone` wins"
+          }
+        ],
+        "environment": [
+          "SF_FALSIFIER"
+        ]
       },
       {
         "name": "@amykit/plugin-serial-engine",
@@ -11946,6 +12092,21 @@
         "scenario": ".software-factory/evidence/project-phases-scenario.sh"
       },
       {
+        "name": "schedule",
+        "activation": [
+          "plugins/schedule/src/**",
+          "plugins/file-queue/src/**",
+          "examples/workflow-errand/src/**",
+          "examples/workflow-errand/workflow.mmd"
+        ],
+        "evidence": ".software-factory/evidence/schedule.json",
+        "plan": "docs/design/a-schedule-puts-work-on-the-queue.md",
+        "assertions": [
+          "schedule.a_firing_puts_work_on_the_queue"
+        ],
+        "scenario": ".software-factory/evidence/schedule-scenario.sh"
+      },
+      {
         "name": "the-event-log-can-be-watched",
         "activation": [
           "packages/core/src/ports/EventLog.ts",
@@ -12656,6 +12817,26 @@
   "changelog": {
     "releases": [],
     "unreleased": [
+      {
+        "id": "a-schedule-puts-work-on-the-queue",
+        "title": "**A schedule puts work on the queue: `@amykit/plugin-schedule` names jobs, each a cron and an operation that writes only the queue, and while the loop runs every due time calls its operation exactly once.**",
+        "body": "Nothing started work at a time. amy found work by polling and, with the events plans, by being told, so a Monday report waited on somebody saying it. A job now says `{ cron, operation, input }` under the plugin's block in `~/.amy/config.yaml`, and each turn of a profile's loop asks its mounted schedules before discovery, so what a firing queued is found by the same pass. It asks on the passes `discoverySkipLoops` skips discovery for too, so a due time never waits on the tracker's cadence. A job calls the operation the way its command would, and a mount refuses one that is not mounted, that streams, or that writes anything besides the queue, naming the job and the operation; an unreadable cron, an unknown time zone or a `missed` other than `once` or `skip` is refused the same way, naming the job and the setting.\n\nEach job's last dealt-with instant is kept under the profile's state and written before anything fires, so a restart never fires a time twice and a crash loses a firing rather than repeating one. It is kept with the cron and zone it was read from, so a job somebody edits starts over instead of catching up on times it never had. A time the loop was not running for (further past than `graceMs`, five minutes unless said) is not fired on wake as if it were on time: `missed: once`, the default as launchd does it, runs one catch-up for every time missed in a gap, folded into the first time after it that is on time so a gap and that time are one firing, and `missed: skip` runs none and writes `schedule.skipped` for each. A turn held longer than that by a long agent run is a gap like a sleep: the time runs late under `once` and is skipped under `skip`. A job walks at most a thousand due times per turn, so a year asleep under a one-minute cron does not freeze the loop, and the line carries `more` when others followed. Crons run in the machine's time zone unless the plugin or the job names one, and a fixed time in a zone with daylight saving fires once on the repeated hour and once after the skipped one.\n\nThe event log takes two new kinds, `schedule.fired`, naming the job, the operation, the time it was due and the refusal its operation answered when it refused, and `schedule.skipped`, each marking `more` when the gap held more times than were listed. A firing does nothing a person could not do with the operation's own command, and it does not run while the loop is down: a laptop that is off waits for the next time.",
+        "bumps": [
+          {
+            "package": "@amykit/cli",
+            "level": "minor"
+          },
+          {
+            "package": "@amykit/core",
+            "level": "minor"
+          },
+          {
+            "package": "@amykit/plugin-schedule",
+            "level": "minor"
+          }
+        ],
+        "level": "minor"
+      },
       {
         "id": "every-endpoint-is-named-before-it-is-built",
         "title": "A plugin's operation schema is one flat shape every door spells, refused at mount naming the plugin and the field.",

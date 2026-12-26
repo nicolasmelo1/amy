@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "gate": "amy-add-remove",
-  "implementation_sha256": "c9eddd0ad4cc264ee39b8f7301b53966c7328788188b93ca12842fa061b25065",
+  "implementation_sha256": "b3a196b7f6a92c056b25ecf59d7b8867fc6f2124204015c67bc60f615125a900",
   "runs": [
     {
       "scenario": "amy-add-remove",
       "status": "passed",
-      "actor": "Claude (agent), installing the command onto a scratch machine with .software-factory/evidence/amy-add-remove-scenario.sh on macOS for Nicolas Melo",
+      "actor": "Claude (agent), installing the command onto a scratch machine with .software-factory/evidence/amy-add-remove-scenario.sh on Linux (Docker)",
       "report": ".software-factory/evidence/amy-add-remove-run.json",
       "report_sha256": "954d1e93975ae1ef7f68b993a01f3b75ba2be55a3a54f0732c8bcf2afc294bfe",
       "required_assertions": [

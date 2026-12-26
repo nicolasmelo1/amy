@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "gate": "a-workflow-of-your-own",
-  "implementation_sha256": "ca010d69105b760e2751adf13559712beff97778c92e366950d08139f62be4b0",
+  "implementation_sha256": "fe53882bb88503571832791a539812f005223bd97555a0c7c94b7a5e9e442d78",
   "runs": [
     {
       "scenario": "a-workflow-of-your-own",
       "status": "passed",
-      "actor": "Claude (agent), installing the command alone and writing a private workflow with .software-factory/evidence/workflow-new-scenario.sh on macOS for Nicolas Melo",
+      "actor": "Claude (agent), installing the command alone and writing a private workflow with .software-factory/evidence/workflow-new-scenario.sh on Linux (Docker)",
       "report": ".software-factory/evidence/workflow-new-run.json",
       "report_sha256": "3fd7eb8e2233c97c571a6b9f9ef984ebdd6a6d5cc745b26fb7af3963842fc5ef",
       "required_assertions": []

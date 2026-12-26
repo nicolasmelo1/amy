@@ -41,6 +41,7 @@ maintains.
 | `@amykit/plugin-notify-hermes` | Announcements over Hermes, which already owns the messaging credentials. | `notify` | `notify-channel:hermes` |
 | `@amykit/plugin-notify-inbox` | Announcements as a file on disk plus a desktop notification. |  | `notify-channel:inbox` |
 | `@amykit/plugin-plan-check` | The quality bar for a drafted plan: the repository's own check, run in its checkout. | `plan-check` |  |
+| `@amykit/plugin-schedule` | Jobs on a cron that put work on the queue while the loop runs. |  | `schedule:schedule` |
 | `@amykit/plugin-serial-engine` | Advances one work item by one move per tick. | the engine |  |
 | `@amykit/plugin-slack` | A Slack thread per piece of work, over the Web API, as the conversation port. | `conversation` |  |
 | `@amykit/plugin-telegram` | A topic per piece of work in the operator's private chat with a Telegram bot, as the conversation port. | `conversation` |  |
@@ -674,6 +675,34 @@ plugins:
 | `defaultBranch` | `string` | no | `main` | the branch new work is cut from, for a repository that named none, which is not always `main` |
 | `timeoutMs` | `number` | no | `600000` | how long one check may run before it is given up on |
 
+### `@amykit/plugin-schedule`
+
+Jobs on a cron that put work on the queue while the loop runs.
+
+|  |  |
+| :-- | :-- |
+| Source | `plugins/schedule` |
+| Mounts | _nothing_ |
+| Contributes | `schedule:schedule` |
+| Needs in the environment | `SF_FALSIFIER` |
+| Depends on | `@amykit/core` |
+
+```yaml
+plugins:
+  "@amykit/plugin-schedule":
+    graceMs: 300000
+    jobs: {}
+    missed: once
+    timezone: ""
+```
+
+| Setting | Type | Required | Default | What it is |
+| :-- | :-- | :-- | :-- | :-- |
+| `graceMs` | `number` | no | `300000` | how late a firing may run and still be on time rather than missed, which is one loop turn and the work it waits behind. A turn held longer than this, by a long agent run, is a gap like a sleep: under `once` the time runs late as a catch-up, under `skip` it is skipped, not delayed |
+| `jobs` | `record` | no | `{}` | the jobs, by name: `{ cron, operation, input, timezone, missed }`. `cron` is a five or six field expression, `operation` the id of a mounted operation that writes only the queue, and `input` what it is called with. A job whose `cron` or `timezone` is edited starts over: no time before the edit runs |
+| `missed` | `string` | no | `once` | what a due time the loop was not running for becomes: `once` runs one catch-up per job and gap, folded into the first time after it that is on time, and `skip` runs none. A gap lists at most 1000 times per turn, and the line says when more followed. A job's own `missed` wins |
+| `timezone` | `string` | no | `""` | the time zone every cron is read in, as an IANA name like `America/Sao_Paulo`; empty is the machine's own. A job's own `timezone` wins |
+
 ### `@amykit/plugin-serial-engine`
 
 Advances one work item by one move per tick.
@@ -819,6 +848,7 @@ This plugin declares no settings, so the config must not give it any.
 | `agent.skillTargets` | `antigravity` — `@amykit/plugin-antigravity`<br>`claude` — `@amykit/plugin-claude`<br>`codex` — `@amykit/plugin-codex`<br>`hermes` — `@amykit/plugin-hermes-agent` | _whichever plugin reads it_ |
 | `harness` | `antigravity` — `@amykit/plugin-antigravity`<br>`claude` — `@amykit/plugin-claude`<br>`codex` — `@amykit/plugin-codex`<br>`hermes` — `@amykit/plugin-hermes-agent` | `@amykit/agent-kit` |
 | `notify-channel` | `hermes` — `@amykit/plugin-notify-hermes`<br>`inbox` — `@amykit/plugin-notify-inbox` | _whichever plugin reads it_ |
+| `schedule` | `schedule` — `@amykit/plugin-schedule` | `@amykit/plugin-schedule` |
 | `usage` | `Antigravity` — `@amykit/plugin-antigravity`<br>`Claude` — `@amykit/plugin-claude`<br>`Codex` — `@amykit/plugin-codex`<br>`Hermes ()` — `@amykit/plugin-hermes-agent` | `@amykit/agent-kit` |
 | `workflow-runtime` | `composition` — `@amykit/workflow-composition`<br>`errand` — `@amykit/workflow-errand`<br>`feature-grooming` — `@amykit/workflow-feature-grooming`<br>`look-check` — `@amykit/workflow-look-check`<br>`note-to-plan` — `@amykit/workflow-note-to-plan`<br>`prove` — `@amykit/plugin-prove`<br>`pull-request` — `@amykit/workflow-pull-request`<br>`setup` — `@amykit/workflow-setup`<br>`ticket-to-qa` — `@amykit/workflow-ticket-to-qa` | `@amykit/agent-kit` |
 

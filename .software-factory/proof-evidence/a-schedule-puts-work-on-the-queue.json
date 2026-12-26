@@ -1,0 +1,413 @@
+{
+  "plan": "docs/design/a-schedule-puts-work-on-the-queue.md",
+  "unmodifiedPassed": true,
+  "executedTests": [
+    {
+      "file": "packages/cli/tests/schedules.test.ts",
+      "name": "a loop turn asks its mounted schedules before discovery, every turn (loop_asks_its_schedules)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/schedules.test.ts",
+      "name": "a loop turn asks its schedules on a pass that skips its look at the world, and still skips it (loop_asks_its_schedules)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/schedules.test.ts",
+      "name": "a loop turn is the pass it always was for a profile that mounts none (loop_asks_its_schedules)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/schedules.test.ts",
+      "name": "a loop turn finds on the queue, in the same pass, what a job that came due put there (loop_asks_its_schedules)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/schedules.test.ts",
+      "name": "where the loop keeps its schedules is the directory the doctor's check reads, for a plain profile and for a project's",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/event-contract.test.ts",
+      "name": "the declared kinds and the union declares every kind the union carries",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/event-contract.test.ts",
+      "name": "the declared kinds and the union declares nothing the union has never heard of",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/event-contract.test.ts",
+      "name": "the declared kinds and the union says what every kind means",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/event-contract.test.ts",
+      "name": "the declared kinds and the union carries a whole version number",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/event-contract.test.ts",
+      "name": "checkEvent passes a line that keeps the contract",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/event-contract.test.ts",
+      "name": "checkEvent refuses a kind nobody declared",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/event-contract.test.ts",
+      "name": "checkEvent names a required top-level field that is missing",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/event-contract.test.ts",
+      "name": "checkEvent names a required detail field that is missing",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/event-contract.test.ts",
+      "name": "checkEvent names a detail field of the wrong type",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/event-contract.test.ts",
+      "name": "checkEvent refuses a detail field nobody declared, so the file cannot rot",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/event-contract.test.ts",
+      "name": "checkEvent lets an optional field be left out",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/event-contract.test.ts",
+      "name": "checkEvent reads null as absent, because JSON has no other way to say it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/event-contract.test.ts",
+      "name": "checkEvent wants an instant on every line",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/event-contract.test.ts",
+      "name": "checkEvent tells an array from an object, which typeof will not",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/event-contract.test.ts",
+      "name": "the schedule's lines accepts a firing, with or without the refusal its operation answered (schedule_events_are_in_the_contract)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/event-contract.test.ts",
+      "name": "the schedule's lines accepts the mark that more due times followed the ones listed (schedule_events_are_in_the_contract)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/event-contract.test.ts",
+      "name": "the schedule's lines accepts a due time that was skipped (schedule_events_are_in_the_contract)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/event-contract.test.ts",
+      "name": "the schedule's lines names the job a line forgot, and the time it was due (schedule_events_are_in_the_contract)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/Schedules.test.ts",
+      "name": "a job that comes due puts one item on its profile's queue at the first turn at or after its time, by calling its operation with its input (schedule_fires_a_due_job)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/Schedules.test.ts",
+      "name": "a job that comes due says what it did in lines the event contract accepts",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/Schedules.test.ts",
+      "name": "a job that comes due carries the refusal in the line and waits for its next due time",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/Schedules.test.ts",
+      "name": "a job that comes due fires nothing for a time before the job was first seen",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/Schedules.test.ts",
+      "name": "a gap the loop was down for is one firing with the time after it that is on time, not a catch-up and another",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/Schedules.test.ts",
+      "name": "a gap the loop was down for is walked a bounded number of times, and says that there were more, under once",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/Schedules.test.ts",
+      "name": "a gap the loop was down for is walked a bounded number of times, and says that there were more, under skip",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/Schedules.test.ts",
+      "name": "a job somebody edited starts over from the edit, firing and skipping no time before it: 0 9 * * * UTC once (an_edited_job_starts_over)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/Schedules.test.ts",
+      "name": "a job somebody edited starts over from the edit, firing and skipping no time before it: 0 9 * * * UTC skip (an_edited_job_starts_over)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/Schedules.test.ts",
+      "name": "a job somebody edited starts over from the edit, firing and skipping no time before it: 0 9 * * 1 Asia/Tokyo once (an_edited_job_starts_over)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/Schedules.test.ts",
+      "name": "a job somebody edited keeps its place when anything else about it changes (an_edited_job_starts_over)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/Schedules.test.ts",
+      "name": "a state that cannot be read fires nothing until it is fixed, rather than firing twice, and says so once",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/Schedules.test.ts",
+      "name": "a state that cannot be read is named by the doctor's check",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/plugin.test.ts",
+      "name": "a job's operation mounts when it writes only the queue",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/plugin.test.ts",
+      "name": "a job's operation is refused, naming the job and the operation, when nothing mounted it (schedule_refuses_unmounted_operations)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/plugin.test.ts",
+      "name": "a job's operation is refused, naming the job and the operation, when it writes anything besides the queue (schedule_refuses_unmounted_operations)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/plugin.test.ts",
+      "name": "a job's operation is refused when it writes nothing at all (schedule_refuses_unmounted_operations)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/plugin.test.ts",
+      "name": "a job's settings refuse a cron nobody can read, naming the job and the setting (schedule_refuses_unreadable_settings)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/plugin.test.ts",
+      "name": "a job's settings refuse a time zone that does not exist, in the job or in the plugin (schedule_refuses_unreadable_settings)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/plugin.test.ts",
+      "name": "a job's settings refuse a missed value other than once or skip, in the job or in the plugin (schedule_refuses_unreadable_settings)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/plugin.test.ts",
+      "name": "a job's settings name every job that is wrong, not only the first",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/plugin.test.ts",
+      "name": "a job's settings accept a time zone, and a missed of once or skip",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/schedules.property.test.ts",
+      "name": "a schedule over any wake times fires no due time twice across restarts, and none before it is due (refires_after_restart)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/schedules.property.test.ts",
+      "name": "a schedule over any gap the loop was down fires exactly one catch-up under once and none under skip, saying each skipped time (once_fires_every_missed_time)",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/schedule/tests/schedules.property.test.ts",
+      "name": "a schedule in a zone with daylight saving fires a fixed time once on the repeated hour and once after the skipped one (dst_fires_twice)",
+      "status": "passed",
+      "failureMessages": []
+    }
+  ],
+  "falsifierRuns": [
+    {
+      "criterionId": "A1",
+      "falsifier": "fire_nothing",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A2",
+      "falsifier": "refires_after_restart",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A3",
+      "falsifier": "once_fires_every_missed_time",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A4",
+      "falsifier": "dst_fires_twice",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A5",
+      "falsifier": "accept_any_operation",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A6",
+      "falsifier": "accept_bad_cron",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A7",
+      "falsifier": "drop_schedule_kinds",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A8",
+      "falsifier": "skip_schedules",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A8",
+      "falsifier": "schedules_wait_for_discovery",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A9",
+      "falsifier": "edited_job_keeps_its_gap",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    }
+  ],
+  "evidenceDigests": {
+    "plugins/schedule/tests/Schedules.test.ts": "sha256:9424fb69aa52f26f70f3a01243caf7630a9342467807838509f065a50a8f40db",
+    "plugins/schedule/tests/schedules.property.test.ts": "sha256:8e1fdbd6bb1b9698899ca7bd8bd11bd895e4baea5ffa4c302832b603f27d0aa2",
+    "plugins/schedule/tests/plugin.test.ts": "sha256:8d662b60699a629cfbc65b068e4fdbbd99ba464450f016f46a3ee2ad7a817b1a",
+    "packages/core/tests/event-contract.test.ts": "sha256:3d127e9afa53abc26f8d827aa0a154a46b31467593cc3831fa2d3bda92cd5f33",
+    "packages/cli/tests/schedules.test.ts": "sha256:48d483f6d7d6c5087156035f0a7c1d5695de0e292302c9f7e91e526343756f03",
+    "plugins/schedule/package.json": "sha256:e9d31951a3893fdc8a13427a9b2d8550861c7255ea7d5bf53c7399267faf0f6f",
+    "plugins/schedule/tsconfig.json": "sha256:81c2e2b19c0129967d4fb75671da7cab0aa951b3669a203c8048326f7b486ef4",
+    "plugins/schedule/README.md": "sha256:ba366fd18beab66c88cf78ba66fc7b8c54f80ad68c440ae2bd5f221180bd4b73",
+    "plugins/schedule/src/index.ts": "sha256:d136c6c27c5e590a06d00d989527b2c8665ffc39b52e7eff798080dae65c7629",
+    "plugins/schedule/src/plugin.ts": "sha256:73a67d2a989199fd6586d4cd82f0aefb3274fe169330412855469fcda4d67c63",
+    "plugins/schedule/src/config.ts": "sha256:ef4e7ce5117ba83180a5bc673220f8a41fa154abea599bc31848db5ea8b39ac8",
+    "plugins/schedule/src/Schedules.ts": "sha256:3405890a8fccf5ccfe3049935616685573de05c1da8954ebb5b6879a695134ea",
+    "packages/core/events.json": "sha256:bf1cccf1e38727deaa903bc8c8eb0b075d794a76853738814e81fe0cdac60a87",
+    "packages/core/src/ports/EventLog.ts": "sha256:7370a826d93e328d0f0574b728eac95a14c81b2f46afdab2e083545253f8e714",
+    "packages/core/src/event-contract.ts": "sha256:81bd20fec02e8fe8f67dbd32f25c6d2ff19c6e02aaf9d8d6ac30d7f2b71b7a86",
+    "packages/cli/src/index.ts": "sha256:a2c3b8c557fda0248f72fddd9cda19528ebef87d39bf02782f1d7d045db1895b",
+    "docs/reference/plugins.md": "sha256:d30df5b460db28001782bc61760063f32321d93c9a7471ebeeb94cfdb71e4956",
+    "docs/reference/events.md": "sha256:37e41805dd9c32b3afd3a208457c5b23efd7b5ffc0110ee0d423f496f323231a",
+    "docs/concepts/events.md": "sha256:7596ca9530ccc5c28a131a28a85ff28482a9387c5972f369de5dd1e0cf85547c",
+    "docs/concepts/plugins.md": "sha256:d12b255b44e56001bb0920a2135c6da07dd0fc965328dac360c6f3cf494f244d",
+    "docs/concepts/architecture.md": "sha256:98ed08be67d206cf760755473d5650cd0e35a0776f36659cadaaacd730b29ff4",
+    "docs/catalog/index.md": "sha256:b4a61d2d533ed5bbe2e17c19822a4918a70b5d9cad2a54925e9aeb3aea60f894",
+    "docs/development/documentation.md": "sha256:81f0d1e8c5810c8fbdf34e1e19988d3814049fde9c48f53f7050a15696f715a4",
+    "docs/development/the-gate.md": "sha256:69e6038cffa81c3e71c8423a56da08d4eac65a1b0484b03e1b8d30fed6001ed5",
+    "tsconfig.json": "sha256:807365c970373f8cc6ac4413b7fb2bae96c38f67d1b9c5a499db9d18e4f2a59a",
+    "tsconfig.tests.json": "sha256:a0ba0f130607d7f4a669eb75bf3212662185e64b64e69c48a1ba42f649e84e78",
+    "vitest.config.ts": "sha256:fd94d94b1fbf506268016d015b718cd6b9b6102e57d86b7c7a4819aa1d979cf4",
+    "package-lock.json": "sha256:81759e9c49f372d0d35db90a46fcb73f9dc2f475bd05b033a027ffac7d271362",
+    "docs/reference/configuration.md": "sha256:e9d868bafe19b6dbddd5633600f52317baed8c3036e7b8c79be5458effb441c2",
+    "docs/start/installation.md": "sha256:97d71006a44f6d27ebf2a54b70aeeba4fd6d9090c6c38f5ac20aa42912847e92",
+    ".software-factory/policy.yaml": "sha256:9fb7c0cc08d4ae00493b7b537f2c1ff896c7bc0dba0baf322f828881668aabbf"
+  },
+  "observedBoundaries": [
+    "built-cli",
+    "supervisor"
+  ]
+}

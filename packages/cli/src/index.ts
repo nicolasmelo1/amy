@@ -74,7 +74,7 @@ import { LoopSpec, MachineFacts, RESTART_EXIT, findSupervisor, labelFor } from "
 import { LoadResult, NOT_INSTALLED, installedPlugins, isFilesystemWorkflow, load, pluginVersion } from "./loader.js";
 import { pluginResolver } from "./plugin-commands.js";
 import { onePass } from "./pass.js";
-import type { Pass } from "./pass.js";
+import type { Pass, PassOptions } from "./pass.js";
 import { describePoke, poke } from "./poke.js";
 import { Profile, profiles, resolveProfile } from "./profiles.js";
 import { Assembled, ChatParts, assembleChat, assembleProfile, chatPartsOf, linkableHarnesses } from "./assemble.js";
@@ -946,7 +946,7 @@ program
           // than being handed over: a ticket moved into the working status
           // while nothing was due is exactly what this loop exists to notice.
           const looked = cadence.due();
-          const pass = await onePass(engine, { discover: looked });
+          const pass = await scheduledPass(engine, mounted.mounted, { discover: looked });
           cadence.took(pass.missed !== undefined);
           if (!falsifier("omit_daemon_missed_report")) reportMissed(pass, looked);
           const result = pass.moved as TickResult;
@@ -3699,6 +3699,24 @@ queueCommand
     );
     console.log(`returned ${recovered.length} abandoned item(s)`);
   });
+
+/**
+ * The loop's pass: the mounted schedules first, then the pass as `options` says.
+ *
+ * Asked before discovery so a job that came due has already put its work on
+ * the queue when the same pass looks, and on every pass, a skipped look too:
+ * the discovery cadence spares the tracker, and a due time is not its to delay.
+ * The collection name is the schedule plugin's own; naming it here keeps the
+ * host from importing a plugin it may not mount.
+ */
+export async function scheduledPass(engine: Engine, mounted: Pick<Mounted, "contributions"> | undefined, options: PassOptions = {}): Promise<Pass<unknown>> {
+  // SF_FALSIFIER=skip_schedules: nothing is asked. schedules_wait_for_discovery: a skipped look skips them too.
+  const asks = !falsifier("skip_schedules") && !(falsifier("schedules_wait_for_discovery") && options.discover === false);
+  for (const schedules of asks ? (mounted?.contributions.get("schedule")?.values() ?? []) : []) {
+    await (schedules as { ask(): Promise<void> }).ask();
+  }
+  return await onePass(engine, options);
+}
 
 /**
  * Says what a pass could not look at, when discovery ran out of time.

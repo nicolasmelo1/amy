@@ -19,6 +19,9 @@ export type EventKind =
   | "agent.run"
   /** A turn starting with `/action` asked its harness to change things, and what changed. */
   | "chat.action"
+  /** A job came due: its operation was called, or the time was skipped. */
+  | "schedule.fired"
+  | "schedule.skipped"
   /** An agent was handed over to another one, and why. */
   | "agent.handoff"
   /** The operator pulled the handbrake, and the engine obeyed. */
@@ -63,6 +66,8 @@ export const EVENT_KINDS: Readonly<Record<EventKind, string>> = {
   "action.failed": "one action threw",
   "agent.run": "an agent ran, and what it cost",
   "chat.action": "an action turn asked its harness to write, and what it changed",
+  "schedule.fired": "a scheduled job came due and its operation was called",
+  "schedule.skipped": "a scheduled job came due while the loop was down, and was skipped",
   "agent.handoff": "an agent was handed over to another one",
   "stop.requested": "the operator pulled the handbrake",
   "stop.enforced": "the engine obeyed the handbrake",

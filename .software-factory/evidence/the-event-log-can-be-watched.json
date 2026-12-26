@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "gate": "the-event-log-can-be-watched",
-  "implementation_sha256": "f511420d0171f6f0dee32e05f9943878524ab449b3628eafa5d0f1f619e53260",
+  "implementation_sha256": "09428b391a398484267c7a4e93416f3453194a67dffc9c91a0976ae8a63e9d24",
   "runs": [
     {
       "scenario": "the-event-log-can-be-watched",
       "status": "passed",
-      "actor": "Claude (agent), running .software-factory/evidence/the-event-log-can-be-watched-scenario.sh against the built file-log dist from two processes on macOS, for Nicolas Melo",
+      "actor": "Claude (agent), running .software-factory/evidence/the-event-log-can-be-watched-scenario.sh against the built file-log dist from two processes on Linux (Docker)",
       "report": ".software-factory/evidence/the-event-log-can-be-watched-run.json",
-      "report_sha256": "f9b23de15bcadd6f90b6e775058a1487c0a0a8a0042416746ab743dbee2a64a1",
+      "report_sha256": "29b1b5c97461249bce91e7d0ce8e9931356c93ab099c0fa4bb0617623ec3a844",
       "required_assertions": []
     }
   ]

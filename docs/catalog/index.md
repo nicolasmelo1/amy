@@ -41,6 +41,7 @@ else is found by a keyword and a topic rather than by a list somebody curates.
 | `@amykit/plugin-notify-inbox` | plugin | Announcements as a file on disk plus a desktop notification. | [npm](https://www.npmjs.com/package/@amykit/plugin-notify-inbox) |
 | `@amykit/plugin-plan-check` | plugin | The quality bar for a drafted plan: the repository's own check, run in its checkout. | [npm](https://www.npmjs.com/package/@amykit/plugin-plan-check) |
 | `@amykit/plugin-prove` | workflow | Proves a phase against the real system: one workflow walks the scenario each brief settled, through the operations the mounted plugins offer. | [npm](https://www.npmjs.com/package/@amykit/plugin-prove) |
+| `@amykit/plugin-schedule` | plugin | Jobs on a cron that put work on the queue while the loop runs. | [npm](https://www.npmjs.com/package/@amykit/plugin-schedule) |
 | `@amykit/plugin-serial-engine` | plugin | Advances one work item by one move per tick. | [npm](https://www.npmjs.com/package/@amykit/plugin-serial-engine) |
 | `@amykit/plugin-slack` | plugin | A Slack thread per piece of work, over the Web API, as the conversation port. | [npm](https://www.npmjs.com/package/@amykit/plugin-slack) |
 | `@amykit/plugin-telegram` | plugin | A topic per piece of work in the operator's private chat with a Telegram bot, as the conversation port. | [npm](https://www.npmjs.com/package/@amykit/plugin-telegram) |
