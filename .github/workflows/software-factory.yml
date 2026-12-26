@@ -244,7 +244,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx tsc --build plugins/file-brief-store
-      - run: npx vitest run plugins/file-brief-store
+      - run: npx vitest run plugins/file-brief-store scripts/tests/install-ps1.test.ts
 
   # The loop under each machine's own supervisor (S41 of
   # docs/design/amy-answers-in-the-chat.md): launchd, systemd --user and Task
