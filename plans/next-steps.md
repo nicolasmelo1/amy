@@ -41,7 +41,6 @@ The next foundation after An action acts is composable MAD: durable outcomes, op
 | 30 | [The window is served](the-window-is-served.md) |
 | 31 | [An event is a reason to look](an-event-is-a-reason-to-look.md) |
 | 32 | [A workflow starts on an event](a-workflow-starts-on-an-event.md) |
-| 33 | [A schedule puts work on the queue](a-schedule-puts-work-on-the-queue.md) |
 | 34 | [Another amy puts work on this one's queue](another-amy-puts-work-on-this-ones-queue.md) |
 | 35 | [The building blocks are drawn once](the-building-blocks-are-drawn-once.md) |
 | 36 | [The window is designed once](the-window-is-designed-once.md) |
