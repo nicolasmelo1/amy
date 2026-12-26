@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "gate": "installed-binary",
-  "implementation_sha256": "925e87a509d6a26883034b2425eae2d855ca81cba7d55e0c027e0bb2a9362de4",
+  "implementation_sha256": "2f6d8a7a10f3cb1b2f11a7210db9b52484a2e7aa427f1df0126349da5eab01a0",
   "runs": [
     {
       "scenario": "installed-binary",
       "status": "passed",
       "actor": "Claude (agent), running .software-factory/evidence/installed-binary-scenario.sh against a freshly installed binary on Linux (Docker), for pull request #303",
       "report": ".software-factory/evidence/installed-binary-run.json",
-      "report_sha256": "09bf20eb1bcffbf77ceaff956959f9d0deca8549a53bb8dac6f1cef2cfc67eb4",
+      "report_sha256": "3bb59930a11d628f4e964f0c02d3d8f41dc3f50d13fc8b7cf29ec8545be15194",
       "required_assertions": []
     }
   ]
