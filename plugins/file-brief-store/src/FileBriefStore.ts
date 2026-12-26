@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { flock } from "fs-ext";
-import { BriefId, BriefQuestion, BriefRecord, BriefStore, writeAtomically } from "@amykit/core";
+import { BriefId, BriefQuestion, BriefRecord, BriefStore, takeLock, writeAtomically } from "@amykit/core";
 
 /**
  * Briefs on disk, one JSON file per brief under a directory the host chose.
@@ -13,8 +12,6 @@ import { BriefId, BriefQuestion, BriefRecord, BriefStore, writeAtomically } from
  * parses as something it is not.
  */
 export class FileBriefStore implements BriefStore {
-  private static readonly heldLocks = new Set<string>();
-
   constructor(private readonly root: string, create = true) {
     if (create) fs.mkdirSync(this.root, { recursive: true });
   }
@@ -93,49 +90,16 @@ export class FileBriefStore implements BriefStore {
   /** Holds one brief's lock across a callback, whatever it does with the file. */
   private async locked<T>(id: BriefId, work: () => Promise<T>): Promise<T> {
     const lock = `${this.file(id)}.lock`;
-    const descriptor = await this.acquire(lock);
+    let held = takeLock(lock);
+    while (!held) {
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      held = takeLock(lock);
+    }
     try {
       return await work();
     } finally {
-      await this.release(lock, descriptor);
+      held.release();
     }
-  }
-
-  /** Hold an OS lock, which the kernel releases even if a phase crashes. */
-  private async acquire(lock: string): Promise<number> {
-    while (FileBriefStore.heldLocks.has(lock)) await new Promise((resolve) => setTimeout(resolve, 1));
-    FileBriefStore.heldLocks.add(lock);
-    let descriptor: number | undefined;
-    try {
-      // Inside the guard: an open that fails (the directory went away, the
-      // process ran out of descriptors) must not leave the in-process claim
-      // behind, or every later write to this brief waits forever. `a+`, not
-      // `a`: Windows' LockFileEx refuses a handle with append access alone.
-      descriptor = fs.openSync(lock, "a+");
-      await this.flock(descriptor, "ex");
-      return descriptor;
-    } catch (error: unknown) {
-      if (descriptor !== undefined) fs.closeSync(descriptor);
-      FileBriefStore.heldLocks.delete(lock);
-      throw error;
-    }
-  }
-
-  /** Release this process and the kernel lock; keep the stable lock inode. */
-  private async release(lock: string, descriptor: number): Promise<void> {
-    FileBriefStore.heldLocks.delete(lock);
-    try {
-      await this.flock(descriptor, "un");
-    } finally {
-      fs.closeSync(descriptor);
-    }
-  }
-
-  /** fs-ext's callback API keeps a contested flock off the Node event loop. */
-  private flock(descriptor: number, operation: "ex" | "un"): Promise<void> {
-    return new Promise((resolve, reject) => {
-      flock(descriptor, operation, (error) => error ? reject(error) : resolve());
-    });
   }
 
   private ids(): BriefId[] {

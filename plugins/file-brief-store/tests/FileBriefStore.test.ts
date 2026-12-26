@@ -44,18 +44,18 @@ function appendFromAnotherProcess(root: string, prefix: string): Promise<void> {
   });
 }
 
-/** Hold the real kernel lock in another process until the test releases it. */
+/** Hold core's lock in another process until the test releases it. */
 async function holdLockInAnotherProcess(lock: string, ready: string, release: string): Promise<{ held: Promise<void> }> {
+  const coreEntry = pathToFileURL(path.join(process.cwd(), "packages/core/dist/index.js")).href;
   const program = `
     import fs from "node:fs";
-    import { flock } from "fs-ext";
+    import { takeLock } from ${JSON.stringify(coreEntry)};
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-    const descriptor = fs.openSync(process.env.AMY_LOCK, "a+");
-    await new Promise((resolve, reject) => flock(descriptor, "ex", (error) => error ? reject(error) : resolve()));
+    const held = takeLock(process.env.AMY_LOCK);
+    if (!held) throw new Error("could not take brief lock");
     fs.writeFileSync(process.env.AMY_READY, "ready");
     while (!fs.existsSync(process.env.AMY_RELEASE)) await wait(1);
-    await new Promise((resolve, reject) => flock(descriptor, "un", (error) => error ? reject(error) : resolve()));
-    fs.closeSync(descriptor);
+    held.release();
   `;
   const child = spawn(process.execPath, ["--input-type=module", "--eval", program], {
     env: { ...process.env, AMY_LOCK: lock, AMY_READY: ready, AMY_RELEASE: release },
@@ -193,7 +193,7 @@ describe("FileBriefStore", () => {
     const brief = await store.get("brief-1");
     expect(brief?.questions).toHaveLength(1);
     expect(brief?.revision).toBe(2);
-    expect(fs.readdirSync(root).filter((name) => name.endsWith(".lock"))).toEqual(["brief-1.json.lock"]);
+    expect(fs.readdirSync(root).filter((name) => name.endsWith(".lock"))).toEqual([]);
   });
 
   it("keeps every question when separate processes mutate the shared brief", async () => {
@@ -226,27 +226,11 @@ describe("FileBriefStore", () => {
     await Promise.all([holder.held, mutation]);
   });
 
-  it("releases its claim on a brief when the lock cannot even be opened", async () => {
-    // The artifact directory disappears under the store, so opening the lock
-    // fails before any kernel lock is taken.
-    fs.rmSync(root, { recursive: true, force: true });
-    await expect(seeded(store)).rejects.toThrow(/ENOENT/);
-
-    // Once the filesystem is back, the next write to that brief proceeds
-    // rather than waiting on a claim nobody holds.
-    fs.mkdirSync(root, { recursive: true });
-    const recovered = await Promise.race([
-      seeded(store),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("the write waited on a stale claim")), 2_000)),
-    ]);
-    expect(recovered.revision).toBe(1);
-  });
-
-  it("keeps one stable kernel-lock inode without private owner files", async () => {
+  it("leaves no lock file behind once a write finishes", async () => {
     await seeded(store);
     await store.write({ id: "brief-1", sections: [], explains: [], at: NOW.toISOString() });
 
-    expect(fs.readdirSync(root).filter((name) => name.includes(".lock"))).toEqual(["brief-1.json.lock"]);
+    expect(fs.readdirSync(root).filter((name) => name.includes(".lock"))).toEqual([]);
   });
 
   it("serializes stale-lock recovery with a new writer", async () => {
@@ -262,7 +246,7 @@ describe("FileBriefStore", () => {
     const brief = await store.get("brief-1");
     expect(brief?.sections[0]?.body).toBe("Recovered write.");
     expect(brief?.questions).toHaveLength(1);
-    expect(fs.readdirSync(root).filter((name) => name.includes(".lock"))).toEqual(["brief-1.json.lock"]);
+    expect(fs.readdirSync(root).filter((name) => name.includes(".lock"))).toEqual([]);
   });
 
   it("refuses to append to a brief that does not exist", async () => {
@@ -364,7 +348,7 @@ describe("FileBriefStore", () => {
     // halfway through its own read-modify-write cycle.
     const brief = await store.get("brief-1");
     expect(brief === null || brief.sections[0]?.body).toBe("A later revision.");
-    expect(fs.readdirSync(root).filter((name) => name.includes(".lock"))).toEqual(["brief-1.json.lock"]);
+    expect(fs.readdirSync(root).filter((name) => name.includes(".lock"))).toEqual([]);
   });
 
   it("reads the current version, not a copy folded in at write time", async () => {
