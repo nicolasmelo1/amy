@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "gate": "ui-frame",
-  "implementation_sha256": "77d735952e278dacdcc8e7c34458a3fb27cb4ff1ea252f64023e02f811901791",
+  "implementation_sha256": "19260d1e604bf9261a61fd2bb76d025dcf897c56a52baab9c07a9d430b1e01b8",
   "runs": [
     {
       "scenario": "ui-frame",

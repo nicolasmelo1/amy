@@ -3,90 +3,6 @@
   "unmodifiedPassed": true,
   "executedTests": [
     {
-      "file": "examples/workflow-composition/tests/walkthrough.test.ts",
-      "name": "the shipped composition example composition_example_walkthrough_and_retry_patch",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "examples/workflow-composition/tests/walkthrough.test.ts",
-      "name": "the shipped composition example composition_example_walks_a_declared_business_error_to_stopped",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "examples/workflow-composition/tests/walkthrough.test.ts",
-      "name": "the shipped composition example composition_recipe_patches_source_binding_end_to_end",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "examples/workflow-composition/tests/walkthrough.test.ts",
-      "name": "the shipped composition example composition_recipe_patches_built_package_after_rebuild",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/core/tests/composition.property.test.ts",
-      "name": "a managed composition is a deterministic function of what is declared nondeterministic_bindings_generation",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/core/tests/composition.test.ts",
-      "name": "a workflow composed from its bindings generated_bindings_mount_and_refuse_drift",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/core/tests/composition.test.ts",
-      "name": "a composition the check and the patch hold to what is mounted check_proves_only_the_outcomes_something_exercises",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/core/tests/composition.test.ts",
-      "name": "a composition the check and the patch hold to what is mounted check_proves_a_business_error_from_its_declared_example",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/core/tests/composition.test.ts",
-      "name": "a composition the check and the patch hold to what is mounted patch_refuses_a_diagram_that_drops_an_outcome_its_binding_declares",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/core/tests/composition.test.ts",
-      "name": "a composition the check and the patch hold to what is mounted diff_previews_creation_insertion_and_removal",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/core/tests/composition.test.ts",
-      "name": "a composition the check and the patch hold to what is mounted patch_refuses_adopting_a_handwritten_state_as_a_step",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/core/tests/composition.test.ts",
-      "name": "a composition the check and the patch hold to what is mounted patch_refuses_dropping_a_state_whose_route_is_written_by_hand",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/core/tests/composition.test.ts",
-      "name": "a composition the check and the patch refuse what a mount would patch_refuses_every_shape_a_managed_edit_may_not_take",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/core/tests/composition.test.ts",
-      "name": "a composition the check and the patch refuse what a mount would check_proves_a_successful_value_without_a_classifier",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
       "file": "packages/cli/tests/workflow-composition.test.ts",
       "name": "amy workflow composition contract_projection_and_fingerprint",
       "status": "passed",
@@ -153,8 +69,92 @@
       "failureMessages": []
     },
     {
+      "file": "packages/core/tests/composition.property.test.ts",
+      "name": "a managed composition is a deterministic function of what is declared nondeterministic_bindings_generation",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a workflow composed from its bindings generated_bindings_mount_and_refuse_drift",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted check_proves_only_the_outcomes_something_exercises",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted check_proves_a_business_error_from_its_declared_example",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted patch_refuses_a_diagram_that_drops_an_outcome_its_binding_declares",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted diff_previews_creation_insertion_and_removal",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted patch_refuses_adopting_a_handwritten_state_as_a_step",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch hold to what is mounted patch_refuses_dropping_a_state_whose_route_is_written_by_hand",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch refuse what a mount would patch_refuses_every_shape_a_managed_edit_may_not_take",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/composition.test.ts",
+      "name": "a composition the check and the patch refuse what a mount would check_proves_a_successful_value_without_a_classifier",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
       "file": "packages/workflow-testkit/tests/composition.test.ts",
       "name": "a workflow's outcomes, checked against its mounted contracts outcome_coverage_and_structured_diagnostics",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "examples/workflow-composition/tests/walkthrough.test.ts",
+      "name": "the shipped composition example composition_example_walkthrough_and_retry_patch",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "examples/workflow-composition/tests/walkthrough.test.ts",
+      "name": "the shipped composition example composition_example_walks_a_declared_business_error_to_stopped",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "examples/workflow-composition/tests/walkthrough.test.ts",
+      "name": "the shipped composition example composition_recipe_patches_source_binding_end_to_end",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "examples/workflow-composition/tests/walkthrough.test.ts",
+      "name": "the shipped composition example composition_recipe_patches_built_package_after_rebuild",
       "status": "passed",
       "failureMessages": []
     }
@@ -331,14 +331,14 @@
     "packages/cli/src/index.ts": "sha256:147e25ef8c43f1bd1a0f77fcf24a5f785ff851e4c175dbb1ff668f0e9f9bf9e8",
     "packages/cli/skills/amy-workflow/SKILL.md": "sha256:77a8f482602ae7c60d4187e7d20ff21d8d1d8a68e2c14e149ffe3c51e631bf28",
     "scripts/docs/sources/packages.ts": "sha256:8ccdc3f7acc795cca660dacbe3eec2ab253647f0b7059da7c866aee7cd8f8ec3",
-    "examples/workflow-composition/package.json": "sha256:3f33a143944a4dad75f95d6b3455f781fdbb298a0306a36ef81b53b1829a5313",
+    "examples/workflow-composition/package.json": "sha256:7367b2866a57112e3ab91c3e6cd1797c3fc9de07da6f945c94f194ef16352bcf",
     "examples/workflow-composition/tsconfig.json": "sha256:51b6c894567222d08c8a0dd2be175f20f6d6b6a76a31cffc4ca07fbf953b679d",
     "examples/workflow-composition/README.md": "sha256:551962cb0fc089153cfc18dc3d23bd8c926d2995e3206faaa09c26493535f4aa",
     "examples/workflow-composition/workflow.mmd": "sha256:2552314e667fcbdf208b485799a99011eb5991ca17e5f6146967d7bec2a971c7",
     "examples/workflow-composition/bindings.generated.ts": "sha256:42cbb9519d77264b1c7a08a81819e59b564fef1da2ecef698e8671674a13ad40",
     "examples/workflow-composition/index.ts": "sha256:198166d462f2d846cf398e23a40369c93c34f6614b818afe5a5ec09ec33b46c3",
     "tsconfig.json": "sha256:78ac03a5f0e4d8a4ae4b6bef11b1235a8851c1279f406af532932685e73c4629",
-    "package-lock.json": "sha256:989c7fcb1167bafa32948fbadd66f7bbbaf139af8640d6d1d778684a1bf5cf0f",
+    "package-lock.json": "sha256:01948311ac92fc29b9828266a02db139abd886813c03249be781d01659c86795",
     "examples/README.md": "sha256:f16499d98da592b84b77579297f46fc5425d1dc6c780d264b5fd61c8853818d9",
     "docs/guides/compose-workflows.md": "sha256:db7d9e48203d699fa4203c0172a0f7eb6c93b5cacb7ddc1b8ba871f1b190f2e5",
     "docs/guides/write-a-workflow.md": "sha256:2a9102d84171ba7182bd2de79c84a217592edc104ca426c4cd720055d0fd458f",
