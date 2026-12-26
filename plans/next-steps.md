@@ -91,3 +91,6 @@ The next foundation after An action acts is composable MAD: durable outcomes, op
 | 78 | [A terminal knows what the work is doing](a-terminal-knows-what-the-work-is-doing.md) |
 | 79 | [An install brings no compiler](an-install-brings-no-compiler.md) |
 | 80 | [Windows PowerShell install for `amy`](windows-powershell-install.md) |
+| 81 | [A machine mounts from code](a-machine-mounts-from-code.md) |
+| 82 | [Two machines run in one process](two-machines-run-in-one-process.md) |
+| 83 | [A tick is driven from outside](a-tick-is-driven-from-outside.md) |
