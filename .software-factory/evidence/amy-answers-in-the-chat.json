@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "gate": "amy-answers-in-the-chat",
-  "implementation_sha256": "3e5ba55888055faa0f01b1e1e86f6d6afa01669bdcde9494f40fbcaa83c1c418",
+  "implementation_sha256": "f9877f6d035abf00a933aee5d7735eb7e9779a4aecb07be5255acd75d47741fb",
   "runs": [
     {
       "scenario": "amy-answers-in-the-chat",
       "status": "passed",
-      "actor": "Claude (agent), driving the installed executable's supervised loop with Telegram as its conversation against a stand-in Bot API, playing its supervisor, on macOS, for Nicolas Melo",
+      "actor": "Claude (agent), driving the installed executable's supervised loop with Telegram as its conversation against a stand-in Bot API, playing its supervisor, on Linux (Docker)",
       "report": ".software-factory/evidence/amy-answers-in-the-chat-run.json",
-      "report_sha256": "261b5b9192538034280bf043ca0a3dc110399fd01d91a9c13cbd8af5e56f18cd",
+      "report_sha256": "f9c791fabf1ce3cf2ba7f86b58519c92380f28c032f8e771c57d7e530f06ce8c",
       "required_assertions": []
     }
   ]

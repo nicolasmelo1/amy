@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "gate": "a-brief-is-groomed-through-amy",
-  "implementation_sha256": "a6e216a91202c02822148d6c5e96f6cb2bc7bf2db345de069fc12072273977fe",
+  "implementation_sha256": "7f782d3602bf5a8442cbcb2f97303d74a6ef5ba40cb827287ccb1608cee1eb65",
   "runs": [
     {
       "scenario": "a-brief-is-groomed-through-amy",
       "status": "passed",
-      "actor": "Claude (agent), replaying through the installed executable on macOS the amy-groom session a separate Claude agent recorded, for Nicolas Melo",
+      "actor": "Claude (agent), replaying through the installed executable on Linux (Docker) the amy-groom session a separate Claude agent recorded",
       "report": ".software-factory/evidence/a-brief-is-groomed-through-amy-run.json",
       "report_sha256": "192ad3b8bc7918260738a0af54df82f6db305281253e7597231a58434c69f80c",
       "required_assertions": [

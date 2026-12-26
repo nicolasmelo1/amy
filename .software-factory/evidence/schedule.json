@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "gate": "schedule",
+  "implementation_sha256": "f1dec893c35ca21ad4108b958c6254c8e4429dc31c0fe408c15b5bbfb39b0b1b",
+  "runs": [
+    {
+      "scenario": "schedule",
+      "status": "passed",
+      "actor": "Claude (agent), running .software-factory/evidence/schedule-scenario.sh against the built dist on Linux (Docker node:24)",
+      "report": ".software-factory/evidence/schedule-run.json",
+      "report_sha256": "41ced51897a24a362207da3db998d00153175be5afe3137d08ed6334aa3eee1b",
+      "required_assertions": []
+    }
+  ]
+}

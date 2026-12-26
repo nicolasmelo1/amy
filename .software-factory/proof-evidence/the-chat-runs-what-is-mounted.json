@@ -399,12 +399,13 @@
     "packages/cli/tests/chat-runs-a-mounted-operation.test.ts": "sha256:0b17a4aef185477f69689211e7e6db9042dcfdfefaa5ed72345865399a521c20",
     "packages/cli/src/chat-action.ts": "sha256:f91154cb79f2b978990f357c63ed6e49c2c3faafb3cdcf86ef509db255800d77",
     "packages/cli/src/operations/argv.ts": "sha256:09904a9caaf7b146a6257ed7a085339bc4751626b99d7bb370eccbf700a509b4",
-    "packages/cli/src/index.ts": "sha256:147e25ef8c43f1bd1a0f77fcf24a5f785ff851e4c175dbb1ff668f0e9f9bf9e8",
+    "packages/cli/src/index.ts": "sha256:a2c3b8c557fda0248f72fddd9cda19528ebef87d39bf02782f1d7d045db1895b",
     "packages/cli/src/plugin-commands.ts": "sha256:05675452f09b97d1b394ab552ddc7f6e93e670b3ca76e125f24de05e0000d763",
     "docs/guides/the-chat.md": "sha256:22d16013b405b50fd53b9162c550580f6103c814f93a9875570f41224194f2ee",
-    "package-lock.json": "sha256:989c7fcb1167bafa32948fbadd66f7bbbaf139af8640d6d1d778684a1bf5cf0f"
+    "package-lock.json": "sha256:81759e9c49f372d0d35db90a46fcb73f9dc2f475bd05b033a027ffac7d271362"
   },
   "observedBoundaries": [
-    "built-cli"
+    "built-cli",
+    "supervisor"
   ]
 }
