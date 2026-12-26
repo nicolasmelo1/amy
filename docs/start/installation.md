@@ -86,13 +86,17 @@ Installed: @amykit/plugin-claude, @amykit/plugin-file-queue, …
 
 ### Windows, macOS, Linux
 
-On Windows PowerShell, the default `Restricted` execution policy blocks npm's `amy.ps1` shim with `PSSecurityException`. Install with the PowerShell one-liner so `amy` runs directly:
+On Windows PowerShell, the default `Restricted` execution policy blocks npm's `amy.ps1` shim with `PSSecurityException`. Install with the PowerShell one-liner:
 
 ```powershell
 irm https://raw.githubusercontent.com/nicolasmelo1/amy/main/scripts/install.ps1 | iex
 ```
 
-It installs `@amykit/cli` via `npm.cmd` and sets `CurrentUser` execution policy to `RemoteSigned` when it is `Restricted` or `Undefined`. On machines where enterprise Group Policy locks execution policy, invoke `amy.cmd` directly instead of `amy`.
+It installs `@amykit/cli` via `npm.cmd` and verifies the install with `amy.cmd --version`, without changing your PowerShell execution policy. If your effective execution policy blocks `amy.ps1`, run `amy.cmd` directly, or opt in to running `amy` with:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+```
 
 On macOS and Linux, npm puts the `amy` command on the `PATH` with its own shim. The shared
 brief store takes its lock through the native `fs-ext` module, so installing it
