@@ -1,0 +1,24 @@
+{
+  "plan": "plans/windows-powershell-install.md",
+  "base": "e237eeb23a69fc88bb6a7663341d5258922fe667",
+  "proofDigests": {
+    "scripts/tests/install-ps1.test.ts": "sha256:814f7b3287f47efecbb4b1482e4b30f88d9e200b02be41d35dad2d3fe066893b"
+  },
+  "sourceDigests": {
+    "docs/start/installation.md": "sha256:7d42402fc27bc1646c39e8756ef9442dd33ae715f3f633b4b054364921215eda"
+  },
+  "results": [
+    {
+      "criterionId": "A1",
+      "proof": "test:scripts/tests/install-ps1.test.ts",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A2",
+      "proof": "test:scripts/tests/install-ps1.test.ts",
+      "status": "failed",
+      "failureKind": "assertion"
+    }
+  ]
+}
