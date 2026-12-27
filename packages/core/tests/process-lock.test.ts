@@ -96,6 +96,15 @@ describe("a lock", () => {
     expect(held.renew()).toBe(false);
     expect(held.holds()).toBe(false);
   });
+
+  it("throws a diagnostic error on EPERM when the lock path does not exist", () => {
+    const file = lockIn();
+    vi.spyOn(fs, "linkSync").mockImplementation(() => {
+      const error = Object.assign(new Error("EPERM: operation not permitted"), { code: "EPERM" });
+      throw error;
+    });
+    expect(() => takeLock(file)).toThrow(/hard links are not permitted on this filesystem/);
+  });
 });
 
 describe("a lock an earlier version left", () => {

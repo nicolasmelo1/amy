@@ -1,0 +1,37 @@
+{
+  "plan": "plans/an-install-brings-no-compiler.md",
+  "base": "78581b9a03195a4059c625058a5c85e950768918",
+  "proofDigests": {
+    "plugins/file-brief-store/tests/FileBriefStore.test.ts": "sha256:66f0895cf56e0429e3d9b8070d020d5cde3a26754a5f9cc0be76a8ea504a81f5",
+    "scripts/tests/no-native-compiler.test.ts": "sha256:db12642816effe5609622170bceb7cae981c8b87414246d0e0d4e415793c55ab"
+  },
+  "sourceDigests": {
+    "plugins/file-brief-store/src/FileBriefStore.ts": "sha256:2b0d5f8933fd9e64fd98e2385f8c74de85c23d51383beff5e33cc73c812a79ae",
+    "plugins/file-brief-store/package.json": "sha256:7c6b746e28dee2e9816e4dc9a21108cfef7f1a160b2654e79a4009f87d54facc",
+    "plugins/file-brief-store/README.md": "sha256:181244a91f780d7ad41dc43cb5798745e92d292059ae9ca183bab6955258d79e",
+    "package-lock.json": "sha256:989c7fcb1167bafa32948fbadd66f7bbbaf139af8640d6d1d778684a1bf5cf0f",
+    "docs/start/installation.md": "sha256:31c84301dcb3d55af61de6705f5c04dab4dd0e53d54ce4bcbe75555afb067dc4",
+    "packages/core/src/process-lock.ts": "sha256:eded7537b5bd57aaabf63bf3ce686cbebd47c8c701a743f26db0b8f676e328b9",
+    ".github/workflows/software-factory.yml": "sha256:3c7be751f69fd8ef8a9c1f82be641bcabccd3f2049b69e60d541928e6a75a7b0"
+  },
+  "results": [
+    {
+      "criterionId": "A1",
+      "proof": "test:plugins/file-brief-store/tests/FileBriefStore.test.ts",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A2",
+      "proof": "test:plugins/file-brief-store/tests/FileBriefStore.test.ts",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A3",
+      "proof": "test:scripts/tests/no-native-compiler.test.ts",
+      "status": "failed",
+      "failureKind": "assertion"
+    }
+  ]
+}
