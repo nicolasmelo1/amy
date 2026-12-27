@@ -49,7 +49,9 @@ describe("the surface this row delivers", () => {
   it("delivers every operation this row moves", () => {
     const text = fs.existsSync(surfaceFile) ? fs.readFileSync(surfaceFile, "utf8") : "";
     expect(text).not.toBe("");
-    const parsed = yaml.parse(text) as { operations?: { id: string; cli?: readonly string[]; status?: string }[] } | null;
+    const parsed = yaml.parse(text) as {
+      operations?: { id: string; cli?: readonly string[]; status?: string; plan?: string }[];
+    } | null;
     const rows = parsed?.operations ?? [];
     expect(rows.length).toBeGreaterThan(0);
 
