@@ -380,3 +380,13 @@ describe("the surface is the registry", { timeout: 120_000 }, () => {
     ]);
   });
 });
+describe("the surface this row delivers", () => {
+  it("delivers every operation this row moves", () => {
+    const mine = declared().operations.filter(
+      (one) => one.status === "delivered" && one.plan === "docs/design/the-command-line-holds-no-rule.md",
+    );
+    expect({ delivered: mine.length >= 25, names: mine.map((one) => one.id).length > 0 }).toEqual({ delivered: true, names: true });
+    const run = spawnSync(tsx, [gateScript], { cwd: repository, encoding: "utf8" });
+    expect(run.status).toBe(0);
+  });
+});
