@@ -820,6 +820,11 @@
           "description": ""
         },
         {
+          "title": "Upstream @amykit/plugin-antigravity into core",
+          "path": "/design/antigravity-plugin-in-core",
+          "description": ""
+        },
+        {
           "title": "Waiting is not trying",
           "path": "/design/waiting-is-not-trying",
           "description": ""
@@ -3334,6 +3339,17 @@
           "slug": "acceptance-criteria"
         }
       ]
+    },
+    {
+      "path": "/design/antigravity-plugin-in-core",
+      "file": "docs/design/antigravity-plugin-in-core.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/antigravity-plugin-in-core.md",
+      "title": "Upstream @amykit/plugin-antigravity into core",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
     },
     {
       "path": "/design/claude-says-its-limit-while-it-runs",
