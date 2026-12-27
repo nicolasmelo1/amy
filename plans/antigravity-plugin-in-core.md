@@ -43,10 +43,13 @@ crosses:
 guarantee:
   - { holds: "Amy ships @amykit/plugin-antigravity in the core release group with full harness, usage, skill-turn, and rate-limit test coverage.", not_against: "Hosts where the agy CLI is not installed." }
 failures:
-  - { step: "mount", when: "agy CLI is unavailable", goes_to: "refuse to mount with the CLI error unless readOnly" }
+  - { step: "mount", when: "agy CLI is unavailable", goes_to: "refuse to mount with the CLI error unless readOnly", criteria: [A1] }
 cut:
   - "Automated contract refresh for harness CLIs (tracked in a separate PR)"
 exit: "All 15 plugin-antigravity tests, workspace build, docs, registry, and sf check pass."
+deviations:
+  - "docs/concepts/harnesses.md: the harnesses page links the delivered note; the closure relinks it and the plan declares no page"
+  - "scripts/duplication-baseline.json: the duplication ratchet drops a finding that no longer exists and no plan owns the file"
 ---
 
 # Upstream @amykit/plugin-antigravity into core
