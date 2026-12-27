@@ -57,30 +57,6 @@
       "failureMessages": []
     },
     {
-      "file": "plugins/antigravity/tests/AntigravityHarness.test.ts",
-      "name": "AntigravityHarness parses stream-json response, usage tokens, and duration",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/antigravity/tests/AntigravityHarness.test.ts",
-      "name": "AntigravityHarness uses auto + dangerously-skip-permissions when not readOnly",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/antigravity/tests/AntigravityHarness.test.ts",
-      "name": "AntigravityHarness returns failed outcome on ERROR result event",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/antigravity/tests/AntigravityHarness.test.ts",
-      "name": "AntigravityHarness refuses a run handed tools before agy starts, spending nothing — antigravity_refuses_tools",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
       "file": "plugins/codex/tests/CodexHarness.test.ts",
       "name": "the app-server harness hands a writing run a workspace it may write and a read-only run none, read off what reached the app-server",
       "status": "passed",
@@ -221,6 +197,30 @@
     {
       "file": "plugins/codex/tests/CodexHarness.test.ts",
       "name": "a run handed tools refuses it before the app-server starts, spending nothing — codex_refuses_tools",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/antigravity/tests/AntigravityHarness.test.ts",
+      "name": "AntigravityHarness parses stream-json response, usage tokens, and duration",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/antigravity/tests/AntigravityHarness.test.ts",
+      "name": "AntigravityHarness uses auto + dangerously-skip-permissions when not readOnly",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/antigravity/tests/AntigravityHarness.test.ts",
+      "name": "AntigravityHarness returns failed outcome on ERROR result event",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/antigravity/tests/AntigravityHarness.test.ts",
+      "name": "AntigravityHarness refuses a run handed tools before agy starts, spending nothing — antigravity_refuses_tools",
       "status": "passed",
       "failureMessages": []
     },
@@ -947,7 +947,7 @@
     "plugins/codex/src/CodexHarness.ts": "sha256:ce9f826c2a14eeb57e97e9170fe601b4dbabbd8448c52cc6dc419e3cffe14088",
     "plugins/hermes-agent/src/HermesHarness.ts": "sha256:6b69e9742b5e37dfced7ea6d7288d8ec31fcef860cd67f0e4b9b9e39cef5cdf7",
     "plugins/antigravity/src/AntigravityHarness.ts": "sha256:906c0706d6f9f45d775ffd09310439e643d2b90b7c2dbf5b9938f7355945c2f6",
-    "docs/concepts/harnesses.md": "sha256:486e49a894cf9dfa104e08f315137b9006115f6cf5b2292ef9f53dfdf7f3df7b",
+    "docs/concepts/harnesses.md": "sha256:1ef99c1dfa06c6c75deb7e32aa955bc44ff29f19c01121fe9180cb037fedef34",
     "docs/reference/configuration.md": "sha256:842c77a43c778bbae06dec1d948c33b9a10bbc7a5a09a1a9806836b4dc4e6894",
     "docs/reference/plugins.md": "sha256:5c6a2918bc2a8fe28c42bcfab62f82805ff892e3bf5cf7da801be3ce7aeeeb38",
     "docs/start/installation.md": "sha256:353766423e0d5e1aa1f37cc7d9d8f179a4e8dc6bb3b4653722c26fc0e189a4eb",

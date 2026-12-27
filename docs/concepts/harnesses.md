@@ -16,7 +16,7 @@ asks through the same thing.
 
 `@amykit/plugin-claude`, `@amykit/plugin-codex`,
 `@amykit/plugin-hermes-agent` and `@amykit/plugin-antigravity` ship, one per
-CLI, each on a [pinned minor](../../plans/harness-contracts-auto-pr.md)
+CLI, each on a [pinned minor](../../docs/design/harness-contracts-auto-pr.md)
 ([antigravity in core](../../plans/antigravity-plugin-in-core.md)).
 
 ## Harnesses contribute, the relay mounts
