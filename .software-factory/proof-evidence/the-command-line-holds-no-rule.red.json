@@ -4,7 +4,7 @@
   "proofDigests": {
     "packages/cli/tests/command-line-holds-no-rule.test.ts": "sha256:15599a86e75f7d03ee36d54d231e97bc395d112f0cbd6589502f0fa0682671c1",
     "packages/services/tests/contract.test.ts": "sha256:172c65f845a9bded3a147ca2c7b43590b93920fbae9310d248a337aa0d53b883",
-    "packages/services/tests/the-surface-delivers-this-row.test.ts": "sha256:1be06ab00a2fd0f20c2316b82c6670aa664a5ea03e825f3f2349a2467a03546a",
+    "packages/services/tests/the-surface-delivers-this-row.test.ts": "sha256:dda33ad61951a2391ecfc759b4c49e8a3886306ea9f08e44c46193b4e41b45cb",
     "packages/cli/tests/lifecycle-operations.test.ts": "sha256:6d4dbb7094c7df8f9ba6112780bd80221920b43a924f568fd259efb9320c6604",
     "packages/cli/tests/command-surface.test.ts": "sha256:e9dc16dde6df67b2c6167b7603a1a71ae439c99095bdfe23a2c27db77e820182",
     "packages/core/tests/operation.test.ts": "sha256:43a72680cf7aba509cc0c7dae63b27ab9413881d581ab83d74897e5514bd6415",
