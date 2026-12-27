@@ -35,16 +35,39 @@ done
 # and npm writes a `file:` dependency relative to whichever it was handed.
 work=$(cd "$(mktemp -d)" && pwd -P)
 cleanup() {
+  if [ -n "${regpid:-}" ]; then kill "$regpid" 2>/dev/null || true; fi
   if [ -z "$keep" ]; then rm -rf "$work"; else echo "work kept at $work" >&2; fi
 }
+regpid=""
 trap cleanup EXIT INT TERM
 
 mkdir -p "$work/bin" "$work/home"
-AMY_INSTALL_LIB="$work/lib" AMY_TARBALLS="$work/tarballs" "$repo/scripts/install.sh" "$work/bin" >/dev/null
+tarballs="$work/tarballs"
+AMY_INSTALL_LIB="$work/lib" AMY_TARBALLS="$tarballs" "$repo/scripts/install.sh" "$work/bin" >/dev/null
 bin="$work/bin/amy"
 test -x "$bin" || { echo "the installer produced no command" >&2; exit 1; }
 
 tsx="$repo/node_modules/.bin/tsx"
+
+# `amy add` runs real npm, and real npm resolves the workflow's plugins by
+# version against a registry. A static one on the loopback publishes exactly
+# the tarballs the installer packed, so the ranges resolve to this build — and
+# the run never reaches a real registry, which is the claim rather than a
+# convenience. Without it the gate installs the last published release and
+# measures that instead of the tree.
+regst="$work/registry"
+mkdir -p "$regst/tarballs"
+for ball in "$tarballs"/*.tgz; do ln -s "$ball" "$regst/tarballs/"; done
+"$tsx" "$here/amy-update/registry.ts" "$regst" "$repo/node_modules" >/dev/null &
+regpid=$!
+for _ in $(seq 1 50); do
+  if [ -f "$regst/url" ]; then break; fi
+  sleep 0.1
+done
+test -f "$regst/url" || { echo "the stand-in registry did not come up" >&2; exit 1; }
+AMY_E2E_REGISTRY=$(cat "$regst/url")
+export AMY_E2E_REGISTRY
+
 "$tsx" "$here/lib/publish.ts" "$here/nothing-is-lost/finds-a-ticket" "$work/finds-a-ticket" >/dev/null
 test -f "$work/finds-a-ticket/index.js" || { echo "the workflow fixture was not published" >&2; exit 1; }
 

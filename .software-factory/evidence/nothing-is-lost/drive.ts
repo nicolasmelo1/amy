@@ -27,6 +27,11 @@ const scratch = fs.mkdtempSync(path.join(repo, ".tmp-nothing-is-lost-"));
 
 /** The state directory the installed command is driven against, so its files are this gate's own. */
 const AMY_HOME = path.join(scratch, "amy");
+// npm reads this scenario's loopback registry, so `amy add` resolves the
+// workflow's plugins to the tarballs this build packed and never to a
+// published version, which would be measured instead of the tree.
+const registry = process.env.AMY_E2E_REGISTRY;
+if (registry) process.env.npm_config_registry = registry;
 const env: NodeJS.ProcessEnv = { ...process.env, AMY_HOME };
 
 /** The built modules, imported the way another process would find them. */
