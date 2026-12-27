@@ -36,7 +36,7 @@
     "plugins/command-gate/package.json": "bc634c347efcd955bf1d4ee56bc6b80911ae00802ae125ac5980ea87a73731a7",
     "plugins/command/package.json": "8c70174d09d8fed64015294907b1a95718dac7a0f144fdeed6ab052b4be81af2",
     "plugins/concurrent-engine/package.json": "ff8e1444bc258437f6877e98ebdc3150d9d2b3c08475572f38a7cb9ba021210f",
-    "plugins/file-brief-store/package.json": "7c6b746e28dee2e9816e4dc9a21108cfef7f1a160b2654e79a4009f87d54facc",
+    "plugins/file-brief-store/package.json": "63ea5e7848237cdafaf52dfdc94371b8e4fbf8f86ddba99266b029ce6c7b8479",
     "plugins/file-log/package.json": "0abc2407e82a6b7d1e6666abacf27e6ab1a7c7d1e6b9da295e6000b31294274d",
     "plugins/file-notes/package.json": "403891cc7bad6860d373f73bbb9b7a41d8d3f67a123b28779eb10aaeb4dfdd4c",
     "plugins/file-queue/package.json": "b502e9014a5880f371d03a98d61e50efd914aa122d18dd5ada662110f7c98bfe",
