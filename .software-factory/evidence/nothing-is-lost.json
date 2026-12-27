@@ -8,7 +8,7 @@
       "status": "passed",
       "actor": "Claude (agent), driving the installed executable and the built packages in separate processes on macOS, for Nicolas Melo",
       "report": ".software-factory/evidence/nothing-is-lost-run.json",
-      "report_sha256": "e94d7301c7e7c3ec655131373c3a345b8bd5c1dd71a99d8b3eea2c609f9ad0f1",
+      "report_sha256": "b6a130f0f61ab1f30ed6e7275f33510d98de7d271daef2943416aace6d0b92ce",
       "required_assertions": []
     }
   ]
