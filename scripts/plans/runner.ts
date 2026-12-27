@@ -328,7 +328,7 @@ function prepareReproWorktree(input: ReproduceRedInput, worktreeDir: string, env
   let linkedModules: string | undefined;
   if (lockfileDiffers(input.repo, worktreeDir)) {
     const npmBin = process.platform === "win32" ? "npm.cmd" : "npm";
-    execFileSync(npmBin, ["ci", "--ignore-scripts"], { cwd: worktreeDir, env, stdio: ["ignore", "pipe", "pipe"] });
+    execFileSync(npmBin, ["ci"], { cwd: worktreeDir, env, stdio: ["ignore", "pipe", "pipe"] });
   } else if (fs.existsSync(repoModules) && !fs.existsSync(wtModules)) {
     fs.symlinkSync(repoModules, wtModules, process.platform === "win32" ? "junction" : "dir");
     linkedModules = wtModules;
