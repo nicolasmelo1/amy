@@ -1,0 +1,146 @@
+{
+  "plan": "plans/the-command-line-holds-no-rule.md",
+  "base": "0f6b31ccf962dc7d3306a7009d6cfc55917f76ae",
+  "proofDigests": {
+    "packages/cli/tests/command-line-holds-no-rule.test.ts": "sha256:15599a86e75f7d03ee36d54d231e97bc395d112f0cbd6589502f0fa0682671c1",
+    "packages/services/tests/contract.test.ts": "sha256:172c65f845a9bded3a147ca2c7b43590b93920fbae9310d248a337aa0d53b883",
+    "packages/services/tests/the-surface-delivers-this-row.test.ts": "sha256:1be06ab00a2fd0f20c2316b82c6670aa664a5ea03e825f3f2349a2467a03546a",
+    "packages/cli/tests/lifecycle-operations.test.ts": "sha256:6d4dbb7094c7df8f9ba6112780bd80221920b43a924f568fd259efb9320c6604",
+    "packages/cli/tests/command-surface.test.ts": "sha256:e9dc16dde6df67b2c6167b7603a1a71ae439c99095bdfe23a2c27db77e820182",
+    "packages/core/tests/operation.test.ts": "sha256:43a72680cf7aba509cc0c7dae63b27ab9413881d581ab83d74897e5514bd6415",
+    "packages/cli/tests/broken-install.test.ts": "sha256:3cc18ffb8c40d033794421350cb066730887d212aec3d77a576f93a595c7389c"
+  },
+  "sourceDigests": {
+    "packages/cli/src/*.ts": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/cli/src/operations/*.ts": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/core/src/*.ts": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/services/src/*.ts": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/services/src/domains/*": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/services/openapi.json": "sha256:0895d90c073b3dbe7d71849addf3e92ab888f0caa42cee7da8d58089808cf93f",
+    "packages/services/surface.yaml": "sha256:b87c7feb270a3133e487a0c7b9c39a08eb8d000af9f985a98964d90e9c8ab6f8",
+    "docs/reference/configuration.md": "sha256:842c77a43c778bbae06dec1d948c33b9a10bbc7a5a09a1a9806836b4dc4e6894",
+    "docs/start/installation.md": "sha256:353766423e0d5e1aa1f37cc7d9d8f179a4e8dc6bb3b4653722c26fc0e189a4eb"
+  },
+  "results": [
+    {
+      "criterionId": "A1",
+      "proof": "deferred:test:packages/cli/tests/command-line-holds-no-rule.test.ts#names a commander command outside the host list",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A2",
+      "proof": "deferred:test:packages/cli/tests/command-line-holds-no-rule.test.ts#names a port import outside the host commands",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A3",
+      "proof": "deferred:test:packages/cli/tests/command-line-holds-no-rule.test.ts#names an operation id written as a literal",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A4",
+      "proof": "deferred:test:packages/services/tests/contract.test.ts#lists every built-in this row moves as an operation with its words",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A8",
+      "proof": "deferred:test:packages/services/tests/the-surface-delivers-this-row.test.ts#delivers every operation this row moves",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A9",
+      "proof": "deferred:test:packages/cli/tests/command-line-holds-no-rule.test.ts#names a path to PAUSED under services",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A7",
+      "proof": "deferred:test:packages/services/tests/contract.test.ts#marks update, start and stop local-only",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A5",
+      "proof": "deferred:test:packages/cli/tests/lifecycle-operations.test.ts#stop all holds until start",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A6",
+      "proof": "deferred:test:packages/cli/tests/command-surface.test.ts#ticket-to-qa and errand keep their commands",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A10",
+      "proof": "deferred:test:packages/services/tests/contract.test.ts#keeps every moved input inside the accepted set",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A11",
+      "proof": "deferred:test:packages/core/tests/operation.test.ts#runs an operation without a mount",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A12",
+      "proof": "deferred:test:packages/services/tests/contract.test.ts#keeps plugin settings out of setup's input",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A13",
+      "proof": "deferred:test:packages/cli/tests/command-surface.test.ts#keeps every built-in's flags, positionals and defaults",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A14",
+      "proof": "deferred:test:packages/cli/tests/command-surface.test.ts#keeps every built-in's files, processes and exit codes",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A15",
+      "proof": "deferred:test:packages/cli/tests/command-surface.test.ts#keeps every refusal's message and exit code",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A16",
+      "proof": "deferred:test:packages/cli/tests/broken-install.test.ts#runs setup, doctor and update on a broken install",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A17",
+      "proof": "deferred:test:packages/services/tests/contract.test.ts#declares the skills question as an error",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A18",
+      "proof": "deferred:test:packages/cli/tests/command-surface.test.ts#draws a workflow start from its input and its word",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A19",
+      "proof": "deferred:test:packages/cli/tests/command-surface.test.ts#makes --json the envelope and --compose the check",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A20",
+      "proof": "deferred:test:packages/cli/tests/command-surface.test.ts#nests a workflow's words under a group that exists",
+      "status": "failed",
+      "failureKind": "assertion"
+    }
+  ]
+}
