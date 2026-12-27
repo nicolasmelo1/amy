@@ -1,5 +1,14 @@
 # @amykit/plugin-file-brief-store
 
+## 0.12.0
+
+### Patch Changes
+
+- 82cb6b2: Replace `fs-ext`'s `flock` with `@amykit/core`'s `takeLock` so installing `@amykit/cli` requires no native compiler or `node-gyp`.
+- Updated dependencies [d4dfd2c]
+- Updated dependencies [d4d7565]
+  - @amykit/core@0.12.0
+
 ## 0.11.0
 
 ### Patch Changes

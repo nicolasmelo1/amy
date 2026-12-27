@@ -1,5 +1,14 @@
 # @amykit/workflow-look-check
 
+## 0.12.0
+
+### Patch Changes
+
+- Updated dependencies [d4dfd2c]
+- Updated dependencies [d4d7565]
+  - @amykit/core@0.12.0
+  - @amykit/plugin-agent-browser@0.12.0
+
 ## 0.11.0
 
 ### Patch Changes
