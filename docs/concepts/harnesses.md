@@ -14,9 +14,10 @@ or `abandoned`), which harness and model ran, the tokens, and the cost when
 one is known. Nothing in the port names a ticket or a review: every workflow
 asks through the same thing.
 
-`@amykit/plugin-claude`, `@amykit/plugin-codex` and
-`@amykit/plugin-hermes-agent` ship, one per CLI, so amy runs on the Claude
-Code, Codex and Hermes subscriptions you already pay for.
+`@amykit/plugin-claude`, `@amykit/plugin-codex`,
+`@amykit/plugin-hermes-agent` and `@amykit/plugin-antigravity` ship, one per
+CLI, each on a [pinned minor](../../docs/design/harness-contracts-auto-pr.md)
+([antigravity in core](../../docs/design/antigravity-plugin-in-core.md)).
 
 ## Harnesses contribute, the relay mounts
 

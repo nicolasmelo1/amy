@@ -277,10 +277,6 @@
       "review_by": "2027-03-03",
       "note": "The same block in two places: fold it into one helper, or say here why the copy has to stay"
     },
-    "jscpd:examples/workflow-ticket-to-qa/src/plugin.ts<->examples/workflow-ticket-to-qa/src/plugin.ts#62:b89cec9dbd71": {
-      "review_by": "2027-03-03",
-      "note": "The same block in two places: fold it into one helper, or say here why the copy has to stay"
-    },
     "jscpd:packages/cli/src/setup.ts<->packages/workflow-setup/src/answers.ts#52:5ea0e4082c72": {
       "review_by": "2027-03-03",
       "note": "The same block in two places: fold it into one helper, or say here why the copy has to stay"

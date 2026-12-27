@@ -610,6 +610,11 @@
           "description": ""
         },
         {
+          "title": "Automated harness version refresh and Codex 0.177.x bump",
+          "path": "/design/harness-contracts-auto-pr",
+          "description": ""
+        },
+        {
           "title": "Claude says its limit while it runs",
           "path": "/design/claude-says-its-limit-while-it-runs",
           "description": ""
@@ -812,6 +817,11 @@
         {
           "title": "The worktree is the workplace",
           "path": "/design/the-worktree-is-the-workplace",
+          "description": ""
+        },
+        {
+          "title": "Upstream @amykit/plugin-antigravity into core",
+          "path": "/design/antigravity-plugin-in-core",
           "description": ""
         },
         {
@@ -3331,6 +3341,17 @@
       ]
     },
     {
+      "path": "/design/antigravity-plugin-in-core",
+      "file": "docs/design/antigravity-plugin-in-core.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/antigravity-plugin-in-core.md",
+      "title": "Upstream @amykit/plugin-antigravity into core",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
+    },
+    {
       "path": "/design/claude-says-its-limit-while-it-runs",
       "file": "docs/design/claude-says-its-limit-while-it-runs.md",
       "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/claude-says-its-limit-while-it-runs.md",
@@ -3501,6 +3522,17 @@
       "file": "docs/design/grooming-reads-the-sections-its-workflow-declares.md",
       "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/grooming-reads-the-sections-its-workflow-declares.md",
       "title": "Grooming reads the sections its workflow declares",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
+    },
+    {
+      "path": "/design/harness-contracts-auto-pr",
+      "file": "docs/design/harness-contracts-auto-pr.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/harness-contracts-auto-pr.md",
+      "title": "Automated harness version refresh and Codex 0.177.x bump",
       "description": "",
       "group": "",
       "order": 999,

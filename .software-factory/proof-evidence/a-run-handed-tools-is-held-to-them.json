@@ -57,174 +57,6 @@
       "failureMessages": []
     },
     {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness hands a writing run a workspace it may write and a read-only run none, read off what reached the app-server",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness preserves app-server usage, computed pricing and completed outcome",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness preserves a failed app-server reply rather than manufacturing a completion",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness recognizes the structured usageLimitExceeded signal",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness recognizes the structured rateLimitExceeded signal",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness does not infer a limit from prose",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness uses actual app-server lifecycle and an isolated fresh CODEX_HOME",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness sends complete 0.166 requests with the expected methods and parameters",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness keeps its thirty-minute default when an optional timeout is undefined",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness preserves split multibyte stdout and stderr",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness keeps a streamed partial reply when a limited turn has no items",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness settles when a child ignores SIGTERM",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness keeps the app-server child on the runner cancellation lifecycle",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness keeps a handbrake terminal while the limited-turn reset lookup is pending",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness settles instead of hanging on missing executable",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness settles instead of hanging on premature child exit",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness settles instead of hanging on initialization timeout",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the app-server harness settles instead of hanging on rate-limit lookup exit",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "the captured protocol schema parses the captured 0.166.0 schema and retains every field the client sends",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "usage mapping subtracts cached input exactly once and says absent usage is absent",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "where the harness's own skills are (A6) follows the roots codex 0.166 reads, preferring ~/.agents/skills when it exists",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "lending a skill (A1, A2) links the skill under the fresh home and the link goes with the home",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "lending a skill (A1, A2) refuses a directory holding no SKILL.md before the turn starts",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/codex/tests/CodexHarness.test.ts",
-      "name": "a run handed tools refuses it before the app-server starts, spending nothing — codex_refuses_tools",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/antigravity/tests/AntigravityHarness.test.ts",
-      "name": "AntigravityHarness parses stream-json response, usage tokens, and duration",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/antigravity/tests/AntigravityHarness.test.ts",
-      "name": "AntigravityHarness uses auto + dangerously-skip-permissions when not readOnly",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/antigravity/tests/AntigravityHarness.test.ts",
-      "name": "AntigravityHarness returns failed outcome on ERROR result event",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "plugins/antigravity/tests/AntigravityHarness.test.ts",
-      "name": "AntigravityHarness refuses a run handed tools before agy starts, spending nothing — antigravity_refuses_tools",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
       "file": "plugins/claude/tests/ClaudeHarness.test.ts",
       "name": "how it calls the CLI asks for the stream, which is where a limit and its reset are said",
       "status": "passed",
@@ -717,6 +549,174 @@
       "failureMessages": []
     },
     {
+      "file": "plugins/antigravity/tests/AntigravityHarness.test.ts",
+      "name": "AntigravityHarness parses stream-json response, usage tokens, and duration",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/antigravity/tests/AntigravityHarness.test.ts",
+      "name": "AntigravityHarness uses auto + dangerously-skip-permissions when not readOnly",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/antigravity/tests/AntigravityHarness.test.ts",
+      "name": "AntigravityHarness returns failed outcome on ERROR result event",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/antigravity/tests/AntigravityHarness.test.ts",
+      "name": "AntigravityHarness refuses a run handed tools before agy starts, spending nothing — antigravity_refuses_tools",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness hands a writing run a workspace it may write and a read-only run none, read off what reached the app-server",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness preserves app-server usage, computed pricing and completed outcome",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness preserves a failed app-server reply rather than manufacturing a completion",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness recognizes the structured usageLimitExceeded signal",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness recognizes the structured rateLimitExceeded signal",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness does not infer a limit from prose",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness uses actual app-server lifecycle and an isolated fresh CODEX_HOME",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness sends complete 0.166 requests with the expected methods and parameters",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness keeps its thirty-minute default when an optional timeout is undefined",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness preserves split multibyte stdout and stderr",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness keeps a streamed partial reply when a limited turn has no items",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness settles when a child ignores SIGTERM",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness keeps the app-server child on the runner cancellation lifecycle",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness keeps a handbrake terminal while the limited-turn reset lookup is pending",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness settles instead of hanging on missing executable",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness settles instead of hanging on premature child exit",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness settles instead of hanging on initialization timeout",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the app-server harness settles instead of hanging on rate-limit lookup exit",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "the captured protocol schema parses the captured 0.166.0 schema and retains every field the client sends",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "usage mapping subtracts cached input exactly once and says absent usage is absent",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "where the harness's own skills are (A6) follows the roots codex 0.166 reads, preferring ~/.agents/skills when it exists",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "lending a skill (A1, A2) links the skill under the fresh home and the link goes with the home",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "lending a skill (A1, A2) refuses a directory holding no SKILL.md before the turn starts",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "plugins/codex/tests/CodexHarness.test.ts",
+      "name": "a run handed tools refuses it before the app-server starts, spending nothing — codex_refuses_tools",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
       "file": "plugins/hermes-agent/tests/HermesHarness.test.ts",
       "name": "how it calls the CLI asks for one shot and for the account beside it",
       "status": "passed",
@@ -947,7 +947,7 @@
     "plugins/codex/src/CodexHarness.ts": "sha256:ce9f826c2a14eeb57e97e9170fe601b4dbabbd8448c52cc6dc419e3cffe14088",
     "plugins/hermes-agent/src/HermesHarness.ts": "sha256:6b69e9742b5e37dfced7ea6d7288d8ec31fcef860cd67f0e4b9b9e39cef5cdf7",
     "plugins/antigravity/src/AntigravityHarness.ts": "sha256:906c0706d6f9f45d775ffd09310439e643d2b90b7c2dbf5b9938f7355945c2f6",
-    "docs/concepts/harnesses.md": "sha256:1a6cac5a19464a1690e84f57555457f6bb20ae18925a8f2fbbc0f9007f03182c",
+    "docs/concepts/harnesses.md": "sha256:202a1e88966fb9cf7f465f34de6d9cb22b8746deead16f58647f5e3a05cdcf46",
     "docs/reference/configuration.md": "sha256:842c77a43c778bbae06dec1d948c33b9a10bbc7a5a09a1a9806836b4dc4e6894",
     "docs/reference/plugins.md": "sha256:5c6a2918bc2a8fe28c42bcfab62f82805ff892e3bf5cf7da801be3ce7aeeeb38",
     "docs/start/installation.md": "sha256:353766423e0d5e1aa1f37cc7d9d8f179a4e8dc6bb3b4653722c26fc0e189a4eb",
@@ -957,7 +957,6 @@
     "plugins/antigravity/README.md": "sha256:190a8070888cab255b88edc89b6da684abec4800026f5b098afffb4708bb7f9e"
   },
   "observedBoundaries": [
-    "built-cli",
-    "supervisor"
+    "built-cli"
   ]
 }

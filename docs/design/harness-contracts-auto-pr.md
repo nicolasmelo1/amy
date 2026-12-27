@@ -27,14 +27,17 @@ criteria:
 crosses:
   - { mechanism: mount-and-capabilities, answer: works, proof: "test:plugins/codex/tests/plugin.test.ts" }
   - { mechanism: agent-replies, answer: works, proof: "test:plugins/codex/tests/usage.test.ts" }
-  - { mechanism: install-and-update, answer: works, proof: "test:packages/cli/tests/assemble.test.ts" }
+  - { mechanism: install-and-update, answer: works, proof: "test:packages/cli/tests/assemble.test.ts", obligations: { partial-failure: "n/a: the refresh rewrites source pins and installs nothing", rollback: "n/a: nothing is installed; a wrong pin is reverted by git", installation-consistency: "n/a: no install step or lock is touched", recovery: "n/a: the next scheduled run re-derives every pin" } }
 guarantee:
   - { holds: "Codex protocol compatibility stays current with 0.177.x and future harness releases automatically open a refresh PR via contracts.yml.", not_against: "Upstream breaking protocol changes that require manual adapter fixes on the opened PR." }
 failures:
-  - { step: "contracts.yml harnesses job", when: "npm test fails after bumping a harness pin", goes_to: "open the refresh PR anyway with the test failure noted so a human or agent can fix it" }
+  - { step: "contracts.yml harnesses job", when: "npm test fails after bumping a harness pin", goes_to: "open the refresh PR anyway with the test failure noted so a human or agent can fix it", criteria: [A3] }
 cut:
   - "Antigravity CLI release polling in GitHub Actions (no public GitHub/npm release endpoint)"
 exit: "refresh-harnesses tests, codex plugin tests, docs, registry, and sf check pass."
+deviations:
+  - "docs/concepts/harnesses.md: the harnesses page links the delivered note; the closure relinks it and the plan declares no page"
+  - "scripts/duplication-baseline.json: the duplication ratchet drops a finding that no longer exists and no plan owns the file"
 ---
 
 # Automated harness version refresh and Codex 0.177.x bump
