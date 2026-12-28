@@ -245,3 +245,5 @@ export type {
   ValueOperation,
 } from "./operation.js";
 export type { InferInput, InferOutput, OperationSchema, StandardIssue, StandardJSONSchemaV1, StandardResult, StandardSchemaV1, StandardTypedV1 } from "./standard-schema.js";
+export { defineWorkflowStart, startInputOf } from "./workflow-start.js";
+export type { WorkflowStartDeclaration } from "./workflow-start.js";

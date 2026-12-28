@@ -6,6 +6,7 @@
  * (docs/design/amy-speaks-in-domains.md).
  */
 import type { InferInput, InferOutput, OperationSchema, StandardIssue, StandardResult } from "./standard-schema.js";
+import type { StopSwitch } from "./ports/StopSwitch.js";
 
 /** What every failure looks like at every door. */
 export interface ErrorEnvelope {
@@ -74,10 +75,18 @@ export interface OperationScope<Settings extends Record<string, unknown> = Recor
 /** What a handler is handed besides its input: the mounted ports, by name. */
 export interface OperationContext {
   /**
-   * A mounted port. An operation that does not declare `mount: true` runs
-   * before anything mounts, and asking for a port there is refused by name.
+   * The mounted port, by name. An operation that does not declare `mount: true`
+   * runs before anything mounts, and asking for a port there is refused by name.
    */
   port(name: string): unknown;
+  /**
+   * The machine's handbrake, handed in by the host that invokes.
+   *
+   * An operation pauses through this, never by naming the file that holds the
+   * request: `pid` and the signal stay the host's, and a loop elsewhere pauses
+   * by the same switch once its own adapter is handed here (S14).
+   */
+  readonly stopSwitch?: StopSwitch;
   /** Present when the operation is a plugin's: where it runs and with what settings. */
   readonly plugin?: OperationScope;
 }
@@ -119,9 +128,11 @@ export interface Failure {
 export function operationContext(
   operation: { readonly id: string; readonly mount?: boolean },
   ports: Readonly<Record<string, unknown>> = {},
+  stopSwitch?: StopSwitch,
 ): OperationContext {
   const mounted = operation.mount === true;
   return {
+    stopSwitch,
     port(name: string): unknown {
       if (!mounted) {
         throw new Error(`\`${operation.id}\` runs before anything mounts, so it cannot reach the \`${name}\` port`);
