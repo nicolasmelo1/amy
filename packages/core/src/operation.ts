@@ -109,6 +109,31 @@ export interface Failure {
 }
 
 /** What a handler returns instead of its output to answer with a declared error. */
+/**
+ * The context an operation is handed, and the rule for a machine that does not
+ * assemble (S25, S35): an operation that does not declare `mount: true` runs
+ * before anything mounts, and asking it for a port is refused by name. The rule
+ * lives here, in core, so every door that runs an operation states it once —
+ * setup, doctor and update read the install through repositories instead.
+ */
+export function operationContext(
+  operation: { readonly id: string; readonly mount?: boolean },
+  ports: Readonly<Record<string, unknown>> = {},
+): OperationContext {
+  const mounted = operation.mount === true;
+  return {
+    port(name: string): unknown {
+      if (!mounted) {
+        throw new Error(`\`${operation.id}\` runs before anything mounts, so it cannot reach the \`${name}\` port`);
+      }
+      if (!(name in ports)) {
+        throw new Error(`\`${operation.id}\` asks for the \`${name}\` port, which this machine does not mount`);
+      }
+      return ports[name];
+    },
+  };
+}
+
 export function fail(code: string, message: string, details?: unknown): Failure {
   return { [FAILURE]: true, error: details === undefined ? { code, message } : { code, message, details } };
 }

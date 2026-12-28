@@ -222,7 +222,7 @@ export type { Checkouts } from "./checkouts.js";
 export { WORKSPACE_PORT } from "./ports/Workspace.js";
 export type { Workspace } from "./ports/Workspace.js";
 export type { RepoLayout } from "./git.js";
-export { OPERATIONS_COLLECTION, contractDocument, defineContract, defineOperation, fail, invoke, isStream, scopeOf } from "./operation.js";
+export { OPERATIONS_COLLECTION, contractDocument, defineContract, defineOperation, fail, invoke, isStream, operationContext, scopeOf } from "./operation.js";
 export type {
   CliBinding,
   Contract,
