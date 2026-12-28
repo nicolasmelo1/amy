@@ -171,57 +171,32 @@ jobs:
       # subtle enough to hide in the noise.
       - run: npm run bench
 
-  # Check the supported floor and newest Node in one job. The build job
-  # above supplies Node 24 coverage without running that suite twice.
+  # Check the supported floor and newest Node in parallel with the Node 24
+  # build job above, so compatibility runs do not wait on `build` or run
+  # sequentially in a single runner.
   node-compatibility:
-    name: Node compatibility
-    needs: build
-    if: ${{ always() }}
+    name: Node compatibility (${{ matrix.node-version }})
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["22.18", "26"]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        if: ${{ !cancelled() }}
         with:
           persist-credentials: false
       - name: Install oasdiff
-        id: oasdiff
         run: ./scripts/install-oasdiff.sh
-      - name: Set up Node 22.18
+      - name: Set up Node ${{ matrix.node-version }}
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: "22.18"
+          node-version: ${{ matrix.node-version }}
           cache: npm
-      - name: Build and test on Node 22.18
-        id: node_22_tests
+      - name: Build and test on Node ${{ matrix.node-version }}
         run: |
           npm ci
           npm run build
           npm test
-      - name: Set up Node 26
-        id: node_26_setup
-        if: ${{ !cancelled() && steps.oasdiff.conclusion == 'success' }}
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: "26"
-      - name: Build and test on Node 26
-        id: node_26_tests
-        if: ${{ !cancelled() && steps.node_26_setup.conclusion == 'success' }}
-        run: |
-          npm ci
-          npm run clean
-          npm run build
-          npm test
-      - name: Require all supported Node versions to pass
-        if: ${{ always() }}
-        env:
-          NODE_22_RESULT: ${{ steps.node_22_tests.conclusion }}
-          NODE_24_RESULT: ${{ needs.build.result }}
-          NODE_26_RESULT: ${{ steps.node_26_tests.conclusion }}
-        run: |
-          printf 'Node 22.18: %s\nNode 24 build: %s\nNode 26: %s\n' "$NODE_22_RESULT" "$NODE_24_RESULT" "$NODE_26_RESULT"
-          test "$NODE_22_RESULT" = success &&
-            test "$NODE_24_RESULT" = success &&
-            test "$NODE_26_RESULT" = success
 
   # The shared-brief store uses core's process lock (staged hard-link publish
   # and tombstone handover), and the installation guide promises Windows: this
@@ -292,6 +267,11 @@ jobs:
   # nothing — a run that disagrees with the sealed evidence is a finding, and
   # `sf check` in the job above is what reports it.
   e2e:
+    name: e2e (${{ matrix.shard }}/6)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -324,7 +304,8 @@ jobs:
       # No git identity step: the scenario's repositories carry their own,
       # set per checkout, because the run also moves HOME out from under the
       # program on purpose and a global identity would not be there.
-      - run: npm run e2e
+      - name: Run e2e shard ${{ matrix.shard }}/6
+        run: npx tsx scripts/run-e2e-shard.ts --shard ${{ matrix.shard }}/6
 
   # The scanners that are not npm packages and cannot be a script in
   # package.json. They read the repository and the workflows rather than the
