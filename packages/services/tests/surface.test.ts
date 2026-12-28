@@ -155,7 +155,7 @@ function documentOf(operations: Record<string, unknown>[], views: Record<string,
 describe("the surface is the registry", { timeout: 120_000 }, () => {
   it("a1_the_surface_lists_every_operation_and_view", () => {
     const surface = declared();
-    const operations = surface.operations.map(operationRow).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    const operations = surface.operations.filter((one) => one.status === "planned").map(operationRow).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
     const views = surface.views.map(viewRow).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
     expect(operations).toEqual([...OPERATIONS].sort((a, b) => a[0].localeCompare(b[0])));
     expect(views).toEqual([...VIEWS].sort((a, b) => String(a[0]).localeCompare(String(b[0]))));

@@ -395,7 +395,9 @@ describe("amy workflow composition", () => {
     expect(scoped["ats.rewrite"]?.["x-amy-usable"]).toBe(false);
     expect(scoped["ats.rewrite"]?.["x-amy-fingerprint"]).toBe(operationFingerprint(rewrite));
     // The document is a projection over the contract it was handed: same operations, no second registry.
-    expect(Object.keys(scoped).sort()).toEqual(["ats.classify", "ats.rewrite"]);
+    // amy's own services are part of that contract, beside the plugins' operations.
+    expect(Object.keys(scoped).sort()).toEqual(Object.keys(whole).sort());
+    expect(Object.keys(scoped).sort()).toEqual(expect.arrayContaining(["ats.classify", "ats.rewrite"]));
   });
 
   it("export_json_composition_projection", () => {
