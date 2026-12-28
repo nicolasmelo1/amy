@@ -57,6 +57,8 @@ export interface CliBinding {
    * per group of words, or the command line would have to guess.
    */
   readonly default?: boolean;
+  /** Internal: reachable by name, absent from the help a person reads. */
+  readonly hidden?: boolean;
 }
 
 /**
@@ -87,6 +89,12 @@ export interface OperationContext {
    * by the same switch once its own adapter is handed here (S14).
    */
   readonly stopSwitch?: StopSwitch;
+  /**
+   * The host's own capabilities, for an operation of amy's services that
+   * reads the install before anything mounts (S25, S35). A plugin's operation
+   * reaches the machine through its ports; this is the host's door for its own.
+   */
+  readonly host?: unknown;
   /** Present when the operation is a plugin's: where it runs and with what settings. */
   readonly plugin?: OperationScope;
 }
@@ -414,7 +422,19 @@ function describeOperation(operation: Operation): Json {
     "x-amy-local-only": operation.localOnly ?? true,
     "x-amy-writes": [...operation.writes],
     "x-amy-examples": operation.examples.map((one) => ({ summary: one.summary, input: one.input, output: one.output })),
-    ...(operation.cli ? { "x-amy-cli": { words: [...operation.cli.words], positional: [...(operation.cli.positional ?? [])] } } : {}),
+    ...(operation.errors && Object.keys(operation.errors).length > 0
+      ? { "x-amy-errors": Object.fromEntries(Object.entries(operation.errors).map(([code, error]) => [code, { description: error.description, ...(error.example === undefined ? {} : { example: error.example }) }])) }
+      : {}),
+    ...(operation.cli
+      ? {
+          "x-amy-cli": {
+            words: [...operation.cli.words],
+            positional: [...(operation.cli.positional ?? [])],
+            ...(operation.cli.default ? { default: true } : {}),
+            ...(operation.cli.hidden ? { hidden: true } : {}),
+          },
+        }
+      : {}),
     ...(takesBody ? bodyOf(operation, input) : { parameters: parametersOf(operation, input, () => true) }),
     responses: {
       [String(operation.http.status ?? 200)]: answerOf(operation),

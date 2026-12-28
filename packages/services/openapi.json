@@ -5,7 +5,2701 @@
     "version": "1.0.0",
     "description": "Every operation amy offers, at every door: the command line, the server, the SDK and a workflow."
   },
-  "paths": {},
+  "paths": {
+    "/v1/briefs/check": {
+      "post": {
+        "operationId": "brief.check",
+        "summary": "Judge a brief against every phase's declared sections and check; exits non-zero while anything is refused",
+        "description": "Runs every phase's check over the stored brief and the operations the plugins offer. Never writes.",
+        "tags": [
+          "brief"
+        ],
+        "x-amy-domain": "brief",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "id": "PROJ-12"
+            },
+            "output": {
+              "ok": true,
+              "lines": [
+                "PROJ-12, revision 1: ready — every phase's check accepts it"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "brief",
+            "check"
+          ],
+          "positional": [
+            "id"
+          ]
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "the brief id, as the workflow named it"
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              },
+              "example": {
+                "id": "PROJ-12"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Judge a brief against every phase's declared sections and check; exits non-zero while anything is refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "description": "whether every phase accepts the brief"
+                    },
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the refusals and the next section to ask"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "ok": true,
+                  "lines": [
+                    "PROJ-12, revision 1: ready — every phase's check accepts it"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/briefs/sections": {
+      "post": {
+        "operationId": "brief.sections",
+        "summary": "The sections the workflow's brief asks for, in the order grooming asks them, and which phase asks each",
+        "description": "Reads the mounted workflow's brief declaration and lists its sections in walk order. Never writes.",
+        "tags": [
+          "brief"
+        ],
+        "x-amy-domain": "brief",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {},
+            "output": {
+              "lines": [
+                "goal"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "brief",
+            "sections"
+          ],
+          "positional": []
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The sections the workflow's brief asks for, in the order grooming asks them, and which phase asks each",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "goal"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/briefs/{id}": {
+      "get": {
+        "operationId": "brief.show",
+        "summary": "The current statement of a feature, as the workflow keeps it",
+        "description": "Reads one brief through the mounted brief port, at the revision it now holds. Never writes.",
+        "tags": [
+          "brief"
+        ],
+        "x-amy-domain": "brief",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "id": "PROJ-12"
+            },
+            "output": {
+              "lines": [
+                "PROJ-12, revision 1"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "brief",
+            "show"
+          ],
+          "positional": [
+            "id"
+          ],
+          "default": true
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "the brief id, as the workflow named it",
+            "schema": {
+              "type": "string",
+              "description": "the brief id, as the workflow named it"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The current statement of a feature, as the workflow keeps it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "PROJ-12, revision 1"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/briefs/write": {
+      "post": {
+        "operationId": "brief.write",
+        "summary": "Answer one section of a brief through the brief port, replacing what it said before",
+        "description": "Writes one section the workflow's brief declares through the brief port. Never writes where the team reads.",
+        "tags": [
+          "brief"
+        ],
+        "x-amy-domain": "brief",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "brief"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "id": "PROJ-12",
+              "section": "goal",
+              "body": "ship the invoice badge",
+              "explains": "PROJ-12"
+            },
+            "output": {
+              "lines": [
+                "wrote `goal` to PROJ-12, revision 2"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "brief",
+            "write"
+          ],
+          "positional": [
+            "id",
+            "section",
+            "body"
+          ]
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "the brief id, as the workflow named it"
+                  },
+                  "section": {
+                    "type": "string",
+                    "description": "a section the workflow's brief declares"
+                  },
+                  "body": {
+                    "description": "the answer; read from standard input when omitted or `-`",
+                    "type": "string"
+                  },
+                  "from": {
+                    "description": "read the answer from a file, which is how a body with newlines is written without a shell",
+                    "type": "string"
+                  },
+                  "explains": {
+                    "description": "the work ids the brief explains, comma-separated; kept from the stored brief when omitted",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "section"
+                ]
+              },
+              "example": {
+                "id": "PROJ-12",
+                "section": "goal",
+                "body": "ship the invoice badge",
+                "explains": "PROJ-12"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Answer one section of a brief through the brief port, replacing what it said before",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "wrote `goal` to PROJ-12, revision 2"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/budget": {
+      "get": {
+        "operationId": "budget.read",
+        "summary": "What the agents have spent, and how close that is to the ceiling",
+        "description": "Reads the configured ceiling and the usage the mounted plugins report. Never writes.",
+        "tags": [
+          "status"
+        ],
+        "x-amy-domain": "status",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a machine with no spend yet",
+            "input": {},
+            "output": {
+              "lines": [
+                "no spend recorded"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "budget"
+          ],
+          "positional": []
+        },
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "What the agents have spent, and how close that is to the ceiling",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "no spend recorded"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/config/explain": {
+      "get": {
+        "operationId": "config.explain",
+        "summary": "Every setting the machine and its mounted plugins carry, with its type, default and why",
+        "description": "Reads config.yaml and the mounted plugins' schemas and explains every setting. Never writes.",
+        "tags": [
+          "config"
+        ],
+        "x-amy-domain": "config",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {},
+            "output": {
+              "lines": [
+                "retentionDays  number  default: 30"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "config",
+            "explain"
+          ],
+          "positional": [
+            "plugin"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "plugin",
+            "in": "query",
+            "required": false,
+            "description": "explain only this one plugin's settings",
+            "schema": {
+              "description": "explain only this one plugin's settings",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every setting the machine and its mounted plugins carry, with its type, default and why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "retentionDays  number  default: 30"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/contract": {
+      "get": {
+        "operationId": "contract.read",
+        "summary": "This install's whole contract, amy's services and every mounted plugin's operations, as an OpenAPI document",
+        "description": "Builds the OpenAPI document from the services and every operation the install mounts, or says whether it builds. Never writes.",
+        "tags": [
+          "contract"
+        ],
+        "x-amy-domain": "contract",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "check": true
+            },
+            "output": {
+              "built": true,
+              "lines": [
+                "the contract builds: 27 operation(s)"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "contract"
+          ],
+          "positional": []
+        },
+        "parameters": [
+          {
+            "name": "check",
+            "in": "query",
+            "required": false,
+            "description": "say whether the contract builds, and refuse one that does not",
+            "schema": {
+              "default": false,
+              "description": "say whether the contract builds, and refuse one that does not",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "This install's whole contract, amy's services and every mounted plugin's operations, as an OpenAPI document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "built": {
+                      "type": "boolean",
+                      "description": "whether the contract built"
+                    },
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the document, or what the check said"
+                    }
+                  },
+                  "required": [
+                    "built",
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "built": true,
+                  "lines": [
+                    "the contract builds: 27 operation(s)"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/discovery/discover": {
+      "post": {
+        "operationId": "discovery.discover",
+        "summary": "Put every piece of work the workflow can find onto the queue. `tick` does this first",
+        "description": "Asks the mounted workflow for the work it can find and queues what is not there yet. Writes the queue.",
+        "tags": [
+          "discovery"
+        ],
+        "x-amy-domain": "discovery",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "queue"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {},
+            "output": {
+              "lines": [
+                "nothing new to queue"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "discover"
+          ],
+          "positional": [],
+          "hidden": true
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Put every piece of work the workflow can find onto the queue. `tick` does this first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the ids it queued, or that there was nothing new"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "nothing new to queue"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/install/doctor": {
+      "get": {
+        "operationId": "install.doctor",
+        "summary": "Check everything the machine depends on before it touches a ticket",
+        "description": "Reads the config and the install before anything mounts and reports every finding. Never writes.",
+        "tags": [
+          "install"
+        ],
+        "x-amy-domain": "install",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {},
+            "output": {
+              "lines": [
+                "FAIL config file"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "doctor"
+          ],
+          "positional": []
+        },
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Check everything the machine depends on before it touches a ticket",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "FAIL config file"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/install/update": {
+      "post": {
+        "operationId": "install.update",
+        "summary": "Move this install forward: both roots, refusing to leave the machine half-updated",
+        "description": "Resolves both package roots again, installs what moved and rolls back a version that does not import or mount. Local-only: it writes the install. Runs before anything mounts.",
+        "tags": [
+          "install"
+        ],
+        "x-amy-domain": "install",
+        "x-amy-local-only": true,
+        "x-amy-writes": [
+          "install"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "check": true
+            },
+            "output": {
+              "lines": [
+                "0 package(s) in the plugins root"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "update"
+          ],
+          "positional": [
+            "package"
+          ]
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "package": {
+                    "description": "one package to update, by the name the root's manifest carries",
+                    "type": "string"
+                  },
+                  "check": {
+                    "default": false,
+                    "description": "name every package that would move, and to what, without moving anything",
+                    "type": "boolean"
+                  },
+                  "repair": {
+                    "default": false,
+                    "description": "test the profiles and release an installation that may have moved",
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "check": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Move this install forward: both roots, refusing to leave the machine half-updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "0 package(s) in the plugins root"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/machine/mount-check": {
+      "post": {
+        "operationId": "machine.mountCheck",
+        "summary": "Internal: whether the selected profile assembles, for a daemon about to remount",
+        "description": "Assembles the selected profile, or every profile, to say whether the machine boots. Never writes.",
+        "tags": [
+          "machine"
+        ],
+        "x-amy-domain": "machine",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "all": false
+            },
+            "output": {
+              "lines": [
+                "ok"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "mount-check"
+          ],
+          "positional": [],
+          "hidden": true
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "config": {
+                    "description": "assemble this config instead of config.yaml, as a change asked from the chat would be",
+                    "type": "string"
+                  },
+                  "all": {
+                    "default": false,
+                    "description": "assemble every profile in the config, before replacing the shared config.yaml",
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "all": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Internal: whether the selected profile assembles, for a daemon about to remount",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/machine/start": {
+      "post": {
+        "operationId": "machine.start",
+        "summary": "Start the loop under the machine's supervisor, which keeps it running",
+        "description": "Releases the handbrake through the stop switch the host hands invoke and starts the loop. Local-only: it starts a process.",
+        "tags": [
+          "machine"
+        ],
+        "x-amy-domain": "machine",
+        "x-amy-local-only": true,
+        "x-amy-writes": [
+          "stop-switch",
+          "daemon"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "every": "60",
+              "detached": false
+            },
+            "output": {
+              "lines": [
+                "released the handbrake"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "start"
+          ],
+          "positional": []
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "every": {
+                    "default": "60",
+                    "description": "how long to wait after finding nothing to do",
+                    "type": "string"
+                  },
+                  "detached": {
+                    "default": false,
+                    "description": "start it detached instead: nothing brings it back if it stops",
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "every": "60",
+                "detached": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Start the loop under the machine's supervisor, which keeps it running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "released the handbrake"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/machine/stop": {
+      "post": {
+        "operationId": "machine.stop",
+        "summary": "Stop the background loop; --all pulls the machine's handbrake",
+        "description": "Stops the background loop, or with --all pulls the handbrake through the stop switch the host hands invoke so nothing starts until `amy start`. Local-only: it ends a process.",
+        "tags": [
+          "machine"
+        ],
+        "x-amy-domain": "machine",
+        "x-amy-local-only": true,
+        "x-amy-writes": [
+          "stop-switch"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "all": true
+            },
+            "output": {
+              "lines": [
+                "nothing was running",
+                "Nothing starts until `amy start`."
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "stop"
+          ],
+          "positional": []
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "all": {
+                    "default": false,
+                    "description": "end every loop and run in flight, and start nothing until `amy start`",
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "all": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stop the background loop; --all pulls the machine's handbrake",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "nothing was running",
+                    "Nothing starts until `amy start`."
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plugins/add": {
+      "post": {
+        "operationId": "plugins.add",
+        "summary": "Add a workflow or a plugin: install it, mount it, and check the machine boots",
+        "description": "Installs the package a person named, or takes its source as a fork, and refuses one the machine would not boot with. Writes the install and the config.",
+        "tags": [
+          "plugins"
+        ],
+        "x-amy-domain": "plugins",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "config",
+          "plugins"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "spec": "@amykit/workflow-errand"
+            },
+            "output": {
+              "lines": [
+                "installed @amykit/workflow-errand"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "add"
+          ],
+          "positional": [
+            "spec"
+          ]
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "spec": {
+                    "type": "string",
+                    "description": "a package name, a URL, a git URL, or a path"
+                  },
+                  "fork": {
+                    "default": false,
+                    "description": "take the package's source as a fork this profile owns, instead of the config's `add`",
+                    "type": "boolean"
+                  },
+                  "package": {
+                    "default": false,
+                    "description": "install the published package, instead of the config's `add`",
+                    "type": "boolean"
+                  },
+                  "to": {
+                    "description": "the directory the fork goes into, instead of the config's `forks`",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "spec"
+                ]
+              },
+              "example": {
+                "spec": "@amykit/workflow-errand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Add a workflow or a plugin: install it, mount it, and check the machine boots",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "installed @amykit/workflow-errand"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plugins": {
+      "get": {
+        "operationId": "plugins.list",
+        "summary": "The plugins this install mounts, and what they assembled into",
+        "description": "Lists what each profile mounts, what is installed and not mounted, and what it assembled into. Never writes.",
+        "tags": [
+          "plugins"
+        ],
+        "x-amy-domain": "plugins",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {},
+            "output": {
+              "lines": [
+                "0 plugin(s) to mount, from .amy/config.yaml:"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "plugin",
+            "list"
+          ],
+          "positional": []
+        },
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The plugins this install mounts, and what they assembled into",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "0 plugin(s) to mount, from .amy/config.yaml:"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/queue/prune": {
+      "post": {
+        "operationId": "queue.prune",
+        "summary": "Delete finished queue items past their retention",
+        "description": "Removes finished queue items and retired briefs older than the configured or given retention. Writes the queue and the brief store.",
+        "tags": [
+          "queue"
+        ],
+        "x-amy-domain": "queue",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "queue",
+          "brief"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "days": "30"
+            },
+            "output": {
+              "removed": 0,
+              "retired": 0
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "queue",
+            "prune"
+          ],
+          "positional": []
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "days": {
+                    "description": "override the configured retention",
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "days": "30"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Delete finished queue items past their retention",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "removed": {
+                      "type": "number",
+                      "description": "finished queue items removed"
+                    },
+                    "retired": {
+                      "type": "number",
+                      "description": "briefs retired with their work"
+                    }
+                  },
+                  "required": [
+                    "removed",
+                    "retired"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "removed": 0,
+                  "retired": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/queue/recover": {
+      "post": {
+        "operationId": "queue.recover",
+        "summary": "Return items abandoned by a dead worker",
+        "description": "Returns the queue items a dead worker claimed and never finished. Writes the queue.",
+        "tags": [
+          "queue"
+        ],
+        "x-amy-domain": "queue",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "queue"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {},
+            "output": {
+              "recovered": 0
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "queue",
+            "recover"
+          ],
+          "positional": []
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Return items abandoned by a dead worker",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "recovered": {
+                      "type": "number",
+                      "description": "items returned to the queue"
+                    }
+                  },
+                  "required": [
+                    "recovered"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "recovered": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/skills/install": {
+      "post": {
+        "operationId": "skills.install",
+        "summary": "Install amy's skills into ~/.amy/skills and the harnesses on this machine",
+        "description": "Writes amy's own skills root and the harnesses it is asked for. With no harness flag it answers the declared question naming the harnesses instead of writing.",
+        "tags": [
+          "skills"
+        ],
+        "x-amy-domain": "skills",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "skills"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "all": false,
+              "recorded": false
+            },
+            "output": {
+              "lines": [
+                "2 file(s): amy's own root, and every harness recorded before"
+              ]
+            }
+          }
+        ],
+        "x-amy-errors": {
+          "skills.harness_question": {
+            "description": "skills was given no harness: the answer carries the harnesses it can write to",
+            "example": {
+              "summary": "asked with no flag",
+              "input": {}
+            }
+          }
+        },
+        "x-amy-cli": {
+          "words": [
+            "skills"
+          ],
+          "positional": []
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "all": {
+                    "default": false,
+                    "description": "every harness found, without asking",
+                    "type": "boolean"
+                  },
+                  "harness": {
+                    "description": "one harness by name, without asking",
+                    "type": "string"
+                  },
+                  "dir": {
+                    "description": "a directory, for a harness this does not know",
+                    "type": "string"
+                  },
+                  "recorded": {
+                    "default": false,
+                    "description": "rewrite into amy's own root and the harnesses `amy skills` wrote to before, and nothing else",
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "all": false,
+                "recorded": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Install amy's skills into ~/.amy/skills and the harnesses on this machine",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "2 file(s): amy's own root, and every harness recorded before"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {
+                    "skills.harness_question": {
+                      "description": "skills was given no harness: the answer carries the harnesses it can write to",
+                      "example": {
+                        "summary": "asked with no flag",
+                        "input": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/status": {
+      "get": {
+        "operationId": "status.read",
+        "summary": "Show where every piece of work stands and what the queue holds",
+        "description": "Reports every record the profile keeps, the queue and what waits on the person. Never writes.",
+        "tags": [
+          "status"
+        ],
+        "x-amy-domain": "status",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a machine with nothing queued",
+            "input": {
+              "all": false
+            },
+            "output": {
+              "lines": [
+                "nothing queued"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "status"
+          ],
+          "positional": []
+        },
+        "parameters": [
+          {
+            "name": "all",
+            "in": "query",
+            "required": false,
+            "description": "include work that has finished",
+            "schema": {
+              "default": false,
+              "description": "include work that has finished",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Show where every piece of work stands and what the queue holds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "nothing queued"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/work/look": {
+      "post": {
+        "operationId": "work.look",
+        "summary": "Look at one piece of work now, rather than when it was next due",
+        "description": "Brings the named work forward on the queue and releases it from an attempt ceiling. Writes the queue and the store.",
+        "tags": [
+          "work"
+        ],
+        "x-amy-domain": "work",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "queue",
+          "store"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "workId": "PROJ-12"
+            },
+            "output": {
+              "lines": [
+                "PROJ-12 is due now"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "look"
+          ],
+          "positional": [
+            "workId"
+          ]
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workId": {
+                    "type": "string",
+                    "description": "the work to bring forward, such as a ticket key"
+                  }
+                },
+                "required": [
+                  "workId"
+                ]
+              },
+              "example": {
+                "workId": "PROJ-12"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Look at one piece of work now, rather than when it was next due",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "PROJ-12 is due now"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/work/run": {
+      "post": {
+        "operationId": "work.run",
+        "summary": "Keep advancing until nothing is due",
+        "description": "Advances piece by piece until the ceiling of moves is spent or nothing is due. Writes the queue, the store and the event log.",
+        "tags": [
+          "work"
+        ],
+        "x-amy-domain": "work",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "queue",
+          "store",
+          "event-log"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "max": "100"
+            },
+            "output": {
+              "lines": [
+                "nothing due"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "run"
+          ],
+          "positional": []
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "max": {
+                    "default": "100",
+                    "description": "stop after this many moves",
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "max": "100"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Keep advancing until nothing is due",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "nothing due"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/work/tick": {
+      "post": {
+        "operationId": "work.tick",
+        "summary": "Advance one piece of work by one move, discovering first",
+        "description": "Discovers work the workflow can find and takes one move. Writes the queue, the store and the event log.",
+        "tags": [
+          "work"
+        ],
+        "x-amy-domain": "work",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "queue",
+          "store",
+          "event-log"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {},
+            "output": {
+              "lines": [
+                "nothing due"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "tick"
+          ],
+          "positional": []
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Advance one piece of work by one move, discovering first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "nothing due"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workflows/add": {
+      "post": {
+        "operationId": "workflows.add",
+        "summary": "Copy a workflow into one of your own, to call it there as code you own",
+        "description": "Copies an installed or local workflow into one of the person's own workflows. Writes the workflow directory.",
+        "tags": [
+          "workflows"
+        ],
+        "x-amy-domain": "workflows",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "workflow"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "spec": "@amykit/workflow-errand",
+              "into": "mine"
+            },
+            "output": {
+              "lines": [
+                "copied into ~/.amy/workflows/mine"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "workflow",
+            "add"
+          ],
+          "positional": [
+            "spec"
+          ]
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "spec": {
+                    "type": "string",
+                    "description": "a package amy installed, or a path to a workflow's directory or entry"
+                  },
+                  "into": {
+                    "type": "string",
+                    "description": "the workflow of your own it is copied into, under ~/.amy/workflows"
+                  }
+                },
+                "required": [
+                  "spec",
+                  "into"
+                ]
+              },
+              "example": {
+                "spec": "@amykit/workflow-errand",
+                "into": "mine"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Copy a workflow into one of your own, to call it there as code you own",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "copied into ~/.amy/workflows/mine"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workflows/check": {
+      "post": {
+        "operationId": "workflows.check",
+        "summary": "Drive a workflow's walkthrough, or check its composition with --json",
+        "description": "Walks the configured workflow's lifecycle, or checks its composition when asked for it. Never writes.",
+        "tags": [
+          "workflows"
+        ],
+        "x-amy-domain": "workflows",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "name": "errand",
+              "mode": "walk"
+            },
+            "output": {
+              "lines": [
+                "errand settles: its walkthrough is green"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "workflow",
+            "check"
+          ],
+          "positional": [
+            "name"
+          ]
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "the configured workflow to check"
+                  },
+                  "mode": {
+                    "default": "walk",
+                    "description": "walk the lifecycle, or compose the mounted bindings, contracts and outcome coverage",
+                    "type": "string",
+                    "enum": [
+                      "walk",
+                      "compose"
+                    ]
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              },
+              "example": {
+                "name": "errand",
+                "mode": "walk"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Drive a workflow's walkthrough, or check its composition with --json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "errand settles: its walkthrough is green"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workflows": {
+      "get": {
+        "operationId": "workflows.list",
+        "summary": "Every workflow this install can drive",
+        "description": "Lists each configured profile's workflow, whether it is installed, where it lives and how many records it holds. Never writes.",
+        "tags": [
+          "workflows"
+        ],
+        "x-amy-domain": "workflows",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {},
+            "output": {
+              "lines": [
+                "errand   @amykit/workflow-errand   0 record(s)  default"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "workflow",
+            "list"
+          ],
+          "positional": [],
+          "default": true
+        },
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Every workflow this install can drive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "errand   @amykit/workflow-errand   0 record(s)  default"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workflows/new": {
+      "post": {
+        "operationId": "workflows.new",
+        "summary": "Write an editable workflow under ~/.amy/workflows",
+        "description": "Writes a new workflow of the person's own, copying in the shape a Mermaid file names. Writes the workflow directory.",
+        "tags": [
+          "workflows"
+        ],
+        "x-amy-domain": "workflows",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "workflow"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "name": "oncall"
+            },
+            "output": {
+              "lines": [
+                "wrote ~/.amy/workflows/oncall"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "workflow",
+            "new"
+          ],
+          "positional": [
+            "name"
+          ]
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "one directory name, such as oncall"
+                  },
+                  "from": {
+                    "description": "a Mermaid stateDiagram-v2 to copy in as the workflow's shape, every decision a stub",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              },
+              "example": {
+                "name": "oncall"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Write an editable workflow under ~/.amy/workflows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "wrote ~/.amy/workflows/oncall"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workflows/patch": {
+      "post": {
+        "operationId": "workflows.patch",
+        "summary": "Preview a revision-bound edit to workflow.mmd and bindings.generated.ts, and publish it with --apply",
+        "description": "Reads a revision-bound patch request and either prints the diff or applies it when the revision still matches. Writes the workflow's managed files when applied.",
+        "tags": [
+          "workflows"
+        ],
+        "x-amy-domain": "workflows",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "workflow"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "name": "errand",
+              "file": "patch.json"
+            },
+            "output": {
+              "lines": [
+                "applied 1"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "workflow",
+            "patch"
+          ],
+          "positional": [
+            "name"
+          ]
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "the configured workflow to patch"
+                  },
+                  "file": {
+                    "type": "string",
+                    "description": "the request: the revision it was read at, the diagram, and the managed bindings"
+                  },
+                  "apply": {
+                    "default": false,
+                    "description": "write the two managed files, when the revision still matches",
+                    "type": "boolean"
+                  },
+                  "revision": {
+                    "description": "the revision the composition was read at, as `amy workflow export --json` names it",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "file"
+                ]
+              },
+              "example": {
+                "name": "errand",
+                "file": "patch.json"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preview a revision-bound edit to workflow.mmd and bindings.generated.ts, and publish it with --apply",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": [
+                    "applied 1"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
   "components": {
     "schemas": {
       "Error": {

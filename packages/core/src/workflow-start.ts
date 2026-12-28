@@ -28,7 +28,7 @@ function fieldSchema(field: ConfigField): z.ZodTypeAny {
       // One record field, and only one: the accepted set admits it for a
       // workflow's start, and the generator spells it `--<field>.<key> <value>`
       // (S22). Nothing else is a record.
-      return z.record(z.string(), z.record(z.string(), z.string())).describe(field.description);
+      return z.record(z.string(), z.string()).describe(field.description);
   }
 }
 

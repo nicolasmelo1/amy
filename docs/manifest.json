@@ -720,6 +720,11 @@
           "description": ""
         },
         {
+          "title": "The command line holds no rule",
+          "path": "/design/the-command-line-holds-no-rule",
+          "description": ""
+        },
+        {
           "title": "The composition recipe closes the loop",
           "path": "/design/the-composition-recipe-closes-the-loop",
           "description": ""
@@ -1156,6 +1161,11 @@
           "depth": 2,
           "title": "Coming next",
           "slug": "coming-next"
+        },
+        {
+          "depth": 3,
+          "title": "The command line's built-ins are operations in the services' domains, with their cli words, the surface gate green and the workflow start drawn from the workflow's own input. The contract document spells a cli binding's default and hidden flags, the accepted set admits a workflow start's one record field, and setup's start operation reads the install before anything mounts.",
+          "slug": "the-command-lines-built-ins-are-operations-in-the-services-domains-with-their-cli-words-the-surface-gate-green-and-the-workflow-start-drawn-from-the-workflows-own-input-the-contract-document-spells-a-cli-bindings-default-and-hidden-flags-the-accepted-set-admits-a-workflow-starts-one-record-field-and-setups-start-operation-reads-the-install-before-anything-mounts"
         },
         {
           "depth": 2,
@@ -3766,6 +3776,23 @@
       "order": 999,
       "generated": false,
       "headings": []
+    },
+    {
+      "path": "/design/the-command-line-holds-no-rule",
+      "file": "docs/design/the-command-line-holds-no-rule.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/the-command-line-holds-no-rule.md",
+      "title": "The command line holds no rule",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": [
+        {
+          "depth": 2,
+          "title": "What this note carries",
+          "slug": "what-this-note-carries"
+        }
+      ]
     },
     {
       "path": "/design/the-composition-recipe-closes-the-loop",
@@ -12677,7 +12704,28 @@
   },
   "changelog": {
     "releases": [],
-    "unreleased": [],
+    "unreleased": [
+      {
+        "id": "the-command-line-holds-no-rule-services",
+        "title": "The command line's built-ins are operations in the services' domains, with their cli words, the surface gate green and the workflow start drawn from the workflow's own input. The contract document spells a cli binding's default and hidden flags, the accepted set admits a workflow start's one record field, and setup's start operation reads the install before anything mounts.",
+        "body": "",
+        "bumps": [
+          {
+            "package": "@amykit/core",
+            "level": "minor"
+          },
+          {
+            "package": "@amykit/services",
+            "level": "minor"
+          },
+          {
+            "package": "@amykit/workflow-setup",
+            "level": "minor"
+          }
+        ],
+        "level": "minor"
+      }
+    ],
     "changelogs": [
       {
         "name": "@amykit/agent-kit",

@@ -27,6 +27,72 @@
       "failureMessages": []
     },
     {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition contract_projection_and_fingerprint",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition export_json_composition_projection",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition patch_dry_run_cas_and_atomic_apply",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition apply_publishes_the_pair_once",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition publish_reports_a_restore_failure_beside_the_write_that_failed",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition concurrent_writers_serialize_and_keep_the_winner_whole",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition composition_reads_every_plugin_the_profile_mounts",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition patch_refusals_leave_files_unchanged",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition business_error_coverage_through_the_cli",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition guides_walk_the_whole_composition_recipe",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-composition.test.ts",
+      "name": "amy workflow composition skill_docs_and_stock_mermaid_example",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
       "file": "packages/core/tests/composition.test.ts",
       "name": "a workflow composed from its bindings generated_bindings_mount_and_refuse_drift",
       "status": "passed",
@@ -219,68 +285,8 @@
       "failureMessages": []
     },
     {
-      "file": "packages/cli/tests/workflow-composition.test.ts",
-      "name": "amy workflow composition contract_projection_and_fingerprint",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/cli/tests/workflow-composition.test.ts",
-      "name": "amy workflow composition export_json_composition_projection",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/cli/tests/workflow-composition.test.ts",
-      "name": "amy workflow composition patch_dry_run_cas_and_atomic_apply",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/cli/tests/workflow-composition.test.ts",
-      "name": "amy workflow composition apply_publishes_the_pair_once",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/cli/tests/workflow-composition.test.ts",
-      "name": "amy workflow composition publish_reports_a_restore_failure_beside_the_write_that_failed",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/cli/tests/workflow-composition.test.ts",
-      "name": "amy workflow composition concurrent_writers_serialize_and_keep_the_winner_whole",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/cli/tests/workflow-composition.test.ts",
-      "name": "amy workflow composition composition_reads_every_plugin_the_profile_mounts",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/cli/tests/workflow-composition.test.ts",
-      "name": "amy workflow composition patch_refusals_leave_files_unchanged",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/cli/tests/workflow-composition.test.ts",
-      "name": "amy workflow composition business_error_coverage_through_the_cli",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/cli/tests/workflow-composition.test.ts",
-      "name": "amy workflow composition guides_walk_the_whole_composition_recipe",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/cli/tests/workflow-composition.test.ts",
-      "name": "amy workflow composition skill_docs_and_stock_mermaid_example",
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation before the machine mounts runs an operation without a mount",
       "status": "passed",
       "failureMessages": []
     },
@@ -938,12 +944,12 @@
     }
   ],
   "evidenceDigests": {
-    "packages/core/tests/operation.test.ts": "sha256:d683d8e0e77f0d6346edb41853364625b81a96ebde7ea08c51cf085e3ca2734d",
+    "packages/core/tests/operation.test.ts": "sha256:43a72680cf7aba509cc0c7dae63b27ab9413881d581ab83d74897e5514bd6415",
     "packages/core/tests/composition.test.ts": "sha256:2596149f9d42bd318e9d1052bb58cffa9e740082b530f41e6c5d4aa428c16425",
     "examples/workflow-composition/tests/walkthrough.test.ts": "sha256:9166c1e0960b6c835e244f7f77dda417fe10cc04f14b4bd4190dc60248e694b7",
-    "packages/cli/tests/workflow-composition.test.ts": "sha256:df83739bbcb68e47982c512886bd9ec5c9ce08b71c3890adf7efa6b91931bd6b",
+    "packages/cli/tests/workflow-composition.test.ts": "sha256:d247cb5a412fff04467f701fdfd2b155993dae5409ccd4c40c2de9a1fd589024",
     "scripts/docs/tests/prose.test.ts": "sha256:53618e275810b1de16d4677018382a6ef54790925d401f2a47505bf1ddc82109",
-    "packages/core/src/operation.ts": "sha256:8c3a935501248a6b644c35ce3a54db144f921d46c09658240dc6619d02955c20",
+    "packages/core/src/operation.ts": "sha256:4aead6249bb01350a04921153f438cc96d24484955acc3864677094e9b43d207",
     "packages/core/src/composition.ts": "sha256:2692c0e314161473af4b44c79bb29acd9ff5e5e6edb179fdebd1b53ed1c03255",
     "packages/cli/src/index.ts": "sha256:147e25ef8c43f1bd1a0f77fcf24a5f785ff851e4c175dbb1ff668f0e9f9bf9e8",
     "packages/cli/skills/amy-workflow/SKILL.md": "sha256:77a8f482602ae7c60d4187e7d20ff21d8d1d8a68e2c14e149ffe3c51e631bf28",

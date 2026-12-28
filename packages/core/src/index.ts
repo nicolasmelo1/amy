@@ -223,6 +223,7 @@ export { WORKSPACE_PORT } from "./ports/Workspace.js";
 export type { Workspace } from "./ports/Workspace.js";
 export type { RepoLayout } from "./git.js";
 export { OPERATIONS_COLLECTION, contractDocument, defineContract, defineOperation, fail, invoke, isStream, operationContext, scopeOf } from "./operation.js";
+export { operationSchemaRefusals } from "./operation-schema.js";
 export type {
   CliBinding,
   Contract,

@@ -57,7 +57,7 @@ export function operationSchemaRefusals(plugin: string, operation: DeclaredSchem
       refusals.push(`${plugin}: operation \`${operation.id}\` ${side} could not be read as JSON Schema: ${read.error}`);
       continue;
     }
-    for (const finding of schemaFindings(read.json)) {
+    for (const finding of schemaFindings(read.json, side)) {
       refusals.push(`${plugin}: operation \`${operation.id}\` ${side}${finding.where} ${finding.why}`);
     }
   }
@@ -76,11 +76,11 @@ function jsonOf(schema: OperationSchema, side: Side): { ok: true; json: Json } |
 }
 
 /** What is wrong with one side's schema: the root first, then each of its fields. */
-function schemaFindings(root: Json): SchemaFinding[] {
+function schemaFindings(root: Json, side: Side): SchemaFinding[] {
   const defs = (root.$defs ?? {}) as Record<string, Json>;
   const findings: SchemaFinding[] = [];
   const followed = objectRoot(root, defs, findings);
-  if (followed !== undefined) fieldsOf(followed, defs, findings);
+  if (followed !== undefined) fieldsOf(followed, defs, findings, side);
   return findings;
 }
 
@@ -126,8 +126,9 @@ function followRef(node: Json, defs: Record<string, Json>, where: string, findin
 }
 
 /** Each field of a flat root object: its name, its uniqueness and its type. */
-function fieldsOf(object: Json, defs: Record<string, Json>, findings: SchemaFinding[]): void {
+function fieldsOf(object: Json, defs: Record<string, Json>, findings: SchemaFinding[], side: Side): void {
   const held = new Map<string, string>();
+  const seen = { records: 0 };
   for (const [name, field] of Object.entries((object.properties ?? {}) as Record<string, Json>)) {
     const where = ` field \`${name}\``;
     const normal = name.replace(/[^A-Za-z0-9]/g, "").toLowerCase();
@@ -136,38 +137,59 @@ function fieldsOf(object: Json, defs: Record<string, Json>, findings: SchemaFind
     else held.set(normal, name);
     if (DOORS.has(normal)) findings.push({ where, why: `is a door's own name (\`${normal}\`), which no field may take` });
     if (/^no-/i.test(name)) findings.push({ where, why: "is a `no-` name, which a door reads as the negation of another field" });
-    findings.push(...fieldFindings(field, defs, where));
+    findings.push(...fieldFindings(field, defs, where, side, seen));
   }
 }
 
 /** What one field declares, followed once when it is a reference. */
-function fieldFindings(raw: Json, defs: Record<string, Json>, where: string): SchemaFinding[] {
+function fieldFindings(raw: Json, defs: Record<string, Json>, where: string, side: Side, seen: { records: number }): SchemaFinding[] {
   const findings: SchemaFinding[] = [];
   const node = followRef(raw, defs, where, findings);
   if (node === undefined) return findings;
+  if (isRecordField(node, side)) {
+    if (seen.records === 0) {
+      seen.records = 1;
+      return findings;
+    }
+    findings.push({ where, why: "is a second record field; the accepted set admits one, a workflow's start (S22)" });
+    return findings;
+  }
   const word = UNSPELLABLE.find((one) => one in node);
   if (word !== undefined) {
     findings.push({ where, why: `uses \`${word}\`, which no door can spell in one flat field list` });
     return findings;
   }
-  if (node.type === "array") {
-    const items = (node.items ?? {}) as Json;
-    const item = followRef(items, defs, where, findings);
-    if (item !== undefined && !plain(item)) {
-      const reason = item.type === "object"
-        ? `${NESTING}; an array of \`object\` is no field`
-        : `is an array of \`${String(item.type)}\`, which is no plain value`;
-      findings.push({ where, why: reason });
-    }
-    return findings;
-  }
+  if (node.type === "array") return arrayFindings(node, defs, where, findings);
   if (!plain(node)) {
-    const reason = node.type === "object"
-      ? NESTING
-      : `has type \`${String(node.type)}\`, which is no plain value`;
+    findings.push({ where, why: node.type === "object" ? NESTING : `has type \`${String(node.type)}\`, which is no plain value` });
+  }
+  return findings;
+}
+
+/** The one record field the accepted set admits, for a workflow's input start: keys to plain values. */
+function isRecordField(node: Json, side: Side): boolean {
+  if (side !== "input" || node.type !== "object") return false;
+  return recordField(node);
+}
+
+/** What an array field's items must be: a plain value, never another object. */
+function arrayFindings(node: Json, defs: Record<string, Json>, where: string, findings: SchemaFinding[]): SchemaFinding[] {
+  const items = (node.items ?? {}) as Json;
+  const item = followRef(items, defs, where, findings);
+  if (item !== undefined && !plain(item)) {
+    const reason = item.type === "object"
+      ? `${NESTING}; an array of \`object\` is no field`
+      : `is an array of \`${String(item.type)}\`, which is no plain value`;
     findings.push({ where, why: reason });
   }
   return findings;
+}
+
+/** The one record field the accepted set admits, for a workflow's start: keys to plain values. */
+function recordField(node: Json): boolean {
+  if (node.properties !== undefined) return false;
+  const values = node.additionalProperties as unknown;
+  return typeof values === "object" && values !== null && plain(values as Json);
 }
 
 /** Whether a field's type is one a door can spell: a plain value, or a string enum. */
