@@ -1,5 +1,14 @@
 # @amykit/plugin-plan-check
 
+## 0.12.0
+
+### Patch Changes
+
+- Updated dependencies [d4dfd2c]
+- Updated dependencies [d4d7565]
+  - @amykit/core@0.12.0
+  - @amykit/workflow-note-to-plan@0.12.0
+
 ## 0.11.0
 
 ### Patch Changes

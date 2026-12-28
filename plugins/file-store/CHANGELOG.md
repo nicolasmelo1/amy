@@ -1,5 +1,15 @@
 # @amykit/plugin-file-store
 
+## 0.12.0
+
+### Patch Changes
+
+- Updated dependencies [82cb6b2]
+- Updated dependencies [d4dfd2c]
+- Updated dependencies [d4d7565]
+  - @amykit/plugin-file-brief-store@0.12.0
+  - @amykit/core@0.12.0
+
 ## 0.11.0
 
 ### Patch Changes
