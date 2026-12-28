@@ -1,5 +1,5 @@
 ---
-base: 08129bb432fd8d09768b915ad7a9982aa7915644
+base: 8649f79a193375da0539e8d3dba8246184310a8c
 sources:
   - { id: S1, kind: friction, ref: "packages/cli/src/index.ts", said: "every built-in command does its work inside its commander handler, so the server, the SDK and an agent driving the command line would each reach a different copy of the same rule" }
   - { id: S2, kind: reference, ref: "docs/design/amy-speaks-in-domains.md", said: "no door is written by hand: the command line, the server's routes and the SDK are generated from the contract, so an operation is written once, in its domain" }
@@ -7,7 +7,7 @@ sources:
   - { id: S30, kind: decision, said: "the built-ins this row moves: status, look, tick, run, brief (show, sections, write, check), budget, add, update, doctor, skills, plugin list, config explain, workflow (new, add, check, patch, list), queue prune, queue recover, start, stop, contract, mount-check and discover" }
   - { id: S31, kind: decision, said: "inventory read at main on 2026-12-26: init is setup today, serve and ui are not commands yet, and setup's start is the setup workflow's own operation (S21). Decided 2026-12-26" }
   - { id: S32, kind: decision, said: "remove and workflow export are not moved here: the registry gives [remove] to removeWorkflow and [workflow, export] to getWorkflowDiagram, both of the-workflows-are-seen-everywhere row. Decided 2026-12-26" }
-  - { id: S4, kind: decision, said: "what stays in packages/cli is the host: the generator and only what is critical or could leak: daemon and after-daemon, and the two commands the-workflows-are-seen-everywhere delivers. Decided 2026-11-04" }
+  - { id: S4, kind: decision, said: "what stays in packages/cli is the host: the generator and only what is critical or could leak: daemon and after-daemon, the two commands the-workflows-are-seen-everywhere delivers, and the hidden commands. Decided 2026-11-04" }
   - { id: S10, kind: decision, said: "setup's start operation and update are operations so the window can onboard a person and update the install; serve and ui, when the-window-is-served lands them, so a window can start a server or another renderer. Decided 2026-11-04" }
   - { id: S11, kind: decision, said: "setup, update, serve, ui, start and stop are local-only: they write the install or start a process, so they are never routed over TCP and never offered to a paired device" }
   - { id: S12, kind: decision, said: "setup's questions become its input fields: an agent passes them as flags, and a window draws them as its onboarding, both through the same operation" }
@@ -20,7 +20,7 @@ sources:
   - { id: S15, kind: reference, ref: "docs/design/every-endpoint-is-named-before-it-is-built.md", said: "a plugin's operation input is accepted only as a root object of string, number, integer, boolean, enum or array-of-those fields, a #/$defs ref followed once; everything else is refused at mount, and the command line reads this one rule" }
   - { id: S16, kind: code, ref: "packages/cli/src/index.ts", symbol: [confirmDeletion, ask], said: "built-in spellings the generator cannot produce: confirmDeletion asks [y/N] before deleting state and answers no without a terminal, and the skills ask chooses harnesses with [a] or numbers and writes every harness found without a terminal" }
   - { id: S17, kind: decision, said: "every built-in's input is inside the shared accepted set; each spelling S16 and the open decisions S24 to S27 name is decided in this plan before its command moves, and none moves with it open. Decided 2026-11-08" }
-  - { id: S18, kind: decision, said: "setup's top-level input lists only fields amy defines; individual plugin configSchema fields never become top-level setup fields and pass only through the generic settings map (S22) or amy setup <plugin>. Decided 2026-11-08" }
+  - { id: S18, kind: decision, said: "setup's operation takes only fields amy defines; a plugin's settings are reached through amy setup <plugin>, never as setup's input. Decided 2026-11-08" }
   - { id: S19, kind: decision, said: "default subcommands and optional positionals are settled, not open: the generator reads cli.default (declare in operations/commands.ts) and cli.positional (declareInput in operations/argv.ts), so workflow list and brief show keep isDefault and update [package] keeps its optional positional. Decided 2026-12-26" }
   - { id: S9, kind: decision, said: "each command's gate assertions keep passing on the installed executable with no change to their scripts, so the move is proven to change nothing a person or agent types" }
   - { id: S20, kind: decision, said: "the registry and the-workflows-are-seen-everywhere keep [remove] and [workflow, export], and that row delivers getHandbrake and setHandbrake (pause, resume)" }
@@ -42,6 +42,7 @@ sources:
 touches:
   - packages/cli/src/*.ts
   - packages/cli/src/operations/*.ts
+  - packages/cli/src/operations/commands.ts
   - packages/core/src/*.ts
   - packages/core/tests/*.ts
   - packages/cli/tests/*.ts
@@ -53,28 +54,41 @@ touches:
   - packages/services/tests/*.ts
   - packages/services/openapi.json
   - packages/services/surface.yaml
+  - packages/workflow-setup/src/*.ts
+  - packages/workflow-setup/README.md
+  - packages/services/tests/example/packages/services/openapi.json
+  - docs/index.md
+  - registry/cli.json
+  - registry/core.json
+  - registry/services.json
+  - registry/workflow-setup.json
   - packages/cli/src/command-rule.ts
+  - scripts/plans/tests/contributed.test.ts
+  - docs/design/the-command-line-holds-no-rule.md
+  - docs/reference/cli.md
+  - docs/reference/configuration.md
+  - docs/start/installation.md
 criteria:
-  - { id: A1, statement: "a commander command added under packages/cli outside the host list fails the build, naming the command", proof: "deferred:test:packages/cli/tests/command-line-holds-no-rule.test.ts#names a commander command outside the host list", sources: [S2, S4, S6] }
-  - { id: A2, statement: "a port imported by anything under packages/cli but a host command fails the build, naming the file", proof: "deferred:test:packages/cli/tests/command-line-holds-no-rule.test.ts#names a port import outside the host commands", sources: [S1, S6] }
-  - { id: A3, statement: "an operation id written as a literal under packages/cli fails the build, naming the id and the file", proof: "deferred:test:packages/cli/tests/command-line-holds-no-rule.test.ts#names an operation id written as a literal", sources: [S2, S7] }
-  - { id: A4, statement: "every built-in in the list is an operation in packages/services/openapi.json, with its words in its cli binding", proof: "deferred:test:packages/services/tests/contract.test.ts#lists every built-in this row moves as an operation with its words", sources: [S3, S8, S10, S30, S31] }
-  - { id: A8, statement: "every operation this row moves is delivered in surface.yaml, and the surface gate is green", proof: "deferred:test:packages/services/tests/surface.test.ts#delivers every operation this row moves", sources: [S3, S13, S20, S32] }
-  - { id: A9, statement: "the handbrake is reached only through the StopSwitch the host hands invoke, and a path to PAUSED under packages/services fails the build", proof: "deferred:test:packages/cli/tests/command-line-holds-no-rule.test.ts#names a path to PAUSED under services", sources: [S14, S20, S33] }
-  - { id: A7, statement: "update, start and stop are local-only in the services contract, and setup's start operation is local-only on the workflow and writes the same install with every answer as a flag as the questions did", proof: "deferred:test:packages/services/tests/contract.test.ts#marks update, start and stop local-only", sources: [S5, S10, S11, S12, S21, S28, S37] }
-  - { id: A5, statement: "amy stop --all ends the running daemon and holds the next amy run, and amy start releases it and starts the daemon, both through their operations", proof: "deferred:test:packages/cli/tests/lifecycle-operations.test.ts#stop all holds until start", sources: [S5] }
-  - { id: A6, statement: "the ticket-to-qa and errand gates pass on the installed executable with their scripts unchanged", proof: "deferred:test:packages/cli/tests/command-surface.test.ts#ticket-to-qa and errand keep their commands", sources: [S9] }
-  - { id: A10, statement: "every built-in moved into the contract has an input inside the shared accepted set, and none is refused at mount by it, but a workflow start's one record field, spelled --<field>.<key> <value>", proof: "deferred:test:packages/services/tests/contract.test.ts#keeps every moved input inside the accepted set", sources: [S15, S17, S22] }
-  - { id: A11, statement: "no command carries a fallback of its own for a machine that does not mount: the rule lives in @amykit/core, and setup, doctor and update declare mount: false and read config, profiles and the npm root through repositories", proof: "deferred:test:packages/core/tests/operation.test.ts#runs an operation without a mount", sources: [S17, S25] }
-  - { id: A12, statement: "setup's top-level input lists only fields amy defines, and no plugin's configSchema field becomes a top-level field (plugin settings pass only through the generic settings map in S22)", proof: "deferred:test:packages/services/tests/contract.test.ts#keeps plugin settings out of setup's input", sources: [S12, S18, S22] }
-  - { id: A13, statement: "every built-in keeps the flags, positionals and defaults a person types today: setup's --harness, --workflow, --channels and --<plugin>.<field>, update's optional [package], brief show and workflow list as defaults, mount-check and discover hidden", proof: "deferred:test:packages/cli/tests/command-surface.test.ts#keeps every built-in's flags, positionals and defaults", sources: [S3, S19, S21, S22, S24, S27, S28] }
-  - { id: A14, statement: "every built-in writes the same files and directories, starts and stops the same processes and exits with the same codes as today", proof: "deferred:test:packages/cli/tests/command-surface.test.ts#keeps every built-in's files, processes and exit codes", sources: [S3, S9, S14] }
-  - { id: A15, statement: "every built-in's refusals keep their message and exit code: an input the schema refuses, a missing profile, and a machine that does not mount", proof: "deferred:test:packages/cli/tests/command-surface.test.ts#keeps every refusal's message and exit code", sources: [S3, S9, S15] }
-  - { id: A16, statement: "setup, doctor and update run on an install with no config, a config that does not parse or a plugin that does not mount, with today's output and exit code, through their operations", proof: "deferred:test:packages/cli/tests/broken-install.test.ts#runs setup, doctor and update on a broken install", sources: [S3, S25, S35] }
-  - { id: A17, statement: "the skills question lives in the contract: skills with no flag answers a declared error naming the harnesses, all or harness answers as today, and remove's question follows when it moves", proof: "deferred:test:packages/services/tests/contract.test.ts#declares the skills question as an error", sources: [S16, S26, S36] }
-  - { id: A18, statement: "a workflow declaring an input and a command word has its start operation from the core helper and its command drawn by the generator, with the schema's flags and its record field spelled --<field>.<key>", proof: "deferred:test:packages/cli/tests/command-surface.test.ts#draws a workflow start from its input and its word", sources: [S21, S22, S28, S29, S34, S38] }
-  - { id: A19, statement: "workflow check is the one spelling that changes: --json becomes the envelope and --compose selects the composition check", proof: "deferred:test:packages/cli/tests/command-surface.test.ts#makes --json the envelope and --compose the check", sources: [S23] }
-  - { id: A20, statement: "a workflow's words may nest under a group that already exists, and nothing in packages/cli names that workflow", proof: "deferred:test:packages/cli/tests/command-surface.test.ts#nests a workflow's words under a group that exists", sources: [S27, S29, S38] }
+  - { id: A1, statement: "a commander command added under packages/cli outside the host list fails the build, naming the command", proof: "deferred:test:packages/cli/tests/command-line-holds-no-rule.test.ts#commander", sources: [S2, S4, S6] }
+  - { id: A2, statement: "a port imported by anything under packages/cli but a host command fails the build, naming the file", proof: "deferred:test:packages/cli/tests/command-line-holds-no-rule.test.ts#port", sources: [S1, S6] }
+  - { id: A3, statement: "an operation id written as a literal under packages/cli fails the build, naming the id and the file", proof: "deferred:test:packages/cli/tests/command-line-holds-no-rule.test.ts#literal", sources: [S2, S7] }
+  - { id: A4, statement: "every built-in in the list is an operation in packages/services/openapi.json, with its words in its cli binding", proof: "deferred:test:packages/services/tests/contract.test.ts#lists", sources: [S3, S8, S10, S30, S31] }
+  - { id: A8, statement: "every operation this row moves is delivered in surface.yaml, and the surface gate is green", proof: "deferred:test:packages/services/tests/the-surface-delivers-this-row.test.ts#delivers", sources: [S3, S13, S20, S32] }
+  - { id: A9, statement: "the handbrake is reached only through the StopSwitch the host hands invoke, and a path to PAUSED under packages/services fails the build", proof: "deferred:test:packages/cli/tests/command-line-holds-no-rule.test.ts#PAUSED", sources: [S14, S20, S33] }
+  - { id: A7, statement: "update, start and stop are local-only in the services contract, and setup's start operation is local-only on the workflow and writes the same install with every answer as a flag as the questions did", proof: "deferred:test:packages/services/tests/contract.test.ts#local-only", sources: [S5, S10, S11, S12, S21, S28, S37] }
+  - { id: A5, statement: "amy stop --all ends the running daemon and holds the next amy run, and amy start releases it and starts the daemon, both through their operations", proof: "deferred:test:packages/cli/tests/lifecycle-operations.test.ts#holds", sources: [S5] }
+  - { id: A6, statement: "the ticket-to-qa and errand gates pass on the installed executable with their scripts unchanged", proof: "deferred:test:packages/cli/tests/command-surface.test.ts#ticket-to-qa", falsifiers: [misspell_a_generated_word], sources: [S9] }
+  - { id: A10, statement: "every built-in moved into the contract has an input inside the shared accepted set, and none is refused at mount by it, but a workflow start's one record field, spelled --<field>.<key> <value>", proof: "deferred:test:packages/services/tests/contract.test.ts#moved", sources: [S15, S17, S22] }
+  - { id: A11, statement: "no command carries a fallback of its own for a machine that does not mount: the rule lives in @amykit/core, and setup, doctor and update declare mount: false and read config, profiles and the npm root through repositories", proof: "deferred:test:packages/core/tests/operation.test.ts#without", sources: [S17, S25] }
+  - { id: A12, statement: "setup's input lists only fields amy defines, and no plugin's configSchema field is one of them", proof: "deferred:test:packages/services/tests/contract.test.ts#plugin", sources: [S12, S18] }
+  - { id: A13, statement: "every built-in keeps the flags, positionals and defaults a person types today: setup's --harness, --workflow, --channels and --<plugin>.<field>, update's optional [package], brief show and workflow list as defaults, mount-check and discover hidden", proof: "deferred:test:packages/cli/tests/command-surface.test.ts#flags", sources: [S3, S19, S21, S22, S24, S27, S28] }
+  - { id: A14, statement: "every built-in writes the same files and directories, starts and stops the same processes and exits with the same codes as today", proof: "deferred:test:packages/cli/tests/command-surface.test.ts#files", sources: [S3, S9, S14] }
+  - { id: A15, statement: "every built-in's refusals keep their message and exit code: an input the schema refuses, a missing profile, and a machine that does not mount", proof: "deferred:test:packages/cli/tests/command-surface.test.ts#refusal", sources: [S3, S9, S15] }
+  - { id: A16, statement: "setup, doctor and update run on an install with no config, a config that does not parse or a plugin that does not mount, with today's output and exit code, through their operations", proof: "deferred:test:packages/cli/tests/broken-install.test.ts#broken", sources: [S3, S25, S35] }
+  - { id: A17, statement: "the skills question lives in the contract: skills with no flag answers a declared error naming the harnesses, all or harness answers as today, and remove's question follows when it moves", proof: "deferred:test:packages/services/tests/contract.test.ts#skills", sources: [S16, S26, S36] }
+  - { id: A18, statement: "a workflow declaring an input and a command word has its start operation from the core helper and its command drawn by the generator, with the schema's flags and its record field spelled --<field>.<key>", proof: "deferred:test:packages/cli/tests/command-surface.test.ts#draws", sources: [S21, S22, S28, S29, S34, S38] }
+  - { id: A19, statement: "workflow check is the one spelling that changes: --json becomes the envelope and --compose selects the composition check", proof: "deferred:test:packages/cli/tests/command-surface.test.ts#envelope", sources: [S23] }
+  - { id: A20, statement: "a workflow's words may nest under a group that already exists, and nothing in packages/cli names that workflow", proof: "deferred:test:packages/cli/tests/command-surface.test.ts#nests", sources: [S27, S29, S38] }
 crosses:
   - { mechanism: status, answer: works, proof: "deferred:A4" }
   - { mechanism: install-and-update, answer: works, proof: "deferred:A6" }
@@ -97,7 +111,7 @@ guarantee:
   - { holds: "every rule the command line runs is the one the server and the SDK run", not_against: "daemon and after-daemon, the host commands, which run the machine itself and hold no rule a client could call" }
   - { holds: "a built-in's input is spelled by the same generator and the same accepted set as a plugin's", not_against: "setup's one settings map (S22), which the accepted set admits by name" }
 cut:
-  - "individual plugin configSchema fields as top-level fields of setup's input: they pass through the generic settings map (S22) or amy setup <plugin> (S18)"
+  - "a plugin's settings as setup's input: they belong to amy setup <plugin> (S18)"
   - "renaming a command while it moves: refused, the move is proven by nothing typed changing (S9)"
 exit: "packages/cli holds the generator, the host commands the plan names and, until the-workflows-are-seen-everywhere lands, amy remove and amy workflow export; every other built-in is an operation in the contract, and both lifecycle gates pass with their scripts unchanged"
 ---
