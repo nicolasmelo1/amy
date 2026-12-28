@@ -1,0 +1,150 @@
+{
+  "plan": "plans/the-command-line-holds-no-rule.md",
+  "base": "8649f79a193375da0539e8d3dba8246184310a8c",
+  "proofDigests": {
+    "packages/cli/tests/command-line-holds-no-rule.test.ts": "sha256:9e57ad85b3ddad0303433e8e60f19953b107f061ebaa55e86ff2ec419a547ab9",
+    "packages/services/tests/contract.test.ts": "sha256:d0de8ef44dd90b32800cbfad3c1749b0ab2f221ed656f0a3736733907712d910",
+    "packages/services/tests/the-surface-delivers-this-row.test.ts": "sha256:dda33ad61951a2391ecfc759b4c49e8a3886306ea9f08e44c46193b4e41b45cb",
+    "packages/cli/tests/lifecycle-operations.test.ts": "sha256:6d4dbb7094c7df8f9ba6112780bd80221920b43a924f568fd259efb9320c6604",
+    "packages/cli/tests/command-surface.test.ts": "sha256:e9dc16dde6df67b2c6167b7603a1a71ae439c99095bdfe23a2c27db77e820182",
+    "packages/core/tests/operation.test.ts": "sha256:43a72680cf7aba509cc0c7dae63b27ab9413881d581ab83d74897e5514bd6415",
+    "packages/cli/tests/broken-install.test.ts": "sha256:3cc18ffb8c40d033794421350cb066730887d212aec3d77a576f93a595c7389c"
+  },
+  "sourceDigests": {
+    "packages/cli/src/*.ts": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/cli/src/operations/*.ts": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/cli/src/operations/commands.ts": "sha256:54a4115b24d95e9ec59777de41234c35f89e012b02788ca50917574d18553b7a",
+    "packages/core/src/*.ts": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/services/src/*.ts": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/services/src/domains/*": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/services/openapi.json": "sha256:0895d90c073b3dbe7d71849addf3e92ab888f0caa42cee7da8d58089808cf93f",
+    "packages/services/surface.yaml": "sha256:b87c7feb270a3133e487a0c7b9c39a08eb8d000af9f985a98964d90e9c8ab6f8",
+    "packages/workflow-setup/src/*.ts": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "packages/workflow-setup/README.md": "sha256:425f657ec2360de80d13bc9b71ba03a7d1a5490d8fc449b8c913484c30579fd9",
+    "docs/index.md": "sha256:fec7d782700d37d9340c658ec8ac0725453cf87aa2ed9307c2e0b8641e24aa4e",
+    "docs/reference/configuration.md": "sha256:842c77a43c778bbae06dec1d948c33b9a10bbc7a5a09a1a9806836b4dc4e6894",
+    "docs/start/installation.md": "sha256:353766423e0d5e1aa1f37cc7d9d8f179a4e8dc6bb3b4653722c26fc0e189a4eb"
+  },
+  "results": [
+    {
+      "criterionId": "A1",
+      "proof": "test:packages/cli/tests/command-line-holds-no-rule.test.ts#commander",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A2",
+      "proof": "test:packages/cli/tests/command-line-holds-no-rule.test.ts#port",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A3",
+      "proof": "test:packages/cli/tests/command-line-holds-no-rule.test.ts#literal",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A4",
+      "proof": "test:packages/services/tests/contract.test.ts#lists",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A8",
+      "proof": "test:packages/services/tests/the-surface-delivers-this-row.test.ts#delivers",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A9",
+      "proof": "test:packages/cli/tests/command-line-holds-no-rule.test.ts#PAUSED",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A7",
+      "proof": "test:packages/services/tests/contract.test.ts#local-only",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A5",
+      "proof": "test:packages/cli/tests/lifecycle-operations.test.ts#holds",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A6",
+      "proof": "test:packages/cli/tests/command-surface.test.ts#ticket-to-qa",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A10",
+      "proof": "test:packages/services/tests/contract.test.ts#moved",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A11",
+      "proof": "test:packages/core/tests/operation.test.ts#without",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A12",
+      "proof": "test:packages/services/tests/contract.test.ts#plugin",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A13",
+      "proof": "test:packages/cli/tests/command-surface.test.ts#flags",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A14",
+      "proof": "test:packages/cli/tests/command-surface.test.ts#files",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A15",
+      "proof": "test:packages/cli/tests/command-surface.test.ts#refusal",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A16",
+      "proof": "test:packages/cli/tests/broken-install.test.ts#broken",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A17",
+      "proof": "test:packages/services/tests/contract.test.ts#skills",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A18",
+      "proof": "test:packages/cli/tests/command-surface.test.ts#draws",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A19",
+      "proof": "test:packages/cli/tests/command-surface.test.ts#envelope",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A20",
+      "proof": "test:packages/cli/tests/command-surface.test.ts#nests",
+      "status": "failed",
+      "failureKind": "assertion"
+    }
+  ]
+}
