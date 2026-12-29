@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { CommandRunner } from "@amykit/core";
-import { PLUGINS_ROOT_FLAGS, packageManager, shellCommand } from "./install.js";
+import { PLUGINS_ROOT_FLAGS, packageManager, runNpm, shellCommand } from "./install.js";
 import { profileForks, profileRoot } from "./paths.js";
 import { compareVersions } from "./update.js";
 import { Profile } from "./profiles.js";
@@ -498,7 +498,7 @@ export async function installProfileRoot(
 
   const args = ["install", "--prefix", root, ...PLUGINS_ROOT_FLAGS];
   const command = shellCommand(packageManager(), args);
-  const ran = await runner.run(packageManager(), args, { timeoutMs: 10 * 60 * 1000 });
+  const ran = await runNpm(runner, args, { timeoutMs: 10 * 60 * 1000 });
   const output = [ran.stdout, ran.stderr].filter(Boolean).join("\n").trim();
   if (!ran.ok) return { ok: false, command, output };
   pruneHostPackages(path.join(root, "node_modules"));
@@ -569,7 +569,7 @@ export async function buildFork(runner: CommandRunner, fork: string): Promise<Bu
   if (record?.built === digest) return { ok: true, ran: false, output: "" };
   const manifest = readManifest(fork);
   if (manifest?.scripts?.build) {
-    const run = async (args: readonly string[]) => runner.run(packageManager(), args, { cwd: fork, timeoutMs: 10 * 60 * 1000 });
+    const run = async (args: readonly string[]) => runNpm(runner, args, { cwd: fork, timeoutMs: 10 * 60 * 1000 });
     if (!fs.existsSync(path.join(fork, "node_modules"))) {
       const installed = await run(["install", "--no-audit", "--no-fund"]);
       if (!installed.ok) return { ok: false, ran: true, output: [installed.stdout, installed.stderr].filter(Boolean).join("\n").trim() };

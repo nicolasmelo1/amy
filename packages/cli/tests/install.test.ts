@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { ScriptedRunner, whenArgsInclude } from "@amykit/test-fixtures";
-import { ensurePluginsRoot, installIntoPluginsRoot, packageManager, shellCommand } from "../src/install.js";
+import { ensurePluginsRoot, installIntoPluginsRoot, packageManager, runNpm, shellCommand } from "../src/install.js";
 
 describe("packageManager", () => {
   it("is `npm` where a shell is not needed to find it", () => {
@@ -37,7 +37,8 @@ describe("installIntoPluginsRoot", () => {
 
     await installIntoPluginsRoot(runner, root, ["@amykit/plugin-linear", "@amykit/plugin-github"]);
 
-    expect(runner.calls[0]?.args).toEqual([
+    const npmArgs = process.platform === "win32" ? runner.calls[0]?.args.slice(1) : runner.calls[0]?.args;
+    expect(npmArgs).toEqual([
       "install",
       "--prefix",
       root,
@@ -124,5 +125,78 @@ describe("a plugin root", () => {
     ensurePluginsRoot(root);
 
     expect(fs.readFileSync(path.join(root, "package.json"), "utf-8")).toBe('{"name":"someone-else"}\n');
+  });
+});
+
+describe("Windows npm execution (AC1-AC6)", () => {
+  it("AC1 & AC2: never spawns npm.cmd directly on Windows and preserves spaces/accents in AMY_HOME", async () => {
+    const originalPlatform = Object.getOwnPropertyDescriptor(process, "platform");
+    Object.defineProperty(process, "platform", { value: "win32", configurable: true });
+    try {
+      const runner = new ScriptedRunner();
+      await installIntoPluginsRoot(runner, "C:\\Users\\José Silva\\.amy\\plugins", ["@amykit/plugin-telegram"]);
+      expect(runner.calls).toHaveLength(1);
+      expect(runner.calls[0]?.command).not.toBe("npm.cmd");
+      expect(runner.calls[0]?.command).toBe(process.execPath);
+      expect(runner.calls[0]?.args[0]).toMatch(/npm-cli\.js$/);
+      expect(runner.calls[0]?.args.slice(1)).toEqual([
+        "install",
+        "--prefix",
+        "C:\\Users\\José Silva\\.amy\\plugins",
+        "--no-audit",
+        "--no-fund",
+        "--install-links",
+        "--",
+        "@amykit/plugin-telegram",
+      ]);
+    } finally {
+      if (originalPlatform) Object.defineProperty(process, "platform", originalPlatform);
+    }
+  });
+
+  it("AC4: passes metacharacters (&, |, \") as literal argv without invoking a shell", async () => {
+    const runner = new ScriptedRunner();
+    await runNpm(runner, ["install", "--", 'pkg&echo pwned|calc"'], undefined, {
+      platform: "win32",
+      execPath: "C:\\Program Files\\nodejs\\node.exe",
+      exists: (f) => f.endsWith("npm-cli.js"),
+    });
+    expect(runner.calls).toHaveLength(1);
+    expect(runner.calls[0]?.command).toBe("C:\\Program Files\\nodejs\\node.exe");
+    expect(runner.calls[0]?.args.at(-1)).toBe('pkg&echo pwned|calc"');
+  });
+
+  it("AC5: returns actionable error when npm-cli.js cannot be found on Windows", async () => {
+    const runner = new ScriptedRunner();
+    const res = await runNpm(runner, ["install", "@amykit/plugin-telegram"], undefined, {
+      platform: "win32",
+      env: { PATH: "" },
+      execPath: "C:\\missing\\node.exe",
+      exists: () => false,
+    });
+    expect(res.ok).toBe(false);
+    expect(res.exitCode).toBe(127);
+    expect(res.stderr).toMatch(/Could not find npm/i);
+    expect(res.stderr).toMatch(/nodejs\.org/i);
+  });
+
+  it("AC5: propagates non-zero exit code and npm error message on failure", async () => {
+    const runner = new ScriptedRunner([
+      { match: whenArgsInclude("install"), result: { ok: false, exitCode: 1, stdout: "", stderr: "npm error 404 Not Found" } },
+    ]);
+    const res = await runNpm(runner, ["install", "@amykit/nonexistent"]);
+    expect(res.ok).toBe(false);
+    expect(res.exitCode).toBe(1);
+    expect(res.stderr).toContain("404 Not Found");
+  });
+
+  it("AC6: keeps macOS and Linux invocation identical (`npm` with unchanged args)", async () => {
+    for (const platform of ["darwin", "linux"]) {
+      const runner = new ScriptedRunner();
+      await runNpm(runner, ["view", "@amykit/cli", "version"], undefined, { platform });
+      expect(runner.calls).toHaveLength(1);
+      expect(runner.calls[0]?.command).toBe("npm");
+      expect(runner.calls[0]?.args).toEqual(["view", "@amykit/cli", "version"]);
+    }
   });
 });

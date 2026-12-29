@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "gate": "a-plugin-of-your-own",
-  "implementation_sha256": "f761f1d83066b1c730e74f83026ac10b304bda5556f32a0dc9ffab4ea2f3e328",
+  "implementation_sha256": "a56c9bad1a1b321e0e286eefb1ed6bac19f0d2f139691dd323ed78a2295e0b27",
   "runs": [
     {
       "scenario": "a-plugin-of-your-own",

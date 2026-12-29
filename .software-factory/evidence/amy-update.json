@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "gate": "amy-update",
-  "implementation_sha256": "b312f395a3586fc6f2f27e7573cfc84b8bee98fb23788b8d3e23c8029aa7f12f",
+  "implementation_sha256": "51205ee54e8cf382ce85d86753b690d470c08ad49c86d4cf81ed0e3c8e0e39dd",
   "runs": [
     {
       "scenario": "amy-update",
       "status": "passed",
       "actor": "Claude (agent), updating a scratch machine two versions behind with .software-factory/evidence/amy-update-scenario.sh on macOS for Nicolas Melo",
       "report": ".software-factory/evidence/amy-update-run.json",
-      "report_sha256": "3351da5c1235fd13b95609a531c8f89975f98074ea2d2c1924f7d32c7c2afa74",
+      "report_sha256": "077d8e46c1be89604d68cdadc9bf399c97e307b5268500ad00a81516d0f96a4a",
       "required_assertions": [
         "update.added_the_first_version",
         "update.v1_moves_the_page",

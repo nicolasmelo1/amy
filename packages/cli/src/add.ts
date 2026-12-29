@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CommandRunner, type ConfigField, type ConfigSchema, Mounted, Plugin, mountedActions } from "@amykit/core";
 import { classify } from "./spec.js";
-import { PLUGINS_ROOT_FLAGS, packageManager, shellCommand } from "./install.js";
+import { PLUGINS_ROOT_FLAGS, packageManager, runNpm, shellCommand } from "./install.js";
 import { drawn } from "./drawn.js";
 import {
   Forked,
@@ -376,10 +376,10 @@ export async function uninstallFromPluginsRoot(
   const pruneArgs = ["prune", "--prefix", root, ...PLUGINS_ROOT_FLAGS];
   const installArgs = ["install", "--prefix", root, ...PLUGINS_ROOT_FLAGS];
   const command = [shellCommand(packageManager(), pruneArgs), shellCommand(packageManager(), installArgs)].join(" && ");
-  const prune = await runner.run(packageManager(), pruneArgs, { timeoutMs: 10 * 60 * 1000 });
+  const prune = await runNpm(runner, pruneArgs, { timeoutMs: 10 * 60 * 1000 });
   if (!prune.ok) return { ok: false, command, output: outputOf(prune) };
 
-  const install = await runner.run(packageManager(), installArgs, { timeoutMs: 10 * 60 * 1000 });
+  const install = await runNpm(runner, installArgs, { timeoutMs: 10 * 60 * 1000 });
   return { ok: install.ok, command, output: [outputOf(prune), outputOf(install)].filter(Boolean).join("\n") };
 }
 
@@ -424,7 +424,7 @@ async function forkSource(options: ForkAdd): Promise<SourceAt> {
   if ((NEVER_FORKED as readonly string[]).includes(name)) throw new Error(`${name} is not forked: it resolves from amy's own install in every profile`);
   const installed = resolved.kind === "name" ? installedManifest(paths(options.home).plugins, name) : undefined;
   if (installed) return sourceOfManifest(installed, options.spec);
-  const asked = await options.runner.run(packageManager(), ["view", options.spec, "name", "version", "repository", "--json"]);
+  const asked = await runNpm(options.runner, ["view", options.spec, "name", "version", "repository", "--json"]);
   if (!asked.ok) throw new Error(`the registry does not answer for ${options.spec}: ${(asked.stderr || asked.stdout).trim()}`);
   const parsed = JSON.parse(asked.stdout) as Record<string, unknown> | Record<string, unknown>[];
   const manifest = Array.isArray(parsed) ? parsed.at(-1)! : parsed;
