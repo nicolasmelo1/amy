@@ -152,6 +152,7 @@ function scanServicesFile(root: string, file: string, problems: string[]): void 
   visit(sf);
 }
 
+/** @public The static check, run from the tests that keep the command line free of rules. */
 export function commandRuleProblems(root: string): readonly string[] {
   const problems: string[] = [];
   const ids = operationIds(root);

@@ -15,6 +15,11 @@ For what the host's keys and a workflow profile are for, see
 against the schema it declares, and the plugin reads them back typed by it:
 [a config is typed by its schema](../design/a-config-is-typed-by-its-schema.md).
 
+Every built-in command belongs to amy itself: `update`, `start` and `stop` are
+local-only and never travel over a connection, and `setup`, `doctor` and
+`update` read the install before anything mounts, so they still report a config
+that does not parse. `amy contract` prints them beside the plugins' commands.
+
 ## The host's keys
 
 <!-- amy:generated config-fields -->
@@ -65,6 +70,7 @@ against the schema it declares, and the plugin reads them back typed by it:
 
 | Variable | Read by |
 | :-- | :-- |
+| `AMY_COMMAND_RULE_ROOT` | `@amykit/cli` |
 | `AMY_ENV_FROM_FILES` | `@amykit/cli` |
 | `AMY_PROJECT_ENV` | `@amykit/cli` |
 | `AMY_SCHEDULED_UPDATE` | `@amykit/cli` |

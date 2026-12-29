@@ -132,6 +132,16 @@ import { keepSkills, locateSkill, ownSkillRoot, recordWrite, skillRoots, writeSk
 
 // One amy per machine, not one per directory: it is reached from whichever
 // harness you are in, from wherever you happen to be standing.
+const ruleRoot = process.env.AMY_COMMAND_RULE_ROOT;
+if (ruleRoot !== undefined) {
+  // A development check over a checkout, never loaded by an installed command:
+  // the rule reads TypeScript, which the install does not carry.
+  const { commandRuleProblems } = await import("./command-rule.js");
+  const problems = commandRuleProblems(ruleRoot);
+  for (const problem of problems) console.error(problem);
+  process.exit(problems.length === 0 ? 0 : 1);
+}
+
 const home = amyHome();
 const runner = new NodeCommandRunner();
 // Read once, at the top, and handed to every log this process opens. A
@@ -1957,8 +1967,7 @@ program
     try {
       await removeCommand(home, spec, options);
     } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
+      hostError(error);
     }
   });
 
@@ -2794,8 +2803,7 @@ workflowCommand
         ? printed(await compositionOf(home, name, config, { resolve: pluginResolver(home, name), mounted: () => mountedOperations(config, name) }))
         : await drawnText(name, options));
     } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
+      hostError(error);
     }
   });
 
@@ -2905,17 +2913,54 @@ function bundledContributions(): Contribution[] {
   ];
 }
 
+/** The plugin packages that ship beside the command, offered before any config is read (S37). */
+const BUNDLED_PLUGINS = [
+  () => import("@amykit/workflow-ticket-to-qa"),
+  () => import("@amykit/workflow-errand"),
+  () => import("@amykit/plugin-file-worktree"),
+  () => import("@amykit/plugin-agent-relay"),
+] as const;
+
+/**
+ * The commands of the bundled workflows and the plugins they lean on, so an
+ * install with no config yet still answers `amy --help` with what it can add.
+ */
+async function bundledPluginContributions(): Promise<Contribution[]> {
+  const found: Contribution[] = [];
+  for (const load of BUNDLED_PLUGINS) {
+    const loaded = (await load().catch(() => undefined)) as { plugin?: Contribution["plugin"] } | undefined;
+    const plugin = loaded?.plugin;
+    if (!plugin) continue;
+    found.push({
+      owner: plugin.name,
+      spec: plugin.name,
+      plugin,
+      profiles: [],
+      operations: (plugin.operations ?? []) as unknown as Contribution["operations"],
+      checks: (plugin.checks ?? []) as unknown as Contribution["checks"],
+      files: (plugin.files ?? []) as unknown as Contribution["files"],
+      setup: (plugin.setup ?? []) as unknown as Contribution["setup"],
+    });
+  }
+  return found;
+}
+
 async function pluginContributions(): Promise<readonly Contribution[]> {
-  const bundled = bundledContributions();
+  const own = bundledContributions();
   let gathered;
+  let extra: Contribution[] = [];
   try {
     const config = loadConfig(home);
-    gathered = await gatherBuilt(config, Object.values(profiles(config, home)));
+    const known = Object.values(profiles(config, home));
+    gathered = await gatherBuilt(config, known);
+    // The bundled workflows and their plugins answer on an install with no
+    // profile yet; a configured machine gets its commands from what it mounts.
+    if (known.length === 0) extra = await bundledPluginContributions();
   } catch {
     // A config this process cannot read is `doctor`'s to report, not a reason
     // `amy --help` stops working: the command line that would say what is
     // wrong has to come up on the machine that is wrong.
-    return bundled;
+    return [...own, ...await bundledPluginContributions()];
   }
 
   if (gathered.problems.length > 0) {
@@ -2923,7 +2968,8 @@ async function pluginContributions(): Promise<readonly Contribution[]> {
     process.exit(1);
   }
 
-  return [...bundled, ...gathered.contributions];
+  const owners = new Set(gathered.contributions.map((contribution) => contribution.owner));
+  return [...own, ...extra.filter((contribution) => !owners.has(contribution.owner)), ...gathered.contributions];
 }
 
 /** A plugin command runs under one profile, or says which ones may run it. */
@@ -2958,6 +3004,26 @@ const commandOut = {
 
 
 // Host calls behind amy's own operations: each command's behaviour, kept where the host's modules are.
+/** Report a host call's failure and let the command finish with a non-zero code. */
+function hostError(error: unknown): void {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+}
+
+/** Run a host call with the named input keys ahead of the whole input, and answer its lines. */
+async function hostWith(
+  input: Record<string, unknown>,
+  keys: readonly string[],
+  act: (...args: never[]) => unknown,
+): Promise<{ lines: string[] }> {
+  try {
+    await (act as (...args: unknown[]) => unknown)(...[...keys.map((key) => input[key]), input]);
+  } catch (error) {
+    hostError(error);
+  }
+  return { lines: [] };
+}
+
 const host_setup_start = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
   await setTheMachineUp(
     input["plugin"] as string | undefined,
@@ -3495,20 +3561,12 @@ const host_budget_read = async (): Promise<{ lines: string[] }> => {
   return { lines: [] };
 };
 
-const host_plugins_add = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
-  const act = async (spec: string, options: { fork?: boolean; package?: boolean; to?: string }) => {
-    try {
-      const config = loadConfig(home);
-      if (addModeFor(config, options) === "fork") await forkCommand(home, config, spec, options.to);
-      else await addCommand(home, spec);
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
-    }
-  };
-  await act(...([input["spec"], input] as unknown as Parameters<typeof act>));
-  return { lines: [] };
-};
+const host_plugins_add = async (input: Record<string, unknown>): Promise<{ lines: string[] }> =>
+  await hostWith(input, ["spec"], async (spec: string, options: { fork?: boolean; package?: boolean; to?: string }) => {
+    const config = loadConfig(home);
+    if (addModeFor(config, options) === "fork") await forkCommand(home, config, spec, options.to);
+    else await addCommand(home, spec);
+  });
 
 const host_install_update = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
   const act = async (pkg: string | undefined, options: { check?: boolean; repair?: boolean }) => {
@@ -3529,8 +3587,7 @@ const host_install_update = async (input: Record<string, unknown>): Promise<{ li
       }
       process.exitCode = code;
     } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
+      hostError(error);
     }
   };
   await act(...([input["package"], input] as unknown as Parameters<typeof act>));
@@ -3685,36 +3742,20 @@ const host_skills_install = async (input: Record<string, unknown>): Promise<{ li
   return { lines: [] };
 };
 
-const host_workflows_new = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
-  const act = (name: string, options: { from?: string }) => {
-    try {
-      const directory = writeWorkflow(home, name, loadConfig(home), options.from);
-      console.log(`wrote ${directory}`);
-      console.log(`check it with: amy workflow check ${name}`);
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
-    }
-  };
-  await act(...([input["name"], input] as unknown as Parameters<typeof act>));
-  return { lines: [] };
-};
+const host_workflows_new = async (input: Record<string, unknown>): Promise<{ lines: string[] }> =>
+  await hostWith(input, ["name"], (name: string, options: { from?: string }) => {
+    const directory = writeWorkflow(home, name, loadConfig(home), options.from);
+    console.log(`wrote ${directory}`);
+    console.log(`check it with: amy workflow check ${name}`);
+  });
 
-const host_workflows_add = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
-  const act = async (spec: string, options: { into: string }) => {
-    try {
-      const added = await addWorkflowInto(home, spec, options.into, { runner: new NodeCommandRunner(), pluginsRoot: paths(home).plugins });
-      const from = path.relative(path.join(workflowsDirectory(home), options.into), added.entry).split(path.sep).join("/");
-      console.log(`copied into ${added.directory}`);
-      console.log(`import { plugin } from "./${from}" in ${options.into}, and bind a call state to it with \`call(plugin)\``);
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
-    }
-  };
-  await act(...([input["spec"], input] as unknown as Parameters<typeof act>));
-  return { lines: [] };
-};
+const host_workflows_add = async (input: Record<string, unknown>): Promise<{ lines: string[] }> =>
+  await hostWith(input, ["spec"], async (spec: string, options: { into: string }) => {
+    const added = await addWorkflowInto(home, spec, options.into, { runner: new NodeCommandRunner(), pluginsRoot: paths(home).plugins });
+    const from = path.relative(path.join(workflowsDirectory(home), options.into), added.entry).split(path.sep).join("/");
+    console.log(`copied into ${added.directory}`);
+    console.log(`import { plugin } from "./${from}" in ${options.into}, and bind a call state to it with \`call(plugin)\``);
+  });
 
 const host_workflows_check = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
   const act = async (name: string, options: { json?: boolean }) => {
@@ -3742,39 +3783,31 @@ const host_workflows_check = async (input: Record<string, unknown>): Promise<{ l
   return { lines: [] };
 };
 
-const host_workflows_patch = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
-  const act = async (name: string, options: { file: string; apply?: boolean; revision?: string }) => {
-      try {
-        const request: unknown = JSON.parse(fs.readFileSync(options.file, "utf-8"));
-        const config = loadConfig(home);
-        const report = await patchComposition(home, name, config, {
-          request,
-          apply: options.apply === true || falsifier("apply_patch_without_flag"),
-          ...(options.revision === undefined ? {} : { revision: options.revision }),
-          resolve: pluginResolver(home, name),
-          mounted: () => mountedOperations(config, name),
-        });
-        if (report.problems) {
-          for (const problem of report.problems) {
-            console.error(`patch refused: ${problem.code} ${problem.message}`);
-            if (problem.repair !== "") console.error(`  ${problem.repair}`);
-          }
-          process.exitCode = 1;
-          return;
-        }
-        if (report.writes) {
-          console.log(`applied ${report.revision}`);
-          return;
-        }
-        process.stdout.write(report.diff);
-      } catch (error) {
-        console.error(error instanceof Error ? error.message : String(error));
-        process.exitCode = 1;
+const host_workflows_patch = async (input: Record<string, unknown>): Promise<{ lines: string[] }> =>
+  await hostWith(input, ["name"], async (name: string, options: { file: string; apply?: boolean; revision?: string }) => {
+    const request: unknown = JSON.parse(fs.readFileSync(options.file, "utf-8"));
+    const config = loadConfig(home);
+    const report = await patchComposition(home, name, config, {
+      request,
+      apply: options.apply === true || falsifier("apply_patch_without_flag"),
+      ...(options.revision === undefined ? {} : { revision: options.revision }),
+      resolve: pluginResolver(home, name),
+      mounted: () => mountedOperations(config, name),
+    });
+    if (report.problems) {
+      for (const problem of report.problems) {
+        console.error(`patch refused: ${problem.code} ${problem.message}`);
+        if (problem.repair !== "") console.error(`  ${problem.repair}`);
       }
-    };
-  await act(...([input["name"], input] as unknown as Parameters<typeof act>));
-  return { lines: [] };
-};
+      process.exitCode = 1;
+      return;
+    }
+    if (report.writes) {
+      console.log(`applied ${report.revision}`);
+      return;
+    }
+    process.stdout.write(report.diff);
+  });
 
 const host_workflows_list = async (): Promise<{ lines: string[] }> => {
   const act = async () => {
@@ -3927,8 +3960,7 @@ function servicesHost(json: boolean): { call<O = unknown>(id: string, input: Rec
       } catch (error) {
         // A command that threw spoke as the command line always did: its
         // message, and the exit code a person acts on.
-        console.error(error instanceof Error ? error.message : String(error));
-        process.exitCode = 1;
+        hostError(error);
         return { lines: [] } as O;
       }
     },
@@ -3942,8 +3974,7 @@ function setupHost(): { runSetupWalk(input: Record<string, unknown>): Promise<{ 
       try {
         await host_setup_start(input);
       } catch (error) {
-        console.error(error instanceof Error ? error.message : String(error));
-        process.exitCode = 1;
+        hostError(error);
       }
       return { started: process.exitCode !== 1 };
     },

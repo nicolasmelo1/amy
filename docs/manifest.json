@@ -8106,6 +8106,10 @@
     ],
     "environment": [
       {
+        "variable": "AMY_COMMAND_RULE_ROOT",
+        "package": "@amykit/cli"
+      },
+      {
         "variable": "AMY_ENV_FROM_FILES",
         "package": "@amykit/cli"
       },
@@ -8227,6 +8231,7 @@
         "contributes": [],
         "settings": [],
         "environment": [
+          "AMY_COMMAND_RULE_ROOT",
           "AMY_ENV_FROM_FILES",
           "AMY_PROJECT_ENV",
           "AMY_SCHEDULED_UPDATE",

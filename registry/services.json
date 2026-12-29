@@ -99,7 +99,13 @@
       "path": "packages/services/src/domains/brief/index.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/brief/index.ts",
-      "content": "import { showBrief } from \"./operations/show-brief.js\";\nimport { briefSections } from \"./operations/brief-sections.js\";\nimport { writeBrief } from \"./operations/write-brief.js\";\nimport { checkBrief } from \"./operations/check-brief.js\";\n\nexport const brief = [\n  showBrief,\n  briefSections,\n  writeBrief,\n  checkBrief,\n];\n"
+      "content": "import \"./exceptions.js\";\nimport { showBrief } from \"./operations/show-brief.js\";\nimport { briefSections } from \"./operations/brief-sections.js\";\nimport { writeBrief } from \"./operations/write-brief.js\";\nimport { checkBrief } from \"./operations/check-brief.js\";\n\nexport const brief = [\n  showBrief,\n  briefSections,\n  writeBrief,\n  checkBrief,\n];\n"
+    },
+    {
+      "path": "packages/services/src/domains/brief/input.ts",
+      "type": "registry:file",
+      "target": "forks/services/src/domains/brief/input.ts",
+      "content": "import { z } from \"zod\";\n\nexport const briefInput = z.object({\n  id: z.string().describe(\"the brief id, as the workflow named it\"),\n});\n\nexport const briefLines = (what: string) => z.object({ lines: z.array(z.string()).describe(what) });\n"
     },
     {
       "path": "packages/services/src/domains/brief/operations/brief-sections.ts",
@@ -111,13 +117,13 @@
       "path": "packages/services/src/domains/brief/operations/check-brief.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/brief/operations/check-brief.ts",
-      "content": "import { defineOperation } from \"@amykit/core\";\nimport { z } from \"zod\";\nimport { BriefService } from \"../services/brief.js\";\n\nconst input = z.object({\n    id: z.string().describe(\"the brief id, as the workflow named it\")\n  });\nconst output = z.object({\n    lines: z.array(z.string()).describe(\"the refusals and the next section to ask\")\n  });\n\nexport const checkBrief = defineOperation({\n  id: \"brief.check\",\n  domain: \"brief\",\n  summary: \"Judge a brief against every phase's declared sections and check; exits non-zero while anything is refused\",\n  description: \"Runs every phase's check over the stored brief and the operations the plugins offer. Never writes.\",\n  input,\n  output,\n  errors: {},\n  writes: [],\n  mount: true,\n  localOnly: false,\n  http: { method: \"post\", path: \"/v1/briefs/check\" },\n  cli: { words: [\"brief\", \"check\"], positional: [\"id\"] },\n  examples: [{ summary: \"a call\", input: {\"id\": \"PROJ-12\"}, output: {\"lines\": [\"PROJ-12, revision 1: ready \\u2014 every phase's check accepts it\"]} }],\n  async handler(input, context) {\n    return await new BriefService(context).run<z.output<typeof output>>(\"brief.check\", input as Record<string, unknown>);\n  },\n});\n"
+      "content": "import { defineOperation } from \"@amykit/core\";\nimport { z } from \"zod\";\nimport { briefInput as input, briefLines } from \"../input.js\";\nimport { BriefService } from \"../services/brief.js\";\n\nconst output = briefLines(\"the refusals and the next section to ask\");\n\nexport const checkBrief = defineOperation({\n  id: \"brief.check\",\n  domain: \"brief\",\n  summary: \"Judge a brief against every phase's declared sections and check; exits non-zero while anything is refused\",\n  description: \"Runs every phase's check over the stored brief and the operations the plugins offer. Never writes.\",\n  input,\n  output,\n  errors: {},\n  writes: [],\n  mount: true,\n  localOnly: false,\n  http: { method: \"post\", path: \"/v1/briefs/check\" },\n  cli: { words: [\"brief\", \"check\"], positional: [\"id\"] },\n  examples: [{ summary: \"a call\", input: {\"id\": \"PROJ-12\"}, output: {\"lines\": [\"PROJ-12, revision 1: ready \\u2014 every phase's check accepts it\"]} }],\n  async handler(input, context) {\n    return await new BriefService(context).run<z.output<typeof output>>(\"brief.check\", input as Record<string, unknown>);\n  },\n});\n"
     },
     {
       "path": "packages/services/src/domains/brief/operations/show-brief.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/brief/operations/show-brief.ts",
-      "content": "import { defineOperation } from \"@amykit/core\";\nimport { z } from \"zod\";\nimport { BriefService } from \"../services/brief.js\";\n\nconst input = z.object({\n    id: z.string().describe(\"the brief id, as the workflow named it\")\n  });\nconst output = z.object({\n    lines: z.array(z.string()).describe(\"the lines the command printed\")\n  });\n\nexport const showBrief = defineOperation({\n  id: \"brief.show\",\n  domain: \"brief\",\n  summary: \"The current statement of a feature, as the workflow keeps it\",\n  description: \"Reads one brief through the mounted brief port, at the revision it now holds. Never writes.\",\n  input,\n  output,\n  errors: {},\n  writes: [],\n  mount: true,\n  localOnly: false,\n  http: { method: \"get\", path: \"/v1/briefs/{id}\" },\n  cli: { words: [\"brief\", \"show\"], positional: [\"id\"], default: true },\n  examples: [{ summary: \"a call\", input: {\"id\": \"PROJ-12\"}, output: {\"lines\": [\"PROJ-12, revision 1\"]} }],\n  async handler(input, context) {\n    return await new BriefService(context).run<z.output<typeof output>>(\"brief.show\", input as Record<string, unknown>);\n  },\n});\n"
+      "content": "import { defineOperation } from \"@amykit/core\";\nimport { z } from \"zod\";\nimport { briefInput as input, briefLines } from \"../input.js\";\nimport { BriefService } from \"../services/brief.js\";\n\nconst output = briefLines(\"the lines the command printed\");\n\nexport const showBrief = defineOperation({\n  id: \"brief.show\",\n  domain: \"brief\",\n  summary: \"The current statement of a feature, as the workflow keeps it\",\n  description: \"Reads one brief through the mounted brief port, at the revision it now holds. Never writes.\",\n  input,\n  output,\n  errors: {},\n  writes: [],\n  mount: true,\n  localOnly: false,\n  http: { method: \"get\", path: \"/v1/briefs/{id}\" },\n  cli: { words: [\"brief\", \"show\"], positional: [\"id\"], default: true },\n  examples: [{ summary: \"a call\", input: {\"id\": \"PROJ-12\"}, output: {\"lines\": [\"PROJ-12, revision 1\"]} }],\n  async handler(input, context) {\n    return await new BriefService(context).run<z.output<typeof output>>(\"brief.show\", input as Record<string, unknown>);\n  },\n});\n"
     },
     {
       "path": "packages/services/src/domains/brief/operations/write-brief.ts",
@@ -129,7 +135,7 @@
       "path": "packages/services/src/domains/brief/services/brief.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/brief/services/brief.ts",
-      "content": "import type { OperationContext } from \"@amykit/core\";\nimport { hostOf } from \"../../../host.js\";\n\n/** The host's capabilities for the brief domain, read through the one door core hands every operation. */\nexport class BriefService {\n  constructor(private readonly context: OperationContext) {}\n\n  async run<O>(id: string, input: Record<string, unknown>): Promise<O> {\n    return await hostOf(this.context, id).call<O>(id, input);\n  }\n}\n"
+      "content": "export { HostService as BriefService } from \"../../../host-service.js\";\n"
     },
     {
       "path": "packages/services/src/domains/config/exceptions.ts",
@@ -141,7 +147,7 @@
       "path": "packages/services/src/domains/config/index.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/config/index.ts",
-      "content": "import { explainConfig } from \"./operations/explain-config.js\";\n\nexport const config = [\n  explainConfig,\n];\n"
+      "content": "import \"./exceptions.js\";\nimport { explainConfig } from \"./operations/explain-config.js\";\n\nexport const config = [\n  explainConfig,\n];\n"
     },
     {
       "path": "packages/services/src/domains/config/operations/explain-config.ts",
@@ -153,7 +159,7 @@
       "path": "packages/services/src/domains/config/services/config.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/config/services/config.ts",
-      "content": "import type { OperationContext } from \"@amykit/core\";\nimport { hostOf } from \"../../../host.js\";\n\n/** The host's capabilities for the config domain, read through the one door core hands every operation. */\nexport class ConfigService {\n  constructor(private readonly context: OperationContext) {}\n\n  async run<O>(id: string, input: Record<string, unknown>): Promise<O> {\n    return await hostOf(this.context, id).call<O>(id, input);\n  }\n}\n"
+      "content": "export { HostService as ConfigService } from \"../../../host-service.js\";\n"
     },
     {
       "path": "packages/services/src/domains/contract/exceptions.ts",
@@ -165,7 +171,7 @@
       "path": "packages/services/src/domains/contract/index.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/contract/index.ts",
-      "content": "import { getContract } from \"./operations/get-contract.js\";\n\nexport const contract = [\n  getContract,\n];\n"
+      "content": "import \"./exceptions.js\";\nimport { getContract } from \"./operations/get-contract.js\";\n\nexport const contract = [\n  getContract,\n];\n"
     },
     {
       "path": "packages/services/src/domains/contract/operations/get-contract.ts",
@@ -177,7 +183,7 @@
       "path": "packages/services/src/domains/contract/services/contract.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/contract/services/contract.ts",
-      "content": "import type { OperationContext } from \"@amykit/core\";\nimport { hostOf } from \"../../../host.js\";\n\n/** The host's capabilities for the contract domain, read through the one door core hands every operation. */\nexport class ContractService {\n  constructor(private readonly context: OperationContext) {}\n\n  async run<O>(id: string, input: Record<string, unknown>): Promise<O> {\n    return await hostOf(this.context, id).call<O>(id, input);\n  }\n}\n"
+      "content": "export { HostService as ContractService } from \"../../../host-service.js\";\n"
     },
     {
       "path": "packages/services/src/domains/discovery/exceptions.ts",
@@ -189,7 +195,7 @@
       "path": "packages/services/src/domains/discovery/index.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/discovery/index.ts",
-      "content": "import { discoverWork } from \"./operations/discover-work.js\";\n\nexport const discovery = [\n  discoverWork,\n];\n"
+      "content": "import \"./exceptions.js\";\nimport { discoverWork } from \"./operations/discover-work.js\";\n\nexport const discovery = [\n  discoverWork,\n];\n"
     },
     {
       "path": "packages/services/src/domains/discovery/operations/discover-work.ts",
@@ -201,7 +207,7 @@
       "path": "packages/services/src/domains/discovery/services/discovery.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/discovery/services/discovery.ts",
-      "content": "import type { OperationContext } from \"@amykit/core\";\nimport { hostOf } from \"../../../host.js\";\n\n/** The host's capabilities for the discovery domain, read through the one door core hands every operation. */\nexport class DiscoveryService {\n  constructor(private readonly context: OperationContext) {}\n\n  async run<O>(id: string, input: Record<string, unknown>): Promise<O> {\n    return await hostOf(this.context, id).call<O>(id, input);\n  }\n}\n"
+      "content": "export { HostService as DiscoveryService } from \"../../../host-service.js\";\n"
     },
     {
       "path": "packages/services/src/domains/index.ts",
@@ -219,7 +225,7 @@
       "path": "packages/services/src/domains/install/index.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/install/index.ts",
-      "content": "import { updateInstall } from \"./operations/update-install.js\";\nimport { runDoctor } from \"./operations/run-doctor.js\";\n\nexport const install = [\n  updateInstall,\n  runDoctor,\n];\n"
+      "content": "import \"./exceptions.js\";\nimport { updateInstall } from \"./operations/update-install.js\";\nimport { runDoctor } from \"./operations/run-doctor.js\";\n\nexport const install = [\n  updateInstall,\n  runDoctor,\n];\n"
     },
     {
       "path": "packages/services/src/domains/install/operations/run-doctor.ts",
@@ -237,7 +243,7 @@
       "path": "packages/services/src/domains/install/services/install.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/install/services/install.ts",
-      "content": "import type { OperationContext } from \"@amykit/core\";\nimport { hostOf } from \"../../../host.js\";\n\n/** The host's capabilities for the install domain, read through the one door core hands every operation. */\nexport class InstallService {\n  constructor(private readonly context: OperationContext) {}\n\n  async run<O>(id: string, input: Record<string, unknown>): Promise<O> {\n    return await hostOf(this.context, id).call<O>(id, input);\n  }\n}\n"
+      "content": "export { HostService as InstallService } from \"../../../host-service.js\";\n"
     },
     {
       "path": "packages/services/src/domains/machine/exceptions.ts",
@@ -249,7 +255,7 @@
       "path": "packages/services/src/domains/machine/index.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/machine/index.ts",
-      "content": "import { startMachine } from \"./operations/start-machine.js\";\nimport { stopMachine } from \"./operations/stop-machine.js\";\nimport { checkMount } from \"./operations/check-mount.js\";\n\nexport const machine = [\n  startMachine,\n  stopMachine,\n  checkMount,\n];\n"
+      "content": "import \"./exceptions.js\";\nimport { startMachine } from \"./operations/start-machine.js\";\nimport { stopMachine } from \"./operations/stop-machine.js\";\nimport { checkMount } from \"./operations/check-mount.js\";\n\nexport const machine = [\n  startMachine,\n  stopMachine,\n  checkMount,\n];\n"
     },
     {
       "path": "packages/services/src/domains/machine/operations/check-mount.ts",
@@ -273,7 +279,7 @@
       "path": "packages/services/src/domains/machine/services/machine.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/machine/services/machine.ts",
-      "content": "import type { OperationContext } from \"@amykit/core\";\nimport { hostOf } from \"../../../host.js\";\n\n/** The host's capabilities for the machine domain, read through the one door core hands every operation. */\nexport class MachineService {\n  constructor(private readonly context: OperationContext) {}\n\n  async run<O>(id: string, input: Record<string, unknown>): Promise<O> {\n    return await hostOf(this.context, id).call<O>(id, input);\n  }\n}\n"
+      "content": "export { HostService as MachineService } from \"../../../host-service.js\";\n"
     },
     {
       "path": "packages/services/src/domains/plugins/exceptions.ts",
@@ -285,7 +291,7 @@
       "path": "packages/services/src/domains/plugins/index.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/plugins/index.ts",
-      "content": "import { addPlugin } from \"./operations/add-plugin.js\";\nimport { listPlugins } from \"./operations/list-plugins.js\";\n\nexport const plugins = [\n  addPlugin,\n  listPlugins,\n];\n"
+      "content": "import \"./exceptions.js\";\nimport { addPlugin } from \"./operations/add-plugin.js\";\nimport { listPlugins } from \"./operations/list-plugins.js\";\n\nexport const plugins = [\n  addPlugin,\n  listPlugins,\n];\n"
     },
     {
       "path": "packages/services/src/domains/plugins/operations/add-plugin.ts",
@@ -303,7 +309,7 @@
       "path": "packages/services/src/domains/plugins/services/plugins.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/plugins/services/plugins.ts",
-      "content": "import type { OperationContext } from \"@amykit/core\";\nimport { hostOf } from \"../../../host.js\";\n\n/** The host's capabilities for the plugins domain, read through the one door core hands every operation. */\nexport class PluginsService {\n  constructor(private readonly context: OperationContext) {}\n\n  async run<O>(id: string, input: Record<string, unknown>): Promise<O> {\n    return await hostOf(this.context, id).call<O>(id, input);\n  }\n}\n"
+      "content": "export { HostService as PluginsService } from \"../../../host-service.js\";\n"
     },
     {
       "path": "packages/services/src/domains/queue/exceptions.ts",
@@ -315,13 +321,19 @@
       "path": "packages/services/src/domains/queue/index.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/queue/index.ts",
-      "content": "import { listQueue } from \"./operations/list-queue.js\";\nimport { pruneQueue } from \"./operations/prune-queue.js\";\nimport { recoverQueue } from \"./operations/recover-queue.js\";\n\nexport const queue = [\n  listQueue,\n  pruneQueue,\n  recoverQueue,\n];\n"
+      "content": "import \"./exceptions.js\";\nimport { listQueue } from \"./operations/list-queue.js\";\nimport { pruneQueue } from \"./operations/prune-queue.js\";\nimport { recoverQueue } from \"./operations/recover-queue.js\";\n\nexport const queue = [\n  listQueue,\n  pruneQueue,\n  recoverQueue,\n];\n"
+    },
+    {
+      "path": "packages/services/src/domains/queue/lines.ts",
+      "type": "registry:file",
+      "target": "forks/services/src/domains/queue/lines.ts",
+      "content": "import { z } from \"zod\";\n\nexport const queueLines = (what: string) =>\n  z.object({ lines: z.array(z.string()).describe(what) });\n"
     },
     {
       "path": "packages/services/src/domains/queue/operations/list-queue.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/queue/operations/list-queue.ts",
-      "content": "import { defineOperation } from \"@amykit/core\";\nimport { z } from \"zod\";\nimport { QueueService } from \"../services/queue.js\";\n\nconst input = z.object({});\nconst output = z.object({\n  lines: z.array(z.string()).describe(\"the queue as the machine holds it\"),\n});\n\nexport const listQueue = defineOperation({\n  id: \"queue.list\",\n  domain: \"queue\",\n  summary: \"The queue this profile holds, and what is waiting on it\",\n  description: \"Reads the queue the selected profile keeps and answers what is in it. Never writes.\",\n  input,\n  output,\n  errors: {},\n  writes: [],\n  mount: true,\n  localOnly: false,\n  http: { method: \"get\", path: \"/v1/queue\" },\n  cli: { words: [\"queue\"] },\n  examples: [{ summary: \"an empty queue\", input: {}, output: { lines: [] } }],\n  async handler(input, context) {\n    return await new QueueService(context).run<z.output<typeof output>>(\"queue.list\", input as Record<string, unknown>);\n  },\n});\n"
+      "content": "import { defineOperation } from \"@amykit/core\";\nimport { z } from \"zod\";\nimport { queueLines } from \"../lines.js\";\nimport { QueueService } from \"../services/queue.js\";\n\nconst input = z.object({});\nconst output = queueLines(\"the queue as the machine holds it\");\n\nexport const listQueue = defineOperation({\n  id: \"queue.list\",\n  domain: \"queue\",\n  summary: \"The queue this profile holds, and what is waiting on it\",\n  description: \"Reads the queue the selected profile keeps and answers what is in it. Never writes.\",\n  input,\n  output,\n  errors: {},\n  writes: [],\n  mount: true,\n  localOnly: false,\n  http: { method: \"get\", path: \"/v1/queue\" },\n  cli: { words: [\"queue\"] },\n  examples: [{ summary: \"an empty queue\", input: {}, output: { lines: [] } }],\n  async handler(input, context) {\n    return await new QueueService(context).run<z.output<typeof output>>(\"queue.list\", input as Record<string, unknown>);\n  },\n});\n"
     },
     {
       "path": "packages/services/src/domains/queue/operations/prune-queue.ts",
@@ -333,13 +345,13 @@
       "path": "packages/services/src/domains/queue/operations/recover-queue.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/queue/operations/recover-queue.ts",
-      "content": "import { defineOperation } from \"@amykit/core\";\nimport { z } from \"zod\";\nimport { QueueService } from \"../services/queue.js\";\n\nconst input = z.object({\n\n  });\nconst output = z.object({\n    lines: z.array(z.string()).describe(\"the lines the command printed\")\n  });\n\nexport const recoverQueue = defineOperation({\n  id: \"queue.recover\",\n  domain: \"queue\",\n  summary: \"Return items abandoned by a dead worker\",\n  description: \"Returns the queue items a dead worker claimed and never finished. Writes the queue.\",\n  input,\n  output,\n  errors: {},\n  writes: [\"queue\"],\n  mount: true,\n  localOnly: false,\n  http: { method: \"post\", path: \"/v1/queue/recover\" },\n  cli: { words: [\"queue\", \"recover\"] },\n  examples: [{ summary: \"a call\", input: {}, output: {\"lines\": [\"returned 0 abandoned item(s)\"]} }],\n  async handler(input, context) {\n    return await new QueueService(context).run<z.output<typeof output>>(\"queue.recover\", input as Record<string, unknown>);\n  },\n});\n"
+      "content": "import { defineOperation } from \"@amykit/core\";\nimport { z } from \"zod\";\nimport { queueLines } from \"../lines.js\";\nimport { QueueService } from \"../services/queue.js\";\n\nconst input = z.object({});\nconst output = queueLines(\"the lines the command printed\");\n\nexport const recoverQueue = defineOperation({\n  id: \"queue.recover\",\n  domain: \"queue\",\n  summary: \"Return items abandoned by a dead worker\",\n  description: \"Returns the queue items a dead worker claimed and never finished. Writes the queue.\",\n  input,\n  output,\n  errors: {},\n  writes: [\"queue\"],\n  mount: true,\n  localOnly: false,\n  http: { method: \"post\", path: \"/v1/queue/recover\" },\n  cli: { words: [\"queue\", \"recover\"] },\n  examples: [{ summary: \"a call\", input: {}, output: {\"lines\": [\"returned 0 abandoned item(s)\"]} }],\n  async handler(input, context) {\n    return await new QueueService(context).run<z.output<typeof output>>(\"queue.recover\", input as Record<string, unknown>);\n  },\n});\n"
     },
     {
       "path": "packages/services/src/domains/queue/services/queue.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/queue/services/queue.ts",
-      "content": "import type { OperationContext } from \"@amykit/core\";\nimport { hostOf } from \"../../../host.js\";\n\n/** The host's capabilities for the queue domain, read through the one door core hands every operation. */\nexport class QueueService {\n  constructor(private readonly context: OperationContext) {}\n\n  async run<O>(id: string, input: Record<string, unknown>): Promise<O> {\n    return await hostOf(this.context, id).call<O>(id, input);\n  }\n}\n"
+      "content": "export { HostService as QueueService } from \"../../../host-service.js\";\n"
     },
     {
       "path": "packages/services/src/domains/setup/exceptions.ts",
@@ -351,7 +363,7 @@
       "path": "packages/services/src/domains/setup/index.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/setup/index.ts",
-      "content": "import { setupStart } from \"./operations/setup-start.js\";\n\nexport const setup = [\n  setupStart,\n];\n"
+      "content": "import \"./exceptions.js\";\nimport { setupStart } from \"./operations/setup-start.js\";\n\nexport const setup = [\n  setupStart,\n];\n"
     },
     {
       "path": "packages/services/src/domains/setup/operations/setup-start.ts",
@@ -363,7 +375,7 @@
       "path": "packages/services/src/domains/setup/services/setup.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/setup/services/setup.ts",
-      "content": "import type { OperationContext } from \"@amykit/core\";\nimport { hostOf } from \"../../../host.js\";\n\n/** The host's capabilities for the setup domain, read through the one door core hands every operation. */\nexport class SetupService {\n  constructor(private readonly context: OperationContext) {}\n\n  async run<O>(id: string, input: Record<string, unknown>): Promise<O> {\n    return await hostOf(this.context, id).call<O>(id, input);\n  }\n}\n"
+      "content": "export { HostService as SetupService } from \"../../../host-service.js\";\n"
     },
     {
       "path": "packages/services/src/domains/skills/exceptions.ts",
@@ -375,7 +387,7 @@
       "path": "packages/services/src/domains/skills/index.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/skills/index.ts",
-      "content": "import { installSkills } from \"./operations/install-skills.js\";\n\nexport const skills = [\n  installSkills,\n];\n"
+      "content": "import \"./exceptions.js\";\nimport { installSkills } from \"./operations/install-skills.js\";\n\nexport const skills = [\n  installSkills,\n];\n"
     },
     {
       "path": "packages/services/src/domains/skills/operations/install-skills.ts",
@@ -387,7 +399,7 @@
       "path": "packages/services/src/domains/skills/services/skills.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/skills/services/skills.ts",
-      "content": "import type { OperationContext } from \"@amykit/core\";\nimport { hostOf } from \"../../../host.js\";\n\n/** The host's capabilities for the skills domain, read through the one door core hands every operation. */\nexport class SkillsService {\n  constructor(private readonly context: OperationContext) {}\n\n  async run<O>(id: string, input: Record<string, unknown>): Promise<O> {\n    return await hostOf(this.context, id).call<O>(id, input);\n  }\n}\n"
+      "content": "export { HostService as SkillsService } from \"../../../host-service.js\";\n"
     },
     {
       "path": "packages/services/src/domains/status/exceptions.ts",
@@ -399,7 +411,7 @@
       "path": "packages/services/src/domains/status/index.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/status/index.ts",
-      "content": "import { getStatus } from \"./operations/get-status.js\";\nimport { getBudget } from \"./operations/get-budget.js\";\n\nexport const status = [\n  getStatus,\n  getBudget,\n];\n"
+      "content": "import \"./exceptions.js\";\nimport { getStatus } from \"./operations/get-status.js\";\nimport { getBudget } from \"./operations/get-budget.js\";\n\nexport const status = [\n  getStatus,\n  getBudget,\n];\n"
     },
     {
       "path": "packages/services/src/domains/status/operations/get-budget.ts",
@@ -417,7 +429,7 @@
       "path": "packages/services/src/domains/status/services/status.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/status/services/status.ts",
-      "content": "import type { OperationContext } from \"@amykit/core\";\nimport { hostOf } from \"../../../host.js\";\n\n/** The host's capabilities for the status domain, read through the one door core hands every operation. */\nexport class StatusService {\n  constructor(private readonly context: OperationContext) {}\n\n  async run<O>(id: string, input: Record<string, unknown>): Promise<O> {\n    return await hostOf(this.context, id).call<O>(id, input);\n  }\n}\n"
+      "content": "export { HostService as StatusService } from \"../../../host-service.js\";\n"
     },
     {
       "path": "packages/services/src/domains/work/exceptions.ts",
@@ -429,7 +441,7 @@
       "path": "packages/services/src/domains/work/index.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/work/index.ts",
-      "content": "import { lookAtWork } from \"./operations/look-at-work.js\";\nimport { tickWork } from \"./operations/tick-work.js\";\nimport { runWork } from \"./operations/run-work.js\";\n\nexport const work = [\n  lookAtWork,\n  tickWork,\n  runWork,\n];\n"
+      "content": "import \"./exceptions.js\";\nimport { lookAtWork } from \"./operations/look-at-work.js\";\nimport { tickWork } from \"./operations/tick-work.js\";\nimport { runWork } from \"./operations/run-work.js\";\n\nexport const work = [\n  lookAtWork,\n  tickWork,\n  runWork,\n];\n"
     },
     {
       "path": "packages/services/src/domains/work/operations/look-at-work.ts",
@@ -453,7 +465,7 @@
       "path": "packages/services/src/domains/work/services/work.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/work/services/work.ts",
-      "content": "import type { OperationContext } from \"@amykit/core\";\nimport { hostOf } from \"../../../host.js\";\n\n/** The host's capabilities for the work domain, read through the one door core hands every operation. */\nexport class WorkService {\n  constructor(private readonly context: OperationContext) {}\n\n  async run<O>(id: string, input: Record<string, unknown>): Promise<O> {\n    return await hostOf(this.context, id).call<O>(id, input);\n  }\n}\n"
+      "content": "export { HostService as WorkService } from \"../../../host-service.js\";\n"
     },
     {
       "path": "packages/services/src/domains/workflows/exceptions.ts",
@@ -465,7 +477,7 @@
       "path": "packages/services/src/domains/workflows/index.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/workflows/index.ts",
-      "content": "import { newWorkflow } from \"./operations/new-workflow.js\";\nimport { addWorkflow } from \"./operations/add-workflow.js\";\nimport { checkWorkflow } from \"./operations/check-workflow.js\";\nimport { patchWorkflow } from \"./operations/patch-workflow.js\";\nimport { listWorkflows } from \"./operations/list-workflows.js\";\n\nexport const workflows = [\n  newWorkflow,\n  addWorkflow,\n  checkWorkflow,\n  patchWorkflow,\n  listWorkflows,\n];\n"
+      "content": "import \"./exceptions.js\";\nimport { newWorkflow } from \"./operations/new-workflow.js\";\nimport { addWorkflow } from \"./operations/add-workflow.js\";\nimport { checkWorkflow } from \"./operations/check-workflow.js\";\nimport { patchWorkflow } from \"./operations/patch-workflow.js\";\nimport { listWorkflows } from \"./operations/list-workflows.js\";\n\nexport const workflows = [\n  newWorkflow,\n  addWorkflow,\n  checkWorkflow,\n  patchWorkflow,\n  listWorkflows,\n];\n"
     },
     {
       "path": "packages/services/src/domains/workflows/operations/add-workflow.ts",
@@ -501,7 +513,13 @@
       "path": "packages/services/src/domains/workflows/services/workflows.ts",
       "type": "registry:file",
       "target": "forks/services/src/domains/workflows/services/workflows.ts",
-      "content": "import type { OperationContext } from \"@amykit/core\";\nimport { hostOf } from \"../../../host.js\";\n\n/** The host's capabilities for the workflows domain, read through the one door core hands every operation. */\nexport class WorkflowsService {\n  constructor(private readonly context: OperationContext) {}\n\n  async run<O>(id: string, input: Record<string, unknown>): Promise<O> {\n    return await hostOf(this.context, id).call<O>(id, input);\n  }\n}\n"
+      "content": "export { HostService as WorkflowsService } from \"../../../host-service.js\";\n"
+    },
+    {
+      "path": "packages/services/src/host-service.ts",
+      "type": "registry:file",
+      "target": "forks/services/src/host-service.ts",
+      "content": "import type { OperationContext } from \"@amykit/core\";\nimport { hostOf } from \"./host.js\";\n\n/** A domain's door to the host: the operation's id and its input, nothing else. */\nexport class HostService {\n  constructor(private readonly context: OperationContext) {}\n\n  async run<O>(id: string, input: Record<string, unknown>): Promise<O> {\n    return await hostOf(this.context, id).call<O>(id, input);\n  }\n}\n"
     },
     {
       "path": "packages/services/src/host.ts",

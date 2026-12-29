@@ -328,7 +328,7 @@
     "packages/workflow-testkit/src/index.ts": "sha256:f76d87685408e55c407c3726907ea1e75bb8b7d6f03d783c498e93dd1589170f",
     "packages/cli/src/operations/contract.ts": "sha256:ceb40cb79088191f870fa04cfb622a9980c9c8b91bec52f7f006a3b5deacc771",
     "packages/cli/src/workflow.ts": "sha256:33cced71d4a50d76a92c5cafb18a45ef9f59a88b6e50e2074f518144f95ac8a1",
-    "packages/cli/src/index.ts": "sha256:f9752b94b35f443bf5b6236a14aab5cc464fac75ec9c59824d0dcb4c86b9f1fc",
+    "packages/cli/src/index.ts": "sha256:22c9b07a69bf1db6ae3f80d590e0b5a2359ad848ef29ebd03aec865b704f5d41",
     "packages/cli/skills/amy-workflow/SKILL.md": "sha256:77a8f482602ae7c60d4187e7d20ff21d8d1d8a68e2c14e149ffe3c51e631bf28",
     "scripts/docs/sources/packages.ts": "sha256:8ccdc3f7acc795cca660dacbe3eec2ab253647f0b7059da7c866aee7cd8f8ec3",
     "examples/workflow-composition/package.json": "sha256:7367b2866a57112e3ab91c3e6cd1797c3fc9de07da6f945c94f194ef16352bcf",

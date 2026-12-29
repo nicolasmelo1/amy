@@ -1,3 +1,4 @@
+import "./exceptions.js";
 import { newWorkflow } from "./operations/new-workflow.js";
 import { addWorkflow } from "./operations/add-workflow.js";
 import { checkWorkflow } from "./operations/check-workflow.js";

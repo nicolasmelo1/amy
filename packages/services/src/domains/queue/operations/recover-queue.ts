@@ -1,13 +1,10 @@
 import { defineOperation } from "@amykit/core";
 import { z } from "zod";
+import { queueLines } from "../lines.js";
 import { QueueService } from "../services/queue.js";
 
-const input = z.object({
-
-  });
-const output = z.object({
-    lines: z.array(z.string()).describe("the lines the command printed")
-  });
+const input = z.object({});
+const output = queueLines("the lines the command printed");
 
 export const recoverQueue = defineOperation({
   id: "queue.recover",

@@ -1,13 +1,9 @@
 import { defineOperation } from "@amykit/core";
 import { z } from "zod";
+import { briefInput as input, briefLines } from "../input.js";
 import { BriefService } from "../services/brief.js";
 
-const input = z.object({
-    id: z.string().describe("the brief id, as the workflow named it")
-  });
-const output = z.object({
-    lines: z.array(z.string()).describe("the lines the command printed")
-  });
+const output = briefLines("the lines the command printed");
 
 export const showBrief = defineOperation({
   id: "brief.show",

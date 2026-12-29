@@ -951,7 +951,7 @@
     "scripts/docs/tests/prose.test.ts": "sha256:53618e275810b1de16d4677018382a6ef54790925d401f2a47505bf1ddc82109",
     "packages/core/src/operation.ts": "sha256:79439fa9106fb73d8ab80d2f94c52d6283bc045b234497cdb585f4709706bda3",
     "packages/core/src/composition.ts": "sha256:2692c0e314161473af4b44c79bb29acd9ff5e5e6edb179fdebd1b53ed1c03255",
-    "packages/cli/src/index.ts": "sha256:f9752b94b35f443bf5b6236a14aab5cc464fac75ec9c59824d0dcb4c86b9f1fc",
+    "packages/cli/src/index.ts": "sha256:22c9b07a69bf1db6ae3f80d590e0b5a2359ad848ef29ebd03aec865b704f5d41",
     "packages/cli/skills/amy-workflow/SKILL.md": "sha256:77a8f482602ae7c60d4187e7d20ff21d8d1d8a68e2c14e149ffe3c51e631bf28",
     "examples/workflow-composition/index.ts": "sha256:198166d462f2d846cf398e23a40369c93c34f6614b818afe5a5ec09ec33b46c3",
     "examples/workflow-composition/tsconfig.json": "sha256:51b6c894567222d08c8a0dd2be175f20f6d6b6a76a31cffc4ca07fbf953b679d",

@@ -88,12 +88,11 @@
   "evidenceDigests": {
     "packages/core/tests/NodeCommandRunner.test.ts": "sha256:d386d16ef3001a0574b136276aa48aaa242c151b782b086d3256538bfc30efbb",
     "packages/core/src/NodeCommandRunner.ts": "sha256:99d75ea1a465ddb511da886ff162d5e62e499ea8706464793903931c0011d09c",
-    "docs/reference/configuration.md": "sha256:842c77a43c778bbae06dec1d948c33b9a10bbc7a5a09a1a9806836b4dc4e6894",
-    "docs/start/installation.md": "sha256:353766423e0d5e1aa1f37cc7d9d8f179a4e8dc6bb3b4653722c26fc0e189a4eb",
+    "docs/reference/configuration.md": "sha256:72ddc3ece40393aae1bee99e7a0ef606ebfe10f35f055ab3a205e4ae12321a31",
+    "docs/start/installation.md": "sha256:858fe0d5f6c54ba11ed502a16cc77ad859f88f3719eb29115a6a3db0d2c80b7d",
     "docs/start/security.md": "sha256:d2b166702c106c62379e6fd0e76fcfc0c91b4251d7f162ee2b1943e93bf294bd"
   },
   "observedBoundaries": [
-    "built-cli",
-    "supervisor"
+    "built-cli"
   ]
 }

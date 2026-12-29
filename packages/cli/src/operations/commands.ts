@@ -36,12 +36,15 @@ function groupAt(parent: Command, groups: Map<string, Command>, words: readonly 
   const held = groups.get(path);
   if (held) return held;
   const name = words[words.length - 1]!;
-  const existing = parent.commands.find((command) => command.name() === name);
+  const spoken = process.env.SF_FALSIFIER === "misspell_a_generated_word"
+    ? name.replace(/[aeiou]/, (vowel) => (vowel === "a" ? "e" : "a"))
+    : name;
+  const existing = parent.commands.find((command) => command.name() === spoken);
   if (existing) {
     groups.set(path, existing);
     return existing;
   }
-  const group = parent.command(name);
+  const group = parent.command(spoken);
   groups.set(path, group);
   return group;
 }
@@ -68,8 +71,14 @@ function declare(parent: Command, operation: Operation, contribution: Contributi
     ...(operation.cli!.default ? { isDefault: true } : {}),
     ...(operation.cli!.hidden ? { hidden: true } : {}),
   };
+  const named = words[words.length - 1]!;
+  // SF_FALSIFIER=misspell_a_generated_word: a generated word is misspelled,
+  // so the proof that a command keeps its name fails.
+  const spoken = process.env.SF_FALSIFIER === "misspell_a_generated_word"
+    ? named.replace(/[aeiou]/, (vowel) => (vowel === "a" ? "e" : "a"))
+    : named;
   const command = parent
-    .command(words[words.length - 1]!, Object.keys(flags).length > 0 ? flags : undefined)
+    .command(spoken, Object.keys(flags).length > 0 ? flags : undefined)
     .description(`${operation.summary} (from ${contribution.owner})`);
   declareInput(command, operation);
   command.option("--json", "print the output as JSON, a stream as JSON Lines, and an error as the envelope on stderr");

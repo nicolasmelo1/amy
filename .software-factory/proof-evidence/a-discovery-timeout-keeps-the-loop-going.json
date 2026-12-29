@@ -691,12 +691,12 @@
     "packages/cli/tests/config.test.ts": "sha256:8dc8471f2d6c74f24149977981b3e1a28f53bddec43a13d18ecc8f0cee5ec7fb",
     "packages/cli/src/daemon.ts": "sha256:a3c44ffc0e04e7bf68b34b26c5cbc42e8ab968cd0f00855842638439cb5fba42",
     "packages/cli/src/pass.ts": "sha256:320b9ee6e0b69641aa2c8b26c32af035ea03b6e0b74cd12362dc43074a49c035",
-    "packages/cli/src/index.ts": "sha256:f9752b94b35f443bf5b6236a14aab5cc464fac75ec9c59824d0dcb4c86b9f1fc",
+    "packages/cli/src/index.ts": "sha256:22c9b07a69bf1db6ae3f80d590e0b5a2359ad848ef29ebd03aec865b704f5d41",
     "packages/cli/src/config.ts": "sha256:0ef4681fcf44c0332b109fd9ea04c8caab6d42733d849b2c9453961821a8e68f",
     "docs/start/running.md": "sha256:5534a3682b17d796b2f81fe478cc566c4d59e62c55d091a55c80e89f55d1d6ce",
     "docs/start/configuration.md": "sha256:76bb0f24a1fc8c6607a69d367a0afef39e6d7ff94ece340dcce775dd961e52c2",
-    "docs/reference/configuration.md": "sha256:842c77a43c778bbae06dec1d948c33b9a10bbc7a5a09a1a9806836b4dc4e6894",
-    "docs/start/installation.md": "sha256:353766423e0d5e1aa1f37cc7d9d8f179a4e8dc6bb3b4653722c26fc0e189a4eb",
+    "docs/reference/configuration.md": "sha256:72ddc3ece40393aae1bee99e7a0ef606ebfe10f35f055ab3a205e4ae12321a31",
+    "docs/start/installation.md": "sha256:858fe0d5f6c54ba11ed502a16cc77ad859f88f3719eb29115a6a3db0d2c80b7d",
     "docs/start/security.md": "sha256:d2b166702c106c62379e6fd0e76fcfc0c91b4251d7f162ee2b1943e93bf294bd"
   },
   "observedBoundaries": [

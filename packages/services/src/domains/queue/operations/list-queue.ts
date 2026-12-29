@@ -1,11 +1,10 @@
 import { defineOperation } from "@amykit/core";
 import { z } from "zod";
+import { queueLines } from "../lines.js";
 import { QueueService } from "../services/queue.js";
 
 const input = z.object({});
-const output = z.object({
-  lines: z.array(z.string()).describe("the queue as the machine holds it"),
-});
+const output = queueLines("the queue as the machine holds it");
 
 export const listQueue = defineOperation({
   id: "queue.list",
