@@ -1,0 +1,46 @@
+{
+  "plan": "plans/windows-npm-runs-without-shell.md",
+  "base": "7a390cad9d861bb57ca2ddfb857c8e88bb84a2ff",
+  "proofDigests": {
+    "packages/cli/tests/install.test.ts": "sha256:48c039ae607708d137cb83e5ca5507bb164d57681bc031d6f4043da85fa176a1"
+  },
+  "sourceDigests": {
+    "packages/cli/src/install.ts": "sha256:e710c9940ca9be4f05e3c58ed5438d62c060ce1d862c67f1e62c4dd9ba518ae2",
+    "packages/cli/src/add.ts": "sha256:84c8a14441df811870c23ac79db4f109b40521f6e4a06e86c7ada9a702415692",
+    "packages/cli/src/update.ts": "sha256:66cc6729e22ebbba374793b07e471c780b7c59e46c5d5b1c83191c271adb0c19",
+    "packages/cli/src/fork.ts": "sha256:5ee1cafd15c54e879d4c4f03287e50f82659cb9f08b7e8e163fe93fd4c36cb5d",
+    "packages/cli/src/workflow-add.ts": "sha256:8cdbed053483b80d3e1e40839ced7d231b63225c798f910594d62f859738429f"
+  },
+  "results": [
+    {
+      "criterionId": "AC1",
+      "proof": "deferred:test:packages/cli/tests/install.test.ts",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "AC2",
+      "proof": "deferred:test:packages/cli/tests/install.test.ts",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "AC4",
+      "proof": "deferred:test:packages/cli/tests/install.test.ts",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "AC5",
+      "proof": "deferred:test:packages/cli/tests/install.test.ts",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "AC6",
+      "proof": "deferred:test:packages/cli/tests/install.test.ts",
+      "status": "failed",
+      "failureKind": "assertion"
+    }
+  ]
+}
