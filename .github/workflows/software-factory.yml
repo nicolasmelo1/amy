@@ -174,7 +174,7 @@ jobs:
   # Check the supported floor and newest Node in parallel with the Node 24
   # build job above, so compatibility runs do not wait on `build` or run
   # sequentially in a single runner.
-  node-compatibility:
+  node-compatibility-matrix:
     name: Node compatibility (${{ matrix.node-version }})
     strategy:
       fail-fast: false
@@ -197,6 +197,21 @@ jobs:
           npm ci
           npm run build
           npm test
+
+  # Required status check aggregator for the parallel Node compatibility matrix.
+  node-compatibility:
+    name: Node compatibility
+    needs: [build, node-compatibility-matrix]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all supported Node versions to pass
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          MATRIX_RESULT: ${{ needs.node-compatibility-matrix.result }}
+        run: |
+          printf 'Node 24 build: %s\nNode 22.18 & 26 matrix: %s\n' "$BUILD_RESULT" "$MATRIX_RESULT"
+          test "$BUILD_RESULT" = success && test "$MATRIX_RESULT" = success
 
   # The shared-brief store uses core's process lock (staged hard-link publish
   # and tombstone handover), and the installation guide promises Windows: this
@@ -266,7 +281,7 @@ jobs:
   # this job is exactly as repeatable as it is on a laptop. It reseals
   # nothing — a run that disagrees with the sealed evidence is a finding, and
   # `sf check` in the job above is what reports it.
-  e2e:
+  e2e-shard:
     name: e2e (${{ matrix.shard }}/6)
     strategy:
       fail-fast: false
@@ -306,6 +321,20 @@ jobs:
       # program on purpose and a global identity would not be there.
       - name: Run e2e shard ${{ matrix.shard }}/6
         run: npm run e2e -- --shard ${{ matrix.shard }}/6
+
+  # Required status check aggregator for the parallel e2e shards.
+  e2e:
+    name: e2e
+    needs: e2e-shard
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all e2e shards to pass
+        env:
+          SHARDS_RESULT: ${{ needs.e2e-shard.result }}
+        run: |
+          printf 'e2e shards: %s\n' "$SHARDS_RESULT"
+          test "$SHARDS_RESULT" = success
 
   # The scanners that are not npm packages and cannot be a script in
   # package.json. They read the repository and the workflows rather than the
