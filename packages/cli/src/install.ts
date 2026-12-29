@@ -1,17 +1,90 @@
 import fs from "node:fs";
 import path from "node:path";
-import { CommandRunner } from "@amykit/core";
+import { CommandResult, CommandRunner, RunOptions } from "@amykit/core";
 
 /**
- * The package manager, by the name this platform actually has for it.
- *
- * `spawn` without a shell will not find `npm` on Windows, because what is on
- * the PATH there is `npm.cmd`. Getting this wrong is not a subtle failure —
- * it is `ENOENT` on the one command that was supposed to make installing
- * easy — but it is invisible on the machine most of this was written on.
+ * The package manager name for display or non-Windows execution.
  */
 export function packageManager(platform: string = process.platform): string {
   return platform === "win32" ? "npm.cmd" : "npm";
+}
+
+function findWindowsNpmCli(
+  env: NodeJS.ProcessEnv = process.env,
+  execPath: string = process.execPath,
+  exists: (file: string) => boolean = fs.existsSync,
+): string | undefined {
+  const fromEnv = env.npm_execpath?.trim();
+  if (fromEnv && /npm-cli\.js$/i.test(fromEnv) && exists(fromEnv)) return fromEnv;
+
+  const nodeDir = path.dirname(execPath);
+  const directCandidates = [
+    path.join(nodeDir, "node_modules", "npm", "bin", "npm-cli.js"),
+    path.join(nodeDir, "..", "lib", "node_modules", "npm", "bin", "npm-cli.js"),
+  ];
+  for (const candidate of directCandidates) {
+    if (exists(candidate)) return candidate;
+  }
+
+  const rawPath = env.PATH ?? env.Path ?? "";
+  for (const entry of rawPath.split(path.delimiter).filter(Boolean)) {
+    const candidate = path.join(entry, "node_modules", "npm", "bin", "npm-cli.js");
+    if (exists(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+type NpmInvocation =
+  | { ok: true; command: string; args: string[]; displayCommand: string }
+  | { ok: false; error: string; displayCommand: string };
+
+interface NpmResolveOptions {
+  platform?: string;
+  env?: NodeJS.ProcessEnv;
+  execPath?: string;
+  exists?: (file: string) => boolean;
+}
+
+/**
+ * Resolves how to invoke npm safely on the current platform.
+ *
+ * On macOS and Linux, spawns `npm` directly with the exact same arguments as before.
+ * On Windows, resolves `npm-cli.js` and invokes it via `process.execPath` without a shell,
+ * avoiding Node's `spawn EINVAL` on `.cmd` shims and eliminating cmd.exe argument injection.
+ */
+function resolveNpmInvocation(
+  args: readonly string[],
+  options: NpmResolveOptions = {},
+): NpmInvocation {
+  const platform = options.platform ?? process.platform;
+  const displayCommand = shellCommand("npm", args, platform);
+  if (platform !== "win32") {
+    return { ok: true, command: "npm", args: [...args], displayCommand };
+  }
+  const execPath = options.execPath ?? process.execPath;
+  const npmCli = findWindowsNpmCli(options.env ?? process.env, execPath, options.exists ?? fs.existsSync);
+  if (!npmCli) {
+    return {
+      ok: false,
+      displayCommand,
+      error: "Could not find npm (npm-cli.js) on this machine. Install Node.js with npm (https://nodejs.org) or ensure npm is on your PATH.",
+    };
+  }
+  return { ok: true, command: execPath, args: [npmCli, ...args], displayCommand };
+}
+
+/** Single entry point for running npm across all amy commands. */
+export async function runNpm(
+  runner: CommandRunner,
+  args: readonly string[],
+  options?: RunOptions,
+  resolveOptions?: NpmResolveOptions,
+): Promise<CommandResult> {
+  const invocation = resolveNpmInvocation(args, resolveOptions);
+  if (!invocation.ok) {
+    return { ok: false, exitCode: 127, stdout: "", stderr: invocation.error };
+  }
+  return runner.run(invocation.command, invocation.args, options);
 }
 
 export function shellCommand(command: string, args: readonly string[], platform: string = process.platform): string {
@@ -64,7 +137,7 @@ export async function installIntoPluginsRoot(
   const args = ["install", "--prefix", root, ...PLUGINS_ROOT_FLAGS, "--", ...packages];
   const command = shellCommand(packageManager(), args);
 
-  const result = await runner.run(packageManager(), args, { timeoutMs: 10 * 60 * 1000 });
+  const result = await runNpm(runner, args, { timeoutMs: 10 * 60 * 1000 });
 
   return {
     ok: result.ok,

@@ -5,6 +5,7 @@ import { CommandRunner, DIAGRAM_FILE } from "@amykit/core";
 import { packageEntrySpecifier } from "./spec.js";
 import { workflowsDirectory } from "./workflow.js";
 import { fetchSource, sourceOfManifest } from "./fork.js";
+import { runNpm } from "./install.js";
 
 interface Manifest {
   name?: string;
@@ -87,7 +88,7 @@ async function copyInto(caller: string, callerManifest: string, source: Source, 
   }
   const entry = path.join(target, path.relative(source.root, source.entry));
   if (needed.length === 0) return { directory: target, entry };
-  const installed = await options.runner.run("npm", ["install", "--no-audit", "--no-fund", ...needed], { cwd: caller });
+  const installed = await runNpm(options.runner, ["install", "--no-audit", "--no-fund", ...needed], { cwd: caller });
   if (!installed.ok) {
     throw new Error(`copied ${name} into ${target}, and installing what it depends on failed: ${installed.stderr || installed.stdout}`);
   }
@@ -407,6 +408,6 @@ function satisfies(version: string, range: string): boolean {
 
 /** Whether the registry knows a version of a dependency in the range a callee asks for. */
 async function resolvable(runner: CommandRunner, dependency: string, range: string): Promise<boolean> {
-  const asked = await runner.run("npm", ["view", `${dependency}@${range}`, "version", "--json"]);
+  const asked = await runNpm(runner, ["view", `${dependency}@${range}`, "version", "--json"]);
   return asked.ok && asked.stdout.trim() !== "" && asked.stdout.trim() !== "[]";
 }

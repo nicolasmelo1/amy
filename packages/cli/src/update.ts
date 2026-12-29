@@ -3,7 +3,7 @@ import yaml from "yaml";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CommandRunner } from "@amykit/core";
-import { PLUGINS_ROOT_FLAGS, packageManager, shellCommand } from "./install.js";
+import { PLUGINS_ROOT_FLAGS, packageManager, runNpm, shellCommand } from "./install.js";
 import { paths } from "./paths.js";
 import { type AmyConfig, DEFAULT_CONFIG } from "./config.js";
 import { type Profile } from "./profiles.js";
@@ -174,7 +174,7 @@ async function resolveTo(
   name: string,
   range: string,
 ): Promise<string | undefined> {
-  const result = await runner.run(packageManager(), ["view", `${name}@${range}`, "version", "--json"], {
+  const result = await runNpm(runner, ["view", `${name}@${range}`, "version", "--json"], {
     timeoutMs: 60 * 1000,
   });
   if (!result.ok) return undefined;
@@ -450,7 +450,7 @@ export async function roots(
 
 /** npm's global `node_modules`, or nothing when npm could not say. */
 async function globalModules(runner: CommandRunner): Promise<string | undefined> {
-  const result = await runner.run(packageManager(), ["root", "--global"], { timeoutMs: 60 * 1000 });
+  const result = await runNpm(runner, ["root", "--global"], { timeoutMs: 60 * 1000 });
   const answer = result.stdout.trim();
   return result.ok && answer !== "" ? answer : undefined;
 }
@@ -575,7 +575,7 @@ async function runWith(
   runner: CommandRunner,
   args: readonly string[],
 ): Promise<Omit<MoveOutcome, "installed">> {
-  const result = await runner.run(packageManager(), [...args], { timeoutMs: 10 * 60 * 1000 });
+  const result = await runNpm(runner, [...args], { timeoutMs: 10 * 60 * 1000 });
   return {
     ok: result.ok,
     command: shellCommand(packageManager(), [...args]),

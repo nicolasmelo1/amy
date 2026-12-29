@@ -1,0 +1,57 @@
+name: windows-npm
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  windows-npm:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["22.18.0", "24"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Install dependencies
+        run: npm ci
+      - name: Build CLI
+        run: npm run build
+      - name: Run Windows npm unit tests (AC1-AC6)
+        run: npx vitest run packages/cli/tests/install.test.ts
+      - name: Verify real Windows npm invocation with spaces/accents in AMY_HOME (AC1, AC2, AC4, AC5)
+        shell: pwsh
+        run: |
+          $env:AMY_HOME = Join-Path $env:RUNNER_TEMP "José Silva Amy"
+          New-Item -ItemType Directory -Force -Path $env:AMY_HOME | Out-Null
+          node packages/cli/dist/index.js add @amykit/plugin-notify-fanout
+          if ($LASTEXITCODE -ne 0) { throw "AC1/AC2 failed: amy add exited $LASTEXITCODE" }
+          $installedPkg = Join-Path $env:AMY_HOME "plugins\node_modules\@amykit\plugin-notify-fanout\package.json"
+          if (-not (Test-Path $installedPkg)) {
+            throw "AC1/AC2 failed: @amykit/plugin-notify-fanout was not installed under $env:AMY_HOME\plugins"
+          }
+          $cfgContent = Get-Content -Raw (Join-Path $env:AMY_HOME "config.yaml")
+          if ($cfgContent -notmatch "@amykit/plugin-notify-fanout") {
+            throw "AC1/AC2 failed: @amykit/plugin-notify-fanout not recorded in config.yaml"
+          }
+          # AC4 & AC5: metacharacters must not execute commands and must exit non-zero
+          $marker = Join-Path $env:RUNNER_TEMP "pwned.txt"
+          if (Test-Path $marker) { Remove-Item $marker }
+          $PSNativeCommandUseErrorActionPreference = $false
+          $ErrorActionPreference = 'Continue'
+          $out = node packages/cli/dist/index.js add "nonexistent-pkg&echo pwned>$marker" 2>&1
+          $code = $LASTEXITCODE
+          $ErrorActionPreference = 'Stop'
+          if ($code -eq 0) { throw "AC5 failed: expected non-zero exit code" }
+          if (Test-Path $marker) { throw "AC4 failed: shell injection executed!" }
+          Write-Host "AC1, AC2, AC4, AC5 passed on Windows (exit code for bad pkg: $code)"
+          exit 0

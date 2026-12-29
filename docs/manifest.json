@@ -1158,6 +1158,11 @@
           "slug": "coming-next"
         },
         {
+          "depth": 3,
+          "title": "Fix spawn EINVAL when running npm on Windows by invoking npm-cli.js via process.execPath without a shell across all CLI commands (add, update, fork, workflow-add, and plugin installs).",
+          "slug": "fix-spawn-einval-when-running-npm-on-windows-by-invoking-npm-clijs-via-processexecpath-without-a-shell-across-all-cli-commands-add-update-fork-workflow-add-and-plugin-installs"
+        },
+        {
           "depth": 2,
           "title": "Released",
           "slug": "released"
@@ -12677,7 +12682,20 @@
   },
   "changelog": {
     "releases": [],
-    "unreleased": [],
+    "unreleased": [
+      {
+        "id": "fix-windows-npm-spawn-einval",
+        "title": "Fix `spawn EINVAL` when running npm on Windows by invoking `npm-cli.js` via `process.execPath` without a shell across all CLI commands (`add`, `update`, `fork`, `workflow-add`, and plugin installs).",
+        "body": "",
+        "bumps": [
+          {
+            "package": "@amykit/cli",
+            "level": "patch"
+          }
+        ],
+        "level": "patch"
+      }
+    ],
     "changelogs": [
       {
         "name": "@amykit/agent-kit",
