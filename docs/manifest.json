@@ -3789,8 +3789,18 @@
       "headings": [
         {
           "depth": 2,
-          "title": "What this note carries",
-          "slug": "what-this-note-carries"
+          "title": "What moved",
+          "slug": "what-moved"
+        },
+        {
+          "depth": 2,
+          "title": "What the host keeps",
+          "slug": "what-the-host-keeps"
+        },
+        {
+          "depth": 2,
+          "title": "What it costs",
+          "slug": "what-it-costs"
         }
       ]
     },

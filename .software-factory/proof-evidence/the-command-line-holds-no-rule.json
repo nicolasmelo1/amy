@@ -1,0 +1,331 @@
+{
+  "plan": "docs/design/the-command-line-holds-no-rule.md",
+  "unmodifiedPassed": true,
+  "executedTests": [
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services' contract builds a valid OpenAPI 3.1 document with no domain at all",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services' contract gains exactly one example domain's operations when it is added",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services' contract says its major in the document's version",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services' contract matches the committed openapi.json, which npm run build writes",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services' contract matches the example tree's document, which the gates' fixtures are copied from",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services this row delivers lists every built-in this row moves as an operation with its words",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services this row delivers marks update, start and stop local-only",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services this row delivers keeps every moved input inside the accepted set",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services this row delivers keeps plugin settings out of setup's input",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services this row delivers declares the skills question as an error",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/the-surface-delivers-this-row.test.ts",
+      "name": "the surface this row delivers delivers every operation this row moves",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation declared once runs a Zod operation and an ArkType operation alike through invoke",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation declared once puts both libraries' operations in the document, each schema in JSON Schema",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation declared once declared_error_example_is_in_the_contract",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation declared once keeps @amykit/core free of any runtime dependency",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation declared once refuses two operations with one id",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation declared once refuses two operations on one path and method in the document",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler refuses an input its schema rejects before the handler runs, naming the operation",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler refuses an output its schema rejects after the handler, naming the operation",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler serialises an ArkType refusal, whose own issues carry cycles",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler answers a declared error as itself",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler answers a code the operation never declared as internal",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler answers a throw as internal, naming the operation",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler refuses an id nothing declares",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "a streaming operation yields its named events through invoke, in order",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "a streaming operation ends on an event its schema refuses, as internal",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "a streaming operation puts every event's schema in the document",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke beside call still makes a call of the errand, with call and invoke both exported from the core",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "what review found the contract missing answers a validator that throws as internal, naming the operation, for a value and a stream alike",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "what review found the contract missing declares a path field of a body-taking method as a required path parameter, and leaves it out of the body",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "what review found the contract missing keeps a body that is an array an array, in its schema and its example",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "what review found the contract missing keeps a recursive schema's $defs resolvable inside the document",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "what review found the contract missing types a stream's events as its schemas take them, and hands them on as they return them",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "what review found the contract missing keeps a recursive schema's $defs resolvable when a field becomes a query parameter",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation before the machine mounts runs an operation without a mount",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/broken-install.test.ts",
+      "name": "an install that does not assemble runs setup, doctor and update on a broken install",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-line-holds-no-rule.test.ts",
+      "name": "the command line holds no rule names a commander command outside the host list",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-line-holds-no-rule.test.ts",
+      "name": "the command line holds no rule names a port import outside the host commands",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-line-holds-no-rule.test.ts",
+      "name": "the command line holds no rule names an operation id written as a literal",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-line-holds-no-rule.test.ts",
+      "name": "the command line holds no rule names a path to PAUSED under services",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-line-holds-no-rule.test.ts",
+      "name": "the command line holds no rule holds on this repository",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-surface.test.ts",
+      "name": "the command line the move leaves behind keeps every built-in's flags, positionals and defaults",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-surface.test.ts",
+      "name": "the command line the move leaves behind keeps every built-in's files, processes and exit codes",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-surface.test.ts",
+      "name": "the command line the move leaves behind keeps every refusal's message and exit code",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-surface.test.ts",
+      "name": "the command line the move leaves behind ticket-to-qa and errand keep their commands",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-surface.test.ts",
+      "name": "the command line the move leaves behind draws a workflow start from its input and its word",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-surface.test.ts",
+      "name": "the command line the move leaves behind makes --json the envelope and --compose the check",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-surface.test.ts",
+      "name": "the command line the move leaves behind nests a workflow's words under a group that exists",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/lifecycle-operations.test.ts",
+      "name": "the handbrake stop all holds until start",
+      "status": "passed",
+      "failureMessages": []
+    }
+  ],
+  "falsifierRuns": [
+    {
+      "criterionId": "A6",
+      "falsifier": "misspell_a_generated_word",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    }
+  ],
+  "evidenceDigests": {
+    "packages/cli/tests/command-line-holds-no-rule.test.ts": "sha256:9e57ad85b3ddad0303433e8e60f19953b107f061ebaa55e86ff2ec419a547ab9",
+    "packages/services/tests/contract.test.ts": "sha256:d0de8ef44dd90b32800cbfad3c1749b0ab2f221ed656f0a3736733907712d910",
+    "packages/services/tests/the-surface-delivers-this-row.test.ts": "sha256:dda33ad61951a2391ecfc759b4c49e8a3886306ea9f08e44c46193b4e41b45cb",
+    "packages/cli/tests/lifecycle-operations.test.ts": "sha256:6d4dbb7094c7df8f9ba6112780bd80221920b43a924f568fd259efb9320c6604",
+    "packages/cli/tests/command-surface.test.ts": "sha256:e9dc16dde6df67b2c6167b7603a1a71ae439c99095bdfe23a2c27db77e820182",
+    "packages/core/tests/operation.test.ts": "sha256:43a72680cf7aba509cc0c7dae63b27ab9413881d581ab83d74897e5514bd6415",
+    "packages/cli/tests/broken-install.test.ts": "sha256:3cc18ffb8c40d033794421350cb066730887d212aec3d77a576f93a595c7389c",
+    "packages/cli/src/operations/commands.ts": "sha256:9f478baf937c13b4bbfb76e5c1c532db67f1cb9132be4f6a5ae05cbfa0350b19",
+    "packages/services/openapi.json": "sha256:8aa364f5076104e83d7456fa096a398f558a56d053ccc738e412b6dca0edf754",
+    "packages/services/surface.yaml": "sha256:a62698d883be9ede74a80ff8f3b7cfe6aefdacaa06a27afb6e23d15942ebd846",
+    "packages/workflow-setup/README.md": "sha256:e69f0d3f5f35be663c83032ab0e1437974d07f72519061972481013f6465c55a",
+    "docs/index.md": "sha256:2ca316f194b5d70b2bbab6de0844146506b9b05ba81ae1b25ab3c16fb6427a39",
+    "packages/cli/src/command-rule.ts": "sha256:39fc75cc5e51eb41c30e6566bff8093d0b4fcc8efb5430c2d4c0bce5b0c46e9d",
+    "docs/reference/cli.md": "sha256:f7afa3e48e8f85627ee99eade31e5630727686b8162eec597de692777490c70c",
+    "docs/reference/configuration.md": "sha256:72ddc3ece40393aae1bee99e7a0ef606ebfe10f35f055ab3a205e4ae12321a31",
+    "docs/start/installation.md": "sha256:858fe0d5f6c54ba11ed502a16cc77ad859f88f3719eb29115a6a3db0d2c80b7d"
+  },
+  "observedBoundaries": [
+    "built-cli"
+  ]
+}
