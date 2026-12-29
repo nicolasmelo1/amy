@@ -6,7 +6,7 @@ const input = z.object({
 
   });
 const output = z.object({
-    recovered: z.number().describe("items returned to the queue")
+    lines: z.array(z.string()).describe("the lines the command printed")
   });
 
 export const recoverQueue = defineOperation({
@@ -22,7 +22,7 @@ export const recoverQueue = defineOperation({
   localOnly: false,
   http: { method: "post", path: "/v1/queue/recover" },
   cli: { words: ["queue", "recover"] },
-  examples: [{ summary: "a call", input: {}, output: {"recovered": 0} }],
+  examples: [{ summary: "a call", input: {}, output: {"lines": ["returned 0 abandoned item(s)"]} }],
   async handler(input, context) {
     return await new QueueService(context).run<z.output<typeof output>>("queue.recover", input as Record<string, unknown>);
   },

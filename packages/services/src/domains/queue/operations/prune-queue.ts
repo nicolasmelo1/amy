@@ -6,8 +6,7 @@ const input = z.object({
     days: z.string().optional().describe("override the configured retention")
   });
 const output = z.object({
-    removed: z.number().describe("finished queue items removed"),
-    retired: z.number().describe("briefs retired with their work")
+    lines: z.array(z.string()).describe("the lines the command printed")
   });
 
 export const pruneQueue = defineOperation({
@@ -23,7 +22,7 @@ export const pruneQueue = defineOperation({
   localOnly: false,
   http: { method: "post", path: "/v1/queue/prune" },
   cli: { words: ["queue", "prune"] },
-  examples: [{ summary: "a call", input: {"days": "30"}, output: {"removed": 0, "retired": 0} }],
+  examples: [{ summary: "a call", input: {"days": "30"}, output: {"lines": ["removed 0 finished item(s) and 0 retired brief(s) older than 30 day(s)"]} }],
   async handler(input, context) {
     return await new QueueService(context).run<z.output<typeof output>>("queue.prune", input as Record<string, unknown>);
   },

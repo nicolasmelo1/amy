@@ -21,7 +21,7 @@ export const runWork = defineOperation({
   mount: true,
   localOnly: false,
   http: { method: "post", path: "/v1/work/run" },
-  cli: { words: ["run"] },
+  cli: { words: ["run"], placeholders: { max: "n" } },
   examples: [{ summary: "a call", input: {"max": "100"}, output: {"lines": ["nothing due"]} }],
   async handler(input, context) {
     return await new WorkService(context).run<z.output<typeof output>>("work.run", input as Record<string, unknown>);

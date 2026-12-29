@@ -59,9 +59,23 @@ async function speak(operation: Operation, ran: Invocation, manner: Manner, out:
 }
 
 function printed(operation: Operation, output: unknown, manner: Manner, out: Speaker): number {
+  if (linesOnly(output)) {
+    if (output.lines.length === 0) return EXIT.output;
+    if (manner.json) out.line(asJson(output));
+    else for (const line of output.lines) out.line(line);
+    return EXIT.output;
+  }
   if (manner.json) out.line(asJson(output));
   else for (const line of draw(output, outputSchemaOf(operation), manner.color)) out.line(line);
   return EXIT.output;
+}
+
+/** An answer that is only lines: drawn one by one, and silent when the command already spoke. */
+function linesOnly(output: unknown): output is { lines: string[] } {
+  if (typeof output !== "object" || output === null || Array.isArray(output)) return false;
+  const record = output as Record<string, unknown>;
+  const keys = Object.keys(record);
+  return keys.length === 1 && keys[0] === "lines" && Array.isArray(record.lines) && record.lines.every((line) => typeof line === "string");
 }
 
 /** Each event as it arrives; an error that ends the stream is written after the events before it. */

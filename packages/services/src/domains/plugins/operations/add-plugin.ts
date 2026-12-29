@@ -24,7 +24,7 @@ export const addPlugin = defineOperation({
   mount: true,
   localOnly: false,
   http: { method: "post", path: "/v1/plugins/add" },
-  cli: { words: ["add"], positional: ["spec"] },
+  cli: { words: ["add"], positional: ["spec"], placeholders: { to: "dir", spec: "spec" } },
   examples: [{ summary: "a call", input: {"spec": "@amykit/workflow-errand"}, output: {"lines": ["installed @amykit/workflow-errand"]} }],
   async handler(input, context) {
     return await new PluginsService(context).run<z.output<typeof output>>("plugins.add", input as Record<string, unknown>);

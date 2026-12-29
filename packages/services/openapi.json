@@ -24,7 +24,6 @@
               "id": "PROJ-12"
             },
             "output": {
-              "ok": true,
               "lines": [
                 "PROJ-12, revision 1: ready — every phase's check accepts it"
               ]
@@ -70,10 +69,6 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "description": "whether every phase accepts the brief"
-                    },
                     "lines": {
                       "type": "array",
                       "items": {
@@ -83,13 +78,11 @@
                     }
                   },
                   "required": [
-                    "ok",
                     "lines"
                   ],
                   "additionalProperties": false
                 },
                 "example": {
-                  "ok": true,
                   "lines": [
                     "PROJ-12, revision 1: ready — every phase's check accepts it"
                   ]
@@ -609,7 +602,6 @@
               "check": true
             },
             "output": {
-              "built": true,
               "lines": [
                 "the contract builds: 27 operation(s)"
               ]
@@ -643,10 +635,6 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "built": {
-                      "type": "boolean",
-                      "description": "whether the contract built"
-                    },
                     "lines": {
                       "type": "array",
                       "items": {
@@ -656,13 +644,11 @@
                     }
                   },
                   "required": [
-                    "built",
                     "lines"
                   ],
                   "additionalProperties": false
                 },
                 "example": {
-                  "built": true,
                   "lines": [
                     "the contract builds: 27 operation(s)"
                   ]
@@ -1098,7 +1084,10 @@
           "words": [
             "start"
           ],
-          "positional": []
+          "positional": [],
+          "placeholders": {
+            "every": "seconds"
+          }
         },
         "requestBody": {
           "required": true,
@@ -1307,7 +1296,11 @@
           ],
           "positional": [
             "spec"
-          ]
+          ],
+          "placeholders": {
+            "to": "dir",
+            "spec": "spec"
+          }
         },
         "requestBody": {
           "required": true,
@@ -1469,6 +1462,78 @@
         }
       }
     },
+    "/v1/queue": {
+      "get": {
+        "operationId": "queue.list",
+        "summary": "The queue this profile holds, and what is waiting on it",
+        "description": "Reads the queue the selected profile keeps and answers what is in it. Never writes.",
+        "tags": [
+          "queue"
+        ],
+        "x-amy-domain": "queue",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "an empty queue",
+            "input": {},
+            "output": {
+              "lines": []
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "queue"
+          ],
+          "positional": []
+        },
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The queue this profile holds, and what is waiting on it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the queue as the machine holds it"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": []
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/queue/prune": {
       "post": {
         "operationId": "queue.prune",
@@ -1490,8 +1555,9 @@
               "days": "30"
             },
             "output": {
-              "removed": 0,
-              "retired": 0
+              "lines": [
+                "removed 0 finished item(s) and 0 retired brief(s) older than 30 day(s)"
+              ]
             }
           }
         ],
@@ -1529,24 +1595,23 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "removed": {
-                      "type": "number",
-                      "description": "finished queue items removed"
-                    },
-                    "retired": {
-                      "type": "number",
-                      "description": "briefs retired with their work"
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
                     }
                   },
                   "required": [
-                    "removed",
-                    "retired"
+                    "lines"
                   ],
                   "additionalProperties": false
                 },
                 "example": {
-                  "removed": 0,
-                  "retired": 0
+                  "lines": [
+                    "removed 0 finished item(s) and 0 retired brief(s) older than 30 day(s)"
+                  ]
                 }
               }
             }
@@ -1587,7 +1652,9 @@
             "summary": "a call",
             "input": {},
             "output": {
-              "recovered": 0
+              "lines": [
+                "returned 0 abandoned item(s)"
+              ]
             }
           }
         ],
@@ -1618,18 +1685,149 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "recovered": {
-                      "type": "number",
-                      "description": "items returned to the queue"
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
                     }
                   },
                   "required": [
-                    "recovered"
+                    "lines"
                   ],
                   "additionalProperties": false
                 },
                 "example": {
-                  "recovered": 0
+                  "lines": [
+                    "returned 0 abandoned item(s)"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/setup/start": {
+      "post": {
+        "operationId": "setup.start",
+        "summary": "Set the machine up: the harness, the workflow, the channels, one question at a time",
+        "description": "Starts the setup workflow with every answer given as a field; a field left out is asked. Reads the install before anything mounts.",
+        "tags": [
+          "setup"
+        ],
+        "x-amy-domain": "setup",
+        "x-amy-local-only": true,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a machine set up with the harness and workflow given",
+            "input": {
+              "harness": "codex",
+              "workflow": "errand"
+            },
+            "output": {
+              "lines": []
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "setup"
+          ],
+          "positional": [
+            "plugin"
+          ],
+          "placeholders": {
+            "harness": "name",
+            "workflow": "name",
+            "channels": "a,b"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "plugin": {
+                    "description": "the one plugin `amy setup <plugin>` goes straight to configuring, as the host resolved it",
+                    "type": "string"
+                  },
+                  "harness": {
+                    "description": "the harness the --harness flag chose",
+                    "type": "string"
+                  },
+                  "workflow": {
+                    "description": "the workflow the --workflow flag chose, or none",
+                    "type": "string"
+                  },
+                  "channels": {
+                    "description": "the channels the --channels flag chose, by name",
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "settings": {
+                    "description": "the settings the --settings.<key> flags gave, inside the shared accepted set",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "example": {
+                "harness": "codex",
+                "workflow": "errand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Set the machine up: the harness, the workflow, the channels, one question at a time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the lines the command printed"
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "lines": []
                 }
               }
             }
@@ -1692,7 +1890,11 @@
           "words": [
             "skills"
           ],
-          "positional": []
+          "positional": [],
+          "placeholders": {
+            "harness": "name",
+            "dir": "path"
+          }
         },
         "requestBody": {
           "required": true,
@@ -2009,7 +2211,10 @@
           "words": [
             "run"
           ],
-          "positional": []
+          "positional": [],
+          "placeholders": {
+            "max": "n"
+          }
         },
         "requestBody": {
           "required": true,
@@ -2296,7 +2501,7 @@
             "summary": "a call",
             "input": {
               "name": "errand",
-              "mode": "walk"
+              "compose": false
             },
             "output": {
               "lines": [
@@ -2325,14 +2530,10 @@
                     "type": "string",
                     "description": "the configured workflow to check"
                   },
-                  "mode": {
-                    "default": "walk",
-                    "description": "walk the lifecycle, or compose the mounted bindings, contracts and outcome coverage",
-                    "type": "string",
-                    "enum": [
-                      "walk",
-                      "compose"
-                    ]
+                  "compose": {
+                    "default": false,
+                    "description": "check the composition instead of walking the lifecycle: mounted bindings, contracts and outcome coverage",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -2341,7 +2542,7 @@
               },
               "example": {
                 "name": "errand",
-                "mode": "walk"
+                "compose": false
               }
             }
           }

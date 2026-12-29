@@ -77,6 +77,8 @@ operations:
   - { id: workflows.list, domain: workflows, method: get, path: "/v1/workflows", cli: [["workflow list"]], localOnly: false, writes: [], status: delivered, plan: docs/design/the-command-line-holds-no-rule.md }
   - { id: workflows.new, domain: workflows, method: post, path: "/v1/workflows/new", cli: [["workflow new"]], localOnly: false, writes: ["workflow"], status: delivered, plan: docs/design/the-command-line-holds-no-rule.md }
   - { id: workflows.patch, domain: workflows, method: post, path: "/v1/workflows/patch", cli: [["workflow patch"]], localOnly: false, writes: ["workflow"], status: delivered, plan: docs/design/the-command-line-holds-no-rule.md }
+  - { id: queue.list, domain: queue, method: get, path: "/v1/queue", cli: [["queue"]], localOnly: false, writes: [], status: delivered, plan: docs/design/the-command-line-holds-no-rule.md }
+  - { id: setup.start, domain: setup, method: post, path: "/v1/setup/start", cli: [["setup"]], localOnly: true, writes: [], status: delivered, plan: docs/design/the-command-line-holds-no-rule.md }
 views:
   - { id: work.list, slot: nav2, surface: window, params: { type: object, properties: { query: { type: string } }, required: [] }, intents: ["pokeWork"], localOnly: false, status: planned, plan: plans/the-window-is-served.md }
   - { id: work.detail, slot: canvas, surface: window, params: { type: object, properties: { profile: { type: string }, workId: { type: string } }, required: [profile, workId] }, intents: ["pokeWork"], localOnly: false, status: planned, plan: plans/the-window-is-served.md }

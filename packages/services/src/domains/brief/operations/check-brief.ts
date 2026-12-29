@@ -6,7 +6,6 @@ const input = z.object({
     id: z.string().describe("the brief id, as the workflow named it")
   });
 const output = z.object({
-    ok: z.boolean().describe("whether every phase accepts the brief"),
     lines: z.array(z.string()).describe("the refusals and the next section to ask")
   });
 
@@ -23,7 +22,7 @@ export const checkBrief = defineOperation({
   localOnly: false,
   http: { method: "post", path: "/v1/briefs/check" },
   cli: { words: ["brief", "check"], positional: ["id"] },
-  examples: [{ summary: "a call", input: {"id": "PROJ-12"}, output: {"ok": true, "lines": ["PROJ-12, revision 1: ready \u2014 every phase's check accepts it"]} }],
+  examples: [{ summary: "a call", input: {"id": "PROJ-12"}, output: {"lines": ["PROJ-12, revision 1: ready \u2014 every phase's check accepts it"]} }],
   async handler(input, context) {
     return await new BriefService(context).run<z.output<typeof output>>("brief.check", input as Record<string, unknown>);
   },

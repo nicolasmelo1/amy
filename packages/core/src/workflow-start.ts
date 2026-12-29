@@ -15,20 +15,20 @@ import type { OperationSchema } from "./standard-schema.js";
 function fieldSchema(field: ConfigField): z.ZodTypeAny {
   switch (field.type) {
     case "string":
-      return z.string().describe(field.description);
+      return z.string().optional().describe(field.description);
     case "number":
-      return z.number().describe(field.description);
+      return z.number().optional().describe(field.description);
     case "boolean":
-      return z.boolean().describe(field.description);
+      return z.boolean().optional().describe(field.description);
     case "string[]":
-      return z.array(z.string()).describe(field.description);
+      return z.array(z.string()).optional().describe(field.description);
     case "oneOf":
-      return z.string().describe(field.description);
+      return z.string().optional().describe(field.description);
     case "record":
       // One record field, and only one: the accepted set admits it for a
       // workflow's start, and the generator spells it `--<field>.<key> <value>`
       // (S22). Nothing else is a record.
-      return z.record(z.string(), z.string()).describe(field.description);
+      return z.record(z.string(), z.string()).optional().describe(field.description);
   }
 }
 
@@ -57,6 +57,10 @@ export interface WorkflowStartDeclaration<In extends ConfigSchema, O extends Ope
   readonly output: O;
   /** Local-only by default: a start runs the machine, so it is never routed (S11). */
   readonly localOnly?: boolean;
+  /** Fields taken by position, in the order a person types them. */
+  readonly positional?: readonly string[];
+  /** What a value flag's placeholder reads, when it is not the default for its type. */
+  readonly placeholders?: Readonly<Record<string, string>>;
   readonly errors?: Readonly<Record<string, { readonly description: string }>>;
   handler(input: Record<string, unknown>, context: OperationContext): Promise<z.output<O>>;
 }
@@ -82,7 +86,11 @@ export function defineWorkflowStart<In extends ConfigSchema, O extends Operation
     mount: false,
     localOnly: declaration.localOnly ?? true,
     http: { method: "post", path: `/${declaration.domain}/start` },
-    cli: { words: [...declaration.words] },
+    cli: {
+      words: [...declaration.words],
+      ...(declaration.positional ? { positional: [...declaration.positional] } : {}),
+      ...(declaration.placeholders ? { placeholders: { ...declaration.placeholders } } : {}),
+    },
     examples: [],
     handler: declaration.handler as never,
   });

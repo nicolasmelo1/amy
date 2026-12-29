@@ -398,9 +398,9 @@
     "packages/cli/tests/plugin-commands.test.ts": "sha256:3d1d5e0509b14c1aefb6c51d8eb348ed8a7ebdd4ad5c1417668c1c7b32aa984b",
     "packages/cli/tests/chat-runs-a-mounted-operation.test.ts": "sha256:0b17a4aef185477f69689211e7e6db9042dcfdfefaa5ed72345865399a521c20",
     "packages/cli/src/chat-action.ts": "sha256:f91154cb79f2b978990f357c63ed6e49c2c3faafb3cdcf86ef509db255800d77",
-    "packages/cli/src/operations/argv.ts": "sha256:09904a9caaf7b146a6257ed7a085339bc4751626b99d7bb370eccbf700a509b4",
-    "packages/cli/src/index.ts": "sha256:147e25ef8c43f1bd1a0f77fcf24a5f785ff851e4c175dbb1ff668f0e9f9bf9e8",
-    "packages/cli/src/plugin-commands.ts": "sha256:05675452f09b97d1b394ab552ddc7f6e93e670b3ca76e125f24de05e0000d763",
+    "packages/cli/src/operations/argv.ts": "sha256:d3934f1612d0e7c1a11920b96d92512573e2db03d20507648f433f7dae4fd72e",
+    "packages/cli/src/index.ts": "sha256:f9752b94b35f443bf5b6236a14aab5cc464fac75ec9c59824d0dcb4c86b9f1fc",
+    "packages/cli/src/plugin-commands.ts": "sha256:e0fe231dfa7d021e30809638fea78c366e944124bf55088f7461edfd54c88bdf",
     "docs/guides/the-chat.md": "sha256:22d16013b405b50fd53b9162c550580f6103c814f93a9875570f41224194f2ee",
     "package-lock.json": "sha256:754760a1ac215aeaf0438aafda1deb685a5220a5806f49c370d2d86ee2706f65"
   },

@@ -22,7 +22,7 @@ export const startMachine = defineOperation({
   mount: true,
   localOnly: true,
   http: { method: "post", path: "/v1/machine/start" },
-  cli: { words: ["start"] },
+  cli: { words: ["start"], placeholders: { every: "seconds" } },
   examples: [{ summary: "a call", input: {"every": "60", "detached": false}, output: {"lines": ["released the handbrake"]} }],
   async handler(input, context) {
     return await new MachineService(context).run<z.output<typeof output>>("machine.start", input as Record<string, unknown>);

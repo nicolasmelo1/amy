@@ -55,6 +55,8 @@ export interface Contribution {
    * that forked the package gets the fork's operations, checks, files and setup.
    */
   readonly byProfile?: ReadonlyMap<string, Contribution>;
+  /** What the host hands a contribution with no profiles (amy's services, bundled workflows). */
+  readonly host?: (json: boolean) => unknown;
 }
 
 /** The implementation one profile mounts under a contribution's name. */

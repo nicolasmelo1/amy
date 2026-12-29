@@ -30,12 +30,18 @@ export function register(program: Command, contributions: readonly Contribution[
   }
 }
 
-/** The command a group of words is, made the first time an operation is spelled under it. */
+/** The command a group of words is, made the first time an operation is spelled under it, or a group the host already made. */
 function groupAt(parent: Command, groups: Map<string, Command>, words: readonly string[]): Command {
   const path = words.join(" ");
   const held = groups.get(path);
   if (held) return held;
-  const group = parent.command(words[words.length - 1]!);
+  const name = words[words.length - 1]!;
+  const existing = parent.commands.find((command) => command.name() === name);
+  if (existing) {
+    groups.set(path, existing);
+    return existing;
+  }
+  const group = parent.command(name);
   groups.set(path, group);
   return group;
 }
@@ -58,25 +64,33 @@ function namesOf(contributions: readonly Contribution[]): ReadonlyMap<string, st
 
 function declare(parent: Command, operation: Operation, contribution: Contribution, env: CommandEnvironment, names: ReadonlyMap<string, string>): void {
   const words = operation.cli!.words;
+  const flags = {
+    ...(operation.cli!.default ? { isDefault: true } : {}),
+    ...(operation.cli!.hidden ? { hidden: true } : {}),
+  };
   const command = parent
-    .command(words[words.length - 1]!, operation.cli!.default ? { isDefault: true } : undefined)
+    .command(words[words.length - 1]!, Object.keys(flags).length > 0 ? flags : undefined)
     .description(`${operation.summary} (from ${contribution.owner})`);
   declareInput(command, operation);
   command.option("--json", "print the output as JSON, a stream as JSON Lines, and an error as the envelope on stderr");
-  // An argument commander itself refuses — one missing, one too many, a flag
-  // nobody declared — is an input refused: said here, as the envelope under
-  // --json, and exits as one. Commander's own line is not printed beside it.
+  // A contribution with no profile is the host's own: its command keeps the
+  // exit code a person has always seen for an input commander refused (1),
+  // while a plugin's operation refuses as amy.input (2).
+  const hostless = contribution.profiles.length === 0;
   command.configureOutput({ outputError: () => {} });
   command.exitOverride((error) => {
     if (error.code === "commander.helpDisplayed" || error.code === "commander.help" || error.code === "commander.version") throw error;
     const message = error.message.replace(/^error: /, "");
-    refuse({ code: "amy.input", message }, EXIT.refused, { json: askedForJson(command) }, env.out);
-    throw new CommanderError(EXIT.refused, ANSWERED, message);
+    refuse({ code: "amy.input", message }, hostless ? 1 : EXIT.refused, { json: askedForJson(command) }, env.out);
+    throw new CommanderError(hostless ? 1 : EXIT.refused, ANSWERED, message);
   });
   command.action(async (...passed: unknown[]) => {
     const invoked = passed[passed.length - 1] as Command;
     const { json, ...options } = invoked.opts<Record<string, unknown>>();
-    process.exitCode = await run(contribution, operation.id, { args: invoked.processedArgs, options }, json === true, env, names);
+    const code = await run(contribution, operation.id, { args: invoked.processedArgs, options }, json === true, env, names);
+    // A command that speaks for itself may have set the exit code already;
+    // an answer of 0 does not erase a refusal it reported.
+    if (code !== 0 || process.exitCode === undefined || process.exitCode === 0) process.exitCode = code;
   });
 }
 
@@ -102,20 +116,41 @@ interface Typed {
  */
 async function run(contribution: Contribution, id: string, typed: Typed, json: boolean, env: CommandEnvironment, names: ReadonlyMap<string, string>): Promise<number> {
   const manner = { json, color: !json && mayColor(process.stdout) };
-  const chosen = env.profileFor(contribution);
-  if (!chosen.ok) return refuse({ code: "amy.input", message: chosen.problem }, EXIT.refused, manner, env.out);
-
-  const operation = ownOperation(contribution, chosen.profile, id);
-  if (!operation) {
-    return refuse({ code: "amy.unknown_operation", message: `\`${id}\` is not declared by the ${contribution.owner} that ${chosen.profile.name} mounts` }, EXIT.refused, manner, env.out);
+  const hostless = contribution.profiles.length === 0;
+  let operation: Operation | undefined;
+  if (hostless) {
+    operation = contribution.operations.find((one) => one.id === id);
+  } else {
+    const chosen = env.profileFor(contribution);
+    if (!chosen.ok) return refuse({ code: "amy.input", message: chosen.problem }, EXIT.refused, manner, env.out);
+    operation = ownOperation(contribution, chosen.profile, id);
+    if (!operation) {
+      return refuse({ code: "amy.unknown_operation", message: `\`${id}\` is not declared by the ${contribution.owner} that ${chosen.profile.name} mounts` }, EXIT.refused, manner, env.out);
+    }
   }
+  if (!operation) return refuse({ code: "amy.unknown_operation", message: `\`${id}\` is not declared by ${contribution.owner}` }, EXIT.refused, manner, env.out);
+  const chosenProfile = hostless ? undefined : (env.profileFor(contribution) as { ok: true; profile: Profile }).profile;
 
   const input = assembleInput(operation, typed.args, typed.options);
   if (!input.ok) {
     return refuse({ code: "amy.input", message: `${spelledAs(operation, input.field)} ${input.why}`, details: [{ path: [input.field], message: input.why }] }, EXIT.refused, manner, env.out);
   }
 
-  const context = await contextFor(contribution, operation, chosen.profile, env, names);
+  // amy's own operations (its services and bundled workflows) choose the
+  // profile inside the host call, where a broken config is reported the way
+  // the command always reported it; they need no mounted ports.
+  if (hostless) {
+    const context: OperationContext = {
+      port: (name) => {
+        throw new Error(`\`${operation.id}\` does not declare mount: true, so it is handed no port; asked for \`${name}\``);
+      },
+      plugin: { state: env.home, home: env.home, settings: {} },
+      ...(typeof contribution.host === "function" ? { host: contribution.host(json) } : {}),
+    };
+    return answer(operation, input.input, context, manner, env.out);
+  }
+
+  const context = await contextFor(contribution, operation, chosenProfile!, env, names);
   if (!context.ok) return refuse(context.error, EXIT.internal, manner, env.out);
   return answer(operation, input.input, context.context, manner, env.out);
 }

@@ -24,6 +24,8 @@ const declared = defineWorkflowStart({
     "Reads the install before anything mounts, and never writes a plugin's settings as its own input.",
   input: inputSchema,
   output: z.object({ started: z.boolean().describe("whether the walk was started") }),
+  positional: ["plugin"],
+  placeholders: { harness: "name", workflow: "name", channels: "a,b" },
   handler: async (input, context) => {
     const host = (context as { host?: SetupHost }).host;
     if (!host?.runSetupWalk) throw new Error("`setup.start` is run by the host that invokes it, and none was handed");

@@ -7,6 +7,7 @@ import { install } from "./install/index.js";
 import { machine } from "./machine/index.js";
 import { plugins } from "./plugins/index.js";
 import { queue } from "./queue/index.js";
+import { setup } from "./setup/index.js";
 import { skills } from "./skills/index.js";
 import { status } from "./status/index.js";
 import { work } from "./work/index.js";
@@ -26,6 +27,7 @@ export const operations: readonly DeclaredOperation[] = [
   ...machine,
   ...plugins,
   ...queue,
+  ...setup,
   ...skills,
   ...status,
   ...work,

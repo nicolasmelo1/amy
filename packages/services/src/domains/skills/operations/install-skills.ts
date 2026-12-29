@@ -26,7 +26,7 @@ export const installSkills = defineOperation({
   mount: true,
   localOnly: false,
   http: { method: "post", path: "/v1/skills/install" },
-  cli: { words: ["skills"] },
+  cli: { words: ["skills"], placeholders: { harness: "name", dir: "path" } },
   examples: [{ summary: "a call", input: {"all": false, "recorded": false}, output: {"lines": ["2 file(s): amy's own root, and every harness recorded before"]} }],
   async handler(input, context) {
     if (!input.all && input.harness === undefined && input.dir === undefined && !input.recorded) {

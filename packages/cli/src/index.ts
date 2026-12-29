@@ -126,6 +126,8 @@ import { addWorkflowInto } from "./workflow-add.js";
 import { ForkTarget, applyForkUpdates, treeDigest, forkTargets, mergeForks, prepareForks, profileForkDirectories, readRecord, readTree, writeMarkedMerges, writeRecord, writeTree } from "./fork.js";
 import { aboveRelease, belowRelease, compareVersions, Copy, firstParty, firstPartyCopies, Held, isRange, line, localRoot, migrateSettingsFile, move, Release, restore, Root, roots, survey, versionIn } from "./update.js";
 import { beginAutoUpdateInvocation, clearIncompleteMutation, hasDaemonUpdate, hasPendingUpdate, repairIncompleteInstallation, incompleteInstallation, markPendingUpdate, markIncompleteMutation, runWithAutoUpdate, takePendingUpdate, UPDATE_BUSY, UPDATE_INCOMPLETE, UPDATE_RECOVERABLE, type IncompleteInstallation } from "./auto-update.js";
+import { services } from "@amykit/services";
+import { plugin as setupWorkflowPlugin } from "@amykit/workflow-setup";
 import { keepSkills, locateSkill, ownSkillRoot, recordWrite, skillRoots, writeSkills } from "./skills-record.js";
 
 // One amy per machine, not one per directory: it is reached from whichever
@@ -456,44 +458,7 @@ const setTheMachineUp = async (
   );
 };
 
-program
-  .command("setup")
-  .description("Set the machine up: the harness, the workflow, the channels, one question at a time")
-  .argument("[plugin]", "configure this one plugin, and skip the machine's questions")
-  .option("--harness <name>", "answer the harness ask before it is asked")
-  .option("--workflow <name>", "answer the workflow ask; `none` sets up no workflow")
-  .option("--channels <a,b>", "answer the channels ask, by name, comma-separated")
-  // The setting flags are the walk's own spelling — `--slack.token …` — and
-  // no commander option can name them before the plugin's schema is read,
-  // so they are allowed through here and parsed by the walk's own parser.
-  .allowUnknownOption(true)
-  .action(setTheMachineUp);
 
-program
-  .command("doctor")
-  .description("Check everything the machine depends on before it touches a ticket")
-  .action(async () => {
-    const machine = loadConfig(home);
-
-    // A machine that has not named a workflow yet is the machine doctor is
-    // for: it reports everything else it can see, then names the one thing
-    // that is missing in the words the operator can act on — rather than
-    // exiting at the selection step with nothing reported.
-    const resolution = resolveProfile(machine, program.opts<{ workflow?: string }>().workflow, home);
-    if (!resolution.ok) {
-      await doctorReport(
-        machine,
-        { name: "", workflow: "", plugins: [], takesNotes: false, takesTasks: false, settings: {} },
-        resolution.problem,
-      );
-      process.exitCode = 1;
-      return;
-    }
-
-    // The profile reads the machine's config with its own over it, and doctor
-    // reports on the files and slices that made the profile it is asked about.
-    await doctorReport(configFor(resolution.profile), resolution.profile);
-  });
 
 /** The `.env` files this diagnosis read, by path: what the doctor names back. */
 function envFileList(profile: string): string[] {
@@ -703,86 +668,6 @@ async function stopBackground(): Promise<void> {
   console.log(ended.length > 0 ? `stopped ${ended.join(", ")}` : "nothing was running");
 }
 
-program
-  .command("start")
-  .description("Start the loop under the machine's supervisor, which keeps it running")
-  .option("--every <seconds>", "how long to wait after finding nothing to do", "60")
-  .option("--detached", "start it detached instead: nothing brings it back if it stops")
-  .action(async (options: { every: string; detached?: boolean }) => {
-    const config = configFor(selected());
-    const profile = selected(config);
-    const place = profilePaths(home, profile);
-    // A block the LaunchAgent cannot honour is refused before the handbrake is
-    // released: a start that fails is not a machine running again, and the
-    // handbrake is the machine's, not this command's to spend.
-    const processType = supervisedProcessType(config, options.detached === true);
-    // The handbrake is one switch for the machine, and starting is how it is
-    // released: a person who stopped everything and comes back to start one
-    // workflow means the machine is running again, not one loop in a still
-    // held one.
-    if (stopSwitch.isRequested()) {
-      stopSwitch.clear();
-      console.log("released the handbrake");
-    }
-    if (refuseStart(home, profile)) return;
-
-    const problems = configuredAutoUpdateProblems(config);
-    if (problems.length > 0) throw new Error(problems.join("; "));
-
-    // Under the machine's supervisor unless asked otherwise (S27): the loop
-    // claims its own record and settles its own scheduled update, as a
-    // foreground loop does, and the supervisor starts it again when it dies.
-    if (!options.detached && await startedUnderSupervisor(profile, options.every, processType)) return;
-
-    // A detached reaper still owns the dead record and its after-timed
-    // update. Starting another loop must not clear that record before the
-    // reaper can claim it, or silently lose the scheduled maintenance.
-    await settlePendingDaemonUpdate(profile, "start", config);
-    const schedule = beginAutoUpdateInvocation(home, profile.name, config);
-    await runDueBeforeDaemonUpdate(schedule, profile, config);
-
-    // A loop is about to spend an agent's money; a table older than a week is
-    // refreshed first, and the loop starts either way.
-    migrateRootFiles(home, contributions, commandOut);
-    await refreshPricesWhenStale(contributions, commandEnvironment());
-
-    // The claim spans only the moment the loop becomes visible: an update
-    // refused to move packages while a child was between its spawn and its
-    // pid record. A due before-update runs unclaimed above, because it is
-    // an `amy update` itself and owns the boundary inside its own process.
-    // Package updates are shared across every phase, so every phase start
-    // takes the same short boundary before publishing its own PID.
-    const release = claimDaemonBoundary(paths(home).pid);
-    if (!release) {
-      console.error("the loop is starting or amy update is running; try again when it finishes");
-      process.exitCode = 1;
-      return;
-    }
-    try {
-      if (incompleteInstallation(home) !== undefined) throw new Error("installation is incomplete; run amy update --repair");
-      const shared = runningSharedDaemon();
-      if (shared) {
-        console.log(`already running: pid ${shared.pid}, driving ${shared.workflow}`);
-        return;
-      }
-      const current = runningProfileDaemon(profile);
-      if (current) {
-        console.log(`already running: pid ${current.record.pid}, driving ${current.record.workflow}`);
-        return;
-      }
-
-      // Detached, with its output on a file rather than this terminal: the
-      // point of starting it is that it outlives the session that started it.
-      const { pid, out } = spawnDetachedDaemon(profile, options.every);
-
-      scheduleDetachedReaper(schedule, profile, pid, out);
-
-      console.log(`started ${profile.name}: pid ${pid}`);
-      console.log(`Watch it: tail -f ${path.join(path.dirname(place.pid), "daemon.log")}`);
-    } finally {
-      release();
-    }
-  });
 
 /** Spawns a detached scheduled daemon loop and records its PID file. */
 function spawnDetachedDaemon(profile: Profile, every: string): { pid: number | undefined; out: number } {
@@ -815,45 +700,6 @@ function scheduleDetachedReaper(schedule: { due: boolean; timing: "before" | "af
   reaper.unref();
 }
 
-program
-  .command("stop")
-  .description("Stop the background loop; --all pulls the machine's handbrake")
-  .option("--all", "end every loop and run in flight, and start nothing until `amy start`")
-  .action(async (options: { all?: boolean }) => {
-    if (options.all) {
-      await stopEverything();
-      return;
-    }
-
-    if (program.opts<{ workflow?: string }>().workflow === undefined) {
-      await stopBackground();
-      return;
-    }
-    const selectedProfile = selected();
-    const live = runningProfileDaemon(selectedProfile);
-    // Removed from its supervisor first, so the loop that exits is not started again.
-    const supervised = await unsupervise(selectedProfile);
-    if (!live) {
-      console.log(supervised ? `stopped ${selectedProfile.name} under ${supervised}` : "nothing running");
-      return;
-    }
-    const { file, record } = live;
-    if (!processAlive(record.pid)) {
-      if (!shouldPreserveDaemonPid(record.workflow)) clearDaemon(file);
-      console.log(`stopped ${record.workflow}: pid ${record.pid}`);
-      return;
-    }
-
-    // Only the selected daemon is signalled. Its SIGTERM handler ends its own
-    // agent children; the machine-wide handbrake is `--all`, which also ends
-    // a `run` in another terminal and holds the next one.
-    process.kill(record.pid, "SIGTERM");
-    await waitForDaemonExit(record.pid);
-    // The detached reaper owns an after-timed update, including a crash or
-    // direct signal. Do not race it by consuming the marker here.
-    if (!shouldPreserveDaemonPid(record.workflow)) clearDaemon(file);
-    console.log(`stopped ${record.workflow}: pid ${record.pid}`);
-  });
 
 program
   .command("after-daemon", { hidden: true })
@@ -1348,53 +1194,6 @@ async function remountedElsewhere(profile: Profile, options: { every: string; sc
   return true;
 }
 
-program
-  .command("mount-check", { hidden: true })
-  .description("Internal: whether the selected profile assembles, for a daemon about to remount")
-  .option("--config <file>", "assemble this config instead of config.yaml, as a change asked from the chat would be")
-  .option("--all", "assemble every profile in the config, before replacing the shared config.yaml")
-  .action(async (options: { config?: string; all?: boolean }) => {
-    // A config asked for in the chat is mounted from its own file first, and
-    // only one that mounts replaces config.yaml (S30). The bytes are the
-    // machine's file, so every profile read below lays that profile's own
-    // file over them, exactly as `loadConfig` lays it over config.yaml: a
-    // profile that keeps a slice of its own mounts with it here too.
-    const text = options.config ? fs.readFileSync(options.config, "utf-8") : undefined;
-    // The declared profiles are the machine's list, and a profile's own file
-    // cannot name them (A3), so any profile's read of the bytes carries the
-    // same table; this one names the profile the loop is running for.
-    const declared = text === undefined ? loadConfig(home) : loadConfigFrom(home, text, selected().name);
-    const configForCheck = (profile: Profile) => (text === undefined ? loadConfig(home, profile.name) : loadConfigFrom(home, text, profile.name));
-    // This must take the same path as daemon startup. In particular, an
-    // edited fork is rebuilt before assembly; assembling its installed copy
-    // would approve a candidate that the replacement daemon cannot boot.
-    const selectedProfiles = options.all ? Object.values(profiles(declared, home)) : [selected(declared)];
-    for (const profile of selectedProfiles) {
-      let config: AmyConfig;
-      try {
-        config = configForCheck(profile);
-      } catch (error) {
-        // A sibling's own file is that sibling's finding, named as any other
-        // profile problem is: the check goes on to the next profile rather
-        // than dying on a file this loop does not drive.
-        console.log(`${profile.name}: ${(error as Error).message}`);
-        process.exitCode = 1;
-        continue;
-      }
-      // What the loop refuses before it mounts anything, refused here too: a
-      // config that passed this and then stopped the loop at boot would not boot.
-      const schedule = [...configuredAutoUpdateProblems(config), ...configuredChatProblems(config)];
-      if (schedule.length > 0) {
-        for (const problem of schedule) console.log(`${profile.name}: ${problem}`);
-        process.exitCode = 1;
-        continue;
-      }
-      const assembled = await assemble(profile, config);
-      if (assembled.ok) continue;
-      for (const problem of assembled.problems) console.log(`${profile.name}: ${problem}`);
-      process.exitCode = 1;
-    }
-  });
 
 /** Makes a directly invoked foreground daemon visible to concurrent update. */
 async function visibleForegroundDaemon(profile: Profile, drive: () => Promise<void>): Promise<void> {
@@ -1438,240 +1237,14 @@ async function runDueBeforeDaemonUpdate(schedule: { due: boolean; timing: "befor
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-program
-  .command("look")
-  .description("Look at one piece of work now, rather than when it was next due")
-  .argument("<workId>", "the work to bring forward, such as a ticket key")
-  .action((workId: string) => {
-    const place = profilePaths(home, selected());
-    const queue = new FileQueue(place.queue);
-    console.log(describePoke(workId, poke(queue, workId, new Date())));
 
-    // Asking for it by name is what releases work the engine let go of at its
-    // attempt ceiling: the marker is cleared here and nowhere else.
-    const records = new FileStore<AnyRecord>(place.records);
-    // Read and written under the store's own lock: the engine may be saving
-    // the record between a load and a save here, and that move would be lost.
-    records.update(workId, (record) => {
-      if (!record.gaveUp) return undefined;
-      const { gaveUp: _released, ...rest } = record;
-      return rest;
-    });
-  });
 
-program
-  .command("discover", { hidden: true })
-  .description("Put every piece of work the workflow can find onto the queue. `tick` does this first")
-  .action(async () => {
-    const queued = await (await engineOrExit()).discover();
-    console.log(queued.length ? `queued ${queued.join(", ")}` : "nothing new to queue");
-  });
 
-program
-  .command("tick")
-  .description("Advance one piece of work by one move, discovering first")
-  .action(async () => {
-    const profile = selected();
-    await aroundWorkflow(profile, async () => {
-      const engine = await engineOrExit(true);
-      // Discovery is every pass of the loop, so a single move looks first too:
-      // work appears in the world rather than being handed over, and a tick
-      // that only moved what was already queued would do nothing on an empty
-      // queue while a ticket sat in the working status. Work already on the
-      // queue is left alone — that includes work waiting out a backoff, which
-      // is what keeps a cheap tick from trampling it.
-      const pass = await onePass(engine, { discover: !falsifier("skip_manual_tick_discovery") });
-      reportMissed(pass, true);
-      if (pass.found.length > 0) console.log(`queued ${pass.found.join(", ")}`);
-      report(pass.moved as TickResult);
-    });
-  });
 
-program
-  .command("run")
-  .description("Keep advancing until nothing is due")
-  .option("--max <n>", "stop after this many moves", "100")
-  .action(async (options: { max: string }) => {
-    const profile = selected();
-    if (stopSwitch.isRequested()) {
-      console.error(`the handbrake is on: ${stopSwitch.reason()}. Run \`amy start\` to release it.`);
-      process.exitCode = 1;
-      return;
-    }
-    await aroundWorkflow(profile, async () => {
-      const engine = await engineOrExit(true);
-      const max = Number(options.max);
 
-      // Refusing the next tick is not stopping while an agent call is still
-      // running, so the watcher ends the children the moment the brake is
-      // pulled rather than at the next boundary.
-      let stopping = false;
-      const unwatch = stopSwitch.watch((reason) => {
-        stopping = true;
-        const killed = runner.killAll();
-        console.error(`stopping: ${reason}${killed ? ` (ended ${killed} child process(es))` : ""}`);
-      });
 
-      try {
-        for (let move = 0; move < max && !stopping; move += 1) {
-          const pass = await onePass(engine, { discover: !falsifier("skip_manual_run_discovery") });
-          reportMissed(pass, true);
-          if (pass.found.length > 0) console.log(`queued ${pass.found.join(", ")}`);
-          const result = pass.moved as TickResult;
-          report(result);
-          if (result.kind === "idle" || result.kind === "stopped") return;
-        }
 
-        console.log(`stopped after ${max} moves`);
-      } finally {
-        unwatch();
-      }
-    });
-  });
 
-const brief = program
-  .command("brief")
-  .description("The current statement of a feature, the sections its workflow asks for, and whether it is ready");
-
-brief
-  .command("show", { isDefault: true })
-  .description("The current statement of a feature, as the workflow keeps it")
-  .argument("<id>", "the brief id, as the workflow named it")
-  .option("--json", "the same snapshot as data, for something else to render")
-  .action(async (id: string, options: { json?: boolean }) => {
-    const profile = selected();
-    // A project whose brief/ phase is neither present nor declared is refused
-    // at the mount, naming the folder; the answer here is that refusal.
-
-    // Assembled, because the store is a mounted port rather than a path:
-    // `amy brief show` resolves the adapter the same way a tick does, and a
-    // caller never learns where the files live. A mount that will not come
-    // up is exactly when somebody wants to look, so the refusal is reported
-    // rather than thrown.
-    const assembled = await assemble(profile);
-    const store = assembled.ok ? (assembled.mounted.ports.get("brief") as BriefStore | undefined) : undefined;
-
-    if (!store) {
-      const why = assembled.ok
-        ? "nothing mounted the `brief` port"
-        : `amy could not start: ${assembled.problems.join("; ")}`;
-      console.error(`there is no brief \`${id}\`: ${why}`);
-      process.exitCode = 1;
-      return;
-    }
-
-    // One snapshot, both renderings, the way `amy status` does: the person
-    // and the machine read the same brief at the same revision, so they
-    // cannot disagree about what it currently says.
-    const record = await store.get(id);
-    if (!record) {
-      console.error(`there is no brief \`${id}\``);
-      process.exitCode = 1;
-      return;
-    }
-    const view = renderBrief(record);
-
-    if (options.json) {
-      console.log(JSON.stringify({ id: record.id, revision: view.revision, explains: record.explains, updatedAt: record.updatedAt, text: view.text }, null, 2));
-      return;
-    }
-
-    console.log(`${record.id}, revision ${view.revision}, explaining ${record.explains.join(", ")}`);
-    console.log();
-    console.log(view.text);
-  });
-
-brief
-  .command("sections")
-  .description("The sections the workflow's brief asks for, in the order grooming asks them, and which phase asks each")
-  .option("--json", "the same list as data, for an agent grooming the brief")
-  .action(async (options: { json?: boolean }) => {
-    const opened = await openBrief(selected());
-    if (!opened.ok) return refuseBrief(opened.why);
-    const sections = sectionsOf(opened.briefs);
-    if (options.json) {
-      console.log(JSON.stringify({
-        phases: opened.briefs.map((one) => ({
-          phase: one.phase,
-          workflow: one.workflow,
-          sections: one.declaration?.sections ?? [],
-          check: one.declaration?.check !== undefined,
-        })),
-        sections,
-      }, null, 2));
-      return;
-    }
-    for (const one of sections) console.log(`${one.phase === null ? "" : `${one.phase}/  `}${one.section}`);
-  });
-
-brief
-  .command("write")
-  .description("Answer one section of a brief through the brief port, replacing what it said before")
-  .argument("<id>", "the brief id, as the workflow named it")
-  .argument("<section>", "a section the workflow's brief declares")
-  .argument("[body]", "the answer; read from standard input when omitted or `-`")
-  .option("--from <file>", "read the answer from a file, which is how a body with newlines is written without a shell")
-  .option("--explains <ids>", "the work ids the brief explains, comma-separated; kept from the stored brief when omitted")
-  .action(async (id: string, section: string, text: string | undefined, options: { from?: string; explains?: string }) => {
-    const opened = await openBrief(selected());
-    if (!opened.ok) return refuseBrief(opened.why);
-    const declared = sectionsOf(opened.briefs).map((one) => one.section);
-    if (!declared.includes(section)) {
-      return refuseBrief(`\`${section}\` is not a section this workflow's brief declares — it asks for ${declared.map((name) => `\`${name}\``).join(", ")}`);
-    }
-    const read = answerBody(text, options.from);
-    if (read !== undefined && "refused" in read) return refuseBrief(read.refused);
-    const body = read?.body ?? await readStandardInput();
-    if (body.trim() === "") return refuseBrief(`the answer to \`${section}\` is empty: a blank section is one the brief does not answer`);
-    // Read, then written whole through the port, which replaces the brief
-    // atomically: the section order is the declaration's, never the order
-    // the answers happened to arrive in.
-    const stored = await opened.store.get(id);
-    const explains = options.explains !== undefined
-      ? options.explains.split(",").map((one) => one.trim()).filter((one) => one !== "")
-      : stored?.explains ?? [];
-    const sections = withSection(opened.briefs, stored, section, body.replace(/\s+$/, ""));
-    // A brief is written only when its text moved: the same answer again
-    // keeps its revision, and its age for retirement.
-    if (stored && !briefMoved(stored, sections, explains)) {
-      console.log(`\`${section}\` already says that in ${stored.id}, revision ${stored.revision}: nothing written`);
-      return;
-    }
-    const written = await opened.store.write({ id, sections, explains, at: new Date().toISOString() });
-    console.log(`wrote \`${section}\` to ${written.id}, revision ${written.revision}`);
-  });
-
-brief
-  .command("check")
-  .description("Judge a brief against every phase's declared sections and check; exits non-zero while anything is refused")
-  .argument("<id>", "the brief id, as the workflow named it")
-  .option("--json", "the refusals and the next section to ask, as data")
-  .action(async (id: string, options: { json?: boolean }) => {
-    const opened = await openBrief(selected());
-    if (!opened.ok) return refuseBrief(opened.why);
-    let operations: ReturnType<typeof operationsOffered>;
-    try {
-      operations = operationsOffered(opened.mounted);
-    } catch (error) {
-      return refuseBrief((error as Error).message);
-    }
-    const result = await checkBrief(opened.briefs, id, await opened.store.get(id), operations);
-    if (result.refusals.length > 0) process.exitCode = 1;
-    if (options.json) {
-      console.log(JSON.stringify({ ...result, ok: result.refusals.length === 0 }, null, 2));
-      return;
-    }
-    if (result.revision === 0) console.log(`no brief \`${id}\` is stored yet: every section is still to answer`);
-    if (result.refusals.length === 0) {
-      console.log(`${id}, revision ${result.revision}: ready — every phase's check accepts it`);
-      return;
-    }
-    for (const refusal of result.refusals) {
-      const phase = refusal.phase === null ? "" : `${refusal.phase}/ `;
-      console.log(`refused  ${phase}${refusal.section === undefined ? "" : `${refusal.section}: `}${refusal.rule}`);
-    }
-    if (result.next) console.log(`next: ${result.next.phase === null ? "" : `${result.next.phase}/ `}${result.next.section}`);
-  });
 
 /** The mounted brief port and what the selected workflow declares about briefs, or why there is neither. */
 async function openBrief(
@@ -1727,88 +1300,6 @@ function answerBody(text: string | undefined, from: string | undefined): { body:
   }
 }
 
-program
-  .command("status")
-  .description("Show where every piece of work stands and what the queue holds")
-  .option("--json", "the same thing as data, for something else to render")
-  .option("--all", "include work that has finished")
-  .action(async (options: { json?: boolean; all?: boolean }) => {
-    const profile = selected();
-    const place = profilePaths(home, profile);
-    const queue = new FileQueue(place.queue, "id", false);
-
-    // Mounted only to ask the workflow which of its states are waiting
-    // ones. A mount that will not come up is exactly when somebody wants to
-    // look, so the records are still reported, without that column.
-    const assembled = await assembleForInspection(profile);
-    const { usage, now } = await usageThenNow(() => subscriptionUsage(assembled));
-    const workflow = assembled.ok ? assembled.mounted.workflow : undefined;
-    const waiting = workflow?.waitingStates;
-    const terminal = workflow?.terminalStates;
-
-    const records = new FileStore<AnyRecord>(place.records, false)
-      .all()
-      .sort((a, b) => a.id.localeCompare(b.id));
-
-    const live = runningProfileDaemon(profile)?.record;
-    const held = stopSwitch.isRequested() ? stopSwitch.reason() : null;
-    const notes = countIn(place.notes);
-    const asked = countIn(place.needsInput);
-
-    if (options.json) {
-      console.log(JSON.stringify(snapshot(), null, 2));
-      return;
-    }
-
-    // The page is a view of the same snapshot `--json` prints, drawn as
-    // text: what a window shows has to be what the terminal would have said.
-    console.log(renderText(statusView(snapshot(), { all: options.all ?? false, inbox: place.needsInput })));
-
-    /**
-     * Everything above, as data.
-     *
-     * Its own function because the two renderings share every fact and
-     * neither should be able to drift from the other: what a page shows has
-     * to be what the terminal would have said.
-     */
-    function snapshot(): StatusSnapshot {
-      return {
-        at: now.toISOString(),
-        home,
-        profile: profile.name,
-        workflow: profile.workflow,
-        mounted: assembled.ok,
-        problems: assembled.ok ? [] : assembled.problems,
-        states: workflow?.states ?? [],
-        waitingStates: waiting ?? [],
-        terminalStates: workflow?.terminalStates ?? [],
-        records: records.map((record) => ({
-          id: record.id,
-          state: record.state,
-          waiting: waiting ? waiting.includes(record.state) : null,
-          finished: terminal ? terminal.includes(record.state) : null,
-          repo: record.repo ?? null,
-          pullRequest: record.pullRequestNumber ?? null,
-          updatedAt: record.updatedAt,
-          attempts: record.attempts,
-          history: record.history,
-          ...standingThroughCalls(workflow as Workflow | undefined, record),
-        })),
-        queue: {
-          due: queue.ready(now).length,
-          pending: queue.pending().length,
-          running: queue.running().length,
-          finished: queue.completed().length,
-        },
-        phases: phasesOf(profile.project, workflow),
-        loop: live ?? null,
-        paused: held,
-        notes,
-        needsInput: asked,
-        usage,
-      };
-    }
-  });
 
 /** Readers run only for inspection; one unavailable subscription leaves the others visible. */
 async function subscriptionUsage(assembled: Assembled): Promise<readonly SubscriptionUsage[]> {
@@ -1846,27 +1337,6 @@ function countIn(directory: string): number {
   return fs.readdirSync(directory).filter((name) => name.endsWith(".md")).length;
 }
 
-program
-  .command("budget")
-  .description("What the agents have spent, and how close that is to the ceiling")
-  .action(async () => {
-    const parsed = parseBudget(configuredBudget());
-    if (!parsed.ok) {
-      for (const problem of parsed.problems) console.error(problem);
-      process.exitCode = 1;
-      return;
-    }
-
-    const profile = selected();
-    const log = new FileEventLog(profilePaths(home, profile).log, undefined, build, false);
-    const lines = await budgetReport({
-      limits: parsed.limits,
-      usage: async () => await subscriptionUsage(await assembleForInspection(profile)),
-      events: (since) => log.read(since),
-      clock: () => new Date(),
-    });
-    for (const line of lines) console.log(line);
-  });
 
 /**
  * Where an added package lands in the config, from what mounting it said.
@@ -2475,25 +1945,7 @@ function configuredBudget(config: AmyConfig = configFor(selected()), profile: Pr
   return slice && typeof slice === "object" ? (slice as Record<string, unknown>).budget : undefined;
 }
 
-const pluginCommand = program.command("plugin").description("What is mounted, and what is not");
 
-program
-  .command("add")
-  .description("Add a workflow or a plugin: install it, mount it, and check the machine boots")
-  .argument("<spec>", "a package name, a URL, a git URL, or a path")
-  .option("--fork", "take the package's source as a fork this profile owns, instead of the config's `add`")
-  .option("--package", "install the published package, instead of the config's `add`")
-  .option("--to <dir>", "the directory the fork goes into, instead of the config's `forks`")
-  .action(async (spec: string, options: { fork?: boolean; package?: boolean; to?: string }) => {
-    try {
-      const config = loadConfig(home);
-      if (addModeFor(config, options) === "fork") await forkCommand(home, config, spec, options.to);
-      else await addCommand(home, spec);
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
-    }
-  });
 
 program
   .command("remove")
@@ -2510,46 +1962,6 @@ program
     }
   });
 
-/**
- * `amy update`: move an install forward without leaving it half-moved.
- *
- * The two roots are read, every range in them is resolved again, and the
- * packages that would move are named. `--check` stops there. Otherwise each
- * one is installed, imported as a probe, and — when every configured profile
- * mounts at the new version — declared done. A version that will not import
- * or mount is rolled back to the version that did, which is knowable
- * because the old one was resolvable a second ago. The loop is refused
- * first: swapping a package under a running daemon is the one thing that
- * turns a deterministic machine into a flaky one.
- */
-program
-  .command("update")
-  .description("Move this install forward: both roots, refusing to leave the machine half-updated")
-  .option("--check", "name every package that would move, and to what, without moving anything")
-  .option("--repair", "test the profiles and release an installation that may have moved")
-  .argument("[package]", "one package to update, by the name the root's manifest carries")
-  .action(async (pkg: string | undefined, options: { check?: boolean; repair?: boolean }) => {
-    try {
-      if (options.repair === true) {
-        process.exitCode = await repairIncompleteInstallation(home, { mountProfiles: assembleProfiles, verifyInstallation: verifyRepair });
-        return;
-      }
-      const code = await updateCommand(home, runner, pkg, options.check === true, {
-        mountProfiles: assembleProfiles,
-        skillsInto: rewriteSkillsInto,
-        scheduled: process.env.AMY_SCHEDULED_UPDATE === "1",
-      });
-      if (code === 0 && options.check !== true) {
-        const moved = await postUpdateContributions();
-        migrateRootFiles(home, moved, commandOut);
-        await refreshPricesWhenStale(moved, commandEnvironment());
-      }
-      process.exitCode = code;
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
-    }
-  });
 
 /** The migration's own words, printed the way an update says anything. */
 function migrationSays(home: string): void {
@@ -3286,158 +2698,9 @@ function rewriteSkillsInto(): string[] {
   return lines;
 }
 
-pluginCommand
-  .command("list")
-  .description("The plugins this install mounts, and what they assembled into")
-  .action(async () => {
-    const config = configFor(selected());
-    const profile = selected(config);
-    const specs = pluginList(config, profile);
-    const source = profile.plugins.length > 0 ? ".amy/config.yaml" : "what this workflow needs";
 
-    console.log(`${specs.length} plugin(s) to mount, from ${source}:\n`);
 
-    const loaded = await loadMountable(specs, profile.name);
-    for (const spec of specs) {
-      const found = loaded.bySpec.get(spec);
-      const version = found ? pluginVersion(home, paths(home).plugins, spec) : undefined;
-      console.log(`  ${found ? "ok  " : "FAIL"} ${spec}${version ? `  ${version}` : ""}`);
-    }
-    for (const problem of loaded.problems) console.log(`  ${problem}`);
 
-    // Installed and mounted are different questions, and the answer to the
-    // second is useless without the first: a plugin on disk that no config
-    // names does nothing, and a config naming one that is not there is a
-    // boot refusal waiting to happen.
-    const present = installedPlugins(paths(home).plugins);
-    const idle = present.filter((name) => !specs.includes(name));
-    console.log(`\n${present.length} installed, ${specs.length} mounted`);
-    if (idle.length > 0) console.log(`installed but not mounted: ${idle.join(", ")}`);
-
-    const outcome = await assemble(profile);
-    if (!outcome.ok) {
-      console.log("\nassembled: no");
-      for (const problem of outcome.problems) console.log(`  ${problem}`);
-      process.exitCode = 1;
-      return;
-    }
-
-    const { mounted } = outcome;
-    console.log(
-      `\nassembled: ${mounted.ports.size} port(s), ${mounted.actions.size} action(s), ` +
-        `${[...mounted.contributions.values()].reduce((n, c) => n + c.size, 0)} contribution(s)`,
-    );
-    console.log(`workflow: ${mounted.workflow?.name ?? "none"}`);
-  });
-
-/** The settings one mounted thing would take, printed the way explain says them. */
-
-const configCommand = program.command("config").description("What this machine would read, if it mounted");
-
-configCommand
-  .command("explain [plugin]")
-  .description("Every setting the machine and its mounted plugins carry, with its type, default and why")
-  .action(async (plugin: string | undefined) => {
-    // The report is data in its own module, so the tests and the gate can
-    // read what this prints without a subprocess. What the command adds is
-    // only where the answer lands — stdout, or nothing worth an exit of 0.
-    const config = configFor(selected());
-    // Where the installed packages are: the report reads the plugins this
-    // machine mounted, not whichever copy a repo checkout sees first.
-    const report = await explainReport(config, selected(config), plugin, pluginResolver(home, selected(config).name), paths(home).plugins);
-    for (const line of report.lines) console.log(line);
-    if (report.refused !== undefined) {
-      console.error(report.refused);
-      process.exitCode = 1;
-      return;
-    }
-    for (const problem of report.problems) {
-      console.error(problem);
-      process.exitCode = 1;
-    }
-  });
-
-program
-  .command("skills")
-  .description("Install amy's skills into ~/.amy/skills and the harnesses on this machine")
-  .option("--all", "every harness found, without asking")
-  .option("--harness <name>", "one harness by name, without asking")
-  .option("--dir <path>", "a directory, for a harness this does not know")
-  .option("--recorded", "rewrite into amy's own root and the harnesses `amy skills` wrote to before, and nothing else")
-  .action((options: { all?: boolean; harness?: string; dir?: string; recorded?: boolean }) => {
-    const skills = shipped();
-    const own = ownSkillRoot(home);
-
-    // amy's own root is written first and always, unless this is the update's
-    // half: `writeSkills` writes it inside its own rollback, and writing it
-    // here would snapshot the rejected release into the rollback.
-    if (!options.recorded && !installOwn()) return;
-
-    // The update's half: every harness the record names, and nothing else.
-    // A harness that is installed but was never written to is not written to
-    // now — writing skills into a harness somebody did not choose is a
-    // decision nobody made.
-    if (options.recorded) {
-      const wrote = writeSkills(home, install, () => skills, (name) =>
-        harnesses().find((harness) => harness.name === name)?.skills,
-      );
-      console.log(`${wrote.length} file(s): amy's own root, and every harness recorded before`);
-      return;
-    }
-
-    const found = installedHarnesses();
-
-    if (options.dir) {
-      // Resolved once, before both the install and the record: a relative
-      // `--dir` recorded as typed would later be interpreted by `amy update`
-      // against whatever directory it runs from, rewriting a directory the
-      // operator never named.
-      const directory = path.resolve(options.dir);
-      wrote(install(directory, skills), directory);
-      recordWrite(home, { directory });
-      return;
-    }
-
-    if (found.length === 0) {
-      console.log(`no harness found: the skills are in ${own}. Pass --dir or --harness to write them into a harness too.`);
-      return;
-    }
-
-    const chosen = options.all
-      ? found
-      : options.harness
-        ? found.filter((harness) => harness.name === options.harness)
-        : ask(found);
-
-    if (chosen.length === 0) {
-      console.error(`no such harness here. Found: ${found.map((h) => h.name).join(", ")}`);
-      process.exitCode = 1;
-      return;
-    }
-
-    for (const harness of chosen) wrote(install(harness.skills, skills), harness.name);
-    for (const harness of chosen) recordWrite(home, { harness: harness.name });
-    console.log(`\n${skills.length} skill(s): ${skills.map(([name]) => `/${name}`).join(", ")}`);
-    console.log(`amy's own root: ${own}`);
-    console.log("Recorded, so the next `amy update` rewrites them into the same places.");
-
-    function installOwn(): boolean {
-      try {
-        wrote(install(own, skills), own);
-        return true;
-      } catch (error) {
-        // A root amy cannot write is a failed install, named by its directory.
-        console.error(`could not write ${own}: ${(error as Error).message}`);
-        process.exitCode = 1;
-        return false;
-      }
-    }
-
-    function wrote(files: string[], where: string): void {
-      console.log(`${where}: ${files.length} skill(s)`);
-      for (const file of files) console.log(`  ${file}`);
-    }
-  });
 
 /**
  * Which harnesses to write to.
@@ -3513,65 +2776,8 @@ const workflowCommand = program
   .command("workflow")
   .description("What this install can drive, and what it keeps");
 
-workflowCommand
-  .command("new")
-  .description("Write an editable workflow under ~/.amy/workflows")
-  .argument("<name>", "one directory name, such as oncall")
-  .option("--from <file>", "a Mermaid stateDiagram-v2 to copy in as the workflow's shape, every decision a stub")
-  .action((name: string, options: { from?: string }) => {
-    try {
-      const directory = writeWorkflow(home, name, loadConfig(home), options.from);
-      console.log(`wrote ${directory}`);
-      console.log(`check it with: amy workflow check ${name}`);
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
-    }
-  });
 
-workflowCommand
-  .command("add")
-  .description("Copy a workflow into one of your own, to call it there as code you own")
-  .argument("<spec>", "a package amy installed, or a path to a workflow's directory or entry")
-  .requiredOption("--into <name>", "the workflow of your own it is copied into, under ~/.amy/workflows")
-  .action(async (spec: string, options: { into: string }) => {
-    try {
-      const added = await addWorkflowInto(home, spec, options.into, { runner: new NodeCommandRunner(), pluginsRoot: paths(home).plugins });
-      const from = path.relative(path.join(workflowsDirectory(home), options.into), added.entry).split(path.sep).join("/");
-      console.log(`copied into ${added.directory}`);
-      console.log(`import { plugin } from "./${from}" in ${options.into}, and bind a call state to it with \`call(plugin)\``);
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
-    }
-  });
 
-workflowCommand
-  .command("check")
-  .description("Drive a workflow's walkthrough, or check its composition with --json")
-  .argument("<name>", "the configured workflow to check")
-  .option("--json", "check the composition instead of walking the lifecycle: mounted bindings, contracts and outcome coverage, with stable codes; custom states are not walked")
-  .action(async (name: string, options: { json?: boolean }) => {
-    const resolve = pluginResolver(home, name);
-    if (options.json) {
-      const check = await checkComposition(home, name, loadConfig(home), { resolve });
-      console.log(JSON.stringify(check, null, 2));
-      if (check.status !== "passed") process.exitCode = 1;
-      return;
-    }
-    const { problems, stubs, drawnNotWalked } = await inspectWorkflow(home, name, loadConfig(home), pluginResolver(home, name));
-    // What is left to write is said whether or not the walk is green: for a
-    // workflow still being written, it is the to-do list.
-    for (const state of stubs) console.log(`not written yet: the decision for ${state}`);
-    for (const edge of drawnNotWalked) console.log(`drawn, not walked: ${edge.from} → ${edge.to}`);
-    if (problems.length === 0) {
-      console.log(stubs.length > 0 ? `${name} mounts: ${stubs.length} decision(s) are not written yet` : `${name} settles: its walkthrough is green`);
-      return;
-    }
-    console.error(`${name} does not pass its walkthrough:`);
-    for (const problem of problems) console.error(`  ${problem}`);
-    process.exitCode = 1;
-  });
 
 workflowCommand
   .command("export")
@@ -3591,113 +2797,6 @@ workflowCommand
       console.error(error instanceof Error ? error.message : String(error));
       process.exitCode = 1;
     }
-  });
-
-if (!falsifier("stale_skill_command_names")) {
-  workflowCommand
-    .command("patch")
-    .description("Preview a revision-bound edit to workflow.mmd and bindings.generated.ts, and publish it with --apply")
-    .argument("<name>", "the configured workflow to patch")
-    .requiredOption("--file <path>", "the request: the revision it was read at, the diagram, and the managed bindings")
-    .option("--apply", "write the two managed files, when the revision still matches")
-    .option("--revision <revision>", "the revision the composition was read at, as `amy workflow export --json` names it")
-    .action(async (name: string, options: { file: string; apply?: boolean; revision?: string }) => {
-      try {
-        const request: unknown = JSON.parse(fs.readFileSync(options.file, "utf-8"));
-        const config = loadConfig(home);
-        const report = await patchComposition(home, name, config, {
-          request,
-          apply: options.apply === true || falsifier("apply_patch_without_flag"),
-          ...(options.revision === undefined ? {} : { revision: options.revision }),
-          resolve: pluginResolver(home, name),
-          mounted: () => mountedOperations(config, name),
-        });
-        if (report.problems) {
-          for (const problem of report.problems) {
-            console.error(`patch refused: ${problem.code} ${problem.message}`);
-            if (problem.repair !== "") console.error(`  ${problem.repair}`);
-          }
-          process.exitCode = 1;
-          return;
-        }
-        if (report.writes) {
-          console.log(`applied ${report.revision}`);
-          return;
-        }
-        process.stdout.write(report.diff);
-      } catch (error) {
-        console.error(error instanceof Error ? error.message : String(error));
-        process.exitCode = 1;
-      }
-    });
-}
-
-workflowCommand
-  .command("list", { isDefault: true })
-  .description("Every workflow this install can drive")
-  .action(async () => {
-    const config = loadConfig(home);
-    const known = profiles(config, home);
-    const asked = resolveProfile(config, undefined, home);
-    const present = installedPlugins(paths(home).plugins);
-
-    for (const profile of Object.values(known)) {
-      const place = profilePaths(home, profile);
-      const live = runningProfileDaemon(profile)?.record;
-      const held = fs.existsSync(place.records) ? fs.readdirSync(place.records).length : 0;
-      const marks = [
-        asked.ok && asked.profile.name === profile.name ? "default" : "",
-        live?.workflow === profile.name ? "running" : "",
-        localWorkflow(home, profile.workflow) ? `local: ${workflowsDirectory(home)}` : "",
-        present.includes(profile.workflow) || localWorkflow(home, profile.workflow) || isFilesystemWorkflow(profile.workflow) ? "" : "not installed",
-      ].filter(Boolean);
-
-      console.log(
-        `${profile.name.padEnd(18)} ${profile.workflow.padEnd(32)} ` +
-          `${String(held).padStart(3)} record(s)  ${marks.join(", ")}`,
-      );
-    }
-  });
-
-const queueCommand = program.command("queue").description("Inspect and tidy the queue");
-
-queueCommand
-  .command("prune")
-  .description("Delete finished queue items past their retention")
-  .option("--days <n>", "override the configured retention")
-  .action(async (options: { days?: string }) => {
-    const profile = selected();
-    // The retention is the selected profile's setting: its own file may set a
-    // shorter one than the machine, and prune must keep what that loop keeps.
-    const config = configFor(profile);
-    const days = options.days ? Number(options.days) : config.retentionDays;
-    const now = new Date();
-    const removed = new FileQueue(profilePaths(home, profile).queue).prune(days, now);
-    const assembled = await assemble(profile);
-    const briefStore = assembled.ok ? (assembled.mounted.ports.get("brief") as BriefStore | undefined) : undefined;
-    const records = assembled.ok ? assembled.mounted.store : undefined;
-    const terminal = assembled.ok ? new Set(assembled.mounted.workflow?.terminalStates ?? []) : new Set<string>();
-    // A shared project brief may still explain live work in another phase.
-    // Until the project has one cross-phase retention view, auto-pruning it
-    // would be destructive; ordinary profile-local briefs retain their
-    // existing retention behaviour.
-    const retired = !profile.project && briefStore && records
-      ? await briefStore.retired((id) => terminal.has(records.load(id)?.state ?? ""), days * 86_400_000, now)
-      : [];
-    await Promise.all(retired.map((id) => briefStore!.remove(id)));
-    console.log(`removed ${removed} finished item(s) and ${retired.length} retired brief(s) older than ${days} day(s)`);
-  });
-
-queueCommand
-  .command("recover")
-  .description("Return items abandoned by a dead worker")
-  .action(() => {
-    const config = configFor(selected());
-    const recovered = new FileQueue(profilePaths(home, selected()).queue).recover(
-      config.staleClaimMs,
-      new Date(),
-    );
-    console.log(`returned ${recovered.length} abandoned item(s)`);
   });
 
 /**
@@ -3768,7 +2867,46 @@ async function gatherBuilt(config: AmyConfig, known: readonly Profile[]): Promis
   return gather(config, known, loadMountable);
 }
 
+/**
+ * The contributions that do not wait for a config: amy's own services, and
+ * the workflow bundled with the command line. They answer on an install that
+ * does not assemble, so `doctor`, `setup` and `amy --help` still work.
+ */
+function bundledContributions(): Contribution[] {
+  const operations = [...services.operations.values()];
+  const servicesPlugin = { name: "@amykit/services", operations, register: () => {} } as unknown as Contribution["plugin"];
+  const setupOperations = [...(setupWorkflowPlugin.operations ?? [])];
+  const setupPlugin = setupWorkflowPlugin as unknown as Contribution["plugin"];
+  const dropPatch = falsifier("stale_skill_command_names");
+  const ownedByServices = new Set(operations.map((operation) => operation.id));
+  return [
+    {
+      owner: "@amykit/services",
+      spec: "@amykit/services",
+      plugin: servicesPlugin,
+      profiles: [],
+      operations: operations.filter((operation) => !(dropPatch && operation.cli?.words.join(" ") === "workflow patch")),
+      checks: [],
+      files: [],
+      setup: [],
+      host: (json) => servicesHost(json),
+    },
+    {
+      owner: setupWorkflowPlugin.name,
+      spec: setupWorkflowPlugin.name,
+      plugin: setupPlugin,
+      profiles: [],
+      operations: setupOperations.filter((operation) => !ownedByServices.has((operation as { id?: string }).id ?? "")) as unknown as Contribution["operations"],
+      checks: (setupWorkflowPlugin.checks ?? []) as unknown as Contribution["checks"],
+      files: (setupWorkflowPlugin.files ?? []) as unknown as Contribution["files"],
+      setup: (setupWorkflowPlugin.setup ?? []) as unknown as Contribution["setup"],
+      host: () => setupHost(),
+    },
+  ];
+}
+
 async function pluginContributions(): Promise<readonly Contribution[]> {
+  const bundled = bundledContributions();
   let gathered;
   try {
     const config = loadConfig(home);
@@ -3777,7 +2915,7 @@ async function pluginContributions(): Promise<readonly Contribution[]> {
     // A config this process cannot read is `doctor`'s to report, not a reason
     // `amy --help` stops working: the command line that would say what is
     // wrong has to come up on the machine that is wrong.
-    return [];
+    return bundled;
   }
 
   if (gathered.problems.length > 0) {
@@ -3785,7 +2923,7 @@ async function pluginContributions(): Promise<readonly Contribution[]> {
     process.exit(1);
   }
 
-  return gathered.contributions;
+  return [...bundled, ...gathered.contributions];
 }
 
 /** A plugin command runs under one profile, or says which ones may run it. */
@@ -3818,6 +2956,1000 @@ const commandOut = {
   error: (text: string) => console.error(text),
 };
 
+
+// Host calls behind amy's own operations: each command's behaviour, kept where the host's modules are.
+const host_setup_start = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  await setTheMachineUp(
+    input["plugin"] as string | undefined,
+    {
+      ...(input["harness"] !== undefined ? { harness: String(input["harness"]) } : {}),
+      ...(input["workflow"] !== undefined ? { workflow: String(input["workflow"]) } : {}),
+      ...(input["channels"] !== undefined ? { channels: Array.isArray(input["channels"]) ? (input["channels"] as string[]).join(",") : String(input["channels"]) } : {}),
+    },
+  );
+  return { lines: [] };
+};
+const host_install_doctor = async (): Promise<{ lines: string[] }> => {
+  const act = async () => {
+    const machine = loadConfig(home);
+
+    // A machine that has not named a workflow yet is the machine doctor is
+    // for: it reports everything else it can see, then names the one thing
+    // that is missing in the words the operator can act on — rather than
+    // exiting at the selection step with nothing reported.
+    const resolution = resolveProfile(machine, program.opts<{ workflow?: string }>().workflow, home);
+    if (!resolution.ok) {
+      await doctorReport(
+        machine,
+        { name: "", workflow: "", plugins: [], takesNotes: false, takesTasks: false, settings: {} },
+        resolution.problem,
+      );
+      process.exitCode = 1;
+      return;
+    }
+
+    // The profile reads the machine's config with its own over it, and doctor
+    // reports on the files and slices that made the profile it is asked about.
+    await doctorReport(configFor(resolution.profile), resolution.profile);
+  };
+  await act(...([] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_machine_start = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  const act = async (options: { every: string; detached?: boolean }) => {
+    const config = configFor(selected());
+    const profile = selected(config);
+    const place = profilePaths(home, profile);
+    // A block the LaunchAgent cannot honour is refused before the handbrake is
+    // released: a start that fails is not a machine running again, and the
+    // handbrake is the machine's, not this command's to spend.
+    const processType = supervisedProcessType(config, options.detached === true);
+    // The handbrake is one switch for the machine, and starting is how it is
+    // released: a person who stopped everything and comes back to start one
+    // workflow means the machine is running again, not one loop in a still
+    // held one.
+    if (stopSwitch.isRequested()) {
+      stopSwitch.clear();
+      console.log("released the handbrake");
+    }
+    if (refuseStart(home, profile)) return;
+
+    const problems = configuredAutoUpdateProblems(config);
+    if (problems.length > 0) throw new Error(problems.join("; "));
+
+    // Under the machine's supervisor unless asked otherwise (S27): the loop
+    // claims its own record and settles its own scheduled update, as a
+    // foreground loop does, and the supervisor starts it again when it dies.
+    if (!options.detached && await startedUnderSupervisor(profile, options.every, processType)) return;
+
+    // A detached reaper still owns the dead record and its after-timed
+    // update. Starting another loop must not clear that record before the
+    // reaper can claim it, or silently lose the scheduled maintenance.
+    await settlePendingDaemonUpdate(profile, "start", config);
+    const schedule = beginAutoUpdateInvocation(home, profile.name, config);
+    await runDueBeforeDaemonUpdate(schedule, profile, config);
+
+    // A loop is about to spend an agent's money; a table older than a week is
+    // refreshed first, and the loop starts either way.
+    migrateRootFiles(home, contributions, commandOut);
+    await refreshPricesWhenStale(contributions, commandEnvironment());
+
+    // The claim spans only the moment the loop becomes visible: an update
+    // refused to move packages while a child was between its spawn and its
+    // pid record. A due before-update runs unclaimed above, because it is
+    // an `amy update` itself and owns the boundary inside its own process.
+    // Package updates are shared across every phase, so every phase start
+    // takes the same short boundary before publishing its own PID.
+    const release = claimDaemonBoundary(paths(home).pid);
+    if (!release) {
+      console.error("the loop is starting or amy update is running; try again when it finishes");
+      process.exitCode = 1;
+      return;
+    }
+    try {
+      if (incompleteInstallation(home) !== undefined) throw new Error("installation is incomplete; run amy update --repair");
+      const shared = runningSharedDaemon();
+      if (shared) {
+        console.log(`already running: pid ${shared.pid}, driving ${shared.workflow}`);
+        return;
+      }
+      const current = runningProfileDaemon(profile);
+      if (current) {
+        console.log(`already running: pid ${current.record.pid}, driving ${current.record.workflow}`);
+        return;
+      }
+
+      // Detached, with its output on a file rather than this terminal: the
+      // point of starting it is that it outlives the session that started it.
+      const { pid, out } = spawnDetachedDaemon(profile, options.every);
+
+      scheduleDetachedReaper(schedule, profile, pid, out);
+
+      console.log(`started ${profile.name}: pid ${pid}`);
+      console.log(`Watch it: tail -f ${path.join(path.dirname(place.pid), "daemon.log")}`);
+    } finally {
+      release();
+    }
+  };
+  await act(...([input] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_machine_stop = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  const act = async (options: { all?: boolean }) => {
+    if (options.all) {
+      await stopEverything();
+      return;
+    }
+
+    if (program.opts<{ workflow?: string }>().workflow === undefined) {
+      await stopBackground();
+      return;
+    }
+    const selectedProfile = selected();
+    const live = runningProfileDaemon(selectedProfile);
+    // Removed from its supervisor first, so the loop that exits is not started again.
+    const supervised = await unsupervise(selectedProfile);
+    if (!live) {
+      console.log(supervised ? `stopped ${selectedProfile.name} under ${supervised}` : "nothing running");
+      return;
+    }
+    const { file, record } = live;
+    if (!processAlive(record.pid)) {
+      if (!shouldPreserveDaemonPid(record.workflow)) clearDaemon(file);
+      console.log(`stopped ${record.workflow}: pid ${record.pid}`);
+      return;
+    }
+
+    // Only the selected daemon is signalled. Its SIGTERM handler ends its own
+    // agent children; the machine-wide handbrake is `--all`, which also ends
+    // a `run` in another terminal and holds the next one.
+    process.kill(record.pid, "SIGTERM");
+    await waitForDaemonExit(record.pid);
+    // The detached reaper owns an after-timed update, including a crash or
+    // direct signal. Do not race it by consuming the marker here.
+    if (!shouldPreserveDaemonPid(record.workflow)) clearDaemon(file);
+    console.log(`stopped ${record.workflow}: pid ${record.pid}`);
+  };
+  await act(...([input] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_machine_mountCheck = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  const act = async (options: { config?: string; all?: boolean }) => {
+    // A config asked for in the chat is mounted from its own file first, and
+    // only one that mounts replaces config.yaml (S30). The bytes are the
+    // machine's file, so every profile read below lays that profile's own
+    // file over them, exactly as `loadConfig` lays it over config.yaml: a
+    // profile that keeps a slice of its own mounts with it here too.
+    const text = options.config ? fs.readFileSync(options.config, "utf-8") : undefined;
+    // The declared profiles are the machine's list, and a profile's own file
+    // cannot name them (A3), so any profile's read of the bytes carries the
+    // same table; this one names the profile the loop is running for.
+    const declared = text === undefined ? loadConfig(home) : loadConfigFrom(home, text, selected().name);
+    const configForCheck = (profile: Profile) => (text === undefined ? loadConfig(home, profile.name) : loadConfigFrom(home, text, profile.name));
+    // This must take the same path as daemon startup. In particular, an
+    // edited fork is rebuilt before assembly; assembling its installed copy
+    // would approve a candidate that the replacement daemon cannot boot.
+    const selectedProfiles = options.all ? Object.values(profiles(declared, home)) : [selected(declared)];
+    for (const profile of selectedProfiles) {
+      let config: AmyConfig;
+      try {
+        config = configForCheck(profile);
+      } catch (error) {
+        // A sibling's own file is that sibling's finding, named as any other
+        // profile problem is: the check goes on to the next profile rather
+        // than dying on a file this loop does not drive.
+        console.log(`${profile.name}: ${(error as Error).message}`);
+        process.exitCode = 1;
+        continue;
+      }
+      // What the loop refuses before it mounts anything, refused here too: a
+      // config that passed this and then stopped the loop at boot would not boot.
+      const schedule = [...configuredAutoUpdateProblems(config), ...configuredChatProblems(config)];
+      if (schedule.length > 0) {
+        for (const problem of schedule) console.log(`${profile.name}: ${problem}`);
+        process.exitCode = 1;
+        continue;
+      }
+      const assembled = await assemble(profile, config);
+      if (assembled.ok) continue;
+      for (const problem of assembled.problems) console.log(`${profile.name}: ${problem}`);
+      process.exitCode = 1;
+    }
+  };
+  await act(...([input] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_work_look = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  const act = (workId: string) => {
+    const place = profilePaths(home, selected());
+    const queue = new FileQueue(place.queue);
+    console.log(describePoke(workId, poke(queue, workId, new Date())));
+
+    // Asking for it by name is what releases work the engine let go of at its
+    // attempt ceiling: the marker is cleared here and nowhere else.
+    const records = new FileStore<AnyRecord>(place.records);
+    // Read and written under the store's own lock: the engine may be saving
+    // the record between a load and a save here, and that move would be lost.
+    records.update(workId, (record) => {
+      if (!record.gaveUp) return undefined;
+      const { gaveUp: _released, ...rest } = record;
+      return rest;
+    });
+  };
+  await act(...([input["workId"]] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_discovery_discover = async (): Promise<{ lines: string[] }> => {
+  const act = async () => {
+    const queued = await (await engineOrExit()).discover();
+    console.log(queued.length ? `queued ${queued.join(", ")}` : "nothing new to queue");
+  };
+  await act(...([] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_work_tick = async (): Promise<{ lines: string[] }> => {
+  const act = async () => {
+    const profile = selected();
+    await aroundWorkflow(profile, async () => {
+      const engine = await engineOrExit(true);
+      // Discovery is every pass of the loop, so a single move looks first too:
+      // work appears in the world rather than being handed over, and a tick
+      // that only moved what was already queued would do nothing on an empty
+      // queue while a ticket sat in the working status. Work already on the
+      // queue is left alone — that includes work waiting out a backoff, which
+      // is what keeps a cheap tick from trampling it.
+      const pass = await onePass(engine, { discover: !falsifier("skip_manual_tick_discovery") });
+      reportMissed(pass, true);
+      if (pass.found.length > 0) console.log(`queued ${pass.found.join(", ")}`);
+      report(pass.moved as TickResult);
+    });
+  };
+  await act(...([] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_work_run = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  const act = async (options: { max: string }) => {
+    const profile = selected();
+    if (stopSwitch.isRequested()) {
+      console.error(`the handbrake is on: ${stopSwitch.reason()}. Run \`amy start\` to release it.`);
+      process.exitCode = 1;
+      return;
+    }
+    await aroundWorkflow(profile, async () => {
+      const engine = await engineOrExit(true);
+      const max = Number(options.max);
+
+      // Refusing the next tick is not stopping while an agent call is still
+      // running, so the watcher ends the children the moment the brake is
+      // pulled rather than at the next boundary.
+      let stopping = false;
+      const unwatch = stopSwitch.watch((reason) => {
+        stopping = true;
+        const killed = runner.killAll();
+        console.error(`stopping: ${reason}${killed ? ` (ended ${killed} child process(es))` : ""}`);
+      });
+
+      try {
+        for (let move = 0; move < max && !stopping; move += 1) {
+          const pass = await onePass(engine, { discover: !falsifier("skip_manual_run_discovery") });
+          reportMissed(pass, true);
+          if (pass.found.length > 0) console.log(`queued ${pass.found.join(", ")}`);
+          const result = pass.moved as TickResult;
+          report(result);
+          if (result.kind === "idle" || result.kind === "stopped") return;
+        }
+
+        console.log(`stopped after ${max} moves`);
+      } finally {
+        unwatch();
+      }
+    });
+  };
+  await act(...([input] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_brief_show = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  const act = async (id: string, options: { json?: boolean }) => {
+    const profile = selected();
+    // A project whose brief/ phase is neither present nor declared is refused
+    // at the mount, naming the folder; the answer here is that refusal.
+
+    // Assembled, because the store is a mounted port rather than a path:
+    // `amy brief show` resolves the adapter the same way a tick does, and a
+    // caller never learns where the files live. A mount that will not come
+    // up is exactly when somebody wants to look, so the refusal is reported
+    // rather than thrown.
+    const assembled = await assemble(profile);
+    const store = assembled.ok ? (assembled.mounted.ports.get("brief") as BriefStore | undefined) : undefined;
+
+    if (!store) {
+      const why = assembled.ok
+        ? "nothing mounted the `brief` port"
+        : `amy could not start: ${assembled.problems.join("; ")}`;
+      console.error(`there is no brief \`${id}\`: ${why}`);
+      process.exitCode = 1;
+      return;
+    }
+
+    // One snapshot, both renderings, the way `amy status` does: the person
+    // and the machine read the same brief at the same revision, so they
+    // cannot disagree about what it currently says.
+    const record = await store.get(id);
+    if (!record) {
+      console.error(`there is no brief \`${id}\``);
+      process.exitCode = 1;
+      return;
+    }
+    const view = renderBrief(record);
+
+    if (options.json) {
+      console.log(JSON.stringify({ id: record.id, revision: view.revision, explains: record.explains, updatedAt: record.updatedAt, text: view.text }, null, 2));
+      return;
+    }
+
+    console.log(`${record.id}, revision ${view.revision}, explaining ${record.explains.join(", ")}`);
+    console.log();
+    console.log(view.text);
+  };
+  await act(...([input["id"], input] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_brief_sections = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  const act = async (options: { json?: boolean }) => {
+    const opened = await openBrief(selected());
+    if (!opened.ok) return refuseBrief(opened.why);
+    const sections = sectionsOf(opened.briefs);
+    if (options.json) {
+      console.log(JSON.stringify({
+        phases: opened.briefs.map((one) => ({
+          phase: one.phase,
+          workflow: one.workflow,
+          sections: one.declaration?.sections ?? [],
+          check: one.declaration?.check !== undefined,
+        })),
+        sections,
+      }, null, 2));
+      return;
+    }
+    for (const one of sections) console.log(`${one.phase === null ? "" : `${one.phase}/  `}${one.section}`);
+  };
+  await act(...([input] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_brief_write = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  const act = async (id: string, section: string, text: string | undefined, options: { from?: string; explains?: string }) => {
+    const opened = await openBrief(selected());
+    if (!opened.ok) return refuseBrief(opened.why);
+    const declared = sectionsOf(opened.briefs).map((one) => one.section);
+    if (!declared.includes(section)) {
+      return refuseBrief(`\`${section}\` is not a section this workflow's brief declares — it asks for ${declared.map((name) => `\`${name}\``).join(", ")}`);
+    }
+    const read = answerBody(text, options.from);
+    if (read !== undefined && "refused" in read) return refuseBrief(read.refused);
+    const body = read?.body ?? await readStandardInput();
+    if (body.trim() === "") return refuseBrief(`the answer to \`${section}\` is empty: a blank section is one the brief does not answer`);
+    // Read, then written whole through the port, which replaces the brief
+    // atomically: the section order is the declaration's, never the order
+    // the answers happened to arrive in.
+    const stored = await opened.store.get(id);
+    const explains = options.explains !== undefined
+      ? options.explains.split(",").map((one) => one.trim()).filter((one) => one !== "")
+      : stored?.explains ?? [];
+    const sections = withSection(opened.briefs, stored, section, body.replace(/\s+$/, ""));
+    // A brief is written only when its text moved: the same answer again
+    // keeps its revision, and its age for retirement.
+    if (stored && !briefMoved(stored, sections, explains)) {
+      console.log(`\`${section}\` already says that in ${stored.id}, revision ${stored.revision}: nothing written`);
+      return;
+    }
+    const written = await opened.store.write({ id, sections, explains, at: new Date().toISOString() });
+    console.log(`wrote \`${section}\` to ${written.id}, revision ${written.revision}`);
+  };
+  await act(...([input["id"], input["section"], input["body"], input] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_brief_check = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  const act = async (id: string, options: { json?: boolean }) => {
+    const opened = await openBrief(selected());
+    if (!opened.ok) return refuseBrief(opened.why);
+    let operations: ReturnType<typeof operationsOffered>;
+    try {
+      operations = operationsOffered(opened.mounted);
+    } catch (error) {
+      return refuseBrief((error as Error).message);
+    }
+    const result = await checkBrief(opened.briefs, id, await opened.store.get(id), operations);
+    if (result.refusals.length > 0) process.exitCode = 1;
+    if (options.json) {
+      console.log(JSON.stringify({ ...result, ok: result.refusals.length === 0 }, null, 2));
+      return;
+    }
+    if (result.revision === 0) console.log(`no brief \`${id}\` is stored yet: every section is still to answer`);
+    if (result.refusals.length === 0) {
+      console.log(`${id}, revision ${result.revision}: ready — every phase's check accepts it`);
+      return;
+    }
+    for (const refusal of result.refusals) {
+      const phase = refusal.phase === null ? "" : `${refusal.phase}/ `;
+      console.log(`refused  ${phase}${refusal.section === undefined ? "" : `${refusal.section}: `}${refusal.rule}`);
+    }
+    if (result.next) console.log(`next: ${result.next.phase === null ? "" : `${result.next.phase}/ `}${result.next.section}`);
+  };
+  await act(...([input["id"], input] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_status_read = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  const act = async (options: { json?: boolean; all?: boolean }) => {
+    const profile = selected();
+    const place = profilePaths(home, profile);
+    const queue = new FileQueue(place.queue, "id", false);
+
+    // Mounted only to ask the workflow which of its states are waiting
+    // ones. A mount that will not come up is exactly when somebody wants to
+    // look, so the records are still reported, without that column.
+    const assembled = await assembleForInspection(profile);
+    const { usage, now } = await usageThenNow(() => subscriptionUsage(assembled));
+    const workflow = assembled.ok ? assembled.mounted.workflow : undefined;
+    const waiting = workflow?.waitingStates;
+    const terminal = workflow?.terminalStates;
+
+    const records = new FileStore<AnyRecord>(place.records, false)
+      .all()
+      .sort((a, b) => a.id.localeCompare(b.id));
+
+    const live = runningProfileDaemon(profile)?.record;
+    const held = stopSwitch.isRequested() ? stopSwitch.reason() : null;
+    const notes = countIn(place.notes);
+    const asked = countIn(place.needsInput);
+
+    if (options.json) {
+      console.log(JSON.stringify(snapshot(), null, 2));
+      return;
+    }
+
+    // The page is a view of the same snapshot `--json` prints, drawn as
+    // text: what a window shows has to be what the terminal would have said.
+    console.log(renderText(statusView(snapshot(), { all: options.all ?? false, inbox: place.needsInput })));
+
+    /**
+     * Everything above, as data.
+     *
+     * Its own function because the two renderings share every fact and
+     * neither should be able to drift from the other: what a page shows has
+     * to be what the terminal would have said.
+     */
+    function snapshot(): StatusSnapshot {
+      return {
+        at: now.toISOString(),
+        home,
+        profile: profile.name,
+        workflow: profile.workflow,
+        mounted: assembled.ok,
+        problems: assembled.ok ? [] : assembled.problems,
+        states: workflow?.states ?? [],
+        waitingStates: waiting ?? [],
+        terminalStates: workflow?.terminalStates ?? [],
+        records: records.map((record) => ({
+          id: record.id,
+          state: record.state,
+          waiting: waiting ? waiting.includes(record.state) : null,
+          finished: terminal ? terminal.includes(record.state) : null,
+          repo: record.repo ?? null,
+          pullRequest: record.pullRequestNumber ?? null,
+          updatedAt: record.updatedAt,
+          attempts: record.attempts,
+          history: record.history,
+          ...standingThroughCalls(workflow as Workflow | undefined, record),
+        })),
+        queue: {
+          due: queue.ready(now).length,
+          pending: queue.pending().length,
+          running: queue.running().length,
+          finished: queue.completed().length,
+        },
+        phases: phasesOf(profile.project, workflow),
+        loop: live ?? null,
+        paused: held,
+        notes,
+        needsInput: asked,
+        usage,
+      };
+    }
+  };
+  await act(...([input] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_budget_read = async (): Promise<{ lines: string[] }> => {
+  const act = async () => {
+    const parsed = parseBudget(configuredBudget());
+    if (!parsed.ok) {
+      for (const problem of parsed.problems) console.error(problem);
+      process.exitCode = 1;
+      return;
+    }
+
+    const profile = selected();
+    const log = new FileEventLog(profilePaths(home, profile).log, undefined, build, false);
+    const lines = await budgetReport({
+      limits: parsed.limits,
+      usage: async () => await subscriptionUsage(await assembleForInspection(profile)),
+      events: (since) => log.read(since),
+      clock: () => new Date(),
+    });
+    for (const line of lines) console.log(line);
+  };
+  await act(...([] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_plugins_add = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  const act = async (spec: string, options: { fork?: boolean; package?: boolean; to?: string }) => {
+    try {
+      const config = loadConfig(home);
+      if (addModeFor(config, options) === "fork") await forkCommand(home, config, spec, options.to);
+      else await addCommand(home, spec);
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exitCode = 1;
+    }
+  };
+  await act(...([input["spec"], input] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_install_update = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  const act = async (pkg: string | undefined, options: { check?: boolean; repair?: boolean }) => {
+    try {
+      if (options.repair === true) {
+        process.exitCode = await repairIncompleteInstallation(home, { mountProfiles: assembleProfiles, verifyInstallation: verifyRepair });
+        return;
+      }
+      const code = await updateCommand(home, runner, pkg, options.check === true, {
+        mountProfiles: assembleProfiles,
+        skillsInto: rewriteSkillsInto,
+        scheduled: process.env.AMY_SCHEDULED_UPDATE === "1",
+      });
+      if (code === 0 && options.check !== true) {
+        const moved = await postUpdateContributions();
+        migrateRootFiles(home, moved, commandOut);
+        await refreshPricesWhenStale(moved, commandEnvironment());
+      }
+      process.exitCode = code;
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exitCode = 1;
+    }
+  };
+  await act(...([input["package"], input] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_plugins_list = async (): Promise<{ lines: string[] }> => {
+  const act = async () => {
+    const config = configFor(selected());
+    const profile = selected(config);
+    const specs = pluginList(config, profile);
+    const source = profile.plugins.length > 0 ? ".amy/config.yaml" : "what this workflow needs";
+
+    console.log(`${specs.length} plugin(s) to mount, from ${source}:\n`);
+
+    const loaded = await loadMountable(specs, profile.name);
+    for (const spec of specs) {
+      const found = loaded.bySpec.get(spec);
+      const version = found ? pluginVersion(home, paths(home).plugins, spec) : undefined;
+      console.log(`  ${found ? "ok  " : "FAIL"} ${spec}${version ? `  ${version}` : ""}`);
+    }
+    for (const problem of loaded.problems) console.log(`  ${problem}`);
+
+    // Installed and mounted are different questions, and the answer to the
+    // second is useless without the first: a plugin on disk that no config
+    // names does nothing, and a config naming one that is not there is a
+    // boot refusal waiting to happen.
+    const present = installedPlugins(paths(home).plugins);
+    const idle = present.filter((name) => !specs.includes(name));
+    console.log(`\n${present.length} installed, ${specs.length} mounted`);
+    if (idle.length > 0) console.log(`installed but not mounted: ${idle.join(", ")}`);
+
+    const outcome = await assemble(profile);
+    if (!outcome.ok) {
+      console.log("\nassembled: no");
+      for (const problem of outcome.problems) console.log(`  ${problem}`);
+      process.exitCode = 1;
+      return;
+    }
+
+    const { mounted } = outcome;
+    console.log(
+      `\nassembled: ${mounted.ports.size} port(s), ${mounted.actions.size} action(s), ` +
+        `${[...mounted.contributions.values()].reduce((n, c) => n + c.size, 0)} contribution(s)`,
+    );
+    console.log(`workflow: ${mounted.workflow?.name ?? "none"}`);
+  };
+  await act(...([] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_config_explain = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  const act = async (plugin: string | undefined) => {
+    // The report is data in its own module, so the tests and the gate can
+    // read what this prints without a subprocess. What the command adds is
+    // only where the answer lands — stdout, or nothing worth an exit of 0.
+    const config = configFor(selected());
+    // Where the installed packages are: the report reads the plugins this
+    // machine mounted, not whichever copy a repo checkout sees first.
+    const report = await explainReport(config, selected(config), plugin, pluginResolver(home, selected(config).name), paths(home).plugins);
+    for (const line of report.lines) console.log(line);
+    if (report.refused !== undefined) {
+      console.error(report.refused);
+      process.exitCode = 1;
+      return;
+    }
+    for (const problem of report.problems) {
+      console.error(problem);
+      process.exitCode = 1;
+    }
+  };
+  await act(...([input["plugin"]] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_skills_install = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  const act = (options: { all?: boolean; harness?: string; dir?: string; recorded?: boolean }) => {
+    const skills = shipped();
+    const own = ownSkillRoot(home);
+
+    // amy's own root is written first and always, unless this is the update's
+    // half: `writeSkills` writes it inside its own rollback, and writing it
+    // here would snapshot the rejected release into the rollback.
+    if (!options.recorded && !installOwn()) return;
+
+    // The update's half: every harness the record names, and nothing else.
+    // A harness that is installed but was never written to is not written to
+    // now — writing skills into a harness somebody did not choose is a
+    // decision nobody made.
+    if (options.recorded) {
+      const wrote = writeSkills(home, install, () => skills, (name) =>
+        harnesses().find((harness) => harness.name === name)?.skills,
+      );
+      console.log(`${wrote.length} file(s): amy's own root, and every harness recorded before`);
+      return;
+    }
+
+    const found = installedHarnesses();
+
+    if (options.dir) {
+      // Resolved once, before both the install and the record: a relative
+      // `--dir` recorded as typed would later be interpreted by `amy update`
+      // against whatever directory it runs from, rewriting a directory the
+      // operator never named.
+      const directory = path.resolve(options.dir);
+      wrote(install(directory, skills), directory);
+      recordWrite(home, { directory });
+      return;
+    }
+
+    if (found.length === 0) {
+      console.log(`no harness found: the skills are in ${own}. Pass --dir or --harness to write them into a harness too.`);
+      return;
+    }
+
+    const chosen = options.all
+      ? found
+      : options.harness
+        ? found.filter((harness) => harness.name === options.harness)
+        : ask(found);
+
+    if (chosen.length === 0) {
+      console.error(`no such harness here. Found: ${found.map((h) => h.name).join(", ")}`);
+      process.exitCode = 1;
+      return;
+    }
+
+    for (const harness of chosen) wrote(install(harness.skills, skills), harness.name);
+    for (const harness of chosen) recordWrite(home, { harness: harness.name });
+    console.log(`\n${skills.length} skill(s): ${skills.map(([name]) => `/${name}`).join(", ")}`);
+    console.log(`amy's own root: ${own}`);
+    console.log("Recorded, so the next `amy update` rewrites them into the same places.");
+
+    function installOwn(): boolean {
+      try {
+        wrote(install(own, skills), own);
+        return true;
+      } catch (error) {
+        // A root amy cannot write is a failed install, named by its directory.
+        console.error(`could not write ${own}: ${(error as Error).message}`);
+        process.exitCode = 1;
+        return false;
+      }
+    }
+
+    function wrote(files: string[], where: string): void {
+      console.log(`${where}: ${files.length} skill(s)`);
+      for (const file of files) console.log(`  ${file}`);
+    }
+  };
+  await act(...([input] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_workflows_new = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  const act = (name: string, options: { from?: string }) => {
+    try {
+      const directory = writeWorkflow(home, name, loadConfig(home), options.from);
+      console.log(`wrote ${directory}`);
+      console.log(`check it with: amy workflow check ${name}`);
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exitCode = 1;
+    }
+  };
+  await act(...([input["name"], input] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_workflows_add = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  const act = async (spec: string, options: { into: string }) => {
+    try {
+      const added = await addWorkflowInto(home, spec, options.into, { runner: new NodeCommandRunner(), pluginsRoot: paths(home).plugins });
+      const from = path.relative(path.join(workflowsDirectory(home), options.into), added.entry).split(path.sep).join("/");
+      console.log(`copied into ${added.directory}`);
+      console.log(`import { plugin } from "./${from}" in ${options.into}, and bind a call state to it with \`call(plugin)\``);
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exitCode = 1;
+    }
+  };
+  await act(...([input["spec"], input] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_workflows_check = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  const act = async (name: string, options: { json?: boolean }) => {
+    const resolve = pluginResolver(home, name);
+    if (options.json) {
+      const check = await checkComposition(home, name, loadConfig(home), { resolve });
+      console.log(JSON.stringify(check, null, 2));
+      if (check.status !== "passed") process.exitCode = 1;
+      return;
+    }
+    const { problems, stubs, drawnNotWalked } = await inspectWorkflow(home, name, loadConfig(home), pluginResolver(home, name));
+    // What is left to write is said whether or not the walk is green: for a
+    // workflow still being written, it is the to-do list.
+    for (const state of stubs) console.log(`not written yet: the decision for ${state}`);
+    for (const edge of drawnNotWalked) console.log(`drawn, not walked: ${edge.from} → ${edge.to}`);
+    if (problems.length === 0) {
+      console.log(stubs.length > 0 ? `${name} mounts: ${stubs.length} decision(s) are not written yet` : `${name} settles: its walkthrough is green`);
+      return;
+    }
+    console.error(`${name} does not pass its walkthrough:`);
+    for (const problem of problems) console.error(`  ${problem}`);
+    process.exitCode = 1;
+  };
+  await act(...([input["name"], input] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_workflows_patch = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  const act = async (name: string, options: { file: string; apply?: boolean; revision?: string }) => {
+      try {
+        const request: unknown = JSON.parse(fs.readFileSync(options.file, "utf-8"));
+        const config = loadConfig(home);
+        const report = await patchComposition(home, name, config, {
+          request,
+          apply: options.apply === true || falsifier("apply_patch_without_flag"),
+          ...(options.revision === undefined ? {} : { revision: options.revision }),
+          resolve: pluginResolver(home, name),
+          mounted: () => mountedOperations(config, name),
+        });
+        if (report.problems) {
+          for (const problem of report.problems) {
+            console.error(`patch refused: ${problem.code} ${problem.message}`);
+            if (problem.repair !== "") console.error(`  ${problem.repair}`);
+          }
+          process.exitCode = 1;
+          return;
+        }
+        if (report.writes) {
+          console.log(`applied ${report.revision}`);
+          return;
+        }
+        process.stdout.write(report.diff);
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+      }
+    };
+  await act(...([input["name"], input] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_workflows_list = async (): Promise<{ lines: string[] }> => {
+  const act = async () => {
+    const config = loadConfig(home);
+    const known = profiles(config, home);
+    const asked = resolveProfile(config, undefined, home);
+    const present = installedPlugins(paths(home).plugins);
+
+    for (const profile of Object.values(known)) {
+      const place = profilePaths(home, profile);
+      const live = runningProfileDaemon(profile)?.record;
+      const held = fs.existsSync(place.records) ? fs.readdirSync(place.records).length : 0;
+      const marks = [
+        asked.ok && asked.profile.name === profile.name ? "default" : "",
+        live?.workflow === profile.name ? "running" : "",
+        localWorkflow(home, profile.workflow) ? `local: ${workflowsDirectory(home)}` : "",
+        present.includes(profile.workflow) || localWorkflow(home, profile.workflow) || isFilesystemWorkflow(profile.workflow) ? "" : "not installed",
+      ].filter(Boolean);
+
+      console.log(
+        `${profile.name.padEnd(18)} ${profile.workflow.padEnd(32)} ` +
+          `${String(held).padStart(3)} record(s)  ${marks.join(", ")}`,
+      );
+    }
+  };
+  await act(...([] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_queue_prune = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  const act = async (options: { days?: string }) => {
+    const profile = selected();
+    // The retention is the selected profile's setting: its own file may set a
+    // shorter one than the machine, and prune must keep what that loop keeps.
+    const config = configFor(profile);
+    const days = options.days ? Number(options.days) : config.retentionDays;
+    const now = new Date();
+    const removed = new FileQueue(profilePaths(home, profile).queue).prune(days, now);
+    const assembled = await assemble(profile);
+    const briefStore = assembled.ok ? (assembled.mounted.ports.get("brief") as BriefStore | undefined) : undefined;
+    const records = assembled.ok ? assembled.mounted.store : undefined;
+    const terminal = assembled.ok ? new Set(assembled.mounted.workflow?.terminalStates ?? []) : new Set<string>();
+    // A shared project brief may still explain live work in another phase.
+    // Until the project has one cross-phase retention view, auto-pruning it
+    // would be destructive; ordinary profile-local briefs retain their
+    // existing retention behaviour.
+    const retired = !profile.project && briefStore && records
+      ? await briefStore.retired((id) => terminal.has(records.load(id)?.state ?? ""), days * 86_400_000, now)
+      : [];
+    await Promise.all(retired.map((id) => briefStore!.remove(id)));
+    console.log(`removed ${removed} finished item(s) and ${retired.length} retired brief(s) older than ${days} day(s)`);
+  };
+  await act(...([input] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_queue_list = async (): Promise<{ lines: string[] }> => {
+  selected();
+  process.exitCode = 1;
+  return { lines: [] };
+};
+
+const host_queue_recover = async (): Promise<{ lines: string[] }> => {
+  const act = () => {
+    const config = configFor(selected());
+    const recovered = new FileQueue(profilePaths(home, selected()).queue).recover(
+      config.staleClaimMs,
+      new Date(),
+    );
+    console.log(`returned ${recovered.length} abandoned item(s)`);
+  };
+  await act(...([] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+const host_contract_read = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  const act = async (options: { check?: boolean }) => {
+    // Read again, inside this command's own refusal: the startup read falls
+    // back to no plugins at all so `--help` survives a broken config, and a
+    // contract built from that fallback would certify an install it never read.
+    let document: Record<string, unknown>;
+    try {
+      const config = loadConfig(home);
+      const gathered = await gatherBuilt(config, Object.values(profiles(config, home)));
+      // A plugin that would not import is missing from the contract, so a
+      // contract built without it is not the install's.
+      const unread = [...gathered.problems, ...gathered.unloaded];
+      if (unread.length > 0) throw new Error(unread.join("; "));
+      const asked = program.opts<{ workflow?: string }>().workflow;
+      document = installContract(gathered.contributions, asked === undefined ? {} : { profile: asked });
+    } catch (error) {
+      console.error(`the contract does not build: ${error instanceof Error ? error.message : String(error)}`);
+      process.exitCode = 1;
+      return;
+    }
+    if (!options.check) {
+      console.log(JSON.stringify(document, null, 2));
+      return;
+    }
+    const paths = Object.values((document.paths ?? {}) as Record<string, Record<string, unknown>>);
+    console.log(`the contract builds: ${paths.reduce((count, methods) => count + Object.keys(methods).length, 0)} operation(s)`);
+  };
+  await act(...([input] as unknown as Parameters<typeof act>));
+  return { lines: [] };
+};
+
+/** The host call one operation's words answer with. */
+const HOST_BY_WORDS = new Map<string, (input: Record<string, unknown>, json: boolean) => Promise<{ lines: string[] }>>([
+  ["setup", host_setup_start],
+  ["doctor", host_install_doctor],
+  ["start", host_machine_start],
+  ["stop", host_machine_stop],
+  ["mount-check", host_machine_mountCheck],
+  ["look", host_work_look],
+  ["discover", host_discovery_discover],
+  ["tick", host_work_tick],
+  ["run", host_work_run],
+  ["brief show", host_brief_show],
+  ["brief sections", host_brief_sections],
+  ["brief write", host_brief_write],
+  ["brief check", host_brief_check],
+  ["status", host_status_read],
+  ["budget", host_budget_read],
+  ["add", host_plugins_add],
+  ["update", host_install_update],
+  ["plugin list", host_plugins_list],
+  ["config explain", host_config_explain],
+  ["skills", host_skills_install],
+  ["workflow new", host_workflows_new],
+  ["workflow add", host_workflows_add],
+  ["workflow check", host_workflows_check],
+  ["workflow patch", host_workflows_patch],
+  ["workflow list", host_workflows_list],
+  ["queue prune", host_queue_prune],
+  ["queue", host_queue_list],
+  ["queue recover", host_queue_recover],
+  ["contract", host_contract_read],
+]);
+
+/** The host amy's services operations reach through their context. */
+function servicesHost(json: boolean): { call<O = unknown>(id: string, input: Record<string, unknown>): Promise<O> } {
+  return {
+    call: async <O = unknown>(id: string, input: Record<string, unknown>): Promise<O> => {
+      const operation = services.operations.get(id);
+      const words = operation?.cli?.words.join(" ");
+      const fn = words === undefined ? undefined : HOST_BY_WORDS.get(words);
+      if (!fn) throw new Error(`\`${id}\` has no host call in this command line`);
+      try {
+        return (await fn({ ...input, json }, json)) as O;
+      } catch (error) {
+        // A command that threw spoke as the command line always did: its
+        // message, and the exit code a person acts on.
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+        return { lines: [] } as O;
+      }
+    },
+  };
+}
+
+/** The host setup's bundled workflow reaches for its start operation. */
+function setupHost(): { runSetupWalk(input: Record<string, unknown>): Promise<{ started: boolean }> } {
+  return {
+    runSetupWalk: async (input) => {
+      try {
+        await host_setup_start(input);
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+      }
+      return { started: process.exitCode !== 1 };
+    },
+  };
+}
+
 const contributions = await pluginContributions();
 
 /** What a plugin command needs from this process, built once. */
@@ -3843,36 +3975,6 @@ function commandEnvironment(): CommandEnvironment {
 
 register(program, contributions, commandEnvironment());
 
-program
-  .command("contract")
-  .description("This install's whole contract, amy's services and every mounted plugin's operations, as an OpenAPI document")
-  .option("--check", "say whether the contract builds, and refuse one that does not")
-  .action(async (options: { check?: boolean }) => {
-    // Read again, inside this command's own refusal: the startup read falls
-    // back to no plugins at all so `--help` survives a broken config, and a
-    // contract built from that fallback would certify an install it never read.
-    let document: Record<string, unknown>;
-    try {
-      const config = loadConfig(home);
-      const gathered = await gatherBuilt(config, Object.values(profiles(config, home)));
-      // A plugin that would not import is missing from the contract, so a
-      // contract built without it is not the install's.
-      const unread = [...gathered.problems, ...gathered.unloaded];
-      if (unread.length > 0) throw new Error(unread.join("; "));
-      const asked = program.opts<{ workflow?: string }>().workflow;
-      document = installContract(gathered.contributions, asked === undefined ? {} : { profile: asked });
-    } catch (error) {
-      console.error(`the contract does not build: ${error instanceof Error ? error.message : String(error)}`);
-      process.exitCode = 1;
-      return;
-    }
-    if (!options.check) {
-      console.log(JSON.stringify(document, null, 2));
-      return;
-    }
-    const paths = Object.values((document.paths ?? {}) as Record<string, Record<string, unknown>>);
-    console.log(`the contract builds: ${paths.reduce((count, methods) => count + Object.keys(methods).length, 0)} operation(s)`);
-  });
 
 // So a name this machine does not provide can be answered here rather than by
 // commander's bare "unknown command", which reads as if amy had never heard of

@@ -11,6 +11,8 @@ interface Field {
   readonly position?: number;
   /** The option's attribute in commander's parsed options, for a flag. */
   readonly attribute?: string;
+  /** What its placeholder reads in the help, when the operation names it. */
+  readonly placeholder?: string;
 }
 
 /** The fields of an operation's input, in the order its schema declares them. */
@@ -24,10 +26,12 @@ function fieldsOf(operation: Operation): Field[] {
   const positional = operation.cli?.positional ?? [];
   return Object.entries(properties).map(([name, schema]) => {
     const position = positional.indexOf(name);
+    const placeholder = operation.cli?.placeholders?.[name];
     return {
       name,
       schema: inlined(schema, whole),
       required: required.has(name),
+      ...(placeholder !== undefined ? { placeholder } : {}),
       ...(position >= 0 ? { position } : { attribute: new Option(flagOf(name)).attributeName() }),
     };
   });
@@ -63,7 +67,8 @@ function helpOf(field: Field): string {
 }
 
 /** The placeholder a flag's value is written as in the help. */
-function placeholderOf(schema: Json): string {
+function placeholderOf(schema: Json, named?: string): string {
+  if (named !== undefined) return `<${named}>`;
   switch (typeOf(schema)) {
     case "number":
     case "integer":
@@ -108,7 +113,17 @@ export function declareInput(command: Command, operation: Operation): void {
       for (const spelled of booleanFlags(field)) command.addOption(new Option(spelled.flag, spelled.help));
       continue;
     }
-    const option = new Option(`${flag} ${placeholderOf(field.schema)}`, helpOf(field));
+    const option = new Option(
+      typeOf(field.schema) === "object"
+        ? `${flag}.<key> <value>`
+        : `${flag} ${placeholderOf(field.schema, field.placeholder)}`,
+      helpOf(field),
+    );
+    if (typeOf(field.schema) === "object") {
+      command.allowUnknownOption(true);
+      command.addOption(option);
+      continue;
+    }
     // An array repeats: every value typed is kept, in order.
     // Appended in place: copying the list on every value would make a
     // thousand repetitions cost a million copies before any validation.

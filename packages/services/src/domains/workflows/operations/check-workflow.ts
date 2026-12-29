@@ -4,7 +4,7 @@ import { WorkflowsService } from "../services/workflows.js";
 
 const input = z.object({
     name: z.string().describe("the configured workflow to check"),
-    mode: z.enum(["walk", "compose"]).default("walk").describe("walk the lifecycle, or compose the mounted bindings, contracts and outcome coverage")
+    compose: z.boolean().default(false).describe("check the composition instead of walking the lifecycle: mounted bindings, contracts and outcome coverage")
   });
 const output = z.object({
     lines: z.array(z.string()).describe("the lines the command printed")
@@ -23,7 +23,7 @@ export const checkWorkflow = defineOperation({
   localOnly: false,
   http: { method: "post", path: "/v1/workflows/check" },
   cli: { words: ["workflow", "check"], positional: ["name"] },
-  examples: [{ summary: "a call", input: {"name": "errand", "mode": "walk"}, output: {"lines": ["errand settles: its walkthrough is green"]} }],
+  examples: [{ summary: "a call", input: {"name": "errand", "compose": false}, output: {"lines": ["errand settles: its walkthrough is green"]} }],
   async handler(input, context) {
     return await new WorkflowsService(context).run<z.output<typeof output>>("workflows.check", input as Record<string, unknown>);
   },

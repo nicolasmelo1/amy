@@ -788,7 +788,7 @@
     "packages/services/tests/surface.test.ts": "sha256:6b4d0e283061b53b0128430861283ca7e2d9137448a3c32e86c59da01d94d449",
     "packages/core/tests/operation-schema.test.ts": "sha256:652760fcbb4bf61fc9d71d02b13d21e0f85276999d0c3263730fff3a92e71eb0",
     "packages/core/tests/mount.test.ts": "sha256:4d63a17acb2182786f9d20a66fb12ab0310fb3d872e291e30211d15f9cc5c167",
-    "packages/services/surface.yaml": "sha256:ccaa1226e9185c012fc5536a5e551e490a33654a5fb7f819a8871aa6afef24dd",
+    "packages/services/surface.yaml": "sha256:a62698d883be9ede74a80ff8f3b7cfe6aefdacaa06a27afb6e23d15942ebd846",
     ".software-factory/policy.yaml": "sha256:f16cb31356f8026a25d2fd892a84a2fde6f3e7c03868e8fed0b3ac71f999448c",
     ".software-factory/mutations/L2.GENERATED_FILES_ARE_LOCKED/packages/services/surface.yaml": "sha256:7b1365a2b0798e22ab87d7d03dc82881f3d69f13da1ff803afde502449093777",
     "packages/core/src/operation-schema.ts": "sha256:45bb7a876e1c367e23543e541f7269140f66c4696496e64ff9c32a7ddf4d60aa",

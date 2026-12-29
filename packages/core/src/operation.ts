@@ -59,6 +59,8 @@ export interface CliBinding {
   readonly default?: boolean;
   /** Internal: reachable by name, absent from the help a person reads. */
   readonly hidden?: boolean;
+  /** What a value flag's placeholder reads in the help, when it is not the default for its type. */
+  readonly placeholders?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -432,6 +434,7 @@ function describeOperation(operation: Operation): Json {
             positional: [...(operation.cli.positional ?? [])],
             ...(operation.cli.default ? { default: true } : {}),
             ...(operation.cli.hidden ? { hidden: true } : {}),
+            ...(operation.cli.placeholders ? { placeholders: { ...operation.cli.placeholders } } : {}),
           },
         }
       : {}),

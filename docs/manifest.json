@@ -1164,8 +1164,8 @@
         },
         {
           "depth": 3,
-          "title": "The command line's built-ins are operations in the services' domains, with their cli words, the surface gate green and the workflow start drawn from the workflow's own input. The contract document spells a cli binding's default and hidden flags, the accepted set admits a workflow start's one record field, and setup's start operation reads the install before anything mounts.",
-          "slug": "the-command-lines-built-ins-are-operations-in-the-services-domains-with-their-cli-words-the-surface-gate-green-and-the-workflow-start-drawn-from-the-workflows-own-input-the-contract-document-spells-a-cli-bindings-default-and-hidden-flags-the-accepted-set-admits-a-workflow-starts-one-record-field-and-setups-start-operation-reads-the-install-before-anything-mounts"
+          "title": "The command line's built-ins are operations in the services' domains, with their cli words, the surface gate green and the workflow start drawn from the workflow's own input. The command line keeps only its host commands and draws the rest from the contract, merging groups with the host's and the services', and a static rule refuses a command, a port import, an operation id or a PAUSED path where it does not belong. The contract document spells a cli binding's default, hidden flags and placeholders, the accepted set admits a workflow start's one record field, and setup's start operation reads the install before anything mounts.",
+          "slug": "the-command-lines-built-ins-are-operations-in-the-services-domains-with-their-cli-words-the-surface-gate-green-and-the-workflow-start-drawn-from-the-workflows-own-input-the-command-line-keeps-only-its-host-commands-and-draws-the-rest-from-the-contract-merging-groups-with-the-hosts-and-the-services-and-a-static-rule-refuses-a-command-a-port-import-an-operation-id-or-a-paused-path-where-it-does-not-belong-the-contract-document-spells-a-cli-bindings-default-hidden-flags-and-placeholders-the-accepted-set-admits-a-workflow-starts-one-record-field-and-setups-start-operation-reads-the-install-before-anything-mounts"
         },
         {
           "depth": 2,
@@ -5226,133 +5226,8 @@
         },
         {
           "depth": 3,
-          "title": "amy add",
-          "slug": "amy-add"
-        },
-        {
-          "depth": 3,
-          "title": "amy brief",
-          "slug": "amy-brief"
-        },
-        {
-          "depth": 3,
-          "title": "amy brief check",
-          "slug": "amy-brief-check"
-        },
-        {
-          "depth": 3,
-          "title": "amy brief sections",
-          "slug": "amy-brief-sections"
-        },
-        {
-          "depth": 3,
-          "title": "amy brief show",
-          "slug": "amy-brief-show"
-        },
-        {
-          "depth": 3,
-          "title": "amy brief write",
-          "slug": "amy-brief-write"
-        },
-        {
-          "depth": 3,
-          "title": "amy budget",
-          "slug": "amy-budget"
-        },
-        {
-          "depth": 3,
-          "title": "amy config",
-          "slug": "amy-config"
-        },
-        {
-          "depth": 3,
-          "title": "amy config explain [plugin]",
-          "slug": "amy-config-explain-plugin"
-        },
-        {
-          "depth": 3,
-          "title": "amy contract",
-          "slug": "amy-contract"
-        },
-        {
-          "depth": 3,
-          "title": "amy doctor",
-          "slug": "amy-doctor"
-        },
-        {
-          "depth": 3,
-          "title": "amy look",
-          "slug": "amy-look"
-        },
-        {
-          "depth": 3,
-          "title": "amy plugin",
-          "slug": "amy-plugin"
-        },
-        {
-          "depth": 3,
-          "title": "amy plugin list",
-          "slug": "amy-plugin-list"
-        },
-        {
-          "depth": 3,
-          "title": "amy queue",
-          "slug": "amy-queue"
-        },
-        {
-          "depth": 3,
-          "title": "amy queue prune",
-          "slug": "amy-queue-prune"
-        },
-        {
-          "depth": 3,
-          "title": "amy queue recover",
-          "slug": "amy-queue-recover"
-        },
-        {
-          "depth": 3,
           "title": "amy remove",
           "slug": "amy-remove"
-        },
-        {
-          "depth": 3,
-          "title": "amy run",
-          "slug": "amy-run"
-        },
-        {
-          "depth": 3,
-          "title": "amy setup",
-          "slug": "amy-setup"
-        },
-        {
-          "depth": 3,
-          "title": "amy skills",
-          "slug": "amy-skills"
-        },
-        {
-          "depth": 3,
-          "title": "amy start",
-          "slug": "amy-start"
-        },
-        {
-          "depth": 3,
-          "title": "amy status",
-          "slug": "amy-status"
-        },
-        {
-          "depth": 3,
-          "title": "amy stop",
-          "slug": "amy-stop"
-        },
-        {
-          "depth": 3,
-          "title": "amy tick",
-          "slug": "amy-tick"
-        },
-        {
-          "depth": 3,
-          "title": "amy update",
-          "slug": "amy-update"
         },
         {
           "depth": 3,
@@ -5361,28 +5236,8 @@
         },
         {
           "depth": 3,
-          "title": "amy workflow add",
-          "slug": "amy-workflow-add"
-        },
-        {
-          "depth": 3,
-          "title": "amy workflow check",
-          "slug": "amy-workflow-check"
-        },
-        {
-          "depth": 3,
           "title": "amy workflow export",
           "slug": "amy-workflow-export"
-        },
-        {
-          "depth": 3,
-          "title": "amy workflow list",
-          "slug": "amy-workflow-list"
-        },
-        {
-          "depth": 3,
-          "title": "amy workflow new",
-          "slug": "amy-workflow-new"
         }
       ]
     },
@@ -7816,35 +7671,6 @@
       "commands": [
         {
           "path": [
-            "add"
-          ],
-          "description": "Add a workflow or a plugin: install it, mount it, and check the machine boots",
-          "arguments": [
-            {
-              "name": "<spec>",
-              "required": true,
-              "description": "a package name, a URL, a git URL, or a path"
-            }
-          ],
-          "options": [
-            {
-              "flags": "--fork",
-              "description": "take the package's source as a fork this profile owns, instead of the config's `add`"
-            },
-            {
-              "flags": "--package",
-              "description": "install the published package, instead of the config's `add`"
-            },
-            {
-              "flags": "--to <dir>",
-              "description": "the directory the fork goes into, instead of the config's `forks`"
-            }
-          ],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
             "after-daemon"
           ],
           "description": "Internal: update after a started daemon has exited",
@@ -7863,158 +7689,6 @@
           "options": [],
           "isDefault": false,
           "hidden": true
-        },
-        {
-          "path": [
-            "brief"
-          ],
-          "description": "The current statement of a feature, the sections its workflow asks for, and whether it is ready",
-          "arguments": [],
-          "options": [],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "brief",
-            "check"
-          ],
-          "description": "Judge a brief against every phase's declared sections and check; exits non-zero while anything is refused",
-          "arguments": [
-            {
-              "name": "<id>",
-              "required": true,
-              "description": "the brief id, as the workflow named it"
-            }
-          ],
-          "options": [
-            {
-              "flags": "--json",
-              "description": "the refusals and the next section to ask, as data"
-            }
-          ],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "brief",
-            "sections"
-          ],
-          "description": "The sections the workflow's brief asks for, in the order grooming asks them, and which phase asks each",
-          "arguments": [],
-          "options": [
-            {
-              "flags": "--json",
-              "description": "the same list as data, for an agent grooming the brief"
-            }
-          ],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "brief",
-            "show"
-          ],
-          "description": "The current statement of a feature, as the workflow keeps it",
-          "arguments": [
-            {
-              "name": "<id>",
-              "required": true,
-              "description": "the brief id, as the workflow named it"
-            }
-          ],
-          "options": [
-            {
-              "flags": "--json",
-              "description": "the same snapshot as data, for something else to render"
-            }
-          ],
-          "isDefault": true,
-          "hidden": false
-        },
-        {
-          "path": [
-            "brief",
-            "write"
-          ],
-          "description": "Answer one section of a brief through the brief port, replacing what it said before",
-          "arguments": [
-            {
-              "name": "<id>",
-              "required": true,
-              "description": "the brief id, as the workflow named it"
-            },
-            {
-              "name": "<section>",
-              "required": true,
-              "description": "a section the workflow's brief declares"
-            },
-            {
-              "name": "[body]",
-              "required": false,
-              "description": "the answer; read from standard input when omitted or `-`"
-            }
-          ],
-          "options": [
-            {
-              "flags": "--from <file>",
-              "description": "read the answer from a file, which is how a body with newlines is written without a shell"
-            },
-            {
-              "flags": "--explains <ids>",
-              "description": "the work ids the brief explains, comma-separated; kept from the stored brief when omitted"
-            }
-          ],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "budget"
-          ],
-          "description": "What the agents have spent, and how close that is to the ceiling",
-          "arguments": [],
-          "options": [],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "config"
-          ],
-          "description": "What this machine would read, if it mounted",
-          "arguments": [],
-          "options": [],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "config",
-            "explain [plugin]"
-          ],
-          "description": "Every setting the machine and its mounted plugins carry, with its type, default and why",
-          "arguments": [],
-          "options": [],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "contract"
-          ],
-          "description": "This install's whole contract, amy's services and every mounted plugin's operations, as an OpenAPI document",
-          "arguments": [],
-          "options": [
-            {
-              "flags": "--check",
-              "description": "say whether the contract builds, and refuse one that does not"
-            }
-          ],
-          "isDefault": false,
-          "hidden": false
         },
         {
           "path": [
@@ -8046,119 +7720,6 @@
         },
         {
           "path": [
-            "discover"
-          ],
-          "description": "Put every piece of work the workflow can find onto the queue. `tick` does this first",
-          "arguments": [],
-          "options": [],
-          "isDefault": false,
-          "hidden": true
-        },
-        {
-          "path": [
-            "doctor"
-          ],
-          "description": "Check everything the machine depends on before it touches a ticket",
-          "arguments": [],
-          "options": [],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "look"
-          ],
-          "description": "Look at one piece of work now, rather than when it was next due",
-          "arguments": [
-            {
-              "name": "<workId>",
-              "required": true,
-              "description": "the work to bring forward, such as a ticket key"
-            }
-          ],
-          "options": [],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "mount-check"
-          ],
-          "description": "Internal: whether the selected profile assembles, for a daemon about to remount",
-          "arguments": [],
-          "options": [
-            {
-              "flags": "--config <file>",
-              "description": "assemble this config instead of config.yaml, as a change asked from the chat would be"
-            },
-            {
-              "flags": "--all",
-              "description": "assemble every profile in the config, before replacing the shared config.yaml"
-            }
-          ],
-          "isDefault": false,
-          "hidden": true
-        },
-        {
-          "path": [
-            "plugin"
-          ],
-          "description": "What is mounted, and what is not",
-          "arguments": [],
-          "options": [],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "plugin",
-            "list"
-          ],
-          "description": "The plugins this install mounts, and what they assembled into",
-          "arguments": [],
-          "options": [],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "queue"
-          ],
-          "description": "Inspect and tidy the queue",
-          "arguments": [],
-          "options": [],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "queue",
-            "prune"
-          ],
-          "description": "Delete finished queue items past their retention",
-          "arguments": [],
-          "options": [
-            {
-              "flags": "--days <n>",
-              "description": "override the configured retention"
-            }
-          ],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "queue",
-            "recover"
-          ],
-          "description": "Return items abandoned by a dead worker",
-          "arguments": [],
-          "options": [],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
             "remove"
           ],
           "description": "Remove a workflow profile or a plugin, refusing what the machine would not survive",
@@ -8184,211 +7745,11 @@
         },
         {
           "path": [
-            "run"
-          ],
-          "description": "Keep advancing until nothing is due",
-          "arguments": [],
-          "options": [
-            {
-              "flags": "--max <n>",
-              "description": "stop after this many moves",
-              "default": "100"
-            }
-          ],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "setup"
-          ],
-          "description": "Set the machine up: the harness, the workflow, the channels, one question at a time",
-          "arguments": [
-            {
-              "name": "[plugin]",
-              "required": false,
-              "description": "configure this one plugin, and skip the machine's questions"
-            }
-          ],
-          "options": [
-            {
-              "flags": "--harness <name>",
-              "description": "answer the harness ask before it is asked"
-            },
-            {
-              "flags": "--workflow <name>",
-              "description": "answer the workflow ask; `none` sets up no workflow"
-            },
-            {
-              "flags": "--channels <a,b>",
-              "description": "answer the channels ask, by name, comma-separated"
-            }
-          ],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "skills"
-          ],
-          "description": "Install amy's skills into ~/.amy/skills and the harnesses on this machine",
-          "arguments": [],
-          "options": [
-            {
-              "flags": "--all",
-              "description": "every harness found, without asking"
-            },
-            {
-              "flags": "--harness <name>",
-              "description": "one harness by name, without asking"
-            },
-            {
-              "flags": "--dir <path>",
-              "description": "a directory, for a harness this does not know"
-            },
-            {
-              "flags": "--recorded",
-              "description": "rewrite into amy's own root and the harnesses `amy skills` wrote to before, and nothing else"
-            }
-          ],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "start"
-          ],
-          "description": "Start the loop under the machine's supervisor, which keeps it running",
-          "arguments": [],
-          "options": [
-            {
-              "flags": "--every <seconds>",
-              "description": "how long to wait after finding nothing to do",
-              "default": "60"
-            },
-            {
-              "flags": "--detached",
-              "description": "start it detached instead: nothing brings it back if it stops"
-            }
-          ],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "status"
-          ],
-          "description": "Show where every piece of work stands and what the queue holds",
-          "arguments": [],
-          "options": [
-            {
-              "flags": "--json",
-              "description": "the same thing as data, for something else to render"
-            },
-            {
-              "flags": "--all",
-              "description": "include work that has finished"
-            }
-          ],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "stop"
-          ],
-          "description": "Stop the background loop; --all pulls the machine's handbrake",
-          "arguments": [],
-          "options": [
-            {
-              "flags": "--all",
-              "description": "end every loop and run in flight, and start nothing until `amy start`"
-            }
-          ],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "tick"
-          ],
-          "description": "Advance one piece of work by one move, discovering first",
-          "arguments": [],
-          "options": [],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "update"
-          ],
-          "description": "Move this install forward: both roots, refusing to leave the machine half-updated",
-          "arguments": [
-            {
-              "name": "[package]",
-              "required": false,
-              "description": "one package to update, by the name the root's manifest carries"
-            }
-          ],
-          "options": [
-            {
-              "flags": "--check",
-              "description": "name every package that would move, and to what, without moving anything"
-            },
-            {
-              "flags": "--repair",
-              "description": "test the profiles and release an installation that may have moved"
-            }
-          ],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
             "workflow"
           ],
           "description": "What this install can drive, and what it keeps",
           "arguments": [],
           "options": [],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "workflow",
-            "add"
-          ],
-          "description": "Copy a workflow into one of your own, to call it there as code you own",
-          "arguments": [
-            {
-              "name": "<spec>",
-              "required": true,
-              "description": "a package amy installed, or a path to a workflow's directory or entry"
-            }
-          ],
-          "options": [],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "workflow",
-            "check"
-          ],
-          "description": "Drive a workflow's walkthrough, or check its composition with --json",
-          "arguments": [
-            {
-              "name": "<name>",
-              "required": true,
-              "description": "the configured workflow to check"
-            }
-          ],
-          "options": [
-            {
-              "flags": "--json",
-              "description": "check the composition instead of walking the lifecycle: mounted bindings, contracts and outcome coverage, with stable codes; custom states are not walked"
-            }
-          ],
           "isDefault": false,
           "hidden": false
         },
@@ -8421,39 +7782,6 @@
             {
               "flags": "--json",
               "description": "print the composition a patch reads: the diagram, the managed bindings, the opaque states and the revision"
-            }
-          ],
-          "isDefault": false,
-          "hidden": false
-        },
-        {
-          "path": [
-            "workflow",
-            "list"
-          ],
-          "description": "Every workflow this install can drive",
-          "arguments": [],
-          "options": [],
-          "isDefault": true,
-          "hidden": false
-        },
-        {
-          "path": [
-            "workflow",
-            "new"
-          ],
-          "description": "Write an editable workflow under ~/.amy/workflows",
-          "arguments": [
-            {
-              "name": "<name>",
-              "required": true,
-              "description": "one directory name, such as oncall"
-            }
-          ],
-          "options": [
-            {
-              "flags": "--from <file>",
-              "description": "a Mermaid stateDiagram-v2 to copy in as the workflow's shape, every decision a stub"
             }
           ],
           "isDefault": false,
@@ -12707,9 +12035,13 @@
     "unreleased": [
       {
         "id": "the-command-line-holds-no-rule-services",
-        "title": "The command line's built-ins are operations in the services' domains, with their cli words, the surface gate green and the workflow start drawn from the workflow's own input. The contract document spells a cli binding's default and hidden flags, the accepted set admits a workflow start's one record field, and setup's start operation reads the install before anything mounts.",
+        "title": "The command line's built-ins are operations in the services' domains, with their cli words, the surface gate green and the workflow start drawn from the workflow's own input. The command line keeps only its host commands and draws the rest from the contract, merging groups with the host's and the services', and a static rule refuses a command, a port import, an operation id or a PAUSED path where it does not belong. The contract document spells a cli binding's default, hidden flags and placeholders, the accepted set admits a workflow start's one record field, and setup's start operation reads the install before anything mounts.",
         "body": "",
         "bumps": [
+          {
+            "package": "@amykit/cli",
+            "level": "minor"
+          },
           {
             "package": "@amykit/core",
             "level": "minor"
