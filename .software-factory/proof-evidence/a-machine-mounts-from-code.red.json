@@ -1,0 +1,33 @@
+{
+  "plan": "docs/design/a-machine-mounts-from-code.md",
+  "base": "b8e46229e3f74f143ba1fdf2dc03efc7f4377172",
+  "proofDigests": {
+    "packages/services/tests/programmatic-mount.test.ts": "sha256:c31c0c5e3ba1dc9f9d028aec93a1320c3ec09f44dbe044eb7bb1a8acf963a23e",
+    "packages/cli/tests/assemble.test.ts": "sha256:5095d83744b8effcf0d0e199709b9b7bdfab1e5fb71e6fe5bd2b12669575bef2"
+  },
+  "sourceDigests": {
+    "packages/services/src/index.ts": "sha256:f98bb484efc0a5692bd98cecc5426072fa6c59140666818ebc6f0b80277e13d5",
+    "packages/cli/src/assemble.ts": "sha256:e65a3d0d02576042caccddd6f91929b5318d1c7d6fcca9fee52707e3504bf07b",
+    "docs/index.md": "sha256:2ca316f194b5d70b2bbab6de0844146506b9b05ba81ae1b25ab3c16fb6427a39"
+  },
+  "results": [
+    {
+      "criterionId": "A1",
+      "proof": "test:packages/services/tests/programmatic-mount.test.ts#mounts and invokes operations with no config file",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A2",
+      "proof": "test:packages/services/tests/programmatic-mount.test.ts#refuses a mount with an unmet port",
+      "status": "failed",
+      "failureKind": "assertion"
+    },
+    {
+      "criterionId": "A3",
+      "proof": "test:packages/cli/tests/assemble.test.ts#delegates assembly to the programmatic mount entry",
+      "status": "failed",
+      "failureKind": "assertion"
+    }
+  ]
+}
