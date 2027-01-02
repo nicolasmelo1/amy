@@ -206,6 +206,39 @@ describe("a streaming operation", () => {
     expect(items[0]).toMatchObject({ kind: "internal", error: { code: "amy.output" } });
   });
 
+  it("ends on an event it does not declare, naming the operation", async () => {
+    const stray = defineOperation({
+      ...ticks,
+      id: "counting.stray",
+      http: { method: "post", path: "/stray" },
+      handler: (async function* () {
+        yield { event: "unknown", data: {} };
+      }) as never,
+    });
+    const items = await drain(await invoke(defineContract([stray]), "counting.stray", { steps: 1 }, context));
+    expect(items).toEqual([
+      {
+        kind: "internal",
+        error: { code: "amy.output", message: "`counting.stray` yielded `unknown`, an event it does not declare" },
+      },
+    ]);
+  });
+
+  it("answers a handler that throws something that is not an Error as internal, with its text", async () => {
+    const rude = defineOperation({
+      ...greet,
+      id: "greeting.rude",
+      http: { method: "post", path: "/rude" },
+      handler() {
+        throw "bang";
+      },
+    });
+    expect(await invoke(defineContract([rude]), "greeting.rude", { name: "Ada" }, context)).toEqual({
+      kind: "internal",
+      error: { code: "amy.internal", message: "`greeting.rude` threw: bang" },
+    });
+  });
+
   it("puts every event's schema in the document", () => {
     const document = contractDocument(contract, INFO) as { paths: Record<string, Record<string, { responses: Record<string, { content: Record<string, Record<string, unknown>> }> }>> };
     const stream = document.paths["/ticks"]?.post?.responses["200"]?.content["text/event-stream"];
@@ -326,5 +359,87 @@ describe("what review found the contract missing", () => {
     expect(JSON.stringify(parameter.schema)).toContain('"#/$defs/');
     expect(parameter.schema.$id).toBe("urn:amy:operation:tree.find/input/parameters/root");
     expect(parameter.schema.$defs).toBeDefined();
+  });
+});
+
+/** The core rule for an operation whose machine does not assemble (S25, S35). */
+describe("an operation before the machine mounts", () => {
+  it("runs an operation without a mount", async () => {
+    const core = (await import("../src/index.js")) as unknown as {
+      operationContext?: (
+        operation: { id: string; mount?: boolean },
+        ports?: Readonly<Record<string, unknown>>,
+      ) => OperationContext;
+    };
+    expect(typeof core.operationContext).toBe("function");
+
+    const before = defineOperation({
+      id: "install.inspect",
+      domain: "install",
+      summary: "Reads the install before anything mounts.",
+      description: "Answers what the install says at rest. Never writes.",
+      input: z.object({ profile: z.string().describe("the profile to read") }),
+      output: z.object({ seen: z.boolean().describe("the install was read") }),
+      errors: { "install.unreadable": { description: "the install cannot be read" } },
+      writes: [],
+      mount: false,
+      http: { method: "get", path: "/install" },
+      cli: { words: ["install"] },
+      examples: [{ summary: "an install at rest", input: { profile: "oncall" }, output: { seen: true } }],
+      async handler(_input, context) {
+        const refusal = ((): string => {
+          try {
+            context.port("store");
+            return "";
+          } catch (error) {
+            return (error as Error).message;
+          }
+        })();
+        // Refused by name: the operation and the port it asked for.
+        expect(refusal).toContain("install.inspect");
+        expect(refusal).toContain("store");
+        return { seen: true };
+      },
+    });
+
+    const after = defineOperation({
+      id: "work.count",
+      domain: "work",
+      summary: "Counts the records of a mounted store.",
+      description: "Answers what the mounted store holds. Never writes.",
+      input: z.object({ profile: z.string().describe("the profile to count") }),
+      output: z.object({ found: z.number().describe("how many the store holds") }),
+      errors: { "work.store": { description: "the store was not mounted" } },
+      writes: [],
+      mount: true,
+      http: { method: "get", path: "/work/count" },
+      cli: { words: ["count"] },
+      examples: [{ summary: "an empty store", input: { profile: "oncall" }, output: { found: 0 } }],
+      async handler(_input, context) {
+        const store = context.port("store") as { found: number };
+        return { found: store.found };
+      },
+    });
+
+    const contract = defineContract([before, after]);
+    expect(await invoke(contract, "install.inspect", { profile: "oncall" }, core.operationContext!(before))).toEqual({
+      kind: "output",
+      output: { seen: true },
+    });
+    expect(await invoke(contract, "work.count", { profile: "oncall" }, core.operationContext!(after, { store: { found: 3 } }))).toEqual({
+      kind: "output",
+      output: { found: 3 },
+    });
+    // The same operation, asked without the machine it declared, is refused by name.
+    const bare = ((): string => {
+      try {
+        const refused = core.operationContext!(after);
+        refused.port("store");
+        return "";
+      } catch (error) {
+        return (error as Error).message;
+      }
+    })();
+    expect(bare).toContain("work.count");
   });
 });

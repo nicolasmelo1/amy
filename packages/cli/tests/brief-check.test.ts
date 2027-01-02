@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import type { BriefRecord, HostServices, Plugin } from "@amykit/core";
 import { defineOperation, defineWorkflow, mount, withDiagram } from "@amykit/core";
-import { asksForABrief, briefMoved, briefsOf, checkBrief, operationsOffered, withSection } from "../src/project.js";
+import { asksForABrief, briefMoved, checkBrief, operationsOffered, withSection } from "@amykit/services";
+import { briefsOf } from "../src/project.js";
 import { shipped } from "../src/skills.js";
 
 /**

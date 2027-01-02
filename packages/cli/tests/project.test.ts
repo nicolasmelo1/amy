@@ -17,7 +17,8 @@ import { DEFAULT_CONFIG } from "../src/config.js";
 import { isFilesystemWorkflow, load, pluginsRootResolver } from "../src/loader.js";
 import { profileDaemonPids, profileOwnedDirectories, profilePaths } from "../src/paths.js";
 import { profiles } from "../src/profiles.js";
-import { briefsOf, checkBrief, composeProject, phasesOf, resolvePhases, sectionsOf, withSection } from "../src/project.js";
+import { checkBrief, sectionsOf, withSection } from "@amykit/services";
+import { briefsOf, composeProject, phasesOf, resolvePhases } from "../src/project.js";
 import { hostPaths, pluginSlices, worktreeNamespace } from "../src/slices.js";
 
 /** A profile that holds no fork: every name resolves from the machine's own root. */

@@ -7,7 +7,7 @@ import { defineOperation } from "@amykit/core";
 import type { OperationSchema, Plugin } from "@amykit/core";
 import { BUILT_IN_COMMANDS, checks, gather, migrateRootFiles, runSetup, writeFiles } from "../src/plugin-commands.js";
 import { register } from "../src/operations/commands.js";
-import { installContract } from "../src/operations/contract.js";
+import { installContract } from "@amykit/services";
 import type { Profile } from "../src/profiles.js";
 import { CONFIG, WORK, demo, environment, greet, loading, program, spoken } from "./operations/support.js";
 

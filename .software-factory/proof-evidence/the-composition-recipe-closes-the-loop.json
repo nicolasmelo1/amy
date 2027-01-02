@@ -172,6 +172,18 @@
     },
     {
       "file": "packages/core/tests/operation.test.ts",
+      "name": "a streaming operation ends on an event it does not declare, naming the operation",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "a streaming operation answers a handler that throws something that is not an Error as internal, with its text",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
       "name": "a streaming operation puts every event's schema in the document",
       "status": "passed",
       "failureMessages": []
@@ -215,6 +227,12 @@
     {
       "file": "packages/core/tests/operation.test.ts",
       "name": "what review found the contract missing keeps a recursive schema's $defs resolvable when a field becomes a query parameter",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation before the machine mounts runs an operation without a mount",
       "status": "passed",
       "failureMessages": []
     },
@@ -938,14 +956,14 @@
     }
   ],
   "evidenceDigests": {
-    "packages/core/tests/operation.test.ts": "sha256:d683d8e0e77f0d6346edb41853364625b81a96ebde7ea08c51cf085e3ca2734d",
+    "packages/core/tests/operation.test.ts": "sha256:c9aaa2f06113c1f3d523955e891203677b2050f496c21f10fd0712654dff7c15",
     "packages/core/tests/composition.test.ts": "sha256:2596149f9d42bd318e9d1052bb58cffa9e740082b530f41e6c5d4aa428c16425",
-    "examples/workflow-composition/tests/walkthrough.test.ts": "sha256:9166c1e0960b6c835e244f7f77dda417fe10cc04f14b4bd4190dc60248e694b7",
-    "packages/cli/tests/workflow-composition.test.ts": "sha256:df83739bbcb68e47982c512886bd9ec5c9ce08b71c3890adf7efa6b91931bd6b",
+    "examples/workflow-composition/tests/walkthrough.test.ts": "sha256:422f5374fe50b939dfbdeb1b012d56bee2e7cd54549a4b4bed5c44eaf637e786",
+    "packages/cli/tests/workflow-composition.test.ts": "sha256:770ea5357a0d7aba663c1a2563eb2210bccbf05a9ec64c9b4db035953f1106ab",
     "scripts/docs/tests/prose.test.ts": "sha256:53618e275810b1de16d4677018382a6ef54790925d401f2a47505bf1ddc82109",
-    "packages/core/src/operation.ts": "sha256:8c3a935501248a6b644c35ce3a54db144f921d46c09658240dc6619d02955c20",
+    "packages/core/src/operation.ts": "sha256:aee19cc3239fd226f5fe7d41a58566458ee56579362be2a8ddd01169c424d6ea",
     "packages/core/src/composition.ts": "sha256:2692c0e314161473af4b44c79bb29acd9ff5e5e6edb179fdebd1b53ed1c03255",
-    "packages/cli/src/index.ts": "sha256:147e25ef8c43f1bd1a0f77fcf24a5f785ff851e4c175dbb1ff668f0e9f9bf9e8",
+    "packages/cli/src/index.ts": "sha256:05ece0056cc2778508b9fd564f42bc7a3697a6588600556af1fa4ddfc08af17a",
     "packages/cli/skills/amy-workflow/SKILL.md": "sha256:77a8f482602ae7c60d4187e7d20ff21d8d1d8a68e2c14e149ffe3c51e631bf28",
     "examples/workflow-composition/index.ts": "sha256:198166d462f2d846cf398e23a40369c93c34f6614b818afe5a5ec09ec33b46c3",
     "examples/workflow-composition/tsconfig.json": "sha256:51b6c894567222d08c8a0dd2be175f20f6d6b6a76a31cffc4ca07fbf953b679d",
@@ -953,13 +971,14 @@
     "docs/guides/write-a-workflow.md": "sha256:2a9102d84171ba7182bd2de79c84a217592edc104ca426c4cd720055d0fd458f",
     "docs/guides/install-a-plugin.md": "sha256:8a9eda134a24d7820b35f163d1c868b5d6ad8e869a85b6c8513b8d3c5fd7b62a",
     "docs/start/quickstart.md": "sha256:a1dc6a62897ecacff2106726ae2be4de2f919f5d0bf0bd1958b109c13b393836",
-    "docs/reference/cli.md": "sha256:4748174bb4b3bef6af5befb6949f532e46f99b28b56516b2e36a2da4bb498845",
-    "docs/development/contributing.md": "sha256:db8c2d3318fda816012f3d7bc297cbf3069d290129989ae0b41730556a6e376a",
+    "docs/reference/cli.md": "sha256:f7afa3e48e8f85627ee99eade31e5630727686b8162eec597de692777490c70c",
+    "docs/development/contributing.md": "sha256:24aed03e237c8cf6ff0ec17c1f64d8a036f4eadf9f9422d8bd59e8cd19354854",
     "docs/development/documentation.md": "sha256:c9ea33897194043c09fac6be682079d3ae76e643522e27dd9b69fed95dbeb715",
-    "CONTRIBUTING.md": "sha256:2360556724b6e7703661e20049cd32f17ce86226be0f0c9b0cfffd48b012abaf",
+    "CONTRIBUTING.md": "sha256:1f7667ba3f2072ecea881ac6b0235238d3ec2810b5238313c7aead9970b5752d",
     "scripts/docs/prose.ts": "sha256:a9b838f96156418efcb1399788b98f01fdae79843017165cad97c6bf97990723"
   },
   "observedBoundaries": [
-    "built-cli"
+    "built-cli",
+    "supervisor"
   ]
 }

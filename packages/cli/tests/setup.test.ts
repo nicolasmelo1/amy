@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import fc from "fast-check";
 import { labelOf } from "@amykit/workflow-setup";
-import { runSetupWalk, parseSetupFlags, resolveSetupPlugin, CHANNEL_CATALOG } from "../src/setup.js";
+import { runSetupWalk, resolveSetupPlugin, CHANNEL_CATALOG } from "../src/setup.js";
 import { loadConfig } from "../src/config.js";
 import { CommandRunner } from "@amykit/core";
 import { printingChild } from "@amykit/test-fixtures";
@@ -226,17 +226,6 @@ function writeFastSetupConfig(home: string): void {
     "utf-8",
   );
 }
-
-describe("parseSetupFlags", () => {
-  it("reads the dotted setting flags nobody declared, values as strings", () => {
-    const flags = parseSetupFlags(["amy", "setup", "--slack.token", "abc", "--slack.rooms=a,b", "--slack.verbose=true"]);
-    expect(flags.settings).toEqual({ slack: { token: "abc", rooms: "a,b", verbose: "true" } });
-  });
-
-  it("leaves every declared flag to commander, and takes no value at the end", () => {
-    expect(parseSetupFlags(["amy", "setup", "--harness", "codex", "--slack.token"]).settings).toEqual({});
-  });
-});
 
 describe("resolveSetupPlugin", () => {
   it("resolves the words the asks offered to the packages they name", () => {

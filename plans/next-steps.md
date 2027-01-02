@@ -35,7 +35,6 @@ The next foundation after An action acts is composable MAD: durable outcomes, op
 | 24 | [A workflow learns from its mistakes](a-workflow-learns-from-its-mistakes.md) |
 | 25 | [A state has a ceiling of its own](a-state-has-a-ceiling-of-its-own.md) |
 | 26 | [A plugin says what it is](a-plugin-says-what-it-is.md) |
-| 27 | [The command line holds no rule](the-command-line-holds-no-rule.md) |
 | 28 | [The window is served](the-window-is-served.md) |
 | 29 | [An event is a reason to look](an-event-is-a-reason-to-look.md) |
 | 30 | [A workflow starts on an event](a-workflow-starts-on-an-event.md) |

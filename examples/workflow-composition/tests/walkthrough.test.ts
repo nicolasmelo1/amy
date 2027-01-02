@@ -176,7 +176,7 @@ describe("the shipped composition example", () => {
     expect(projection.transitions).toContainEqual({ from: "REVISED", to: "TRIAGE", label: "the resume was rewritten, so it is classified again" });
 
     // The declared business error is proved by the operation's own example, through the CLI.
-    const checked = amy(home, ["workflow", "check", "composed", "--json"]);
+    const checked = amy(home, ["workflow", "check", "composed", "--compose", "--json"]);
     expect(checked.status).toBe(0);
     const report = JSON.parse(checked.stdout) as { status: string; diagnostics: readonly unknown[]; covered: Record<string, string[]> };
     expect(report.status).toBe("passed");
@@ -291,7 +291,7 @@ describe("the shipped composition example", () => {
     expect(fs.readFileSync(path.join(copy, "bindings.generated.ts"), "utf-8")).not.toBe(before.bindings);
     expect(fs.readFileSync(path.join(copy, "index.ts"), "utf-8")).toBe(before.entry);
 
-    const checked = amy(home, ["workflow", "check", "composed", "--json"]);
+    const checked = amy(home, ["workflow", "check", "composed", "--compose", "--json"]);
     expect(checked.status).toBe(0);
     expect((JSON.parse(checked.stdout) as { status: string }).status).toBe("passed");
 
@@ -328,7 +328,7 @@ describe("the shipped composition example", () => {
     fs.writeFileSync(request, JSON.stringify({ revision: projection.about.revision, diagram, bindings }));
     const applied = amy(home, ["workflow", "patch", "composed", "--file", request, "--apply", "--revision", projection.about.revision]);
     expect(applied.status).toBe(0);
-    const checked = amy(home, ["workflow", "check", "composed", "--json"]);
+    const checked = amy(home, ["workflow", "check", "composed", "--compose", "--json"]);
     expect(checked.status).toBe(0);
 
     // The patch wrote TypeScript; the compiled package still runs the old binding.

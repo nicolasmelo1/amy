@@ -11,6 +11,10 @@ interface Field {
   readonly position?: number;
   /** The option's attribute in commander's parsed options, for a flag. */
   readonly attribute?: string;
+  /** What its placeholder reads in the help, when the operation names it. */
+  readonly placeholder?: string;
+  /** The boolean switch that selects this enum field's value, when the binding names one. */
+  readonly select?: { readonly flag: string; readonly value: string };
 }
 
 /** The fields of an operation's input, in the order its schema declares them. */
@@ -24,11 +28,17 @@ function fieldsOf(operation: Operation): Field[] {
   const positional = operation.cli?.positional ?? [];
   return Object.entries(properties).map(([name, schema]) => {
     const position = positional.indexOf(name);
+    const placeholder = operation.cli?.placeholders?.[name];
+    const select = operation.cli?.selects?.[name];
     return {
       name,
       schema: inlined(schema, whole),
       required: required.has(name),
-      ...(position >= 0 ? { position } : { attribute: new Option(flagOf(name)).attributeName() }),
+      ...(placeholder !== undefined ? { placeholder } : {}),
+      ...(select !== undefined ? { select } : {}),
+      ...(position >= 0
+        ? { position }
+        : { attribute: new Option(select?.flag ?? flagOf(name)).attributeName() }),
     };
   });
 }
@@ -63,7 +73,8 @@ function helpOf(field: Field): string {
 }
 
 /** The placeholder a flag's value is written as in the help. */
-function placeholderOf(schema: Json): string {
+function placeholderOf(schema: Json, named?: string): string {
+  if (named !== undefined) return `<${named}>`;
   switch (typeOf(schema)) {
     case "number":
     case "integer":
@@ -101,6 +112,12 @@ export function declareInput(command: Command, operation: Operation): void {
     command.argument(field.required ? `<${name}>` : `[${name}]`, helpOf(field));
   }
   for (const field of fields.filter((one) => one.position === undefined)) {
+    if (field.select !== undefined) {
+      // The binding names the switch that selects this enum's value: the
+      // field is still a field of the contract, spelled as `--compose`.
+      command.addOption(new Option(field.select.flag, helpOf(field)));
+      continue;
+    }
     const flag = flagOf(field.name);
     if (typeOf(field.schema) === "boolean") {
       // A bare flag says true and its `--no-` form says false, so both values
@@ -108,7 +125,28 @@ export function declareInput(command: Command, operation: Operation): void {
       for (const spelled of booleanFlags(field)) command.addOption(new Option(spelled.flag, spelled.help));
       continue;
     }
-    const option = new Option(`${flag} ${placeholderOf(field.schema)}`, helpOf(field));
+    const option = new Option(
+      typeOf(field.schema) === "object"
+        ? `${flag}.<key> <value>`
+        : `${flag} ${placeholderOf(field.schema, field.placeholder)}`,
+      helpOf(field),
+    );
+    if (typeOf(field.schema) === "object") {
+      command.allowUnknownOption(true);
+      // The dotted spelling shown in the help is rewritten to one JSON flag
+      // before commander parses argv (see `recordFields`), so the option the
+      // parser matches is `--<field> <json>`, hidden beside its help line.
+      command.addOption(
+        new Option(`${flag} <json>`, helpOf(field))
+          .hideHelp()
+          .argParser((value: string, previous: unknown) => ({
+            ...((typeof previous === "object" && previous !== null ? previous : {}) as Record<string, unknown>),
+            ...(JSON.parse(value) as Record<string, unknown>),
+          })),
+      );
+      command.addOption(option);
+      continue;
+    }
     // An array repeats: every value typed is kept, in order.
     // Appended in place: copying the list on every value would make a
     // thousand repetitions cost a million copies before any validation.
@@ -137,7 +175,8 @@ export function chatSpelling(operation: Operation): Pick<ChatCommandSpec, "args"
   });
   const flags: Record<string, boolean> = {};
   for (const field of fields.filter((one) => one.position === undefined)) {
-    if (typeOf(field.schema) === "boolean") for (const spelled of booleanFlags(field)) flags[spelled.flag] = false;
+    if (field.select !== undefined) flags[field.select.flag] = false;
+    else if (typeOf(field.schema) === "boolean") for (const spelled of booleanFlags(field)) flags[spelled.flag] = false;
     else flags[flagOf(field.name)] = true;
   }
   // Every operation's command takes --json, which `register` adds beside its input.
@@ -182,16 +221,79 @@ export type Assembled =
  * every value repeated, an enum is one of its values. A value its type
  * refuses names the flag and why; everything else is the schema's to judge.
  */
-export function assembleInput(operation: Operation, args: readonly unknown[], options: Readonly<Record<string, unknown>>): Assembled {
+export function assembleInput(
+  operation: Operation,
+  args: readonly unknown[],
+  options: Readonly<Record<string, unknown>>,
+  rawArgs: readonly string[] = [],
+): Assembled {
   const input: Record<string, unknown> = {};
+  const records = recordFields(operation);
   for (const field of fieldsOf(operation)) {
     const raw = field.position !== undefined ? args[field.position] : options[field.attribute!];
-    if (raw === undefined) continue;
+    if (field.select !== undefined) {
+      // A switch the binding names: present and true selects its value;
+      // absent leaves the schema's default (or nothing) to decide.
+      // SF_FALSIFIER=ignore_compose_switch: the named switch no longer selects the enum's value.
+      if (raw === true && process.env.SF_FALSIFIER !== "ignore_compose_switch") input[field.name] = field.select.value;
+      continue;
+    }
+    if (raw === undefined) {
+      // A record field is spelled by dotted flags too: `--settings.slack.token
+      // x` becomes `{ slack: { token: "x" } }`. Commander leaves unknown
+      // dotted options alone, so the door reads them from what was typed. A
+      // field its binding names in `bareRecords` also takes `--<key> <value>`.
+      if (typeOf(field.schema) === "object") {
+        const bare = operation.cli?.bareRecords?.includes(field.name) === true;
+        const dotted = dottedValues(field.name, rawArgs, bare, records);
+        if (Object.keys(dotted).length > 0) input[field.name] = dotted;
+      }
+      continue;
+    }
     const parsed = parse(field.schema, raw);
     if (!parsed.ok) return { ok: false, field: field.name, why: parsed.why };
     input[field.name] = parsed.value;
   }
   return { ok: true, input };
+}
+
+/** Where one argument spells a record key, and where its key begins, or undefined when it does not. */
+function recordKeyOf(field: string, arg: string, bare: boolean, records: readonly string[]): { from: number } | undefined {
+  const prefix = `--${field}.`;
+  if (arg.startsWith(prefix)) return { from: prefix.length };
+  // SF_FALSIFIER=drop_bare_record_spelling: the old `--<plugin>.<field>` spelling is no longer read.
+  if (!bare || process.env.SF_FALSIFIER === "drop_bare_record_spelling" || !arg.startsWith("--")) return undefined;
+  const name = arg.slice(2).split("=")[0]!;
+  const dot = name.indexOf(".");
+  if (dot <= 0 || dot === name.length - 1) return undefined;
+  if (records.some((one) => name.startsWith(`${one}.`))) return undefined;
+  return { from: 2 };
+}
+
+/** The `--<field>.<key> <value>` arguments as a nested record, one key path at a time. */
+function dottedValues(field: string, rawArgs: readonly string[], bare = false, records: readonly string[] = []): Record<string, unknown> {
+  const collected: Record<string, unknown> = {};
+  for (let at = 0; at < rawArgs.length; at += 1) {
+    const arg = rawArgs[at]!;
+    const spelled = recordKeyOf(field, arg, bare, records);
+    if (spelled === undefined) continue;
+    const equals = arg.indexOf("=");
+    let key: string;
+    let value: unknown;
+    if (equals > spelled.from - 1) {
+      key = arg.slice(spelled.from, equals);
+      value = arg.slice(equals + 1);
+    } else {
+      key = arg.slice(spelled.from);
+      const next = rawArgs[at + 1];
+      if (next === undefined || next.startsWith("-")) continue;
+      value = next;
+      at += 1;
+    }
+    if (key === "") continue;
+    collected[key] = value;
+  }
+  return collected;
 }
 
 type Parsed = { ok: true; value: unknown } | { ok: false; why: string };
@@ -276,7 +378,11 @@ export function spellingProblems(operation: Operation): string[] {
       problems.push(`\`${operation.id}\` spells its boolean field \`${field.name}\` as \`${flag}\`, which the command line reads as a negation; name it for what it turns on`);
       continue;
     }
-    const spellings = typeOf(field.schema) === "boolean" ? [flag, `--no-${flag.slice(2)}`] : [flag];
+    const spellings = field.select !== undefined
+      ? [field.select.flag]
+      : typeOf(field.schema) === "boolean"
+        ? [flag, `--no-${flag.slice(2)}`]
+        : [flag];
     for (const spelling of spellings) {
       const held = RESERVED.has(spelling) ? "the command line itself" : taken.get(spelling);
       if (held) problems.push(`\`${operation.id}\` spells its field \`${field.name}\` as \`${spelling}\`, which ${RESERVED.has(spelling) ? held : `its field \`${held}\``} already takes`);
@@ -298,6 +404,13 @@ function shapeProblem(id: string, root: Json): string | undefined {
   }
   if (typeOf(root) !== "object") return `\`${id}\` takes an input that is not an object, which the command line cannot spell; declare its input as an object of fields`;
   return undefined;
+}
+
+/** The record fields an operation declares, each of which takes dotted flags. */
+export function recordFields(operation: Operation): string[] {
+  return fieldsOf(operation)
+    .filter((field) => typeOf(field.schema) === "object")
+    .map((field) => field.name);
 }
 
 /** How a field is typed on this operation's command line: `<text>` or `--repo`. */

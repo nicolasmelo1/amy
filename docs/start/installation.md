@@ -56,6 +56,10 @@ prints the flag that answers it, so a pipeline gives every answer at once:
 amy setup --harness codex --workflow errand --channels slack
 ```
 
+The flags are the same answers the walk asks for, so a pipeline and a person
+configure the same machine. `amy --help` also lists the commands of the bundled
+workflows and the plugins they lean on before a config exists.
+
 A published workflow or plugin is added later with `amy add <spec>`; see
 [Install a plugin](../guides/install-a-plugin.md). A workflow of your own starts
 with `amy workflow new <name>`; see [Write a workflow](../guides/write-a-workflow.md).
@@ -206,6 +210,7 @@ Which variables matter depends on which plugins you mount:
 
 | Variable | Read by |
 | :-- | :-- |
+| `AMY_COMMAND_RULE_ROOT` | `@amykit/cli` |
 | `AMY_ENV_FROM_FILES` | `@amykit/cli` |
 | `AMY_PROJECT_ENV` | `@amykit/cli` |
 | `AMY_SCHEDULED_UPDATE` | `@amykit/cli` |
@@ -220,6 +225,8 @@ Which variables matter depends on which plugins you mount:
 | `SF_FALSIFIER` | `@amykit/agent-kit` |
 | `SF_FALSIFIER` | `@amykit/cli` |
 | `SF_FALSIFIER` | `@amykit/core` |
+| `SF_FALSIFIER` | `@amykit/services` |
+| `SF_FALSIFIER` | `@amykit/workflow-setup` |
 | `SF_FALSIFIER` | `@amykit/plugin-antigravity` |
 | `SF_FALSIFIER` | `@amykit/plugin-claude` |
 | `SF_FALSIFIER` | `@amykit/plugin-codex` |

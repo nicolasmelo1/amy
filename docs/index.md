@@ -80,7 +80,9 @@ What shipped, and what is about to: the [changelog](changelog/index.md).
 
 The argument behind each decision, kept where the decision can link to it. Each
 page above links the notes behind what it describes; the contract a workflow
-has today starts at [a workflow is one declaration](design/a-workflow-is-one-declaration.md).
+has today starts at [a workflow is one declaration](design/a-workflow-is-one-declaration.md),
+and the command line's own rules moved into the domains in
+[the command line holds no rule](design/the-command-line-holds-no-rule.md).
 
 ## Development
 
