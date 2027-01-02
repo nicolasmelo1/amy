@@ -6,6 +6,17 @@
  * (docs/design/amy-speaks-in-domains.md).
  */
 import type { InferInput, InferOutput, OperationSchema, StandardIssue, StandardResult } from "./standard-schema.js";
+import type { StopSwitch } from "./ports/StopSwitch.js";
+
+/**
+ * Whether the proof gate planted a mutation of the contract's marks: the
+ * fingerprint the projection adds and the usability it declares. The marks
+ * themselves belong to the services' contract projection; the switch lives
+ * beside the operation declarations so a contract reader finds it with them.
+ */
+export function contractMarkFalsified(name: "omit_operation_fingerprint" | "mark_unmounted_operation_usable"): boolean {
+  return process.env.SF_FALSIFIER === name;
+}
 
 /** What every failure looks like at every door. */
 export interface ErrorEnvelope {
@@ -24,6 +35,24 @@ export interface DeclaredError {
    * the error's outcome.
    */
   readonly example?: { readonly summary: string; readonly input: unknown };
+  /**
+   * The exit code a command line that ends in this error returns; 1 when
+   * unsaid. Declared beside the error so the door maps codes without knowing
+   * which operation it is running (the update's 1, 2 and 3 are the first use).
+   */
+  readonly exit?: number;
+  /**
+   * When this error is a question a terminal can answer: the input field the
+   * answered choice is written to, the choice that means every option and the
+   * field it sets instead, and what a door without a terminal says before it
+   * takes every option as the old command did. A door with a terminal asks and
+   * re-invokes; the API, the SDK and --json see the error itself (S26, S36).
+   */
+  readonly asks?: {
+    readonly field: string;
+    readonly every?: { readonly choice: string; readonly field: string; readonly value: unknown };
+    readonly withoutTerminal?: string;
+  };
 }
 
 /** An input with the output it produces, for the documentation and the tests. */
@@ -56,6 +85,46 @@ export interface CliBinding {
    * per group of words, or the command line would have to guess.
    */
   readonly default?: boolean;
+  /** Internal: reachable by name, absent from the help a person reads. */
+  readonly hidden?: boolean;
+  /** What a value flag's placeholder reads in the help, when it is not the default for its type. */
+  readonly placeholders?: Readonly<Record<string, string>>;
+  /**
+   * Which specialized human renderer draws this command's output, by name.
+   * The renderer is a pure projection over the validated output; the generic
+   * field renderer is used when unsaid. Selection is declarative, so no
+   * renderer branches on the operation it is drawing.
+   */
+  readonly presentation?: string;
+  /**
+   * Exit codes a successful output declares: when the named top-level field
+   * holds one of the listed values, the command ends with that code. It is how
+   * `work run` keeps exiting 1 for a failed move while still answering its
+   * structured result, and no door has to know which field means what.
+   */
+  readonly exits?: readonly CliExitRule[];
+  /**
+   * Record fields whose dotted flags may also be spelled without the field
+   * name, as they were before the generator: for a field named here,
+   * `--<key> <value>` (or `--<key>=<value>`) is read as `--<field>.<key>`, the
+   * generic spelling the record's schema declares. Setup's settings record
+   * uses it to keep `--slack.token` beside `--settings.slack.token` (S9, S22).
+   */
+  readonly bareRecords?: readonly string[];
+  /**
+   * Boolean flags that choose one value of an enum input field: `--compose`
+   * sets `mode` to `compose` (S23). The field stays the contract's enum; the
+   * generator draws the named switch instead of a value option, and absent it
+   * the schema's default (or nothing) applies.
+   */
+  readonly selects?: Readonly<Record<string, { readonly flag: string; readonly value: string }>>;
+}
+
+/** One declared exit: an output field, the values that trigger it, and the code. */
+interface CliExitRule {
+  readonly field: string;
+  readonly values: readonly unknown[];
+  readonly exit: number;
 }
 
 /**
@@ -74,10 +143,24 @@ export interface OperationScope<Settings extends Record<string, unknown> = Recor
 /** What a handler is handed besides its input: the mounted ports, by name. */
 export interface OperationContext {
   /**
-   * A mounted port. An operation that does not declare `mount: true` runs
-   * before anything mounts, and asking for a port there is refused by name.
+   * The mounted port, by name. An operation that does not declare `mount: true`
+   * runs before anything mounts, and asking for a port there is refused by name.
    */
   port(name: string): unknown;
+  /**
+   * The machine's handbrake, handed in by the host that invokes.
+   *
+   * An operation pauses through this, never by naming the file that holds the
+   * request: `pid` and the signal stay the host's, and a loop elsewhere pauses
+   * by the same switch once its own adapter is handed here (S14).
+   */
+  readonly stopSwitch?: StopSwitch;
+  /**
+   * The host's own capabilities, for an operation of amy's services that
+   * reads the install before anything mounts (S25, S35). A plugin's operation
+   * reaches the machine through its ports; this is the host's door for its own.
+   */
+  readonly host?: unknown;
   /** Present when the operation is a plugin's: where it runs and with what settings. */
   readonly plugin?: OperationScope;
 }
@@ -108,9 +191,59 @@ export interface Failure {
   readonly error: ErrorEnvelope;
 }
 
-/** What a handler returns instead of its output to answer with a declared error. */
+/** Extra capabilities handed to `operationContext` beside the mounted ports and handbrake. */
+export interface OperationContextOptions {
+  readonly plugin?: OperationScope;
+  readonly host?: unknown;
+}
+
+/**
+ * The context an operation is handed, and the rule for a machine that does not
+ * assemble (S25, S35): an operation that does not declare `mount: true` runs
+ * before anything mounts, and asking it for a port is refused by name. The rule
+ * lives here, in core, so every door that runs an operation states it once —
+ * setup, doctor and update read the install through repositories instead.
+ */
+export function operationContext(
+  operation: { readonly id: string; readonly mount?: boolean },
+  ports: Readonly<Record<string, unknown>> | ReadonlyMap<string, unknown> = {},
+  stopSwitch?: StopSwitch,
+  options?: OperationContextOptions,
+): OperationContext {
+  const mounted = operation.mount === true;
+  const hasPort = (name: string): boolean => (ports instanceof Map ? ports.has(name) : Object.hasOwn(ports, name));
+  const getPort = (name: string): unknown => (ports instanceof Map ? ports.get(name) : (ports as Readonly<Record<string, unknown>>)[name]);
+  return {
+    stopSwitch,
+    ...(options?.plugin !== undefined ? { plugin: options.plugin } : {}),
+    ...(options?.host !== undefined ? { host: options.host } : {}),
+    port(name: string): unknown {
+      if (!mounted) {
+        throw new Error(`\`${operation.id}\` runs before anything mounts, so it cannot reach the \`${name}\` port`);
+      }
+      if (!hasPort(name)) {
+        throw new Error(`\`${operation.id}\` asks for the \`${name}\` port, which this machine does not mount`);
+      }
+      return getPort(name);
+    },
+  };
+}
+
 export function fail(code: string, message: string, details?: unknown): Failure {
   return { [FAILURE]: true, error: details === undefined ? { code, message } : { code, message, details } };
+}
+
+/**
+ * A declared failure thrown from a service instead of returned: a domain
+ * method that has to unwind through an adapter keeps the code, message and
+ * details the contract declared. An operation that declares the code answers
+ * it as its declared error; one that does not still gets an internal error.
+ */
+export class DeclaredFailure extends Error {
+  constructor(readonly code: string, message: string, readonly details?: unknown) {
+    super(message);
+    this.name = "DeclaredFailure";
+  }
 }
 
 function isFailure(value: unknown): value is Failure {
@@ -248,7 +381,7 @@ export async function invoke(contract: Contract, id: string, input: unknown, con
   try {
     answered = await operation.handler(accepted.value, context);
   } catch (error) {
-    return { kind: "internal", error: thrown(id, error) };
+    return thrownBy(operation, id, error);
   }
   if (isFailure(answered)) return declaredOrInternal(operation, answered.error);
 
@@ -293,8 +426,24 @@ async function checkEvent(operation: StreamOperation, item: StreamEvent): Promis
   return { kind: "event", event: item.event, data: data.value };
 }
 
+/** A throw from a handler: a declared code it declared answers as that error, anything else is internal. */
+function thrownBy(operation: Operation, id: string, error: unknown): { kind: "error" | "internal"; error: ErrorEnvelope } {
+  if (error instanceof DeclaredFailure) {
+    const envelope: ErrorEnvelope = {
+      code: error.code,
+      message: error.message,
+      ...(error.details === undefined ? {} : { details: error.details }),
+    };
+    return declaredOrInternal(operation, envelope);
+  }
+  return { kind: "internal", error: thrown(id, error) };
+}
+
 function declaredOrInternal(operation: Operation, error: ErrorEnvelope): { kind: "error" | "internal"; error: ErrorEnvelope } {
   if (operation.errors && Object.hasOwn(operation.errors, error.code)) return { kind: "error", error };
+  // A code under `amy.` is the contract's own: an adapter refused before the
+  // operation could answer, and the reason is the message it carries.
+  if (error.code.startsWith("amy.")) return { kind: "error", error };
   return {
     kind: "internal",
     error: { code: "amy.internal", message: `\`${operation.id}\` failed with \`${error.code}\`, which it does not declare: ${error.message}`, details: error },
@@ -302,7 +451,19 @@ function declaredOrInternal(operation: Operation, error: ErrorEnvelope): { kind:
 }
 
 function thrown(id: string, error: unknown): ErrorEnvelope {
-  return { code: "amy.internal", message: `\`${id}\` threw: ${error instanceof Error ? error.message : String(error)}` };
+  if (error instanceof Error) {
+    const details: Record<string, unknown> = {};
+    if (error.name && error.name !== "Error") details.name = error.name;
+    if (error.cause !== undefined) details.cause = error.cause instanceof Error ? error.cause.message : String(error.cause);
+    if ("code" in error && typeof (error as { code?: unknown }).code === "string") details.code = (error as { code: string }).code;
+    if ("details" in error && (error as { details?: unknown }).details !== undefined) details.details = (error as { details: unknown }).details;
+    return {
+      code: "amy.internal",
+      message: `\`${id}\` threw: ${error.message}`,
+      ...(Object.keys(details).length > 0 ? { details } : {}),
+    };
+  }
+  return { code: "amy.internal", message: `\`${id}\` threw: ${String(error)}` };
 }
 
 async function validate(schema: OperationSchema, value: unknown): Promise<StandardResult<unknown>> {
@@ -378,7 +539,8 @@ function describeOperation(operation: Operation): Json {
     "x-amy-local-only": operation.localOnly ?? true,
     "x-amy-writes": [...operation.writes],
     "x-amy-examples": operation.examples.map((one) => ({ summary: one.summary, input: one.input, output: one.output })),
-    ...(operation.cli ? { "x-amy-cli": { words: [...operation.cli.words], positional: [...(operation.cli.positional ?? [])] } } : {}),
+    ...errorsProperty(operation.errors),
+    ...(operation.cli ? { "x-amy-cli": cliDocument(operation.cli) } : {}),
     ...(takesBody ? bodyOf(operation, input) : { parameters: parametersOf(operation, input, () => true) }),
     responses: {
       [String(operation.http.status ?? 200)]: answerOf(operation),
@@ -387,6 +549,40 @@ function describeOperation(operation: Operation): Json {
         content: { "application/json": { schema: errorsOf(operation) } },
       },
     },
+  };
+}
+
+/** The declared errors as the document spells them, when there are any. */
+function errorsProperty(errors: Operation["errors"]): Json {
+  const declared = Object.entries(errors ?? {});
+  if (declared.length === 0) return {};
+  return {
+    "x-amy-errors": Object.fromEntries(
+      declared.map(([code, error]) => [
+        code,
+        {
+          description: error.description,
+          ...(error.example === undefined ? {} : { example: error.example }),
+          ...(error.exit === undefined ? {} : { exit: error.exit }),
+          ...(error.asks === undefined ? {} : { asks: error.asks }),
+        },
+      ]),
+    ),
+  };
+}
+
+/** The command a binding spells: its words, positional, flags and exit rules. */
+function cliDocument(cli: NonNullable<Operation["cli"]>): Json {
+  return {
+    words: [...cli.words],
+    positional: [...(cli.positional ?? [])],
+    ...(cli.default ? { default: true } : {}),
+    ...(cli.hidden ? { hidden: true } : {}),
+    ...(cli.placeholders ? { placeholders: { ...cli.placeholders } } : {}),
+    ...(cli.presentation ? { presentation: cli.presentation } : {}),
+    ...(cli.exits ? { exits: cli.exits.map((rule) => ({ field: rule.field, values: [...rule.values], exit: rule.exit })) } : {}),
+    ...(cli.bareRecords ? { bareRecords: [...cli.bareRecords] } : {}),
+    ...(cli.selects ? { selects: cli.selects } : {}),
   };
 }
 
@@ -412,10 +608,9 @@ function answerOf(operation: Operation): Json {
 }
 
 function errorsOf(operation: Operation): Json {
-  const declared = Object.entries(operation.errors ?? {});
   return {
     allOf: [{ $ref: "#/components/schemas/Error" }],
-    "x-amy-errors": Object.fromEntries(declared.map(([code, error]) => [code, { description: error.description, ...(error.example === undefined ? {} : { example: error.example }) }])),
+    ...errorsProperty(operation.errors),
   };
 }
 

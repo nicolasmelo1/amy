@@ -3,6 +3,7 @@ import type { ChannelChoice } from "./ports/Catalog.js";
 import type { Observation } from "./observation.js";
 import type { SetupRecord } from "./record.js";
 import { labelOf } from "./asks.js";
+import { normalizeSettings } from "./settings.js";
 
 /**
  * What the flags gave before their asks were asked, read off the record a
@@ -32,7 +33,7 @@ export function given(record: WorkRecord): Given {
     ...(input?.harness !== undefined ? { harness: String(input.harness) } : {}),
     ...(input?.workflow !== undefined ? { workflow: String(input.workflow) } : {}),
     ...(Array.isArray(input?.channels) ? { channels: input.channels.map(String) } : {}),
-    settings: typeof settings === "object" && settings !== null && !Array.isArray(settings) ? settings : {},
+    settings: normalizeSettings(settings),
   };
 }
 

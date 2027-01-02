@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import type { Given } from "@amykit/workflow-setup";
 import {
   Check,
   CommandOutput,
@@ -104,13 +105,8 @@ export const CHANNEL_CATALOG: readonly ChannelChoice[] = [
  * `--<plugin>.<field> <value>` per setting, all inside the shared accepted
  * set — a string, a number, a boolean, or a comma-separated string[].
  */
-export interface SetupFlags {
-  readonly plugin?: string;
-  readonly harness?: string;
-  readonly workflow?: string;
-  readonly channels?: readonly string[];
-  readonly settings: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
-}
+/** The answers a flag can give before its ask is asked, as workflow-setup reads them. */
+export type SetupFlags = Given;
 
 /**
  * The setting flags nobody declared, spelled by the walk's own convention.
@@ -120,30 +116,6 @@ export interface SetupFlags {
  * channels ask offered, and the value parses to the field's type when the
  * plugin's schema is read.
  */
-export function parseSetupFlags(argv: readonly string[]): SetupFlags {
-  const flags: {
-    plugin?: string;
-    harness?: string;
-    workflow?: string;
-    channels?: string[];
-    settings: Record<string, Record<string, unknown>>;
-  } = { settings: {} };
-
-  for (let at = 0; at < argv.length; at += 1) {
-    const arg = argv[at]!;
-    if (!arg.startsWith("--")) continue;
-    const equals = arg.indexOf("=");
-    const name = (equals === -1 ? arg.slice(2) : arg.slice(2, equals)).split(".");
-    if (name.length !== 2 || !name[0]! || !name[1]!) continue;
-    const value = equals === -1 ? argv[at + 1] : arg.slice(equals + 1);
-    if (value === undefined) continue;
-    if (equals === -1) at += 1;
-    (flags.settings[name[0]!] ??= {})[name[1]!] = value;
-  }
-
-  return flags;
-}
-
 /** The first line of what anything said, because that is the line worth reading. */
 function firstLine(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error);

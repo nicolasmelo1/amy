@@ -8,7 +8,7 @@
       "status": "passed",
       "actor": "Claude (agent), running .software-factory/evidence/ui-frame-scenario.sh against the packed and installed @amykit/ui, @amykit/ui-conformance and stub renderers from another process on macOS, for Nicolas Melo",
       "report": ".software-factory/evidence/ui-frame-run.json",
-      "report_sha256": "e27afdd9e2452e5645fb5b90decd0c8ee91f822e8261e5983a7dc0a7bd5c4363",
+      "report_sha256": "612d003b7df2ad171119b923587e1444843d7998757a01046b62637af04a16f7",
       "required_assertions": []
     }
   ]

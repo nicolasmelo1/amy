@@ -4,7 +4,7 @@ import { z } from "zod";
 import { defineOperation } from "@amykit/core";
 import { gather } from "../../src/plugin-commands.js";
 import { register } from "../../src/operations/commands.js";
-import { installContract } from "../../src/operations/contract.js";
+import { installContract } from "@amykit/services";
 import { CONFIG, WORK, demo, environment, loading, program, spoken } from "./support.js";
 
 async function typed(...argv: string[]) {

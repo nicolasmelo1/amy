@@ -1,0 +1,896 @@
+{
+  "plan": "docs/design/the-command-line-holds-no-rule.md",
+  "unmodifiedPassed": true,
+  "executedTests": [
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation declared once runs a Zod operation and an ArkType operation alike through invoke",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation declared once puts both libraries' operations in the document, each schema in JSON Schema",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation declared once declared_error_example_is_in_the_contract",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation declared once keeps @amykit/core free of any runtime dependency",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation declared once refuses two operations with one id",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation declared once refuses two operations on one path and method in the document",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler refuses an input its schema rejects before the handler runs, naming the operation",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler refuses an output its schema rejects after the handler, naming the operation",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler serialises an ArkType refusal, whose own issues carry cycles",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler answers a declared error as itself",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler answers a code the operation never declared as internal",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler answers a throw as internal, naming the operation",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke checks both sides of the handler refuses an id nothing declares",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "a streaming operation yields its named events through invoke, in order",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "a streaming operation ends on an event its schema refuses, as internal",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "a streaming operation ends on an event it does not declare, naming the operation",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "a streaming operation answers a handler that throws something that is not an Error as internal, with its text",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "a streaming operation puts every event's schema in the document",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "invoke beside call still makes a call of the errand, with call and invoke both exported from the core",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "what review found the contract missing answers a validator that throws as internal, naming the operation, for a value and a stream alike",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "what review found the contract missing declares a path field of a body-taking method as a required path parameter, and leaves it out of the body",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "what review found the contract missing keeps a body that is an array an array, in its schema and its example",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "what review found the contract missing keeps a recursive schema's $defs resolvable inside the document",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "what review found the contract missing types a stream's events as its schemas take them, and hands them on as they return them",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "what review found the contract missing keeps a recursive schema's $defs resolvable when a field becomes a query parameter",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/core/tests/operation.test.ts",
+      "name": "an operation before the machine mounts runs an operation without a mount",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/broken-install.test.ts",
+      "name": "an install that does not assemble runs setup, doctor and update on a broken install",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-line-holds-no-rule.test.ts",
+      "name": "the command line holds no rule names a commander command outside the host list",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-line-holds-no-rule.test.ts",
+      "name": "the command line holds no rule refuses a standalone export command and accepts export under the workflow group",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-line-holds-no-rule.test.ts",
+      "name": "the command line holds no rule follows a command name held in a const, not only one written at the call",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-line-holds-no-rule.test.ts",
+      "name": "the command line holds no rule names a port import outside the host commands",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-line-holds-no-rule.test.ts",
+      "name": "the command line holds no rule names an operation id written as a literal",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-line-holds-no-rule.test.ts",
+      "name": "the command line holds no rule names a path to PAUSED under services",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-line-holds-no-rule.test.ts",
+      "name": "the command line holds no rule holds on this repository",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-surface.test.ts",
+      "name": "the command line the move leaves behind keeps every built-in's flags, positionals and defaults",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-surface.test.ts",
+      "name": "the command line the move leaves behind keeps every built-in's files, processes and exit codes",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-surface.test.ts",
+      "name": "the command line the move leaves behind keeps every refusal's message and exit code",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-surface.test.ts",
+      "name": "the command line the move leaves behind ticket-to-qa and errand keep their commands",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-surface.test.ts",
+      "name": "the command line the move leaves behind draws a workflow start from its input and its word",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-surface.test.ts",
+      "name": "the command line the move leaves behind makes --json the envelope and --compose the check",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/command-surface.test.ts",
+      "name": "the command line the move leaves behind nests a workflow's words under a group that exists",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/domains-parity.test.ts",
+      "name": "domain vertical slice parity (CLI executable vs headless invoke) status --json emits exactly one valid JSON document with real snapshot fields",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/domains-parity.test.ts",
+      "name": "domain vertical slice parity (CLI executable vs headless invoke) budget --json emits one valid JSON document with real budget calculation",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/domains-parity.test.ts",
+      "name": "domain vertical slice parity (CLI executable vs headless invoke) workflows.list and plugins.list return real non-empty collections",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/domains-parity.test.ts",
+      "name": "domain vertical slice parity (CLI executable vs headless invoke) skills.install writes real files to --dir and reports actual written count and targets",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/domains-parity.test.ts",
+      "name": "domain vertical slice parity (CLI executable vs headless invoke) preserves error details through invoke() when an operation throws",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/domains-parity.test.ts",
+      "name": "domain vertical slice parity (CLI executable vs headless invoke) headless StatusService computes real status from readSnapshot without CLI and preserves full schema fields",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/domains-parity.test.ts",
+      "name": "domain vertical slice parity (CLI executable vs headless invoke) headless budget.read computes ceiling, spent, and remaining within the same window and preserves windows and usage",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/domains-parity.test.ts",
+      "name": "domain vertical slice parity (CLI executable vs headless invoke) workflows.check preserves diagnostics and composition on pass and returns declared error on failure",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/domains-parity.test.ts",
+      "name": "domain vertical slice parity (CLI executable vs headless invoke) machine.mountCheck, install.update, and plugins.add return declared errors on failure and exit non-zero via CLI",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/domains-parity.test.ts",
+      "name": "domain vertical slice parity (CLI executable vs headless invoke) setup --json emits exactly one JSON document on stdout for a successful walk, with no human text before it",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/domains-parity.test.ts",
+      "name": "domain vertical slice parity (CLI executable vs headless invoke) setup --json document stays the only stdout on stopped and failed walks",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/domains-parity.test.ts",
+      "name": "domain vertical slice parity (CLI executable vs headless invoke) document: setup keeps human-readable output when --json is absent",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/lifecycle-operations.test.ts",
+      "name": "the handbrake stop all holds until start",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/queue-parity.test.ts",
+      "name": "queue vertical slice parity (CLI executable vs headless invoke) produces identical non-empty results for list, recover, and prune",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/queue-parity.test.ts",
+      "name": "queue vertical slice parity (CLI executable vs headless invoke) prunes expired completed items, protects non-expired items and briefs, and refuses invalid/negative retention before any mutation",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/run-limits.test.ts",
+      "name": "a run's input limits reach no session when they are not a whole number of moves refused_before_execution: rejects fractional, negative, non-finite, malformed, empty and unsafe max before opening a session",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/run-limits.test.ts",
+      "name": "a run's input limits reach no session when they are not a whole number of moves keeps zero as no moves: a session opens and no pass runs",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/run-limits.test.ts",
+      "name": "a run interrupted after producing effects reports what actually happened interrupted_run: keeps the actual processed count, steps and stop reason through invoke, JSON and human lines, and a machine paused before it starts is a different answer",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/run-limits.test.ts",
+      "name": "a run interrupted after producing effects reports what actually happened interrupted_run: a worked move then a stopped pass after the watcher fires keeps stopped, stopReason, processed and ordered steps",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/run-limits.test.ts",
+      "name": "a run interrupted after producing effects reports what actually happened interrupted_run: a worked move then an idle pass after the watcher fires still names the stop and its reason",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/run-limits.test.ts",
+      "name": "a run interrupted after producing effects reports what actually happened interrupted_run: a normal idle pass without an interruption keeps idle termination and reports no stop",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/run-limits.test.ts",
+      "name": "a run interrupted after producing effects reports what actually happened interrupted_run: a failed move after a worked move stays ordered, marks failed, keeps the stop reason and exits 1",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/scoped-contract.test.ts",
+      "name": "the scoped contract's usability policy scoped_usability: the real contract operation keeps built-ins and pre-mount operations usable in a profile scope, marks another profile's operation unusable, and preserves fingerprints and local-only marks",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/setup-dotted.test.ts",
+      "name": "setup keeps the dotted setting flags a person already types persists --slack.token abc and --slack.token=abc, and the generic --settings.<key> spelling beside them",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/setup-dotted.test.ts",
+      "name": "setup keeps the dotted setting flags a person already types normalizes several plugins' settings from their old spelling and the generic one in one walk",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/skills-cli.test.ts",
+      "name": "the skills command keeps its terminal question and its refusals answers a harness the machine does not have as a declared refusal, not an internal error",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/skills-cli.test.ts",
+      "name": "the skills command keeps its terminal question and its refusals keeps the non-interactive behaviour: every harness found is written, with no prompt",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/skills-cli.test.ts",
+      "name": "the skills command keeps its terminal question and its refusals asks a terminal, writes the chosen harness and keeps --all, --dir and --recorded effects",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/skills-cli.test.ts",
+      "name": "the skills command keeps its terminal question and its refusals a terminal asks and the door re-invokes with the answer from the contract",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/skills-cli.test.ts",
+      "name": "the skills command keeps its terminal question and its refusals a door without a terminal or with --json answers the declared question unchanged",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-check-mode.test.ts",
+      "name": "workflow check takes the mode S23 declares, and the CLI keeps --compose hands the runtime walk by default and compose only when the mode says so",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/workflow-check-mode.test.ts",
+      "name": "workflow check takes the mode S23 declares, and the CLI keeps --compose draws --compose as the switch that selects mode, not a --mode value option",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/brief-fidelity.test.ts",
+      "name": "the brief's decisions run in the service, over storage the host supplies writes an answer in grooming order, keeps explains the stored brief had and trims the end",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/brief-fidelity.test.ts",
+      "name": "the brief's decisions run in the service, over storage the host supplies does not write when nothing changed, and does when explains changed",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/brief-fidelity.test.ts",
+      "name": "the brief's decisions run in the service, over storage the host supplies refuses an undeclared section, a blank answer, and a body given beside --from",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/brief-fidelity.test.ts",
+      "name": "the brief's decisions run in the service, over storage the host supplies reads the answer from the file or standard input the host supplies",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/brief-fidelity.test.ts",
+      "name": "the brief's decisions run in the service, over storage the host supplies judges a brief through the phases' declared checks and reports the next section",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services' contract builds a valid OpenAPI 3.1 document with no domain at all",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services' contract gains exactly one example domain's operations when it is added",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services' contract says its major in the document's version",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services' contract matches the committed openapi.json, which npm run build writes",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services' contract matches the example tree's document, which the gates' fixtures are copied from",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services this row delivers lists every built-in this row moves as an operation with its words",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services this row delivers marks update, start and stop local-only",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services this row delivers keeps every moved input inside the accepted set",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services this row delivers keeps plugin settings out of setup's input",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services this row delivers declares the skills question as an error",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/the-surface-delivers-this-row.test.ts",
+      "name": "the surface this row delivers delivers every operation this row moves",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "work execution keeps its domain result a pass keeps its tick_details: the transition, the work id, the miss and the parked reason",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "work execution keeps its domain result a parked pass keeps its reason and its retry, and a failed one its error",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "work execution keeps its domain result a run stops at idle_termination before spending its ceiling",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "status and composition keep their structured results status keeps its records and phases in the structured result",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "status and composition keep their structured results the budget_window keeps ceiling, spent and remaining in the same window",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "status and composition keep their structured results a green composition keeps its diagnostics",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "failures are never reported as successes a fabricated installation is reported as plugins.add_failed with added false",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "failures are never reported as successes a failed mount never answers zero: machine.mount_failed is a declared error",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "failures are never reported as successes update keeps its three failure exits: busy is 2 and incomplete is 3",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "a look decides in the domain and reaches only storage in the host queues work nothing knew about, releases its gave-up ceiling and leaves other entries alone",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "a look decides in the domain and reaches only storage in the host brings a held-back look forward without enqueueing a second",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "a look decides in the domain and reaches only storage in the host does not touch the queue for work already running or already due",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/workflow-setup/tests/settings.test.ts",
+      "name": "the setup settings record normalizes flat_settings: plugin.field keys become plugin then field",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/workflow-setup/tests/settings.test.ts",
+      "name": "the setup settings record keeps every plugin's fields when one record carries several plugins",
+      "status": "passed",
+      "failureMessages": []
+    }
+  ],
+  "falsifierRuns": [
+    {
+      "criterionId": "A6",
+      "falsifier": "misspell_a_generated_word",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A21",
+      "falsifier": "discard_tick_transition_details",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A22",
+      "falsifier": "skip_idle_termination",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A23",
+      "falsifier": "fabricate_successful_installation",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A24",
+      "falsifier": "zero_on_failed_mount",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A25",
+      "falsifier": "collapse_update_exit",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A26",
+      "falsifier": "drop_status_records_and_phases",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A27",
+      "falsifier": "drop_composition_diagnostics",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A28",
+      "falsifier": "wrong_budget_window",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A29",
+      "falsifier": "misread_setup_settings",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A30",
+      "falsifier": "duplicate_json_output",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A31",
+      "falsifier": "diverge_cli_from_headless",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A32",
+      "falsifier": "skip_run_max_validation",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A33",
+      "falsifier": "report_requested_max_on_interrupt",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A33",
+      "falsifier": "print_requested_max_in_run_presentation",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A33",
+      "falsifier": "refuse_interrupted_run",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A34",
+      "falsifier": "hide_builtin_operations",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A34",
+      "falsifier": "hide_premount_operations",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A36",
+      "falsifier": "skip_look_record_release",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A37",
+      "falsifier": "drop_brief_explains",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A38",
+      "falsifier": "drop_bare_record_spelling",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A39",
+      "falsifier": "never_ask_in_terminal",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A40",
+      "falsifier": "keep_question_without_terminal",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A43",
+      "falsifier": "plain_skills_harness_error",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A44",
+      "falsifier": "ignore_compose_switch",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    },
+    {
+      "criterionId": "A46",
+      "falsifier": "ignore_indirect_command_names",
+      "outcome": "failed_as_expected",
+      "failureKind": "assertion",
+      "mutatedProduction": true,
+      "artificialTestFailure": false
+    }
+  ],
+  "evidenceDigests": {
+    "packages/cli/tests/command-line-holds-no-rule.test.ts": "sha256:f9a57226f512882c33d68c65bcbd253a11bdcc677ea986709b228d3713962e34",
+    "packages/services/tests/contract.test.ts": "sha256:517a9f7d793c302f87731794e1fd04e39b2b1271ce418c38d547bdd57765a659",
+    "packages/services/tests/the-surface-delivers-this-row.test.ts": "sha256:dda33ad61951a2391ecfc759b4c49e8a3886306ea9f08e44c46193b4e41b45cb",
+    "packages/cli/tests/lifecycle-operations.test.ts": "sha256:6d4dbb7094c7df8f9ba6112780bd80221920b43a924f568fd259efb9320c6604",
+    "packages/cli/tests/command-surface.test.ts": "sha256:7f823843529bd2134f179a2b9f42e7814d9e3ce68a623dae82eec9f118b8528d",
+    "packages/core/tests/operation.test.ts": "sha256:c9aaa2f06113c1f3d523955e891203677b2050f496c21f10fd0712654dff7c15",
+    "packages/cli/tests/broken-install.test.ts": "sha256:3cc18ffb8c40d033794421350cb066730887d212aec3d77a576f93a595c7389c",
+    "packages/services/tests/work-fidelity.test.ts": "sha256:d46efd1989ea43448ac223a757ab0fdefca90f69a23349b5e74a1c0e1edd2270",
+    "packages/workflow-setup/tests/settings.test.ts": "sha256:0e029278e5a003c2bb52e06c0b0f9769fec02df0daf565a191579c9714520f20",
+    "packages/cli/tests/domains-parity.test.ts": "sha256:7c605e66715a9613e851a838a53179b79874da94a3d7b912c11382029a5f1fbc",
+    "packages/cli/tests/queue-parity.test.ts": "sha256:831b8d902647a53d558abcbfb3720c6e09b93c3be0e628f5313ae62d4f6c7174",
+    "packages/cli/tests/run-limits.test.ts": "sha256:0bec73b0ad4f007251812925a7bd3b9690e15552024d5315f270223acffa2629",
+    "packages/cli/tests/scoped-contract.test.ts": "sha256:69bd0e35611f65176bc32db9d2ade6758a3a9fcc95fd1456ce75c1b35d6f49bd",
+    "packages/services/tests/brief-fidelity.test.ts": "sha256:5f2d1e41e823048208c17b6ff12c49565909d5f74fb98c908b03cc3ae9034a88",
+    "packages/cli/tests/setup-dotted.test.ts": "sha256:14394ffa0144247d778c17ed957699de4e5d1af6a5510e1efcc6543159e74733",
+    "packages/cli/tests/skills-cli.test.ts": "sha256:c1b72fc2dda9ef071d654b7dc5f9ba4e0f85d9e824612a09b70bb72a1fa16512",
+    "packages/cli/tests/workflow-check-mode.test.ts": "sha256:37a53a7eca52204d2135faad4a06edfe33067b2263d6d7ca1af78604e5be66b0",
+    "packages/cli/src/operations/commands.ts": "sha256:702a47e414eac5ce2437f49340f4e421976be0137d49f271366643c80581a76b",
+    "packages/services/openapi.json": "sha256:f5b7b374d9696a2be61793086ccf2f8f98f300c7494a2c553278c7dea02957ff",
+    "packages/services/surface.yaml": "sha256:4c93710a9f96b24b8f3b540b355750c80a0a00e396a7331045c50fe326262d51",
+    "packages/workflow-setup/README.md": "sha256:915e2e9645093bfd025a050b98ee0be9864455a556f215052f660d9820a66ec1",
+    "docs/index.md": "sha256:2ca316f194b5d70b2bbab6de0844146506b9b05ba81ae1b25ab3c16fb6427a39",
+    "packages/cli/src/command-rule.ts": "sha256:8332470f1005e10e7d8f678b37ccfb4914993fb6a3bda88747021828d32ead92",
+    "packages/cli/src/index.ts": "sha256:05ece0056cc2778508b9fd564f42bc7a3697a6588600556af1fa4ddfc08af17a",
+    "packages/cli/src/operations/answer.ts": "sha256:70659ab73e904932211d59ed2a5f1ca92a82e2fdb619c1801fe8597277dc1fd8",
+    "packages/cli/src/operations/present.ts": "sha256:a0b122dad132a3eb3aaaf4295ff48c8a2a10bad6509bfa5b8ed39c649bd2cdda",
+    "packages/services/src/domains/work/index.ts": "sha256:0e578de5ff22d5982839c386355561d429412c9a5be4ddbed271390edba778e6",
+    "packages/services/src/domains/plugins/index.ts": "sha256:bc4f8965bd52b4a4e8c63213a3778d2debde7fb485689d1dc1246683912cf03c",
+    "packages/services/src/domains/machine/index.ts": "sha256:af68aeabe9fa12d444c9c29a0c4fbede82e1c6289a552b3d03bc80bbf3763b92",
+    "packages/services/src/domains/install/index.ts": "sha256:df058445708c44de14951dd63c200101616b484a1557604e6a7d8d76827d4b3c",
+    "packages/services/src/domains/status/index.ts": "sha256:6874691cd0c906d0609741f716bb3f1e501bdb9a76251d8ac62d8f9accfb77c6",
+    "packages/services/src/domains/workflows/index.ts": "sha256:8810c95d5a8206583036f31fbea77bd6662477bf6a161261493a47b4da902a70",
+    "packages/services/src/domains/work/services/work.ts": "sha256:2b7b2fe07f1832943c686dd58b09f8bd41335cbb5dcaccbe2b770e42f57dad5e",
+    "packages/services/src/domains/plugins/services/plugins.ts": "sha256:46d6c5ed37d2bd590fd61798bbe29394da485a3f8fcc90533fc00097cc7cf24f",
+    "packages/services/src/domains/machine/operations/check-mount.ts": "sha256:17068ff8726721c3c276d1aaca3b1a02a2453ee0574b1f9606f03fc0fcd50f92",
+    "packages/services/src/domains/install/operations/update-install.ts": "sha256:eb170e892af60e5099a051a26026dd626dc9ad536e2554a1c5c9106ed1197d75",
+    "packages/services/src/domains/status/services/status.ts": "sha256:ebed1bf678029fbd61e80054f560f3b1cba31bdf2b0e709090fffc59cb9932b4",
+    "packages/services/src/domains/workflows/operations/check-workflow.ts": "sha256:6ffc30f56d709d622dbdd2c2336f76e2c09cc49d40fb1d563cd96d9ab9e6847f",
+    "packages/workflow-setup/src/settings.ts": "sha256:2bb70ccd674b59772f452bab192780794ecfb9c44d4b38c2b3264d9439b9ba62",
+    "docs/reference/cli.md": "sha256:f7afa3e48e8f85627ee99eade31e5630727686b8162eec597de692777490c70c",
+    "docs/reference/configuration.md": "sha256:c4c3815ba162a338fdeafbbdb29e8b088b8e45ef5a82e580de20c897023b85f7",
+    "docs/start/installation.md": "sha256:dcfc874cbccafa2679c7ae18c9b1f75bd15716518d2f31affeaa7a1e8119dec7",
+    "packages/cli/src/operations/argv.ts": "sha256:ba94eda8ccbe5cc39937c62fb766c203e6c416c074cb98dfac9216f6d55b9cc5",
+    "packages/services/src/index.ts": "sha256:f98bb484efc0a5692bd98cecc5426072fa6c59140666818ebc6f0b80277e13d5",
+    "packages/services/src/runtime.ts": "sha256:b4b47a899b6325c2c32e31b92cdea6fd74609dfb19b679b114c5d5fb6d1a812f",
+    "packages/services/src/domains/brief/model.ts": "sha256:5fcb337cb9bee0908097ca9d6f64cabc3f615f768f552c2828770a12f079b729",
+    "packages/services/src/domains/brief/services/brief.ts": "sha256:28226a78ef4c6fb2d83e2bba6c212e072fff091edbd3d7646d2c22e4f53fc102",
+    "packages/services/src/domains/work/poke.ts": "sha256:ffbcde1efbea58ae0ba6bb130d8934abacda6c0c87cdf4ac082665c9a0f0992f",
+    "packages/core/src/workflow-start.ts": "sha256:3453312e78e307ab87e15a5d1a5a17c5d047e4501a365f64d09779bb743b51f0",
+    "packages/workflow-setup/src/start.ts": "sha256:b437e86b0304715be85a102210a8c8e48f649063bbb6b7b93c85b9fc44b21cb7",
+    "docs/development/shared-runtime-extraction.md": "sha256:be34717afc28c47efb2d119a576a20f6d01d4c5b65e0c1df215f488fd7b16c67",
+    "packages/services/src/domains/work/operations/run-work.ts": "sha256:c0327a9b98399fa5e82845ed23788fedcf27c471b685438526e2f92e1fab98c6",
+    "packages/services/src/domains/workflows/services/workflows.ts": "sha256:440ddf21a57a27923aa488201ea6d66cac53d8648a9b3387620be76883193265",
+    "packages/services/src/domains/contract/model.ts": "sha256:c861f50c14ef11aa78779826033847a77a7a50a33063f55455d884025c1d60a5",
+    "packages/services/src/domains/contract/services/contract.ts": "sha256:d363f3f6955d1ecea05d91b3557a7dbd1ecacc99534fb223770bd1b35cfbc64e",
+    "packages/core/src/operation.ts": "sha256:aee19cc3239fd226f5fe7d41a58566458ee56579362be2a8ddd01169c424d6ea"
+  },
+  "observedBoundaries": [
+    "built-cli",
+    "supervisor"
+  ]
+}

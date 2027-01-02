@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defineWorkflow, withDiagram } from "@amykit/core";
-import { briefsOf, checkBrief, composeProject, withSection } from "../../../packages/cli/src/project.js";
+import { checkBrief, withSection } from "@amykit/services";
+import { briefsOf, composeProject } from "../../../packages/cli/src/project.js";
 import { checkScenario, readScenario } from "../src/scenario.js";
 import { ProveWorld, newRun, operationsPlugin, prove, walk } from "./world.js";
 

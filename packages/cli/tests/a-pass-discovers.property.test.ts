@@ -66,8 +66,9 @@ describe("one pass", () => {
 
   it("every command that looks at the world uses the same pass", () => {
     const source = fs.readFileSync(path.join(process.cwd(), "packages/cli/src/index.ts"), "utf-8");
-    // `amy run`, `amy tick` and the daemon loop: three looks, one function.
-    expect(source.match(/await onePass\(engine[,)]/g)).toHaveLength(3);
+    // The daemon loop and the shared work session `amy run` and `amy tick`
+    // both run through: two looks, one function.
+    expect(source.match(/await onePass\(engine[,)]/g)).toHaveLength(2);
     // And none of them calls `discover` or `tick` on its own.
     expect(source.match(/engine\.tick\(\)/g)).toBeNull();
   });

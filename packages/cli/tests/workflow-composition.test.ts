@@ -7,7 +7,7 @@ import { z } from "zod";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineOperation, operationFingerprint, takeLock, type Operation, type Plugin } from "@amykit/core";
 import { loadConfig } from "../src/config.js";
-import { installContract } from "../src/operations/contract.js";
+import { installContract } from "@amykit/services";
 import type { Contribution } from "../src/plugin-commands.js";
 import * as workflow from "../src/workflow.js";
 
@@ -313,6 +313,18 @@ function jsonOf(command: { stdout: string; stderr: string; status: number }): Re
   }
 }
 
+/**
+ * A failed check's declared error envelope, read off stderr; its details carry
+ * the structured composition report the command answered with.
+ */
+function envelopeOf(command: { stdout: string; stderr: string; status: number }): Record<string, unknown> {
+  try {
+    return JSON.parse(command.stderr) as Record<string, unknown>;
+  } catch {
+    throw new Error(`no error envelope on stderr (status ${command.status}): ${command.stderr || command.stdout}`);
+  }
+}
+
 /** One contribution as the plugin loader builds it: a package, its operations, and who mounts it. */
 function contribution(owner: string, profiles: readonly string[], operations: readonly Operation[]): Contribution {
   const plugin: Plugin = { name: owner, configSchema: {}, operations, register() {} };
@@ -395,7 +407,9 @@ describe("amy workflow composition", () => {
     expect(scoped["ats.rewrite"]?.["x-amy-usable"]).toBe(false);
     expect(scoped["ats.rewrite"]?.["x-amy-fingerprint"]).toBe(operationFingerprint(rewrite));
     // The document is a projection over the contract it was handed: same operations, no second registry.
-    expect(Object.keys(scoped).sort()).toEqual(["ats.classify", "ats.rewrite"]);
+    // amy's own services are part of that contract, beside the plugins' operations.
+    expect(Object.keys(scoped).sort()).toEqual(Object.keys(whole).sort());
+    expect(Object.keys(scoped).sort()).toEqual(expect.arrayContaining(["ats.classify", "ats.rewrite"]));
   });
 
   it("export_json_composition_projection", () => {
@@ -645,11 +659,18 @@ main().catch((error) => { console.error(error); process.exit(1); });
       .replace('"operation": "ats.rewrite"', '"operation": "elsewhere.rewrite"')
       .replace(operationFingerprint(rewrite), operationFingerprint(elsewhere));
     fs.writeFileSync(entry, rewritten);
-    const check = amy(home, ["workflow", "check", "composed", "--json"]);
-    const report = jsonOf(check) as { status: string; diagnostics: readonly { code: string }[]; covered: Record<string, string[]> };
+    const check = amy(home, ["workflow", "check", "composed", "--compose", "--json"]);
+    // A failing composition answers the declared envelope on stderr, with the
+    // structured report in its details; a passing one answers it on stdout.
+    const report = (check.status === 0 ? jsonOf(check) : (envelopeOf(check).details as Record<string, unknown>)) as {
+      status: string;
+      diagnostics: readonly { code: string }[];
+      covered?: Record<string, string[]>;
+      composition?: { covered?: Record<string, string[]> };
+    };
     expect(report.diagnostics.map((one) => one.code)).not.toContain("operation_unmounted");
     // The external binding was read and its outcome proved, not skipped as unmounted.
-    expect(report.covered.REVISED).toEqual(expect.arrayContaining(["OK"]));
+    expect((report.composition?.covered ?? report.covered ?? {}).REVISED).toEqual(expect.arrayContaining(["OK"]));
   });
 
   it("patch_refusals_leave_files_unchanged", () => {
@@ -703,21 +724,32 @@ main().catch((error) => { console.error(error); process.exit(1); });
     expect(declared).toContain(WITHOUT);
 
     // The example declares ats.unavailable and routes it, yet no example or fixture proves it: the check fails loudly.
-    const unproved = amy(home, ["workflow", "check", "composed", "--json"]);
+    const unproved = amy(home, ["workflow", "check", "composed", "--compose", "--json"]);
     expect(unproved.status).not.toBe(0);
-    const failed = jsonOf(unproved) as { status: string; diagnostics: readonly { code: string; message: string }[]; covered: Record<string, string[]> };
+    // The declared error envelope carries the failure; the diagnostics live in its details.
+    const envelope = envelopeOf(unproved);
+    expect(envelope.code).toBe("workflows.check_failed");
+    const failed = envelope.details as {
+      status: string;
+      diagnostics: readonly { code: string; message: string }[];
+      composition?: { diagnostics?: readonly { code: string; message: string }[] };
+    };
     expect(failed.status).toBe("failed");
     expect(failed.diagnostics.map((one) => one.code)).toContain("outcome_unproved");
     expect(failed.diagnostics.map((one) => one.message).join("\n")).toContain("ats.unavailable");
 
     // The operation's own error example is the public proof path: with it the same check passes.
     fs.writeFileSync(entry, declared.replace(WITHOUT, WITH));
-    const proved = amy(home, ["workflow", "check", "composed", "--json"]);
+    const proved = amy(home, ["workflow", "check", "composed", "--compose", "--json"]);
     expect(proved.status).toBe(0);
-    const passed = jsonOf(proved) as { status: string; diagnostics: readonly unknown[]; covered: Record<string, string[]> };
+    const passed = jsonOf(proved) as {
+      status: string;
+      diagnostics: readonly unknown[];
+      composition: { covered: Record<string, string[]> };
+    };
     expect(passed.status).toBe("passed");
     expect(passed.diagnostics).toEqual([]);
-    expect(passed.covered.TRIAGE).toEqual(expect.arrayContaining(["STRONG", "WEAK", "ats.unavailable"]));
+    expect(passed.composition.covered.TRIAGE).toEqual(expect.arrayContaining(["STRONG", "WEAK", "ats.unavailable"]));
   }, 30_000);
 
   it("guides_walk_the_whole_composition_recipe", () => {

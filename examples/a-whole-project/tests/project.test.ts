@@ -28,7 +28,8 @@ import {
 } from "@amykit/core";
 import { RecordingNotifier, fakeGate, fakeHost, fakeRun, fakeTracker, pullRequest, ticket } from "@amykit/test-fixtures";
 import { ProofStore } from "@amykit/plugin-prove";
-import { briefsOf, checkBrief, composeProject, composedPluginName, operationsOffered } from "../../../packages/cli/src/project.js";
+import { checkBrief, operationsOffered } from "@amykit/services";
+import { briefsOf, composeProject, composedPluginName } from "../../../packages/cli/src/project.js";
 import { plugin as brief } from "../brief/index.js";
 import { plugin as work } from "../workflow/index.js";
 import { plugin as prove } from "../prove/index.js";

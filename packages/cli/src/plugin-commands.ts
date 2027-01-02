@@ -55,6 +55,8 @@ export interface Contribution {
    * that forked the package gets the fork's operations, checks, files and setup.
    */
   readonly byProfile?: ReadonlyMap<string, Contribution>;
+  /** What the host hands a contribution with no profiles (amy's services, bundled workflows). */
+  readonly host?: (json: boolean) => unknown;
 }
 
 /** The implementation one profile mounts under a contribution's name. */
@@ -311,6 +313,8 @@ export interface CommandEnvironment {
   profileFor(contribution: Contribution): { ok: true; profile: Profile } | { ok: false; problem: string };
   /** The mounted ports of one profile, or why the machine did not come up. */
   mount(profile: Profile): Promise<{ ok: true; ports: ReadonlyMap<PortKind, object> } | { ok: false; problems: readonly string[] }>;
+  /** The host's handbrake, injected into `operationContext` for operations that read or set it. */
+  readonly stopSwitch?: import("@amykit/core").StopSwitch;
   readonly out: CommandOutput;
 }
 

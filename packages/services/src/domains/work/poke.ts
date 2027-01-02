@@ -1,4 +1,4 @@
-import { EnqueueRequest, QueueItem } from "@amykit/core";
+import type { EnqueueRequest, QueueItem } from "@amykit/core";
 
 /**
  * The little of a queue a poke touches.
@@ -8,8 +8,8 @@ import { EnqueueRequest, QueueItem } from "@amykit/core";
  * answer it, not a promise every queue has to keep.
  */
 export interface Pokeable {
-  running(): QueueItem[];
-  pending(): QueueItem[];
+  running(): readonly QueueItem[];
+  pending(): readonly QueueItem[];
   promote(workId: string, now: Date): number;
   enqueue(request: EnqueueRequest, now: Date): QueueItem;
 }

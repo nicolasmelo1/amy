@@ -29,6 +29,11 @@
             }
           }
         ],
+        "x-amy-errors": {
+          "notes.not_found": {
+            "description": "no note has that id"
+          }
+        },
         "x-amy-cli": {
           "words": [
             "note",

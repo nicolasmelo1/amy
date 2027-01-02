@@ -222,7 +222,8 @@ export type { Checkouts } from "./checkouts.js";
 export { WORKSPACE_PORT } from "./ports/Workspace.js";
 export type { Workspace } from "./ports/Workspace.js";
 export type { RepoLayout } from "./git.js";
-export { OPERATIONS_COLLECTION, contractDocument, defineContract, defineOperation, fail, invoke, isStream, scopeOf } from "./operation.js";
+export { DeclaredFailure, OPERATIONS_COLLECTION, contractDocument, contractMarkFalsified, defineContract, defineOperation, fail, invoke, isStream, operationContext, scopeOf } from "./operation.js";
+export { operationSchemaRefusals } from "./operation-schema.js";
 export type {
   CliBinding,
   Contract,
@@ -236,6 +237,7 @@ export type {
   Invocation,
   Operation,
   OperationContext,
+  OperationContextOptions,
   OperationExample,
   OperationScope,
   MountedOperation,
@@ -245,3 +247,5 @@ export type {
   ValueOperation,
 } from "./operation.js";
 export type { InferInput, InferOutput, OperationSchema, StandardIssue, StandardJSONSchemaV1, StandardResult, StandardSchemaV1, StandardTypedV1 } from "./standard-schema.js";
+export { defineWorkflowStart, startInputOf } from "./workflow-start.js";
+export type { WorkflowStartDeclaration } from "./workflow-start.js";

@@ -5,7 +5,4482 @@
     "version": "1.0.0",
     "description": "Every operation amy offers, at every door: the command line, the server, the SDK and a workflow."
   },
-  "paths": {},
+  "paths": {
+    "/v1/briefs/check": {
+      "post": {
+        "operationId": "brief.check",
+        "summary": "Judge a brief against every phase's declared sections and check; exits non-zero while anything is refused",
+        "description": "Runs every phase's check over the stored brief and the operations the plugins offer. Never writes.",
+        "tags": [
+          "brief"
+        ],
+        "x-amy-domain": "brief",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "id": "PROJ-12"
+            },
+            "output": {
+              "id": "PROJ-12",
+              "ok": true,
+              "missing": [],
+              "problems": []
+            }
+          }
+        ],
+        "x-amy-errors": {
+          "brief.unavailable": {
+            "description": "The brief port or the workflow's brief declaration could not be read.",
+            "exit": 1
+          }
+        },
+        "x-amy-cli": {
+          "words": [
+            "brief",
+            "check"
+          ],
+          "positional": [
+            "id"
+          ],
+          "presentation": "brief-check",
+          "exits": [
+            {
+              "field": "ok",
+              "values": [
+                false
+              ],
+              "exit": 1
+            }
+          ]
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "the brief id, as the workflow named it"
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              },
+              "example": {
+                "id": "PROJ-12"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Judge a brief against every phase's declared sections and check; exits non-zero while anything is refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "the brief's identifier"
+                    },
+                    "ok": {
+                      "type": "boolean",
+                      "description": "whether every phase's check accepts the brief"
+                    },
+                    "missing": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the required sections still missing"
+                    },
+                    "problems": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the refusals reported by the workflow's checks"
+                    },
+                    "revision": {
+                      "description": "the stored revision, zero when the brief is not stored yet",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "refusals": {
+                      "description": "every refusal, with its phase and section",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "phase": {
+                            "description": "the phase that refused, null for a lone workflow",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "workflow": {
+                            "type": "string",
+                            "description": "the workflow whose check refused"
+                          },
+                          "section": {
+                            "description": "the section the refusal is about, when it names one",
+                            "type": "string"
+                          },
+                          "rule": {
+                            "type": "string",
+                            "description": "what the check said"
+                          }
+                        },
+                        "required": [
+                          "phase",
+                          "workflow",
+                          "rule"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "next": {
+                      "description": "the section grooming asks next, or null when the brief is green",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "phase": {
+                              "description": "the phase that asks it",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "section": {
+                              "type": "string",
+                              "description": "the section grooming asks next"
+                            }
+                          },
+                          "required": [
+                            "phase",
+                            "section"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "ok",
+                    "missing",
+                    "problems"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "id": "PROJ-12",
+                  "ok": true,
+                  "missing": [],
+                  "problems": []
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {
+                    "brief.unavailable": {
+                      "description": "The brief port or the workflow's brief declaration could not be read.",
+                      "exit": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/briefs/sections": {
+      "post": {
+        "operationId": "brief.sections",
+        "summary": "The sections the workflow's brief asks for, in the order grooming asks them, and which phase asks each",
+        "description": "Reads the mounted workflow's brief declaration and lists its sections in walk order. Never writes.",
+        "tags": [
+          "brief"
+        ],
+        "x-amy-domain": "brief",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {},
+            "output": {
+              "sections": [
+                {
+                  "phase": "brief",
+                  "section": "goal"
+                }
+              ]
+            }
+          }
+        ],
+        "x-amy-errors": {
+          "brief.unavailable": {
+            "description": "The brief port or the workflow's brief declaration could not be read.",
+            "exit": 1
+          }
+        },
+        "x-amy-cli": {
+          "words": [
+            "brief",
+            "sections"
+          ],
+          "positional": [],
+          "presentation": "brief-sections"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The sections the workflow's brief asks for, in the order grooming asks them, and which phase asks each",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "phases": {
+                      "description": "what each phase declares",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "phase": {
+                            "description": "the phase folder that declares a brief, null for a lone workflow",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "workflow": {
+                            "type": "string",
+                            "description": "the workflow that declares it"
+                          },
+                          "sections": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "the sections that phase asks for"
+                          },
+                          "check": {
+                            "type": "boolean",
+                            "description": "whether that phase declares a check"
+                          }
+                        },
+                        "required": [
+                          "phase",
+                          "workflow",
+                          "sections",
+                          "check"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "sections": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "phase": {
+                            "description": "the phase that asks the section",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "section": {
+                            "type": "string",
+                            "description": "the section name"
+                          }
+                        },
+                        "required": [
+                          "phase",
+                          "section"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "the brief's sections in walk order, each with the phase that asks it"
+                    }
+                  },
+                  "required": [
+                    "sections"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "sections": [
+                    {
+                      "phase": "brief",
+                      "section": "goal"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {
+                    "brief.unavailable": {
+                      "description": "The brief port or the workflow's brief declaration could not be read.",
+                      "exit": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/briefs/{id}": {
+      "get": {
+        "operationId": "brief.show",
+        "summary": "The current statement of a feature, as the workflow keeps it",
+        "description": "Reads one brief through the mounted brief port, at the revision it now holds. Never writes.",
+        "tags": [
+          "brief"
+        ],
+        "x-amy-domain": "brief",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "id": "PROJ-12"
+            },
+            "output": {
+              "id": "PROJ-12",
+              "found": true,
+              "sections": [
+                "goal"
+              ]
+            }
+          }
+        ],
+        "x-amy-errors": {
+          "brief.missing": {
+            "description": "No brief with that id is stored, or nothing mounted the brief port.",
+            "exit": 1
+          }
+        },
+        "x-amy-cli": {
+          "words": [
+            "brief",
+            "show"
+          ],
+          "positional": [
+            "id"
+          ],
+          "default": true,
+          "presentation": "brief-show"
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "the brief id, as the workflow named it",
+            "schema": {
+              "type": "string",
+              "description": "the brief id, as the workflow named it"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The current statement of a feature, as the workflow keeps it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "the brief's identifier"
+                    },
+                    "found": {
+                      "type": "boolean",
+                      "description": "whether a brief with this id exists"
+                    },
+                    "sections": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the names of the brief's stored sections"
+                    },
+                    "content": {
+                      "description": "the rendered brief body, when available",
+                      "type": "string"
+                    },
+                    "text": {
+                      "description": "the same body as a reader renders it",
+                      "type": "string"
+                    },
+                    "revision": {
+                      "description": "the stored revision",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "explains": {
+                      "description": "the work ids the brief explains",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "updatedAt": {
+                      "description": "when the brief was last written",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "found",
+                    "sections"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "id": "PROJ-12",
+                  "found": true,
+                  "sections": [
+                    "goal"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {
+                    "brief.missing": {
+                      "description": "No brief with that id is stored, or nothing mounted the brief port.",
+                      "exit": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/briefs/write": {
+      "post": {
+        "operationId": "brief.write",
+        "summary": "Answer one section of a brief through the brief port, replacing what it said before",
+        "description": "Writes one section the workflow's brief declares through the brief port. Never writes where the team reads.",
+        "tags": [
+          "brief"
+        ],
+        "x-amy-domain": "brief",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "brief"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "id": "PROJ-12",
+              "section": "goal",
+              "body": "ship the invoice badge",
+              "explains": "PROJ-12"
+            },
+            "output": {
+              "id": "PROJ-12",
+              "section": "goal",
+              "written": true,
+              "revision": 1
+            }
+          }
+        ],
+        "x-amy-errors": {
+          "brief.unavailable": {
+            "description": "The brief port or the workflow's brief declaration could not be read.",
+            "exit": 1
+          },
+          "brief.write_refused": {
+            "description": "The section is not declared, the answer is empty, or the body could not be read.",
+            "exit": 1
+          }
+        },
+        "x-amy-cli": {
+          "words": [
+            "brief",
+            "write"
+          ],
+          "positional": [
+            "id",
+            "section",
+            "body"
+          ],
+          "presentation": "brief-write"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "the brief id, as the workflow named it"
+                  },
+                  "section": {
+                    "type": "string",
+                    "description": "a section the workflow's brief declares"
+                  },
+                  "body": {
+                    "description": "the answer; read from standard input when omitted or `-`",
+                    "type": "string"
+                  },
+                  "from": {
+                    "description": "read the answer from a file, which is how a body with newlines is written without a shell",
+                    "type": "string"
+                  },
+                  "explains": {
+                    "description": "the work ids the brief explains, comma-separated; kept from the stored brief when omitted",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "section"
+                ]
+              },
+              "example": {
+                "id": "PROJ-12",
+                "section": "goal",
+                "body": "ship the invoice badge",
+                "explains": "PROJ-12"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Answer one section of a brief through the brief port, replacing what it said before",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "the brief's identifier"
+                    },
+                    "section": {
+                      "type": "string",
+                      "description": "the section that was written"
+                    },
+                    "written": {
+                      "type": "boolean",
+                      "description": "whether the section was written"
+                    },
+                    "revision": {
+                      "description": "the brief's revision after the write",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "section",
+                    "written"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "id": "PROJ-12",
+                  "section": "goal",
+                  "written": true,
+                  "revision": 1
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {
+                    "brief.unavailable": {
+                      "description": "The brief port or the workflow's brief declaration could not be read.",
+                      "exit": 1
+                    },
+                    "brief.write_refused": {
+                      "description": "The section is not declared, the answer is empty, or the body could not be read.",
+                      "exit": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/budget": {
+      "get": {
+        "operationId": "budget.read",
+        "summary": "What the agents have spent, and how close that is to the ceiling",
+        "description": "Reads the configured ceiling and the usage the mounted plugins report. Never writes.",
+        "tags": [
+          "status"
+        ],
+        "x-amy-domain": "status",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a machine with no spend yet",
+            "input": {},
+            "output": {
+              "spent": 0,
+              "records": 0
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "budget"
+          ],
+          "positional": [],
+          "presentation": "budget"
+        },
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "What the agents have spent, and how close that is to the ceiling",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ceiling": {
+                      "description": "the configured spend ceiling, when set",
+                      "type": "number"
+                    },
+                    "spent": {
+                      "type": "number",
+                      "description": "the total spend recorded"
+                    },
+                    "remaining": {
+                      "description": "the remaining budget before the ceiling, when set",
+                      "type": "number"
+                    },
+                    "records": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "the number of usage records read"
+                    },
+                    "allowed": {
+                      "description": "whether new work is currently allowed under the budget",
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "description": "why new work is parked when not allowed",
+                      "type": "string"
+                    },
+                    "windows": {
+                      "description": "per-window spend and run summaries",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "window": {
+                            "type": "string",
+                            "description": "budget window name"
+                          },
+                          "runs": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "number of agent runs in this window"
+                          },
+                          "tokens": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "billable tokens spent in this window"
+                          },
+                          "costUsd": {
+                            "type": "number",
+                            "description": "measured USD cost in this window"
+                          },
+                          "prevented": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "number of runs prevented in this window"
+                          },
+                          "unpriced": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "number of unpriced runs in this window"
+                          }
+                        },
+                        "required": [
+                          "window",
+                          "runs",
+                          "tokens",
+                          "costUsd",
+                          "prevented",
+                          "unpriced"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "usage": {
+                      "description": "subscription usage entries reported by mounted plugins",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    },
+                    "report": {
+                      "description": "formatted budget report",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "spent",
+                    "records"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "spent": 0,
+                  "records": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/config/explain": {
+      "get": {
+        "operationId": "config.explain",
+        "summary": "Every setting the machine and its mounted plugins carry, with its type, default and why",
+        "description": "Reads config.yaml and the mounted plugins' schemas and explains every setting. Never writes.",
+        "tags": [
+          "config"
+        ],
+        "x-amy-domain": "config",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {},
+            "output": {
+              "path": "~/.amy/config.yaml",
+              "profiles": [
+                "default"
+              ],
+              "entries": [
+                "retentionDays=30"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "config",
+            "explain"
+          ],
+          "positional": [
+            "plugin"
+          ],
+          "presentation": "config-explain",
+          "exits": [
+            {
+              "field": "failed",
+              "values": [
+                true
+              ],
+              "exit": 1
+            }
+          ]
+        },
+        "parameters": [
+          {
+            "name": "plugin",
+            "in": "query",
+            "required": false,
+            "description": "explain only this one plugin's settings",
+            "schema": {
+              "description": "explain only this one plugin's settings",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every setting the machine and its mounted plugins carry, with its type, default and why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "description": "the path to the configuration file"
+                    },
+                    "profiles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the configured profile names"
+                    },
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the explained configuration entries"
+                    },
+                    "lines": {
+                      "description": "the lines the report printed",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "problems": {
+                      "description": "what the report refused, by name",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "failed": {
+                      "description": "whether anything was refused",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "profiles",
+                    "entries"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "path": "~/.amy/config.yaml",
+                  "profiles": [
+                    "default"
+                  ],
+                  "entries": [
+                    "retentionDays=30"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/contract": {
+      "get": {
+        "operationId": "contract.read",
+        "summary": "This install's whole contract, amy's services and every mounted plugin's operations, as an OpenAPI document",
+        "description": "Builds the OpenAPI document from the services and every operation the install mounts, or says whether it builds. Never writes.",
+        "tags": [
+          "contract"
+        ],
+        "x-amy-domain": "contract",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "check": true
+            },
+            "output": {
+              "valid": true,
+              "operationCount": 28
+            }
+          }
+        ],
+        "x-amy-errors": {
+          "contract.unbuildable": {
+            "description": "the install's config or one of its mounted plugins could not be read to build the contract",
+            "example": {
+              "summary": "an unreadable install",
+              "input": {
+                "check": true
+              }
+            }
+          }
+        },
+        "x-amy-cli": {
+          "words": [
+            "contract"
+          ],
+          "positional": [],
+          "presentation": "contract"
+        },
+        "parameters": [
+          {
+            "name": "check",
+            "in": "query",
+            "required": false,
+            "description": "say whether the contract builds, and refuse one that does not",
+            "schema": {
+              "default": false,
+              "description": "say whether the contract builds, and refuse one that does not",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "This install's whole contract, amy's services and every mounted plugin's operations, as an OpenAPI document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "valid": {
+                      "type": "boolean",
+                      "description": "whether the OpenAPI document built cleanly"
+                    },
+                    "operationCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "the number of operations in the built contract"
+                    },
+                    "documentJson": {
+                      "description": "the serialized OpenAPI 3.1 document, omitted when --check is set",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "valid",
+                    "operationCount"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "valid": true,
+                  "operationCount": 28
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {
+                    "contract.unbuildable": {
+                      "description": "the install's config or one of its mounted plugins could not be read to build the contract",
+                      "example": {
+                        "summary": "an unreadable install",
+                        "input": {
+                          "check": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/discovery/discover": {
+      "post": {
+        "operationId": "discovery.discover",
+        "summary": "Put every piece of work the workflow can find onto the queue. `tick` does this first",
+        "description": "Asks the mounted workflow for the work it can find and queues what is not there yet. Writes the queue.",
+        "tags": [
+          "discovery"
+        ],
+        "x-amy-domain": "discovery",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "queue"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {},
+            "output": {
+              "discovered": 0,
+              "items": []
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "discover"
+          ],
+          "positional": [],
+          "hidden": true,
+          "presentation": "discover"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Put every piece of work the workflow can find onto the queue. `tick` does this first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "discovered": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "the number of new work items queued"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the identifiers of the newly queued work items"
+                    }
+                  },
+                  "required": [
+                    "discovered",
+                    "items"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "discovered": 0,
+                  "items": []
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/install/doctor": {
+      "get": {
+        "operationId": "install.doctor",
+        "summary": "Check everything the machine depends on before it touches a ticket",
+        "description": "Reads the config and the install before anything mounts and reports every finding. Never writes.",
+        "tags": [
+          "install"
+        ],
+        "x-amy-domain": "install",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {},
+            "output": {
+              "ok": true,
+              "findings": [
+                "ok   config file"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "doctor"
+          ],
+          "positional": [],
+          "presentation": "doctor",
+          "exits": [
+            {
+              "field": "ok",
+              "values": [
+                false
+              ],
+              "exit": 1
+            }
+          ]
+        },
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Check everything the machine depends on before it touches a ticket",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "description": "whether every diagnostic check passed"
+                    },
+                    "findings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the individual diagnostic findings"
+                    },
+                    "problems": {
+                      "description": "how many checks failed",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "supervisor": {
+                      "description": "the supervisor doctor found, when it looked",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "description": "the supervisor found on this machine"
+                            },
+                            "name": {
+                              "description": "the supervisor's own name, when it has one",
+                              "type": "string"
+                            },
+                            "detail": {
+                              "description": "the finding the supervisor check reported",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "findings"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "ok": true,
+                  "findings": [
+                    "ok   config file"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/install/update": {
+      "post": {
+        "operationId": "install.update",
+        "summary": "Move this install forward: both roots, refusing to leave the machine half-updated",
+        "description": "Resolves both package roots again, installs what moved and rolls back a version that does not import or mount. Local-only: it writes the install. Runs before anything mounts.",
+        "tags": [
+          "install"
+        ],
+        "x-amy-domain": "install",
+        "x-amy-local-only": true,
+        "x-amy-writes": [
+          "install"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "check": true
+            },
+            "output": {
+              "updated": false,
+              "message": "0 package(s) in the plugins root"
+            }
+          }
+        ],
+        "x-amy-errors": {
+          "install.update_failed": {
+            "description": "The installation update did not complete, and the machine is as it was.",
+            "exit": 1
+          },
+          "install.update_busy": {
+            "description": "Another update or the loop holds the installation: nothing was moved.",
+            "exit": 2
+          },
+          "install.update_incomplete": {
+            "description": "The installation may have moved and no verified state replaced it; `amy update --repair` tests it.",
+            "exit": 3
+          }
+        },
+        "x-amy-cli": {
+          "words": [
+            "update"
+          ],
+          "positional": [
+            "package"
+          ],
+          "presentation": "update"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "package": {
+                    "description": "one package to update, by the name the root's manifest carries",
+                    "type": "string"
+                  },
+                  "check": {
+                    "default": false,
+                    "description": "name every package that would move, and to what, without moving anything",
+                    "type": "boolean"
+                  },
+                  "repair": {
+                    "default": false,
+                    "description": "test the profiles and release an installation that may have moved",
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "check": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Move this install forward: both roots, refusing to leave the machine half-updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "updated": {
+                      "type": "boolean",
+                      "description": "whether any package was updated"
+                    },
+                    "package": {
+                      "description": "the package that was updated, when scoped to one",
+                      "type": "string"
+                    },
+                    "version": {
+                      "description": "the resulting version, when known",
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "a human-readable summary of the update"
+                    },
+                    "code": {
+                      "description": "the exit code the update ended with: 1 recoverable, 2 busy, 3 incomplete",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "updated",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "updated": false,
+                  "message": "0 package(s) in the plugins root"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {
+                    "install.update_failed": {
+                      "description": "The installation update did not complete, and the machine is as it was.",
+                      "exit": 1
+                    },
+                    "install.update_busy": {
+                      "description": "Another update or the loop holds the installation: nothing was moved.",
+                      "exit": 2
+                    },
+                    "install.update_incomplete": {
+                      "description": "The installation may have moved and no verified state replaced it; `amy update --repair` tests it.",
+                      "exit": 3
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/machine/mount-check": {
+      "post": {
+        "operationId": "machine.mountCheck",
+        "summary": "Internal: whether the selected profile assembles, for a daemon about to remount",
+        "description": "Assembles the selected profile, or every profile, to say whether the machine boots. Never writes.",
+        "tags": [
+          "machine"
+        ],
+        "x-amy-domain": "machine",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "all": false
+            },
+            "output": {
+              "ok": true,
+              "problems": []
+            }
+          }
+        ],
+        "x-amy-errors": {
+          "machine.mount_failed": {
+            "description": "The selected profile or one of the checked profiles failed to assemble cleanly."
+          }
+        },
+        "x-amy-cli": {
+          "words": [
+            "mount-check"
+          ],
+          "positional": [],
+          "hidden": true
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "config": {
+                    "description": "assemble this config instead of config.yaml, as a change asked from the chat would be",
+                    "type": "string"
+                  },
+                  "all": {
+                    "default": false,
+                    "description": "assemble every profile in the config, before replacing the shared config.yaml",
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "all": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Internal: whether the selected profile assembles, for a daemon about to remount",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "description": "whether the selected profile or profiles assembled cleanly"
+                    },
+                    "profile": {
+                      "description": "the profile that was checked",
+                      "type": "string"
+                    },
+                    "problems": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "any problems that prevented mounting"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "problems"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "ok": true,
+                  "problems": []
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {
+                    "machine.mount_failed": {
+                      "description": "The selected profile or one of the checked profiles failed to assemble cleanly."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/machine/start": {
+      "post": {
+        "operationId": "machine.start",
+        "summary": "Start the loop under the machine's supervisor, which keeps it running",
+        "description": "Releases the handbrake through the stop switch the host hands invoke and starts the loop. Local-only: it starts a process.",
+        "tags": [
+          "machine"
+        ],
+        "x-amy-domain": "machine",
+        "x-amy-local-only": true,
+        "x-amy-writes": [
+          "stop-switch",
+          "daemon"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "every": "60",
+              "detached": false
+            },
+            "output": {
+              "started": true,
+              "resumed": true,
+              "message": "released the handbrake"
+            }
+          }
+        ],
+        "x-amy-errors": {
+          "machine.start_refused": {
+            "description": "The loop did not start, and the reason says which repair or setting it needs.",
+            "exit": 1
+          }
+        },
+        "x-amy-cli": {
+          "words": [
+            "start"
+          ],
+          "positional": [],
+          "placeholders": {
+            "every": "seconds"
+          },
+          "presentation": "machine-start"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "every": {
+                    "default": "60",
+                    "description": "how long to wait after finding nothing to do",
+                    "type": "string"
+                  },
+                  "detached": {
+                    "default": false,
+                    "description": "start it detached instead: nothing brings it back if it stops",
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "every": "60",
+                "detached": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Start the loop under the machine's supervisor, which keeps it running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "started": {
+                      "type": "boolean",
+                      "description": "whether the background loop was started"
+                    },
+                    "resumed": {
+                      "type": "boolean",
+                      "description": "whether the handbrake was released through the stop switch"
+                    },
+                    "pid": {
+                      "description": "the process id of the running loop, when known",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "profile": {
+                      "description": "the profile that was started",
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "a human-readable summary of what happened"
+                    },
+                    "log": {
+                      "description": "the file a detached loop writes its output to",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "started",
+                    "resumed",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "started": true,
+                  "resumed": true,
+                  "message": "released the handbrake"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {
+                    "machine.start_refused": {
+                      "description": "The loop did not start, and the reason says which repair or setting it needs.",
+                      "exit": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/machine/stop": {
+      "post": {
+        "operationId": "machine.stop",
+        "summary": "Stop the background loop; --all pulls the machine's handbrake",
+        "description": "Stops the background loop, or with --all pulls the handbrake through the stop switch the host hands invoke so nothing starts until `amy start`. Local-only: it ends a process.",
+        "tags": [
+          "machine"
+        ],
+        "x-amy-domain": "machine",
+        "x-amy-local-only": true,
+        "x-amy-writes": [
+          "stop-switch"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "all": true
+            },
+            "output": {
+              "stopped": false,
+              "paused": true,
+              "message": "Nothing starts until `amy start`."
+            }
+          }
+        ],
+        "x-amy-errors": {
+          "machine.stop_refused": {
+            "description": "The loop could not be stopped, and the reason says why.",
+            "exit": 1
+          }
+        },
+        "x-amy-cli": {
+          "words": [
+            "stop"
+          ],
+          "positional": [],
+          "presentation": "machine-stop"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "all": {
+                    "default": false,
+                    "description": "end every loop and run in flight, and start nothing until `amy start`",
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "all": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stop the background loop; --all pulls the machine's handbrake",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "stopped": {
+                      "type": "boolean",
+                      "description": "whether a running background loop was stopped"
+                    },
+                    "paused": {
+                      "type": "boolean",
+                      "description": "whether the handbrake is now pulled"
+                    },
+                    "pid": {
+                      "description": "the process id that was stopped, when known",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "profile": {
+                      "description": "the profile that was stopped",
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "a human-readable summary of what happened"
+                    }
+                  },
+                  "required": [
+                    "stopped",
+                    "paused",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "stopped": false,
+                  "paused": true,
+                  "message": "Nothing starts until `amy start`."
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {
+                    "machine.stop_refused": {
+                      "description": "The loop could not be stopped, and the reason says why.",
+                      "exit": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plugins/add": {
+      "post": {
+        "operationId": "plugins.add",
+        "summary": "Add a workflow or a plugin: install it, mount it, and check the machine boots",
+        "description": "Installs the package a person named, or takes its source as a fork, and refuses one the machine would not boot with. Writes the install and the config.",
+        "tags": [
+          "plugins"
+        ],
+        "x-amy-domain": "plugins",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "config",
+          "plugins"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "spec": "@amykit/workflow-errand"
+            },
+            "output": {
+              "added": true,
+              "spec": "@amykit/workflow-errand",
+              "message": "installed @amykit/workflow-errand"
+            }
+          }
+        ],
+        "x-amy-errors": {
+          "plugins.add_failed": {
+            "description": "The plugin could not be installed, refused validation, or was rolled back."
+          }
+        },
+        "x-amy-cli": {
+          "words": [
+            "add"
+          ],
+          "positional": [
+            "spec"
+          ],
+          "placeholders": {
+            "to": "dir",
+            "spec": "spec"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "spec": {
+                    "type": "string",
+                    "description": "a package name, a URL, a git URL, or a path"
+                  },
+                  "fork": {
+                    "default": false,
+                    "description": "take the package's source as a fork this profile owns, instead of the config's `add`",
+                    "type": "boolean"
+                  },
+                  "package": {
+                    "default": false,
+                    "description": "install the published package, instead of the config's `add`",
+                    "type": "boolean"
+                  },
+                  "to": {
+                    "description": "the directory the fork goes into, instead of the config's `forks`",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "spec"
+                ]
+              },
+              "example": {
+                "spec": "@amykit/workflow-errand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Add a workflow or a plugin: install it, mount it, and check the machine boots",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "added": {
+                      "type": "boolean",
+                      "description": "whether the plugin was added"
+                    },
+                    "spec": {
+                      "type": "string",
+                      "description": "the plugin specifier that was added"
+                    },
+                    "name": {
+                      "description": "the resolved package name",
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "a human-readable summary of what was installed"
+                    }
+                  },
+                  "required": [
+                    "added",
+                    "spec",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "added": true,
+                  "spec": "@amykit/workflow-errand",
+                  "message": "installed @amykit/workflow-errand"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {
+                    "plugins.add_failed": {
+                      "description": "The plugin could not be installed, refused validation, or was rolled back."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plugins": {
+      "get": {
+        "operationId": "plugins.list",
+        "summary": "The plugins this install mounts, and what they assembled into",
+        "description": "Lists what each profile mounts, what is installed and not mounted, and what it assembled into. Never writes.",
+        "tags": [
+          "plugins"
+        ],
+        "x-amy-domain": "plugins",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {},
+            "output": {
+              "plugins": []
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "plugin",
+            "list"
+          ],
+          "positional": [],
+          "presentation": "plugin-list"
+        },
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The plugins this install mounts, and what they assembled into",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "plugins": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the plugins mounted by this install"
+                    },
+                    "profile": {
+                      "description": "the profile whose mounts were listed",
+                      "type": "string"
+                    },
+                    "source": {
+                      "description": "where the list of specs came from",
+                      "type": "string"
+                    },
+                    "entries": {
+                      "description": "one entry per spec to mount, with its version",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "spec": {
+                            "type": "string",
+                            "description": "the specifier the config names"
+                          },
+                          "loaded": {
+                            "type": "boolean",
+                            "description": "whether the plugin imported and answered"
+                          },
+                          "installed": {
+                            "type": "boolean",
+                            "description": "whether the package is in the machine's own root"
+                          },
+                          "version": {
+                            "description": "the installed package's manifest version, when it has one",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "spec",
+                          "loaded",
+                          "installed"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "problems": {
+                      "description": "what the loader refused, by name",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "installed": {
+                      "description": "every package in the machine's own root",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "mountedCount": {
+                      "description": "how many specs the profile mounts",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "assembled": {
+                      "description": "what the machine assembled into",
+                      "type": "object",
+                      "properties": {
+                        "ports": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "the number of ports mounted"
+                        },
+                        "actions": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "the number of actions mounted"
+                        },
+                        "contributions": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "the number of contributions mounted"
+                        },
+                        "workflow": {
+                          "description": "the workflow that assembled",
+                          "type": "string"
+                        },
+                        "problems": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "why the machine did not assemble, if it did not"
+                        }
+                      },
+                      "required": [
+                        "ports",
+                        "actions",
+                        "contributions",
+                        "problems"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "plugins"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "plugins": []
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/queue": {
+      "get": {
+        "operationId": "queue.list",
+        "summary": "The queue this profile holds, and what is waiting on it",
+        "description": "Reads the queue the selected profile keeps and answers what is in it. Never writes.",
+        "tags": [
+          "queue"
+        ],
+        "x-amy-domain": "queue",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "an empty queue",
+            "input": {},
+            "output": {
+              "items": [],
+              "count": 0
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "queue",
+            "list"
+          ],
+          "positional": [],
+          "default": true
+        },
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The queue this profile holds, and what is waiting on it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the pending items waiting on the queue"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "the total number of pending items"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "items": [],
+                  "count": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/queue/prune": {
+      "post": {
+        "operationId": "queue.prune",
+        "summary": "Delete finished queue items past their retention",
+        "description": "Removes finished queue items and retired briefs older than the configured or given retention. Writes the queue and the brief store.",
+        "tags": [
+          "queue"
+        ],
+        "x-amy-domain": "queue",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "queue",
+          "brief"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "days": "30"
+            },
+            "output": {
+              "pruned": 0,
+              "retiredBriefs": 0,
+              "days": 30
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "queue",
+            "prune"
+          ],
+          "positional": [],
+          "presentation": "queue-prune"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "days": {
+                    "description": "override the configured retention",
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "days": "30"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Delete finished queue items past their retention",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pruned": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "the number of finished queue items removed"
+                    },
+                    "retiredBriefs": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "the number of retired briefs removed"
+                    },
+                    "days": {
+                      "type": "number",
+                      "description": "the retention window in days used for pruning"
+                    }
+                  },
+                  "required": [
+                    "pruned",
+                    "retiredBriefs",
+                    "days"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "pruned": 0,
+                  "retiredBriefs": 0,
+                  "days": 30
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/queue/recover": {
+      "post": {
+        "operationId": "queue.recover",
+        "summary": "Return items abandoned by a dead worker",
+        "description": "Returns the queue items a dead worker claimed and never finished. Writes the queue.",
+        "tags": [
+          "queue"
+        ],
+        "x-amy-domain": "queue",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "queue"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {},
+            "output": {
+              "recovered": 0,
+              "ids": []
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "queue",
+            "recover"
+          ],
+          "positional": [],
+          "presentation": "queue-recover"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Return items abandoned by a dead worker",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "recovered": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "the number of abandoned items returned to the queue"
+                    },
+                    "ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the identifiers of the recovered queue items"
+                    }
+                  },
+                  "required": [
+                    "recovered",
+                    "ids"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "recovered": 0,
+                  "ids": []
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/skills/install": {
+      "post": {
+        "operationId": "skills.install",
+        "summary": "Install amy's skills into ~/.amy/skills and the harnesses on this machine",
+        "description": "Writes amy's own skills root and the harnesses it is asked for. With no harness flag it answers the declared question naming the harnesses instead of writing.",
+        "tags": [
+          "skills"
+        ],
+        "x-amy-domain": "skills",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "skills"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "all": true,
+              "recorded": false
+            },
+            "output": {
+              "written": 2,
+              "targets": [
+                "~/.amy/skills"
+              ],
+              "message": "wrote 2 file(s)"
+            }
+          }
+        ],
+        "x-amy-errors": {
+          "skills.harness_question": {
+            "description": "skills was given no harness: the answer carries the harnesses it can write to",
+            "example": {
+              "summary": "asked with no flag",
+              "input": {}
+            },
+            "asks": {
+              "field": "harness",
+              "every": {
+                "choice": "all",
+                "field": "all",
+                "value": true
+              },
+              "withoutTerminal": "nothing to ask on, so: every harness found."
+            }
+          },
+          "skills.install_failed": {
+            "description": "The skills could not be written where they were asked for.",
+            "exit": 1
+          }
+        },
+        "x-amy-cli": {
+          "words": [
+            "skills"
+          ],
+          "positional": [],
+          "placeholders": {
+            "harness": "name",
+            "dir": "path"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "all": {
+                    "default": false,
+                    "description": "every harness found, without asking",
+                    "type": "boolean"
+                  },
+                  "harness": {
+                    "description": "one harness by name, without asking",
+                    "type": "string"
+                  },
+                  "dir": {
+                    "description": "a directory, for a harness this does not know",
+                    "type": "string"
+                  },
+                  "recorded": {
+                    "default": false,
+                    "description": "rewrite into amy's own root and the harnesses `amy skills` wrote to before, and nothing else",
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "all": true,
+                "recorded": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Install amy's skills into ~/.amy/skills and the harnesses on this machine",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "written": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "the number of skill files written"
+                    },
+                    "targets": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the harness roots or directories written to"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "a human-readable summary of the installation"
+                    }
+                  },
+                  "required": [
+                    "written",
+                    "targets",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "written": 2,
+                  "targets": [
+                    "~/.amy/skills"
+                  ],
+                  "message": "wrote 2 file(s)"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {
+                    "skills.harness_question": {
+                      "description": "skills was given no harness: the answer carries the harnesses it can write to",
+                      "example": {
+                        "summary": "asked with no flag",
+                        "input": {}
+                      },
+                      "asks": {
+                        "field": "harness",
+                        "every": {
+                          "choice": "all",
+                          "field": "all",
+                          "value": true
+                        },
+                        "withoutTerminal": "nothing to ask on, so: every harness found."
+                      }
+                    },
+                    "skills.install_failed": {
+                      "description": "The skills could not be written where they were asked for.",
+                      "exit": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/status": {
+      "get": {
+        "operationId": "status.read",
+        "summary": "Show where every piece of work stands and what the queue holds",
+        "description": "Reports every record the profile keeps, the queue and what waits on the person. Never writes.",
+        "tags": [
+          "status"
+        ],
+        "x-amy-domain": "status",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a machine with nothing queued",
+            "input": {
+              "all": false
+            },
+            "output": {
+              "running": false,
+              "paused": false,
+              "active": 0,
+              "queued": 0,
+              "summary": "nothing queued"
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "status"
+          ],
+          "positional": [],
+          "presentation": "status"
+        },
+        "parameters": [
+          {
+            "name": "all",
+            "in": "query",
+            "required": false,
+            "description": "include work that has finished",
+            "schema": {
+              "default": false,
+              "description": "include work that has finished",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Show where every piece of work stands and what the queue holds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "all": {
+                      "description": "whether finished work was included",
+                      "type": "boolean"
+                    },
+                    "running": {
+                      "type": "boolean",
+                      "description": "whether the background loop is running"
+                    },
+                    "paused": {
+                      "type": "boolean",
+                      "description": "whether the handbrake is currently pulled"
+                    },
+                    "pid": {
+                      "description": "the process id of the running loop, when running",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "profile": {
+                      "description": "the profile whose status was read",
+                      "type": "string"
+                    },
+                    "active": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "the number of active work items"
+                    },
+                    "queued": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "the number of queued work items"
+                    },
+                    "summary": {
+                      "type": "string",
+                      "description": "a human-readable summary of the machine's status"
+                    },
+                    "at": {
+                      "description": "ISO timestamp when the status snapshot was captured",
+                      "type": "string"
+                    },
+                    "home": {
+                      "description": "the amy home directory",
+                      "type": "string"
+                    },
+                    "workflow": {
+                      "description": "the configured workflow spec for the profile",
+                      "type": "string"
+                    },
+                    "mounted": {
+                      "description": "whether the workflow mounted cleanly",
+                      "type": "boolean"
+                    },
+                    "problems": {
+                      "description": "mount problems when the workflow did not mount",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "states": {
+                      "description": "the workflow states",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "waitingStates": {
+                      "description": "the workflow waiting states",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "terminalStates": {
+                      "description": "the workflow terminal states",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "pauseReason": {
+                      "description": "reason the handbrake is pulled, when paused",
+                      "type": "string"
+                    },
+                    "notes": {
+                      "description": "number of notes in the profile inbox",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "needsInput": {
+                      "description": "number of items waiting on user input",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "records": {
+                      "description": "work item records for the profile",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    },
+                    "queue": {
+                      "description": "queue counts by state",
+                      "type": "object",
+                      "properties": {
+                        "due": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "number of queue items currently due"
+                        },
+                        "pending": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "number of pending queue items"
+                        },
+                        "running": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "number of running queue items"
+                        },
+                        "finished": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "number of finished queue items"
+                        }
+                      },
+                      "required": [
+                        "due",
+                        "pending",
+                        "running",
+                        "finished"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "phases": {
+                      "description": "phase progress summaries",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    },
+                    "loop": {
+                      "description": "active background loop metadata, when running",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "pid": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "process id of the running background loop"
+                            },
+                            "workflow": {
+                              "type": "string",
+                              "description": "workflow profile driven by the background loop"
+                            },
+                            "startedAt": {
+                              "type": "string",
+                              "description": "ISO timestamp when the background loop started"
+                            }
+                          },
+                          "required": [
+                            "pid",
+                            "workflow",
+                            "startedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "usage": {
+                      "description": "subscription usage entries reported by mounted plugins",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    }
+                  },
+                  "required": [
+                    "running",
+                    "paused",
+                    "active",
+                    "queued",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "running": false,
+                  "paused": false,
+                  "active": 0,
+                  "queued": 0,
+                  "summary": "nothing queued"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/work/look": {
+      "post": {
+        "operationId": "work.look",
+        "summary": "Look at one piece of work now, rather than when it was next due",
+        "description": "Brings the named work forward on the queue and releases it from an attempt ceiling. Writes the queue and the store.",
+        "tags": [
+          "work"
+        ],
+        "x-amy-domain": "work",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "queue",
+          "store"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "workId": "PROJ-12"
+            },
+            "output": {
+              "count": 1,
+              "items": [
+                "PROJ-12"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "look"
+          ],
+          "positional": [
+            "workId"
+          ],
+          "presentation": "work-look"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workId": {
+                    "type": "string",
+                    "description": "the work to bring forward, such as a ticket key"
+                  }
+                },
+                "required": [
+                  "workId"
+                ]
+              },
+              "example": {
+                "workId": "PROJ-12"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Look at one piece of work now, rather than when it was next due",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "profile": {
+                      "description": "the profile that holds this work",
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "the number of matching work items"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the work item identifiers brought forward"
+                    },
+                    "message": {
+                      "description": "what happened to the work, in the words the command has always used",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "items"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "count": 1,
+                  "items": [
+                    "PROJ-12"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/work/run": {
+      "post": {
+        "operationId": "work.run",
+        "summary": "Keep advancing until nothing is due",
+        "description": "Advances piece by piece until the ceiling of moves is spent or nothing is due. Writes the queue, the store and the event log.",
+        "tags": [
+          "work"
+        ],
+        "x-amy-domain": "work",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "queue",
+          "store",
+          "event-log"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "max": "100"
+            },
+            "output": {
+              "ran": true,
+              "paused": false,
+              "processed": 0,
+              "summary": "nothing due",
+              "steps": [
+                {
+                  "found": [],
+                  "moved": {
+                    "kind": "idle"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "x-amy-errors": {
+          "work.paused": {
+            "description": "The handbrake is on, so the run refuses to start and names the reason.",
+            "exit": 1
+          },
+          "work.invalid_max": {
+            "description": "max is not a whole number of moves, so the run is refused before opening a session.",
+            "exit": 2
+          }
+        },
+        "x-amy-cli": {
+          "words": [
+            "run"
+          ],
+          "positional": [],
+          "placeholders": {
+            "max": "n"
+          },
+          "presentation": "work-run",
+          "exits": [
+            {
+              "field": "failed",
+              "values": [
+                true
+              ],
+              "exit": 1
+            }
+          ]
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "max": {
+                    "default": "100",
+                    "description": "stop after this many moves: a whole number, 0 or more",
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "max": "100"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Keep advancing until nothing is due",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ran": {
+                      "type": "boolean",
+                      "description": "whether the loop ran"
+                    },
+                    "paused": {
+                      "type": "boolean",
+                      "description": "whether the handbrake prevented running"
+                    },
+                    "processed": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "the number of moves completed"
+                    },
+                    "summary": {
+                      "type": "string",
+                      "description": "a human-readable summary of the run"
+                    },
+                    "steps": {
+                      "description": "every pass the run took, in order",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "found": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "the work ids discovery put on the queue before this move"
+                          },
+                          "moved": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "idle",
+                                    "description": "nothing was due"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "stopped",
+                                    "description": "the loop was stopped"
+                                  },
+                                  "reason": {
+                                    "type": "string",
+                                    "description": "why it stopped"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "reason"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "worked",
+                                    "description": "one piece of work moved"
+                                  },
+                                  "workId": {
+                                    "type": "string",
+                                    "description": "the work that moved"
+                                  },
+                                  "from": {
+                                    "type": "string",
+                                    "description": "the state it moved from"
+                                  },
+                                  "to": {
+                                    "type": "string",
+                                    "description": "the state it moved to"
+                                  },
+                                  "plan": {
+                                    "description": "what kind of move the plan took",
+                                    "type": "string"
+                                  },
+                                  "why": {
+                                    "type": "string",
+                                    "description": "why the move was taken"
+                                  },
+                                  "retryAfterMs": {
+                                    "description": "when it asked to be looked at again, in milliseconds",
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "workId",
+                                  "from",
+                                  "to",
+                                  "why"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "failed",
+                                    "description": "the move failed"
+                                  },
+                                  "workId": {
+                                    "type": "string",
+                                    "description": "the work that failed"
+                                  },
+                                  "state": {
+                                    "type": "string",
+                                    "description": "the state it was in"
+                                  },
+                                  "error": {
+                                    "type": "string",
+                                    "description": "what went wrong"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "workId",
+                                  "state",
+                                  "error"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "parked",
+                                    "description": "the move was held back"
+                                  },
+                                  "workId": {
+                                    "type": "string",
+                                    "description": "the work that was parked"
+                                  },
+                                  "state": {
+                                    "type": "string",
+                                    "description": "the state it waits in"
+                                  },
+                                  "reason": {
+                                    "type": "string",
+                                    "description": "why it was parked"
+                                  },
+                                  "retryAfterMs": {
+                                    "type": "number",
+                                    "description": "when it looks again, in milliseconds"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "workId",
+                                  "state",
+                                  "reason",
+                                  "retryAfterMs"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ],
+                            "description": "the move this pass took"
+                          },
+                          "missed": {
+                            "description": "the host discovery could not reach before its deadline",
+                            "type": "object",
+                            "properties": {
+                              "host": {
+                                "type": "string",
+                                "description": "the host that did not answer before the deadline"
+                              },
+                              "deadlineMs": {
+                                "type": "number",
+                                "description": "how long discovery waited for it"
+                              }
+                            },
+                            "required": [
+                              "host",
+                              "deadlineMs"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "found",
+                          "moved"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "max": {
+                      "description": "the ceiling of moves the run was given",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "stopped": {
+                      "description": "whether the run ended because the handbrake was pulled",
+                      "type": "boolean"
+                    },
+                    "stopReason": {
+                      "description": "why the handbrake was pulled, when it stopped the run",
+                      "type": "string"
+                    },
+                    "failed": {
+                      "description": "whether any move failed",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ran",
+                    "paused",
+                    "processed",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "ran": true,
+                  "paused": false,
+                  "processed": 0,
+                  "summary": "nothing due",
+                  "steps": [
+                    {
+                      "found": [],
+                      "moved": {
+                        "kind": "idle"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {
+                    "work.paused": {
+                      "description": "The handbrake is on, so the run refuses to start and names the reason.",
+                      "exit": 1
+                    },
+                    "work.invalid_max": {
+                      "description": "max is not a whole number of moves, so the run is refused before opening a session.",
+                      "exit": 2
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/work/tick": {
+      "post": {
+        "operationId": "work.tick",
+        "summary": "Advance one piece of work by one move, discovering first",
+        "description": "Discovers work the workflow can find and takes one move. Writes the queue, the store and the event log.",
+        "tags": [
+          "work"
+        ],
+        "x-amy-domain": "work",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "queue",
+          "store",
+          "event-log"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {},
+            "output": {
+              "ticked": true,
+              "processed": 0,
+              "summary": "nothing due",
+              "moved": {
+                "kind": "idle"
+              }
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "tick"
+          ],
+          "positional": [],
+          "presentation": "work-tick",
+          "exits": [
+            {
+              "field": "failed",
+              "values": [
+                true
+              ],
+              "exit": 1
+            }
+          ]
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Advance one piece of work by one move, discovering first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ticked": {
+                      "type": "boolean",
+                      "description": "whether a move was taken"
+                    },
+                    "processed": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "the number of work items advanced"
+                    },
+                    "summary": {
+                      "type": "string",
+                      "description": "a human-readable summary of the tick"
+                    },
+                    "found": {
+                      "description": "the work ids discovery put on the queue",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "moved": {
+                      "description": "the move the pass took, when one was attempted",
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "idle",
+                              "description": "nothing was due"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "stopped",
+                              "description": "the loop was stopped"
+                            },
+                            "reason": {
+                              "type": "string",
+                              "description": "why it stopped"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "worked",
+                              "description": "one piece of work moved"
+                            },
+                            "workId": {
+                              "type": "string",
+                              "description": "the work that moved"
+                            },
+                            "from": {
+                              "type": "string",
+                              "description": "the state it moved from"
+                            },
+                            "to": {
+                              "type": "string",
+                              "description": "the state it moved to"
+                            },
+                            "plan": {
+                              "description": "what kind of move the plan took",
+                              "type": "string"
+                            },
+                            "why": {
+                              "type": "string",
+                              "description": "why the move was taken"
+                            },
+                            "retryAfterMs": {
+                              "description": "when it asked to be looked at again, in milliseconds",
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "workId",
+                            "from",
+                            "to",
+                            "why"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "failed",
+                              "description": "the move failed"
+                            },
+                            "workId": {
+                              "type": "string",
+                              "description": "the work that failed"
+                            },
+                            "state": {
+                              "type": "string",
+                              "description": "the state it was in"
+                            },
+                            "error": {
+                              "type": "string",
+                              "description": "what went wrong"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "workId",
+                            "state",
+                            "error"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "parked",
+                              "description": "the move was held back"
+                            },
+                            "workId": {
+                              "type": "string",
+                              "description": "the work that was parked"
+                            },
+                            "state": {
+                              "type": "string",
+                              "description": "the state it waits in"
+                            },
+                            "reason": {
+                              "type": "string",
+                              "description": "why it was parked"
+                            },
+                            "retryAfterMs": {
+                              "type": "number",
+                              "description": "when it looks again, in milliseconds"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "workId",
+                            "state",
+                            "reason",
+                            "retryAfterMs"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "missed": {
+                      "description": "the host discovery could not reach before its deadline",
+                      "type": "object",
+                      "properties": {
+                        "host": {
+                          "type": "string",
+                          "description": "the host that did not answer before the deadline"
+                        },
+                        "deadlineMs": {
+                          "type": "number",
+                          "description": "how long discovery waited for it"
+                        }
+                      },
+                      "required": [
+                        "host",
+                        "deadlineMs"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "failed": {
+                      "description": "whether the move failed",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ticked",
+                    "processed",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "ticked": true,
+                  "processed": 0,
+                  "summary": "nothing due",
+                  "moved": {
+                    "kind": "idle"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workflows/add": {
+      "post": {
+        "operationId": "workflows.add",
+        "summary": "Copy a workflow into one of your own, to call it there as code you own",
+        "description": "Copies an installed or local workflow into one of the person's own workflows. Writes the workflow directory.",
+        "tags": [
+          "workflows"
+        ],
+        "x-amy-domain": "workflows",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "workflow"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "spec": "@amykit/workflow-errand",
+              "into": "mine"
+            },
+            "output": {
+              "added": true,
+              "spec": "@amykit/workflow-errand"
+            }
+          }
+        ],
+        "x-amy-errors": {
+          "workflows.add_refused": {
+            "description": "The workflow could not be copied into the named workflow of the person's own.",
+            "exit": 1
+          }
+        },
+        "x-amy-cli": {
+          "words": [
+            "workflow",
+            "add"
+          ],
+          "positional": [
+            "spec"
+          ],
+          "presentation": "workflow-add"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "spec": {
+                    "type": "string",
+                    "description": "a package amy installed, or a path to a workflow's directory or entry"
+                  },
+                  "into": {
+                    "type": "string",
+                    "description": "the workflow of your own it is copied into, under ~/.amy/workflows"
+                  }
+                },
+                "required": [
+                  "spec",
+                  "into"
+                ]
+              },
+              "example": {
+                "spec": "@amykit/workflow-errand",
+                "into": "mine"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Copy a workflow into one of your own, to call it there as code you own",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "added": {
+                      "type": "boolean",
+                      "description": "whether the workflow was copied into the target"
+                    },
+                    "spec": {
+                      "type": "string",
+                      "description": "the source workflow specifier"
+                    },
+                    "name": {
+                      "description": "the resolved workflow name",
+                      "type": "string"
+                    },
+                    "directory": {
+                      "description": "the directory the workflow was copied into",
+                      "type": "string"
+                    },
+                    "entry": {
+                      "description": "the copied entry, relative to the workflow directory",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "added",
+                    "spec"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "added": true,
+                  "spec": "@amykit/workflow-errand"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {
+                    "workflows.add_refused": {
+                      "description": "The workflow could not be copied into the named workflow of the person's own.",
+                      "exit": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workflows/check": {
+      "post": {
+        "operationId": "workflows.check",
+        "summary": "Drive a workflow's walkthrough, or check its composition with --compose",
+        "description": "Walks the configured workflow's lifecycle, or checks its composition when --compose is given. Never writes.",
+        "tags": [
+          "workflows"
+        ],
+        "x-amy-domain": "workflows",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "name": "errand",
+              "mode": "walk"
+            },
+            "output": {
+              "name": "errand",
+              "mode": "walk",
+              "ok": true,
+              "problems": [],
+              "summary": "errand settles: its walkthrough is green"
+            }
+          }
+        ],
+        "x-amy-errors": {
+          "workflows.check_failed": {
+            "description": "The workflow walkthrough or composition check did not pass."
+          }
+        },
+        "x-amy-cli": {
+          "words": [
+            "workflow",
+            "check"
+          ],
+          "positional": [
+            "name"
+          ],
+          "presentation": "workflow-check",
+          "selects": {
+            "mode": {
+              "flag": "--compose",
+              "value": "compose"
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "the configured workflow to check"
+                  },
+                  "mode": {
+                    "default": "walk",
+                    "description": "walk the lifecycle, or compose to check the composition: mounted bindings, contracts and outcome coverage",
+                    "type": "string",
+                    "enum": [
+                      "walk",
+                      "compose"
+                    ]
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              },
+              "example": {
+                "name": "errand",
+                "mode": "walk"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Drive a workflow's walkthrough, or check its composition with --compose",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "the workflow that was checked"
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "walk",
+                        "compose"
+                      ],
+                      "description": "whether the check walked the lifecycle or checked composition"
+                    },
+                    "ok": {
+                      "type": "boolean",
+                      "description": "whether the check passed"
+                    },
+                    "problems": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "any problems reported by the check"
+                    },
+                    "summary": {
+                      "type": "string",
+                      "description": "a human-readable summary of the check result"
+                    },
+                    "status": {
+                      "description": "composition check status when checked in compose mode",
+                      "type": "string"
+                    },
+                    "diagnostics": {
+                      "description": "structured diagnostics from composition checking",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    },
+                    "composition": {
+                      "description": "full composition check details",
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "covered": {
+                      "description": "which outcomes each bound state proved, in compose mode",
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "stubs": {
+                      "description": "the decisions left unwritten, in walk mode",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "drawnNotWalked": {
+                      "description": "edges the diagram draws that no walk took, in walk mode",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string",
+                            "description": "the state the edge leaves"
+                          },
+                          "to": {
+                            "type": "string",
+                            "description": "the state the edge reaches"
+                          }
+                        },
+                        "required": [
+                          "from",
+                          "to"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "mode",
+                    "ok",
+                    "problems",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "name": "errand",
+                  "mode": "walk",
+                  "ok": true,
+                  "problems": [],
+                  "summary": "errand settles: its walkthrough is green"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {
+                    "workflows.check_failed": {
+                      "description": "The workflow walkthrough or composition check did not pass."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workflows": {
+      "get": {
+        "operationId": "workflows.list",
+        "summary": "Every workflow this install can drive",
+        "description": "Lists each configured profile's workflow, whether it is installed, where it lives and how many records it holds. Never writes.",
+        "tags": [
+          "workflows"
+        ],
+        "x-amy-domain": "workflows",
+        "x-amy-local-only": false,
+        "x-amy-writes": [],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {},
+            "output": {
+              "workflows": [
+                "errand"
+              ]
+            }
+          }
+        ],
+        "x-amy-cli": {
+          "words": [
+            "workflow",
+            "list"
+          ],
+          "positional": [],
+          "default": true,
+          "presentation": "workflow-list"
+        },
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Every workflow this install can drive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "workflows": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "the workflows configured on this install"
+                    },
+                    "items": {
+                      "description": "each configured profile, with its workflow and state",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "description": "the profile name"
+                          },
+                          "spec": {
+                            "type": "string",
+                            "description": "the workflow package the profile drives"
+                          },
+                          "records": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "how many records the profile holds"
+                          },
+                          "isDefault": {
+                            "type": "boolean",
+                            "description": "whether this is the profile amy drives with no --workflow"
+                          },
+                          "running": {
+                            "type": "boolean",
+                            "description": "whether a loop drives this profile now"
+                          },
+                          "local": {
+                            "type": "boolean",
+                            "description": "whether the workflow is a local one rather than an installed package"
+                          },
+                          "installed": {
+                            "type": "boolean",
+                            "description": "whether the workflow package is installed"
+                          },
+                          "marks": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "the marks the listing prints beside the profile"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "spec",
+                          "records",
+                          "isDefault",
+                          "running",
+                          "local",
+                          "installed",
+                          "marks"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "defaultProfile": {
+                      "description": "the profile a command drives with no --workflow",
+                      "type": "string"
+                    },
+                    "localDirectory": {
+                      "description": "where local workflows live under this install",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "workflows"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "workflows": [
+                    "errand"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workflows/new": {
+      "post": {
+        "operationId": "workflows.new",
+        "summary": "Write an editable workflow under ~/.amy/workflows",
+        "description": "Writes a new workflow of the person's own, copying in the shape a Mermaid file names. Writes the workflow directory.",
+        "tags": [
+          "workflows"
+        ],
+        "x-amy-domain": "workflows",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "workflow"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "name": "oncall"
+            },
+            "output": {
+              "created": true,
+              "name": "oncall",
+              "directory": "~/.amy/workflows/oncall"
+            }
+          }
+        ],
+        "x-amy-errors": {
+          "workflows.new_refused": {
+            "description": "The workflow could not be written where it was asked for.",
+            "exit": 1
+          }
+        },
+        "x-amy-cli": {
+          "words": [
+            "workflow",
+            "new"
+          ],
+          "positional": [
+            "name"
+          ],
+          "presentation": "workflow-new"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "one directory name, such as oncall"
+                  },
+                  "from": {
+                    "description": "a Mermaid stateDiagram-v2 to copy in as the workflow's shape, every decision a stub",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              },
+              "example": {
+                "name": "oncall"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Write an editable workflow under ~/.amy/workflows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "created": {
+                      "type": "boolean",
+                      "description": "whether the workflow directory was created"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "the workflow's name"
+                    },
+                    "directory": {
+                      "type": "string",
+                      "description": "the directory where the workflow was written"
+                    }
+                  },
+                  "required": [
+                    "created",
+                    "name",
+                    "directory"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "created": true,
+                  "name": "oncall",
+                  "directory": "~/.amy/workflows/oncall"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {
+                    "workflows.new_refused": {
+                      "description": "The workflow could not be written where it was asked for.",
+                      "exit": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workflows/patch": {
+      "post": {
+        "operationId": "workflows.patch",
+        "summary": "Preview a revision-bound edit to workflow.mmd and bindings.generated.ts, and publish it with --apply",
+        "description": "Reads a revision-bound patch request and either prints the diff or applies it when the revision still matches. Writes the workflow's managed files when applied.",
+        "tags": [
+          "workflows"
+        ],
+        "x-amy-domain": "workflows",
+        "x-amy-local-only": false,
+        "x-amy-writes": [
+          "workflow"
+        ],
+        "x-amy-examples": [
+          {
+            "summary": "a call",
+            "input": {
+              "name": "errand",
+              "file": "patch.json"
+            },
+            "output": {
+              "patched": true,
+              "name": "errand",
+              "summary": "applied 1"
+            }
+          }
+        ],
+        "x-amy-errors": {
+          "workflows.patch_refused": {
+            "description": "The patch was refused: the revision moved, a binding is unmounted, or a generated file was edited by hand.",
+            "exit": 1
+          }
+        },
+        "x-amy-cli": {
+          "words": [
+            "workflow",
+            "patch"
+          ],
+          "positional": [
+            "name"
+          ],
+          "presentation": "workflow-patch"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "the configured workflow to patch"
+                  },
+                  "file": {
+                    "type": "string",
+                    "description": "the request: the revision it was read at, the diagram, and the managed bindings"
+                  },
+                  "apply": {
+                    "default": false,
+                    "description": "write the two managed files, when the revision still matches",
+                    "type": "boolean"
+                  },
+                  "revision": {
+                    "description": "the revision the composition was read at, as `amy workflow export --json` names it",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "file"
+                ]
+              },
+              "example": {
+                "name": "errand",
+                "file": "patch.json"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preview a revision-bound edit to workflow.mmd and bindings.generated.ts, and publish it with --apply",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "patched": {
+                      "type": "boolean",
+                      "description": "whether the patch was applied"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "the workflow that was patched"
+                    },
+                    "summary": {
+                      "type": "string",
+                      "description": "a human-readable summary of the patch or preview"
+                    }
+                  },
+                  "required": [
+                    "patched",
+                    "name",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "patched": true,
+                  "name": "errand",
+                  "summary": "applied 1"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A declared error, an input the schema refused, or an internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ],
+                  "x-amy-errors": {
+                    "workflows.patch_refused": {
+                      "description": "The patch was refused: the revision moved, a binding is unmounted, or a generated file was edited by hand.",
+                      "exit": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
   "components": {
     "schemas": {
       "Error": {

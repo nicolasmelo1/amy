@@ -10,9 +10,9 @@ import { Command } from "commander";
 import type { TickResult } from "@amykit/plugin-serial-engine";
 import {
   BriefStore,
-  Check,
   CommandRunner,
   ConfigSchema,
+  DeclaredFailure,
   Engine,
   FileStopSwitch,
   Mounted,
@@ -28,9 +28,7 @@ import {
   laneStanding,
   describeBuild,
   mount,
-  parseBudget,
   processAlive,
-  renderBrief,
   stampId,
   unmetNeeds,
   WORKSPACE_PORT,
@@ -40,10 +38,9 @@ import { FileEventLog } from "@amykit/plugin-file-log";
 // plugin will not mount, which is exactly when you want to look.
 import { FileQueue } from "@amykit/plugin-file-queue";
 import { FileStore } from "@amykit/plugin-file-store";
-import { renderText } from "@amykit/ui";
 import { specTable } from "@amykit/model-specs";
 import { USAGE_COLLECTION, type UsageReader, type UsageResult } from "@amykit/agent-kit";
-import { statusView, usageThenNow, type StatusRecord, type StatusSnapshot, type SubscriptionUsage } from "./status-page.js";
+import { usageThenNow, type StatusRecord, type SubscriptionUsage } from "./status-page.js";
 import {
   AmyConfig,
   chatSkills,
@@ -66,7 +63,6 @@ import {
   writeProfilePlugins,
   writeWorkflowProfile,
 } from "./config.js";
-import { budgetReport } from "./budget.js";
 import { environmentFor, envFiles, loadEnvFiles } from "./env.js";
 import { diagnose, supervisorCheck } from "./doctor.js";
 import { CHAT_COMMANDS, chatAct, chatCommands } from "./chat-action.js";
@@ -75,12 +71,11 @@ import { LoadResult, NOT_INSTALLED, installedPlugins, isFilesystemWorkflow, load
 import { pluginResolver } from "./plugin-commands.js";
 import { onePass } from "./pass.js";
 import type { Pass } from "./pass.js";
-import { describePoke, poke } from "./poke.js";
 import { Profile, profiles, resolveProfile } from "./profiles.js";
 import { Assembled, ChatParts, assembleChat, assembleProfile, chatPartsOf, linkableHarnesses } from "./assemble.js";
 import { pricedForTheCeiling } from "./chat-pricing.js";
-import { parseSetupFlags, resolveSetupPlugin, runSetupWalk } from "./setup.js";
-import { PhaseBrief, asksForABrief, briefMoved, briefsOf, checkBrief, operationsOffered, phasesOf, sectionsOf, withSection } from "./project.js";
+import { resolveSetupPlugin, runSetupWalk } from "./setup.js";
+import { PhaseBrief, briefsOf, phasesOf } from "./project.js";
 import { installedStamp } from "./stamp.js";
 import { explainReport } from "./config-explain.js";
 import { hostPaths, pluginList, pluginSlices } from "./slices.js";
@@ -118,18 +113,30 @@ import {
   runSetup,
   writeFiles,
 } from "./plugin-commands.js";
-import { ANSWERED, register } from "./operations/commands.js";
-import { installContract } from "./operations/contract.js";
+import { readAnswer } from "./operations/answer.js";
+import { ANSWERED, normalizeRecordArgv, register } from "./operations/commands.js";
 import { refreshPricesWhenStale } from "./prices.js";
 import { checkComposition, compositionOf, exportWorkflow, inspectWorkflow, localWorkflow, patchComposition, workflowsDirectory, writeWorkflow } from "./workflow.js";
 import { addWorkflowInto } from "./workflow-add.js";
 import { ForkTarget, applyForkUpdates, treeDigest, forkTargets, mergeForks, prepareForks, profileForkDirectories, readRecord, readTree, writeMarkedMerges, writeRecord, writeTree } from "./fork.js";
 import { aboveRelease, belowRelease, compareVersions, Copy, firstParty, firstPartyCopies, Held, isRange, line, localRoot, migrateSettingsFile, move, Release, restore, Root, roots, survey, versionIn } from "./update.js";
 import { beginAutoUpdateInvocation, clearIncompleteMutation, hasDaemonUpdate, hasPendingUpdate, repairIncompleteInstallation, incompleteInstallation, markPendingUpdate, markIncompleteMutation, runWithAutoUpdate, takePendingUpdate, UPDATE_BUSY, UPDATE_INCOMPLETE, UPDATE_RECOVERABLE, type IncompleteInstallation } from "./auto-update.js";
+import { operationsOffered, services, type ServicesRuntime, type WorkMoveOutcome } from "@amykit/services";
+import { plugin as setupWorkflowPlugin } from "@amykit/workflow-setup";
 import { keepSkills, locateSkill, ownSkillRoot, recordWrite, skillRoots, writeSkills } from "./skills-record.js";
 
 // One amy per machine, not one per directory: it is reached from whichever
 // harness you are in, from wherever you happen to be standing.
+const ruleRoot = process.env.AMY_COMMAND_RULE_ROOT;
+if (ruleRoot !== undefined) {
+  // A development check over a checkout, never loaded by an installed command:
+  // the rule reads TypeScript, which the install does not carry.
+  const { commandRuleProblems } = await import("./command-rule.js");
+  const problems = commandRuleProblems(ruleRoot);
+  for (const problem of problems) console.error(problem);
+  process.exit(problems.length === 0 ? 0 : 1);
+}
+
 const home = amyHome();
 const runner = new NodeCommandRunner();
 // Read once, at the top, and handed to every log this process opens. A
@@ -342,8 +349,7 @@ function selected(config: AmyConfig = loadConfig(home)): Profile {
   const resolution = resolveProfile(config, program.opts<{ workflow?: string }>().workflow, home);
   if (resolution.ok) return resolution.profile;
 
-  console.error(resolution.problem);
-  process.exit(1);
+  throw new DeclaredFailure("amy.unresolved", resolution.problem);
 }
 
 /** A config transition must not hide the daemon its prior layout published. */
@@ -386,10 +392,10 @@ async function engineOrExit(run = false): Promise<Engine> {
   const config = configFor(profile);
   const scheduleProblems = configuredAutoUpdateProblems(config);
   if (scheduleProblems.length > 0) {
-    console.error("amy could not start:");
-    for (const problem of scheduleProblems) console.error(`  ${problem}`);
-    process.exitCode = 1;
-    process.exit(1);
+    throw new DeclaredFailure(
+      "amy.unresolved",
+      ["amy could not start:", ...scheduleProblems.map((problem) => `  ${problem}`)].join("\n"),
+    );
   }
 
   const outcome = await assemble(profile, config);
@@ -398,18 +404,16 @@ async function engineOrExit(run = false): Promise<Engine> {
     return outcome.engine;
   }
 
-  console.error("amy could not start:");
-  for (const problem of outcome.problems) console.error(`  ${problem}`);
+  const lines = ["amy could not start:", ...outcome.problems.map((problem) => `  ${problem}`)];
 
   // Once, rather than beside every missing plugin: the list is the same one
   // each time, and what makes a typo visible is seeing the near miss next to
   // the name that was asked for.
   if (outcome.problems.some((problem) => problem.includes(NOT_INSTALLED))) {
-    console.error(`\nInstalled: ${installed()}`);
+    lines.push("", `Installed: ${installed()}`);
   }
 
-  process.exitCode = 1;
-  process.exit(1);
+  throw new DeclaredFailure("amy.unresolved", lines.join("\n"));
 }
 
 /** What this machine has, for a refusal to be answerable rather than final. */
@@ -434,9 +438,9 @@ program
  */
 const setTheMachineUp = async (
   plugin: string | undefined,
-  options: { harness?: string; workflow?: string; channels?: string },
+  options: { harness?: string; workflow?: string; channels?: string; settings?: Readonly<Record<string, Readonly<Record<string, unknown>>>> },
 ): Promise<void> => {
-  const settings = parseSetupFlags(process.argv).settings;
+  const settings = options.settings ?? {};
   // `--workflow` is also the program's own option, and commander hands a
   // name both declare to the program: read there, the answer still reaches
   // the walk instead of leaving the workflow ask open.
@@ -453,47 +457,11 @@ const setTheMachineUp = async (
       settings,
     },
     runner,
+    hostSpeaker.out,
   );
 };
 
-program
-  .command("setup")
-  .description("Set the machine up: the harness, the workflow, the channels, one question at a time")
-  .argument("[plugin]", "configure this one plugin, and skip the machine's questions")
-  .option("--harness <name>", "answer the harness ask before it is asked")
-  .option("--workflow <name>", "answer the workflow ask; `none` sets up no workflow")
-  .option("--channels <a,b>", "answer the channels ask, by name, comma-separated")
-  // The setting flags are the walk's own spelling — `--slack.token …` — and
-  // no commander option can name them before the plugin's schema is read,
-  // so they are allowed through here and parsed by the walk's own parser.
-  .allowUnknownOption(true)
-  .action(setTheMachineUp);
 
-program
-  .command("doctor")
-  .description("Check everything the machine depends on before it touches a ticket")
-  .action(async () => {
-    const machine = loadConfig(home);
-
-    // A machine that has not named a workflow yet is the machine doctor is
-    // for: it reports everything else it can see, then names the one thing
-    // that is missing in the words the operator can act on — rather than
-    // exiting at the selection step with nothing reported.
-    const resolution = resolveProfile(machine, program.opts<{ workflow?: string }>().workflow, home);
-    if (!resolution.ok) {
-      await doctorReport(
-        machine,
-        { name: "", workflow: "", plugins: [], takesNotes: false, takesTasks: false, settings: {} },
-        resolution.problem,
-      );
-      process.exitCode = 1;
-      return;
-    }
-
-    // The profile reads the machine's config with its own over it, and doctor
-    // reports on the files and slices that made the profile it is asked about.
-    await doctorReport(configFor(resolution.profile), resolution.profile);
-  });
 
 /** The `.env` files this diagnosis read, by path: what the doctor names back. */
 function envFileList(profile: string): string[] {
@@ -520,106 +488,6 @@ function briefsFor(
   if (problem) return [];
   const mounted = assembled.ok ? assembled.workflowPlugin : undefined;
   return briefsOf(mounted ?? ("bySpec" in loaded ? loaded.bySpec.get(profile.workflow) : undefined));
-}
-
-/**
- * Runs the checks for one profile, then the mount itself, and says what to
- * fix.
- *
- * The empty-profile call is how a bare install is diagnosed: everything that
- * does not depend on a workflow is still checked, and the missing workflow is
- * reported in the selection's own words instead of ending the command before
- * anything was said.
- *
- * It assembles only once so checks and the final report describe one machine.
- */
-async function doctorReport(config: AmyConfig, profile: Profile, problem?: string): Promise<void> {
-  const assembled = problem
-    ? { ok: false as const, problems: [problem] }
-    : await assemble(profile);
-  const mounted = assembled.ok ? assembled.mounted : undefined;
-  const loaded = problem
-    ? { plugins: [], problems: [], bySpec: new Map() }
-    : await loadMountable(pluginList(config, profile), profile.name);
-
-  const checks = await diagnose({
-    home,
-    config,
-    profile: profile.name,
-    // The profile's own file is the one place a slice is this profile's
-    // claim: the machine's block may serve a sibling, the profile's may not.
-    ownSettings: ownSliceKeys(profile.name),
-    // What a sibling mounts, so a slice the machine's file carries for it is
-    // named as a sibling's rather than counted against this profile.
-    mounts: mountsOf(config),
-    envFiles: envFileList(profile.name),
-    runner,
-    env: process.env,
-    now: new Date(),
-    cwd: process.cwd(),
-    schemas: Object.fromEntries([
-      ...loaded.plugins.flatMap((plugin) => (plugin.configSchema ? [[plugin.name, plugin.configSchema]] : [])),
-      ...(assembled.ok && assembled.workflowPlugin?.configSchema
-        ? [[assembled.workflowPlugin.name, assembled.workflowPlugin.configSchema]]
-        : []),
-    ]),
-    workflow: mounted?.workflow,
-    // Mounted, then asked: whether a notification target is reachable is
-    // the channel's own knowledge, and a mount that did not happen is its
-    // own answer to report.
-    notifyPort: mounted?.ports.get("notify"),
-    gatePort: mounted?.ports.get("gate"),
-    // The workspace is a capability like the gate: a machine that mounted
-    // one is asked whether its checkouts can be reached, and one that
-    // mounted none is asked nothing.
-    workspacePort: mounted?.ports.get(WORKSPACE_PORT),
-    // What the machine's own plugins read from the environment, named by
-    // them: a machine that mounted no credential-reading plugin is asked
-    // for no credential.
-    environments: Object.fromEntries(
-      loaded.plugins.flatMap((plugin) => (plugin.environment ? [[plugin.name, plugin.environment]] : [])),
-    ),
-    conversationPort: mounted?.ports.get("conversation"),
-    briefs: briefsFor(profile, problem, assembled, loaded),
-  });
-  // After the host's own, and only for what this profile mounted: a check a
-  // workflow brought is the workflow's knowledge, and a red one fails the
-  // doctor by the same count as any other.
-  if (!problem) checks.push(...await pluginChecks(home, config, profile, contributions, commandOut));
-  // Which supervisor keeps the loop running, if any (S38, S39).
-  checks.push(supervisorCheck(await findSupervisor(machine())));
-
-  reportDoctor(checks, assembled, problem);
-}
-
-/** Says what the checks found, and whether the machine is ready. */
-function reportDoctor(
-  checks: readonly Check[],
-  assembled: Awaited<ReturnType<typeof assemble>>,
-  problem: string | undefined,
-): void {
-  for (const check of checks) {
-    const detail = check.detail ? `  ${check.detail}` : "";
-    console.log(`${check.ok ? "ok  " : "FAIL"} ${check.label}${detail}`);
-  }
-
-  if (problem) console.log(`FAIL ${problem}`);
-
-  // Asked last, because a mount problem is usually a consequence of one of
-  // the checks above rather than a separate fault.
-  if (!assembled.ok) {
-    for (const p of assembled.problems) console.log(`FAIL ${p}`);
-  } else {
-    console.log(`ok   ${assembled.mounted.plugins.length} plugin(s) assembled`);
-  }
-
-  const broken = checks.filter((check) => !check.ok).length + (assembled.ok ? 0 : 1);
-  if (broken > 0) {
-    console.log(`\n${broken} problem(s) to fix before running.`);
-    process.exitCode = 1;
-    return;
-  }
-  console.log("\nready");
 }
 
 /** Waits until the daemon is gone, so an after update never sees a live loop. */
@@ -651,31 +519,11 @@ function liveProfileDaemon(profile: Profile, preserved: ReadonlySet<string>): { 
   return undefined;
 }
 
-/**
- * The handbrake: every loop, every run, and nothing new until `amy start`.
- *
- * One switch for the machine rather than one per profile, because the reason
- * for stopping is usually the machine — a deploy, a laptop closing, a
- * credential about to be rotated — and a brake that only held the workflow you
- * happened to name would let the other one keep opening pull requests.
- */
-async function stopEverything(): Promise<void> {
-  if (!falsifier("skip_foreground_handbrake")) stopSwitch.request("stopped by hand");
-  new FileEventLog(paths(home).log, undefined, build).append({
-    at: new Date().toISOString(),
-    kind: "stop.requested",
-    detail: { reason: "amy stop --all" },
-  });
-
-  await stopBackground();
-  console.log("Nothing starts until `amy start`.");
-}
-
 function backgroundProfiles(config: AmyConfig): Profile[] {
   return falsifier("stop_only_default_workflow") ? [selected(config)] : Object.values(profiles(config, home));
 }
 
-async function stopBackground(): Promise<void> {
+async function stopBackgroundList(): Promise<string[]> {
   const config = loadConfig(home);
   const ended: string[] = [];
   const preserved = new Set<string>();
@@ -690,7 +538,6 @@ async function stopBackground(): Promise<void> {
     ended.push(`${live.record.workflow} (pid ${live.record.pid})`);
   }
 
-  // A version before profiles published one shared PID; it is still a loop.
   const sharedPidFile = paths(home).pid;
   const shared = preserved.has(sharedPidFile) ? undefined : runningSharedDaemon();
   if (shared) {
@@ -700,89 +547,9 @@ async function stopBackground(): Promise<void> {
     ended.push(`the shared loop (pid ${shared.pid})`);
   }
 
-  console.log(ended.length > 0 ? `stopped ${ended.join(", ")}` : "nothing was running");
+  return ended;
 }
 
-program
-  .command("start")
-  .description("Start the loop under the machine's supervisor, which keeps it running")
-  .option("--every <seconds>", "how long to wait after finding nothing to do", "60")
-  .option("--detached", "start it detached instead: nothing brings it back if it stops")
-  .action(async (options: { every: string; detached?: boolean }) => {
-    const config = configFor(selected());
-    const profile = selected(config);
-    const place = profilePaths(home, profile);
-    // A block the LaunchAgent cannot honour is refused before the handbrake is
-    // released: a start that fails is not a machine running again, and the
-    // handbrake is the machine's, not this command's to spend.
-    const processType = supervisedProcessType(config, options.detached === true);
-    // The handbrake is one switch for the machine, and starting is how it is
-    // released: a person who stopped everything and comes back to start one
-    // workflow means the machine is running again, not one loop in a still
-    // held one.
-    if (stopSwitch.isRequested()) {
-      stopSwitch.clear();
-      console.log("released the handbrake");
-    }
-    if (refuseStart(home, profile)) return;
-
-    const problems = configuredAutoUpdateProblems(config);
-    if (problems.length > 0) throw new Error(problems.join("; "));
-
-    // Under the machine's supervisor unless asked otherwise (S27): the loop
-    // claims its own record and settles its own scheduled update, as a
-    // foreground loop does, and the supervisor starts it again when it dies.
-    if (!options.detached && await startedUnderSupervisor(profile, options.every, processType)) return;
-
-    // A detached reaper still owns the dead record and its after-timed
-    // update. Starting another loop must not clear that record before the
-    // reaper can claim it, or silently lose the scheduled maintenance.
-    await settlePendingDaemonUpdate(profile, "start", config);
-    const schedule = beginAutoUpdateInvocation(home, profile.name, config);
-    await runDueBeforeDaemonUpdate(schedule, profile, config);
-
-    // A loop is about to spend an agent's money; a table older than a week is
-    // refreshed first, and the loop starts either way.
-    migrateRootFiles(home, contributions, commandOut);
-    await refreshPricesWhenStale(contributions, commandEnvironment());
-
-    // The claim spans only the moment the loop becomes visible: an update
-    // refused to move packages while a child was between its spawn and its
-    // pid record. A due before-update runs unclaimed above, because it is
-    // an `amy update` itself and owns the boundary inside its own process.
-    // Package updates are shared across every phase, so every phase start
-    // takes the same short boundary before publishing its own PID.
-    const release = claimDaemonBoundary(paths(home).pid);
-    if (!release) {
-      console.error("the loop is starting or amy update is running; try again when it finishes");
-      process.exitCode = 1;
-      return;
-    }
-    try {
-      if (incompleteInstallation(home) !== undefined) throw new Error("installation is incomplete; run amy update --repair");
-      const shared = runningSharedDaemon();
-      if (shared) {
-        console.log(`already running: pid ${shared.pid}, driving ${shared.workflow}`);
-        return;
-      }
-      const current = runningProfileDaemon(profile);
-      if (current) {
-        console.log(`already running: pid ${current.record.pid}, driving ${current.record.workflow}`);
-        return;
-      }
-
-      // Detached, with its output on a file rather than this terminal: the
-      // point of starting it is that it outlives the session that started it.
-      const { pid, out } = spawnDetachedDaemon(profile, options.every);
-
-      scheduleDetachedReaper(schedule, profile, pid, out);
-
-      console.log(`started ${profile.name}: pid ${pid}`);
-      console.log(`Watch it: tail -f ${path.join(path.dirname(place.pid), "daemon.log")}`);
-    } finally {
-      release();
-    }
-  });
 
 /** Spawns a detached scheduled daemon loop and records its PID file. */
 function spawnDetachedDaemon(profile: Profile, every: string): { pid: number | undefined; out: number } {
@@ -815,45 +582,6 @@ function scheduleDetachedReaper(schedule: { due: boolean; timing: "before" | "af
   reaper.unref();
 }
 
-program
-  .command("stop")
-  .description("Stop the background loop; --all pulls the machine's handbrake")
-  .option("--all", "end every loop and run in flight, and start nothing until `amy start`")
-  .action(async (options: { all?: boolean }) => {
-    if (options.all) {
-      await stopEverything();
-      return;
-    }
-
-    if (program.opts<{ workflow?: string }>().workflow === undefined) {
-      await stopBackground();
-      return;
-    }
-    const selectedProfile = selected();
-    const live = runningProfileDaemon(selectedProfile);
-    // Removed from its supervisor first, so the loop that exits is not started again.
-    const supervised = await unsupervise(selectedProfile);
-    if (!live) {
-      console.log(supervised ? `stopped ${selectedProfile.name} under ${supervised}` : "nothing running");
-      return;
-    }
-    const { file, record } = live;
-    if (!processAlive(record.pid)) {
-      if (!shouldPreserveDaemonPid(record.workflow)) clearDaemon(file);
-      console.log(`stopped ${record.workflow}: pid ${record.pid}`);
-      return;
-    }
-
-    // Only the selected daemon is signalled. Its SIGTERM handler ends its own
-    // agent children; the machine-wide handbrake is `--all`, which also ends
-    // a `run` in another terminal and holds the next one.
-    process.kill(record.pid, "SIGTERM");
-    await waitForDaemonExit(record.pid);
-    // The detached reaper owns an after-timed update, including a crash or
-    // direct signal. Do not race it by consuming the marker here.
-    if (!shouldPreserveDaemonPid(record.workflow)) clearDaemon(file);
-    console.log(`stopped ${record.workflow}: pid ${record.pid}`);
-  });
 
 program
   .command("after-daemon", { hidden: true })
@@ -1178,7 +906,7 @@ async function sayRestarted(conversation: ChatParts["conversation"], profile: Pr
   }
   // Asked in a chat this loop no longer reads (a channel changed with the restart): there is nowhere to say it.
   if (!conversation?.say || asked.source !== conversation.source) {
-    console.log(`${new Date().toISOString()} restarted as pid ${process.pid}, was ${asked.pid}; the chat it was asked in is not this one`);
+    hostSpeaker.out(`${new Date().toISOString()} restarted as pid ${process.pid}, was ${asked.pid}; the chat it was asked in is not this one`);
     fs.rmSync(marker, { force: true });
     return;
   }
@@ -1188,7 +916,7 @@ async function sayRestarted(conversation: ChatParts["conversation"], profile: Pr
     fs.rmSync(marker, { force: true });
   } catch (error) {
     // Kept, so the next loop to come up says it: the restart was promised there.
-    console.error(`${new Date().toISOString()} could not say the restart in the chat: ${(error as Error).message}`);
+    hostSpeaker.err(`${new Date().toISOString()} could not say the restart in the chat: ${(error as Error).message}`);
   }
 }
 
@@ -1216,19 +944,19 @@ function supervisedProcessType(config: AmyConfig, detached: boolean): MacOSProce
 async function startedUnderSupervisor(profile: Profile, every: string, processType: MacOSProcessType | undefined): Promise<boolean> {
   const found = await findSupervisor(machine());
   if (!found.ok) {
-    console.log(`no supervisor: ${found.why}. The loop runs detached, and nothing brings it back if it stops.`);
+    hostSpeaker.out(`no supervisor: ${found.why}. The loop runs detached, and nothing brings it back if it stops.`);
     return false;
   }
-  if (found.refuse) console.error(`warning: ${found.refuse}`);
+  if (found.refuse) hostSpeaker.err(`warning: ${found.refuse}`);
   const spec = loopSpecFor(profile, every);
   await found.supervisor.start(found.supervisor.name === "launchd" && processType !== undefined ? { ...spec, macOSProcessType: processType } : spec);
   const pid = await recordedPid(profile, 30_000);
   if (pid === undefined) {
-    console.error(`${found.supervisor.name} took ${profile.name} but no loop said its pid; read ${spec.log}`);
+    hostSpeaker.err(`${found.supervisor.name} took ${profile.name} but no loop said its pid; read ${spec.log}`);
     process.exitCode = 1;
   } else {
-    console.log(`started ${profile.name} under ${found.supervisor.name}: pid ${pid}`);
-    console.log(`Watch it: tail -f ${spec.log}`);
+    hostSpeaker.out(`started ${profile.name} under ${found.supervisor.name}: pid ${pid}`);
+    hostSpeaker.out(`Watch it: tail -f ${spec.log}`);
   }
   return true;
 }
@@ -1348,53 +1076,6 @@ async function remountedElsewhere(profile: Profile, options: { every: string; sc
   return true;
 }
 
-program
-  .command("mount-check", { hidden: true })
-  .description("Internal: whether the selected profile assembles, for a daemon about to remount")
-  .option("--config <file>", "assemble this config instead of config.yaml, as a change asked from the chat would be")
-  .option("--all", "assemble every profile in the config, before replacing the shared config.yaml")
-  .action(async (options: { config?: string; all?: boolean }) => {
-    // A config asked for in the chat is mounted from its own file first, and
-    // only one that mounts replaces config.yaml (S30). The bytes are the
-    // machine's file, so every profile read below lays that profile's own
-    // file over them, exactly as `loadConfig` lays it over config.yaml: a
-    // profile that keeps a slice of its own mounts with it here too.
-    const text = options.config ? fs.readFileSync(options.config, "utf-8") : undefined;
-    // The declared profiles are the machine's list, and a profile's own file
-    // cannot name them (A3), so any profile's read of the bytes carries the
-    // same table; this one names the profile the loop is running for.
-    const declared = text === undefined ? loadConfig(home) : loadConfigFrom(home, text, selected().name);
-    const configForCheck = (profile: Profile) => (text === undefined ? loadConfig(home, profile.name) : loadConfigFrom(home, text, profile.name));
-    // This must take the same path as daemon startup. In particular, an
-    // edited fork is rebuilt before assembly; assembling its installed copy
-    // would approve a candidate that the replacement daemon cannot boot.
-    const selectedProfiles = options.all ? Object.values(profiles(declared, home)) : [selected(declared)];
-    for (const profile of selectedProfiles) {
-      let config: AmyConfig;
-      try {
-        config = configForCheck(profile);
-      } catch (error) {
-        // A sibling's own file is that sibling's finding, named as any other
-        // profile problem is: the check goes on to the next profile rather
-        // than dying on a file this loop does not drive.
-        console.log(`${profile.name}: ${(error as Error).message}`);
-        process.exitCode = 1;
-        continue;
-      }
-      // What the loop refuses before it mounts anything, refused here too: a
-      // config that passed this and then stopped the loop at boot would not boot.
-      const schedule = [...configuredAutoUpdateProblems(config), ...configuredChatProblems(config)];
-      if (schedule.length > 0) {
-        for (const problem of schedule) console.log(`${profile.name}: ${problem}`);
-        process.exitCode = 1;
-        continue;
-      }
-      const assembled = await assemble(profile, config);
-      if (assembled.ok) continue;
-      for (const problem of assembled.problems) console.log(`${profile.name}: ${problem}`);
-      process.exitCode = 1;
-    }
-  });
 
 /** Makes a directly invoked foreground daemon visible to concurrent update. */
 async function visibleForegroundDaemon(profile: Profile, drive: () => Promise<void>): Promise<void> {
@@ -1438,268 +1119,21 @@ async function runDueBeforeDaemonUpdate(schedule: { due: boolean; timing: "befor
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-program
-  .command("look")
-  .description("Look at one piece of work now, rather than when it was next due")
-  .argument("<workId>", "the work to bring forward, such as a ticket key")
-  .action((workId: string) => {
-    const place = profilePaths(home, selected());
-    const queue = new FileQueue(place.queue);
-    console.log(describePoke(workId, poke(queue, workId, new Date())));
 
-    // Asking for it by name is what releases work the engine let go of at its
-    // attempt ceiling: the marker is cleared here and nowhere else.
-    const records = new FileStore<AnyRecord>(place.records);
-    // Read and written under the store's own lock: the engine may be saving
-    // the record between a load and a save here, and that move would be lost.
-    records.update(workId, (record) => {
-      if (!record.gaveUp) return undefined;
-      const { gaveUp: _released, ...rest } = record;
-      return rest;
-    });
-  });
 
-program
-  .command("discover", { hidden: true })
-  .description("Put every piece of work the workflow can find onto the queue. `tick` does this first")
-  .action(async () => {
-    const queued = await (await engineOrExit()).discover();
-    console.log(queued.length ? `queued ${queued.join(", ")}` : "nothing new to queue");
-  });
 
-program
-  .command("tick")
-  .description("Advance one piece of work by one move, discovering first")
-  .action(async () => {
-    const profile = selected();
-    await aroundWorkflow(profile, async () => {
-      const engine = await engineOrExit(true);
-      // Discovery is every pass of the loop, so a single move looks first too:
-      // work appears in the world rather than being handed over, and a tick
-      // that only moved what was already queued would do nothing on an empty
-      // queue while a ticket sat in the working status. Work already on the
-      // queue is left alone — that includes work waiting out a backoff, which
-      // is what keeps a cheap tick from trampling it.
-      const pass = await onePass(engine, { discover: !falsifier("skip_manual_tick_discovery") });
-      reportMissed(pass, true);
-      if (pass.found.length > 0) console.log(`queued ${pass.found.join(", ")}`);
-      report(pass.moved as TickResult);
-    });
-  });
 
-program
-  .command("run")
-  .description("Keep advancing until nothing is due")
-  .option("--max <n>", "stop after this many moves", "100")
-  .action(async (options: { max: string }) => {
-    const profile = selected();
-    if (stopSwitch.isRequested()) {
-      console.error(`the handbrake is on: ${stopSwitch.reason()}. Run \`amy start\` to release it.`);
-      process.exitCode = 1;
-      return;
-    }
-    await aroundWorkflow(profile, async () => {
-      const engine = await engineOrExit(true);
-      const max = Number(options.max);
 
-      // Refusing the next tick is not stopping while an agent call is still
-      // running, so the watcher ends the children the moment the brake is
-      // pulled rather than at the next boundary.
-      let stopping = false;
-      const unwatch = stopSwitch.watch((reason) => {
-        stopping = true;
-        const killed = runner.killAll();
-        console.error(`stopping: ${reason}${killed ? ` (ended ${killed} child process(es))` : ""}`);
-      });
 
-      try {
-        for (let move = 0; move < max && !stopping; move += 1) {
-          const pass = await onePass(engine, { discover: !falsifier("skip_manual_run_discovery") });
-          reportMissed(pass, true);
-          if (pass.found.length > 0) console.log(`queued ${pass.found.join(", ")}`);
-          const result = pass.moved as TickResult;
-          report(result);
-          if (result.kind === "idle" || result.kind === "stopped") return;
-        }
 
-        console.log(`stopped after ${max} moves`);
-      } finally {
-        unwatch();
-      }
-    });
-  });
 
-const brief = program
-  .command("brief")
-  .description("The current statement of a feature, the sections its workflow asks for, and whether it is ready");
-
-brief
-  .command("show", { isDefault: true })
-  .description("The current statement of a feature, as the workflow keeps it")
-  .argument("<id>", "the brief id, as the workflow named it")
-  .option("--json", "the same snapshot as data, for something else to render")
-  .action(async (id: string, options: { json?: boolean }) => {
-    const profile = selected();
-    // A project whose brief/ phase is neither present nor declared is refused
-    // at the mount, naming the folder; the answer here is that refusal.
-
-    // Assembled, because the store is a mounted port rather than a path:
-    // `amy brief show` resolves the adapter the same way a tick does, and a
-    // caller never learns where the files live. A mount that will not come
-    // up is exactly when somebody wants to look, so the refusal is reported
-    // rather than thrown.
-    const assembled = await assemble(profile);
-    const store = assembled.ok ? (assembled.mounted.ports.get("brief") as BriefStore | undefined) : undefined;
-
-    if (!store) {
-      const why = assembled.ok
-        ? "nothing mounted the `brief` port"
-        : `amy could not start: ${assembled.problems.join("; ")}`;
-      console.error(`there is no brief \`${id}\`: ${why}`);
-      process.exitCode = 1;
-      return;
-    }
-
-    // One snapshot, both renderings, the way `amy status` does: the person
-    // and the machine read the same brief at the same revision, so they
-    // cannot disagree about what it currently says.
-    const record = await store.get(id);
-    if (!record) {
-      console.error(`there is no brief \`${id}\``);
-      process.exitCode = 1;
-      return;
-    }
-    const view = renderBrief(record);
-
-    if (options.json) {
-      console.log(JSON.stringify({ id: record.id, revision: view.revision, explains: record.explains, updatedAt: record.updatedAt, text: view.text }, null, 2));
-      return;
-    }
-
-    console.log(`${record.id}, revision ${view.revision}, explaining ${record.explains.join(", ")}`);
-    console.log();
-    console.log(view.text);
-  });
-
-brief
-  .command("sections")
-  .description("The sections the workflow's brief asks for, in the order grooming asks them, and which phase asks each")
-  .option("--json", "the same list as data, for an agent grooming the brief")
-  .action(async (options: { json?: boolean }) => {
-    const opened = await openBrief(selected());
-    if (!opened.ok) return refuseBrief(opened.why);
-    const sections = sectionsOf(opened.briefs);
-    if (options.json) {
-      console.log(JSON.stringify({
-        phases: opened.briefs.map((one) => ({
-          phase: one.phase,
-          workflow: one.workflow,
-          sections: one.declaration?.sections ?? [],
-          check: one.declaration?.check !== undefined,
-        })),
-        sections,
-      }, null, 2));
-      return;
-    }
-    for (const one of sections) console.log(`${one.phase === null ? "" : `${one.phase}/  `}${one.section}`);
-  });
-
-brief
-  .command("write")
-  .description("Answer one section of a brief through the brief port, replacing what it said before")
-  .argument("<id>", "the brief id, as the workflow named it")
-  .argument("<section>", "a section the workflow's brief declares")
-  .argument("[body]", "the answer; read from standard input when omitted or `-`")
-  .option("--from <file>", "read the answer from a file, which is how a body with newlines is written without a shell")
-  .option("--explains <ids>", "the work ids the brief explains, comma-separated; kept from the stored brief when omitted")
-  .action(async (id: string, section: string, text: string | undefined, options: { from?: string; explains?: string }) => {
-    const opened = await openBrief(selected());
-    if (!opened.ok) return refuseBrief(opened.why);
-    const declared = sectionsOf(opened.briefs).map((one) => one.section);
-    if (!declared.includes(section)) {
-      return refuseBrief(`\`${section}\` is not a section this workflow's brief declares — it asks for ${declared.map((name) => `\`${name}\``).join(", ")}`);
-    }
-    const read = answerBody(text, options.from);
-    if (read !== undefined && "refused" in read) return refuseBrief(read.refused);
-    const body = read?.body ?? await readStandardInput();
-    if (body.trim() === "") return refuseBrief(`the answer to \`${section}\` is empty: a blank section is one the brief does not answer`);
-    // Read, then written whole through the port, which replaces the brief
-    // atomically: the section order is the declaration's, never the order
-    // the answers happened to arrive in.
-    const stored = await opened.store.get(id);
-    const explains = options.explains !== undefined
-      ? options.explains.split(",").map((one) => one.trim()).filter((one) => one !== "")
-      : stored?.explains ?? [];
-    const sections = withSection(opened.briefs, stored, section, body.replace(/\s+$/, ""));
-    // A brief is written only when its text moved: the same answer again
-    // keeps its revision, and its age for retirement.
-    if (stored && !briefMoved(stored, sections, explains)) {
-      console.log(`\`${section}\` already says that in ${stored.id}, revision ${stored.revision}: nothing written`);
-      return;
-    }
-    const written = await opened.store.write({ id, sections, explains, at: new Date().toISOString() });
-    console.log(`wrote \`${section}\` to ${written.id}, revision ${written.revision}`);
-  });
-
-brief
-  .command("check")
-  .description("Judge a brief against every phase's declared sections and check; exits non-zero while anything is refused")
-  .argument("<id>", "the brief id, as the workflow named it")
-  .option("--json", "the refusals and the next section to ask, as data")
-  .action(async (id: string, options: { json?: boolean }) => {
-    const opened = await openBrief(selected());
-    if (!opened.ok) return refuseBrief(opened.why);
-    let operations: ReturnType<typeof operationsOffered>;
-    try {
-      operations = operationsOffered(opened.mounted);
-    } catch (error) {
-      return refuseBrief((error as Error).message);
-    }
-    const result = await checkBrief(opened.briefs, id, await opened.store.get(id), operations);
-    if (result.refusals.length > 0) process.exitCode = 1;
-    if (options.json) {
-      console.log(JSON.stringify({ ...result, ok: result.refusals.length === 0 }, null, 2));
-      return;
-    }
-    if (result.revision === 0) console.log(`no brief \`${id}\` is stored yet: every section is still to answer`);
-    if (result.refusals.length === 0) {
-      console.log(`${id}, revision ${result.revision}: ready — every phase's check accepts it`);
-      return;
-    }
-    for (const refusal of result.refusals) {
-      const phase = refusal.phase === null ? "" : `${refusal.phase}/ `;
-      console.log(`refused  ${phase}${refusal.section === undefined ? "" : `${refusal.section}: `}${refusal.rule}`);
-    }
-    if (result.next) console.log(`next: ${result.next.phase === null ? "" : `${result.next.phase}/ `}${result.next.section}`);
-  });
 
 /** The mounted brief port and what the selected workflow declares about briefs, or why there is neither. */
-async function openBrief(
-  profile: Profile,
-): Promise<{ ok: true; store: BriefStore; briefs: readonly PhaseBrief[]; mounted: Mounted } | { ok: false; why: string }> {
-  // Assembled, as `amy brief show` is: the store is a mounted port, and the
-  // operations a check is handed are the ones this profile mounts.
-  const assembled = await assemble(profile);
-  if (!assembled.ok) return { ok: false, why: `amy could not start: ${assembled.problems.join("; ")}` };
-  const store = assembled.mounted.ports.get("brief") as BriefStore | undefined;
-  if (!store) return { ok: false, why: "nothing mounted the `brief` port" };
-  const briefs = briefsOf(await workflowPluginOf(profile, assembled));
-  if (!asksForABrief(briefs)) {
-    return { ok: false, why: `the ${profile.name} workflow declares no brief: there are no sections to answer and no check to run` };
-  }
-  return { ok: true, store, briefs, mounted: assembled.mounted };
-}
-
 /** The workflow plugin a profile runs: the composed walk for a project, the configured workflow otherwise. */
 async function workflowPluginOf(profile: Profile, assembled: Assembled): Promise<object | undefined> {
   if (assembled.ok && assembled.workflowPlugin) return assembled.workflowPlugin;
   const loaded = await loadMountable([profile.workflow], profile.name);
   return loaded.bySpec.get(profile.workflow);
-}
-
-function refuseBrief(why: string): void {
-  console.error(why);
-  process.exitCode = 1;
 }
 
 /** Everything piped to the command, for an answer too long for one argument. */
@@ -1709,106 +1143,6 @@ async function readStandardInput(): Promise<string> {
   for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
   return Buffer.concat(chunks).toString("utf-8");
 }
-
-/**
- * The answer as it was written: a body argument, a file `--from` names, or
- * nothing, which is standard input.
- *
- * `--from` reads a file, so a section with newlines is written without a
- * shell; a body and `--from` together is refused rather than one winning.
- */
-function answerBody(text: string | undefined, from: string | undefined): { body: string } | { refused: string } | undefined {
-  if (from === undefined) return text === undefined || text === "-" ? undefined : { body: text };
-  if (text !== undefined) return { refused: "a body and `--from` were both given: `--from <file>` is how the answer arrives" };
-  try {
-    return { body: fs.readFileSync(path.resolve(from), "utf-8") };
-  } catch (error) {
-    return { refused: `could not read \`${from}\`: ${(error as Error).message}` };
-  }
-}
-
-program
-  .command("status")
-  .description("Show where every piece of work stands and what the queue holds")
-  .option("--json", "the same thing as data, for something else to render")
-  .option("--all", "include work that has finished")
-  .action(async (options: { json?: boolean; all?: boolean }) => {
-    const profile = selected();
-    const place = profilePaths(home, profile);
-    const queue = new FileQueue(place.queue, "id", false);
-
-    // Mounted only to ask the workflow which of its states are waiting
-    // ones. A mount that will not come up is exactly when somebody wants to
-    // look, so the records are still reported, without that column.
-    const assembled = await assembleForInspection(profile);
-    const { usage, now } = await usageThenNow(() => subscriptionUsage(assembled));
-    const workflow = assembled.ok ? assembled.mounted.workflow : undefined;
-    const waiting = workflow?.waitingStates;
-    const terminal = workflow?.terminalStates;
-
-    const records = new FileStore<AnyRecord>(place.records, false)
-      .all()
-      .sort((a, b) => a.id.localeCompare(b.id));
-
-    const live = runningProfileDaemon(profile)?.record;
-    const held = stopSwitch.isRequested() ? stopSwitch.reason() : null;
-    const notes = countIn(place.notes);
-    const asked = countIn(place.needsInput);
-
-    if (options.json) {
-      console.log(JSON.stringify(snapshot(), null, 2));
-      return;
-    }
-
-    // The page is a view of the same snapshot `--json` prints, drawn as
-    // text: what a window shows has to be what the terminal would have said.
-    console.log(renderText(statusView(snapshot(), { all: options.all ?? false, inbox: place.needsInput })));
-
-    /**
-     * Everything above, as data.
-     *
-     * Its own function because the two renderings share every fact and
-     * neither should be able to drift from the other: what a page shows has
-     * to be what the terminal would have said.
-     */
-    function snapshot(): StatusSnapshot {
-      return {
-        at: now.toISOString(),
-        home,
-        profile: profile.name,
-        workflow: profile.workflow,
-        mounted: assembled.ok,
-        problems: assembled.ok ? [] : assembled.problems,
-        states: workflow?.states ?? [],
-        waitingStates: waiting ?? [],
-        terminalStates: workflow?.terminalStates ?? [],
-        records: records.map((record) => ({
-          id: record.id,
-          state: record.state,
-          waiting: waiting ? waiting.includes(record.state) : null,
-          finished: terminal ? terminal.includes(record.state) : null,
-          repo: record.repo ?? null,
-          pullRequest: record.pullRequestNumber ?? null,
-          updatedAt: record.updatedAt,
-          attempts: record.attempts,
-          history: record.history,
-          ...standingThroughCalls(workflow as Workflow | undefined, record),
-        })),
-        queue: {
-          due: queue.ready(now).length,
-          pending: queue.pending().length,
-          running: queue.running().length,
-          finished: queue.completed().length,
-        },
-        phases: phasesOf(profile.project, workflow),
-        loop: live ?? null,
-        paused: held,
-        notes,
-        needsInput: asked,
-        usage,
-      };
-    }
-  });
 
 /** Readers run only for inspection; one unavailable subscription leaves the others visible. */
 async function subscriptionUsage(assembled: Assembled): Promise<readonly SubscriptionUsage[]> {
@@ -1846,27 +1180,6 @@ function countIn(directory: string): number {
   return fs.readdirSync(directory).filter((name) => name.endsWith(".md")).length;
 }
 
-program
-  .command("budget")
-  .description("What the agents have spent, and how close that is to the ceiling")
-  .action(async () => {
-    const parsed = parseBudget(configuredBudget());
-    if (!parsed.ok) {
-      for (const problem of parsed.problems) console.error(problem);
-      process.exitCode = 1;
-      return;
-    }
-
-    const profile = selected();
-    const log = new FileEventLog(profilePaths(home, profile).log, undefined, build, false);
-    const lines = await budgetReport({
-      limits: parsed.limits,
-      usage: async () => await subscriptionUsage(await assembleForInspection(profile)),
-      events: (since) => log.read(since),
-      clock: () => new Date(),
-    });
-    for (const line of lines) console.log(line);
-  });
 
 /**
  * Where an added package lands in the config, from what mounting it said.
@@ -1920,7 +1233,7 @@ function profileForAdd(config: AmyConfig, picked: Picked): string {
   return Object.keys(config.workflows)[0] ?? workflowProfileName(picked.imported);
 }
 
-async function addCommand(home: string, spec: string): Promise<void> {
+async function addCommand(home: string, spec: string): Promise<{ ok: boolean; added: boolean; spec: string; name?: string; message: string }> {
   const config = loadConfig(home);
   const place = paths(home);
   const runner = new NodeCommandRunner();
@@ -1943,15 +1256,14 @@ async function addCommand(home: string, spec: string): Promise<void> {
   ].includes(picked.imported);
 
   if (importAlreadyNamed) {
-    console.log(`${picked.imported} is already mounted`);
-    return;
+    const message = `${picked.imported} is already mounted`;
+    hostSpeaker.out(message);
+    return { ok: true, added: false, spec, name: picked.imported, message };
   }
 
   const outcome = await addInstalled(runner, home, picked, declared, profileForAdd(config, picked));
   if (outcome instanceof AddRefused) {
-    console.error(outcome.why);
-    process.exitCode = 1;
-    return;
+    return { ok: false, added: false, spec, ...(picked.imported ? { name: picked.imported } : {}), message: outcome.why };
   }
 
   let added: { message: string; profile?: string };
@@ -1959,48 +1271,55 @@ async function addCommand(home: string, spec: string): Promise<void> {
     added = await writeAddedEntry(home, config, outcome.picked, outcome.workflow, outcome.schema);
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error);
-    console.error(why);
     await rollback(runner, place.plugins, outcome.picked, outcome.before, why);
-    process.exitCode = 1;
-    return;
+    return { ok: false, added: false, spec, ...(outcome.picked.imported ? { name: outcome.picked.imported } : {}), message: why };
   }
-  console.log(added.message);
+  hostSpeaker.out(added.message);
 
   // The rest of the machine. A workflow's recommended set is derived at
   // every read, so a bare machine now names plugins it has never seen —
   // installed here, by the same command. A plugin add installs nothing extra: it
   // joined a set that already boots.
   if (outcome.workflow) {
-    const fresh = loadConfig(home);
-    const resolution = resolveProfile(fresh, added.profile);
-    if (!resolution.ok) throw new Error(resolution.problem);
-    const wanted = pluginList(fresh, resolution.profile);
-    const missing = wanted.filter((name) => !localWorkflow(home, name) && !pickedIsInstalled(place.plugins, name));
-    if (missing.length > 0) {
-      console.log(`\ninstalling what the workflow asks for: ${missing.join(", ")}`);
-      const supplied = await installIntoPluginsRoot(runner, place.plugins, missing);
-      if (!supplied.ok) {
-        console.error(`${supplied.command} failed:`);
-        console.error(supplied.output || "it said nothing");
-        console.error("Install them by hand, then run `amy doctor`.");
-        process.exitCode = 1;
-        return;
-      }
+    const refused = await supplyWorkflowDependencies(home, place.plugins, runner, added.profile);
+    if (refused !== undefined) {
+      return { ok: false, added: false, spec, name: picked.imported, message: refused };
     }
   }
 
   // Confirm the resulting machine rather than assuming the config write did.
   const booted = await bootsAfterAdd(home, outcome.workflow, added.profile);
   if (!booted.ok) {
-    console.error("amy does not boot with the entry written:");
-    for (const problem of booted.problems) console.error(`  ${problem}`);
-    console.error(`Fix the config, or run \`amy remove ${picked.imported}\`.`);
-    process.exitCode = 1;
-    return;
+    const lines = [
+      "amy does not boot with the entry written:",
+      ...booted.problems.map((problem) => `  ${problem}`),
+      `Fix the config, or run \`amy remove ${picked.imported}\`.`,
+    ];
+    return { ok: false, added: false, spec, name: picked.imported, message: lines.join("\n") };
   }
 
   await writeAddedFiles(home, picked.imported, added.profile);
-  console.log("the machine boots: run `amy doctor`, then `amy tick`.");
+  hostSpeaker.out("the machine boots: run `amy doctor`, then `amy tick`.");
+  return { ok: true, added: true, spec, name: picked.imported, message: added.message };
+}
+
+/** Installs the packages the new profile's workflow recommends; answers a failure's words. */
+async function supplyWorkflowDependencies(
+  home: string,
+  plugins: string,
+  runner: NodeCommandRunner,
+  profile: string | undefined,
+): Promise<string | undefined> {
+  const fresh = loadConfig(home);
+  const resolution = resolveProfile(fresh, profile);
+  if (!resolution.ok) throw new Error(resolution.problem);
+  const wanted = pluginList(fresh, resolution.profile);
+  const missing = wanted.filter((name) => !localWorkflow(home, name) && !pickedIsInstalled(plugins, name));
+  if (missing.length === 0) return undefined;
+  hostSpeaker.out(`\ninstalling what the workflow asks for: ${missing.join(", ")}`);
+  const supplied = await installIntoPluginsRoot(runner, plugins, missing);
+  if (supplied.ok) return undefined;
+  return `${supplied.command} failed:\n${supplied.output || "it said nothing"}\nInstall them by hand, then run \`amy doctor\`.`;
 }
 
 /**
@@ -2008,26 +1327,29 @@ async function addCommand(home: string, spec: string): Promise<void> {
  * the package's own name (S11). The profile mounts the name if it did not
  * already, and the machine is booted with the fork in it before this says so.
  */
-async function forkCommand(home: string, config: AmyConfig, spec: string, to: string | undefined): Promise<void> {
+async function forkCommand(home: string, config: AmyConfig, spec: string, to: string | undefined): Promise<{ ok: boolean; added: boolean; spec: string; name?: string; message: string }> {
   const profile = selected(config);
   const specs = pluginList(config, profile);
-  console.log(`forking ${spec} for the profile \`${profile.name}\`…`);
+  hostSpeaker.out(`forking ${spec} for the profile \`${profile.name}\`…`);
   const forked = await addFork({ runner, home, profile, specs, spec, cwd: process.cwd(), to, forks: config.forks || undefined });
-  console.log(`forked ${forked.name}@${forked.record.base.version} into ${forked.directory}`);
+  const message = `forked ${forked.name}@${forked.record.base.version} into ${forked.directory}`;
+  hostSpeaker.out(message);
   if (!specs.includes(forked.name)) {
     const own = profile.plugins.length > 0 ? profile.plugins : specs.filter((name) => !config.extraPlugins.includes(name));
     writeProfilePlugins(home, profile.name, [...own, forked.name], config);
-    console.log(`the profile \`${profile.name}\` mounts ${forked.name}`);
+    hostSpeaker.out(`the profile \`${profile.name}\` mounts ${forked.name}`);
   }
   const assembled = await assemble(selected(loadConfig(home)));
   if (!assembled.ok) {
-    console.error("amy does not boot with the fork in it:");
-    for (const problem of assembled.problems) console.error(`  ${problem}`);
-    console.error(`Fix the fork at ${forked.directory}, or run \`amy remove ${forked.name}\` to go back to the published package.`);
-    process.exitCode = 1;
-    return;
+    const lines = [
+      "amy does not boot with the fork in it:",
+      ...assembled.problems.map((problem) => `  ${problem}`),
+      `Fix the fork at ${forked.directory}, or run \`amy remove ${forked.name}\` to go back to the published package.`,
+    ];
+    return { ok: false, added: false, spec, name: forked.name, message: lines.join("\n") };
   }
-  console.log("the machine boots with it: edit the fork, and the next boot builds it.");
+  hostSpeaker.out("the machine boots with it: edit the fork, and the next boot builds it.");
+  return { ok: true, added: true, spec, name: forked.name, message };
 }
 
 /** The files the package just added brings, for every profile that mounts it. */
@@ -2108,11 +1430,11 @@ async function addInstalled(
   const place = paths(home);
   const before = installedPackageNames(place.plugins);
 
-  console.log(`installing ${picked.install} into ${place.plugins}…`);
+  hostSpeaker.out(`installing ${picked.install} into ${place.plugins}…`);
   const install = await installIntoPluginsRoot(runner, place.plugins, [picked.install]);
   if (!install.ok) {
-    console.error(`${install.command} failed:`);
-    console.error(install.output || "it said nothing");
+    hostSpeaker.err(`${install.command} failed:`);
+    hostSpeaker.err(install.output || "it said nothing");
     return new AddRefused("the install failed");
   }
 
@@ -2187,11 +1509,11 @@ async function rollback(
   if (introduced.length === 0) return new AddRefused(why);
 
   const outcome = await uninstallFromPluginsRoot(runner, root, introduced);
-  if (outcome.ok) console.log(`uninstalled ${picked.install} again`);
+  if (outcome.ok) hostSpeaker.out(`uninstalled ${picked.install} again`);
   else {
-    console.error(`${outcome.command} failed:`);
-    console.error(outcome.output || "it said nothing");
-    console.error("Remove it by hand, or leave it unmounted.");
+    hostSpeaker.err(`${outcome.command} failed:`);
+    hostSpeaker.err(outcome.output || "it said nothing");
+    hostSpeaker.err("Remove it by hand, or leave it unmounted.");
   }
   return new AddRefused(why);
 }
@@ -2475,25 +1797,7 @@ function configuredBudget(config: AmyConfig = configFor(selected()), profile: Pr
   return slice && typeof slice === "object" ? (slice as Record<string, unknown>).budget : undefined;
 }
 
-const pluginCommand = program.command("plugin").description("What is mounted, and what is not");
 
-program
-  .command("add")
-  .description("Add a workflow or a plugin: install it, mount it, and check the machine boots")
-  .argument("<spec>", "a package name, a URL, a git URL, or a path")
-  .option("--fork", "take the package's source as a fork this profile owns, instead of the config's `add`")
-  .option("--package", "install the published package, instead of the config's `add`")
-  .option("--to <dir>", "the directory the fork goes into, instead of the config's `forks`")
-  .action(async (spec: string, options: { fork?: boolean; package?: boolean; to?: string }) => {
-    try {
-      const config = loadConfig(home);
-      if (addModeFor(config, options) === "fork") await forkCommand(home, config, spec, options.to);
-      else await addCommand(home, spec);
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
-    }
-  });
 
 program
   .command("remove")
@@ -2505,79 +1809,16 @@ program
     try {
       await removeCommand(home, spec, options);
     } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
+      hostError(error);
     }
   });
 
-/**
- * `amy update`: move an install forward without leaving it half-moved.
- *
- * The two roots are read, every range in them is resolved again, and the
- * packages that would move are named. `--check` stops there. Otherwise each
- * one is installed, imported as a probe, and — when every configured profile
- * mounts at the new version — declared done. A version that will not import
- * or mount is rolled back to the version that did, which is knowable
- * because the old one was resolvable a second ago. The loop is refused
- * first: swapping a package under a running daemon is the one thing that
- * turns a deterministic machine into a flaky one.
- */
-program
-  .command("update")
-  .description("Move this install forward: both roots, refusing to leave the machine half-updated")
-  .option("--check", "name every package that would move, and to what, without moving anything")
-  .option("--repair", "test the profiles and release an installation that may have moved")
-  .argument("[package]", "one package to update, by the name the root's manifest carries")
-  .action(async (pkg: string | undefined, options: { check?: boolean; repair?: boolean }) => {
-    try {
-      if (options.repair === true) {
-        process.exitCode = await repairIncompleteInstallation(home, { mountProfiles: assembleProfiles, verifyInstallation: verifyRepair });
-        return;
-      }
-      const code = await updateCommand(home, runner, pkg, options.check === true, {
-        mountProfiles: assembleProfiles,
-        skillsInto: rewriteSkillsInto,
-        scheduled: process.env.AMY_SCHEDULED_UPDATE === "1",
-      });
-      if (code === 0 && options.check !== true) {
-        const moved = await postUpdateContributions();
-        migrateRootFiles(home, moved, commandOut);
-        await refreshPricesWhenStale(moved, commandEnvironment());
-      }
-      process.exitCode = code;
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
-    }
-  });
 
 /** The migration's own words, printed the way an update says anything. */
 function migrationSays(home: string): void {
   const said = migrateSettingsFile(home);
-  for (const line of said.said) console.log(line);
-  if (said.movedTo !== undefined) console.log(`kept   ${said.movedTo}`);
-}
-
-/**
- * The two reasons a start says nothing and starts nothing.
- *
- * A machine whose last update may have moved it has files of unknown
- * provenance, and only a test of them says otherwise: the refusal names the
- * repair, not a flag to silence it. A loop already driving the profile is
- * the other answer, and it is the record's, not this command's.
- */
-function refuseStart(home: string, profile: Profile): boolean {
-  const unfinished = incompleteInstallation(home);
-  if (unfinished !== undefined) {
-    console.error(`an update may have moved the installation at ${unfinished.at} and no verified state replaced the files.
-Run \`amy update --repair\`: it tests every profile and releases the machine only if they mount.`);
-    process.exitCode = 1;
-    return true;
-  }
-  const already = runningProfileDaemon(profile);
-  if (already === undefined) return false;
-  console.log(`already running: pid ${already.record.pid}, driving ${already.record.workflow}`);
-  return true;
+  for (const line of said.said) hostSpeaker.out(line);
+  if (said.movedTo !== undefined) hostSpeaker.out(`kept   ${said.movedTo}`);
 }
 
 /**
@@ -2591,7 +1832,7 @@ Run \`amy update --repair\`: it tests every profile and releases the machine onl
 function beginUpdate(home: string): { release: () => void } | number {
   const release = updateBoundary(home);
   if (release === undefined) {
-    console.error("the loop is starting or amy update is already running; try again when it finishes");
+    hostSpeaker.err("the loop is starting or amy update is already running; try again when it finishes");
     return UPDATE_BUSY;
   }
   const unfinished = incompleteInstallation(home);
@@ -2601,9 +1842,9 @@ function beginUpdate(home: string): { release: () => void } | number {
       return { release };
     }
     release();
-    console.error(`the installation may have moved at ${unfinished.at} and no verified state replaced the files:`);
-    for (const one of unfinished.moved) console.error(`  ${one.name}@${one.have}  (${one.root})`);
-    console.error("\nrepair it with `amy update --repair`, which tests the profiles and releases the machine only if they mount.");
+    hostSpeaker.err(`the installation may have moved at ${unfinished.at} and no verified state replaced the files:`);
+    for (const one of unfinished.moved) hostSpeaker.err(`  ${one.name}@${one.have}  (${one.root})`);
+    hostSpeaker.err("\nrepair it with `amy update --repair`, which tests the profiles and releases the machine only if they mount.");
     return UPDATE_INCOMPLETE;
   }
   if (falsifier("mark_unsafe_before_mutation")) markIncompleteMutation(home, []);
@@ -2638,7 +1879,7 @@ export async function updateCommand(
     try {
       return await executeUpdateUnderBoundary(home, runner, pkg, check, deps);
     } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
+      hostSpeaker.err(error instanceof Error ? error.message : String(error));
       return incompleteInstallation(home) === undefined ? UPDATE_RECOVERABLE : UPDATE_INCOMPLETE;
     } finally {
       release();
@@ -2674,7 +1915,7 @@ async function surveyAndUpdate(home: string, runner: CommandRunner, pkg: string 
     const { held: everything, release } = await survey(runner, home, installRoot);
 
     if (pkg !== undefined && !everything.some((held) => held.name === pkg)) {
-      console.error(`no package named ${pkg} in either root`);
+      hostSpeaker.err(`no package named ${pkg} in either root`);
       return 1;
     }
 
@@ -2742,7 +1983,7 @@ async function moveEverything(
       // is put back before the command fails.
       const restored = await rollBackAll(runner, pluginsRoot, installRoot, movedList.moved);
       if (!restored) return UPDATE_INCOMPLETE;
-      console.error(`\n${movedList.failed} package(s) refused to move; every move is rolled back.`);
+      hostSpeaker.err(`\n${movedList.failed} package(s) refused to move; every move is rolled back.`);
       return 1;
     }
 
@@ -2770,12 +2011,12 @@ async function moveEverything(
     // finding that out at the next tick means finding it out from the daemon.
     const booted = await deps.mountProfiles();
     if (!booted.ok) return settleUnbootable(runner, pluginsRoot, installRoot, movedList.moved, deps, putBack, booted.problems);
-    for (const line of rewriteSkillsSaid) console.log(line);
+    for (const line of rewriteSkillsSaid) hostSpeaker.out(line);
 
     if (release !== undefined) reportHeldBelow(belowRelease(copiesOnDisk(pluginsRoot, installRoot), release.version), release.version);
     // Every move is back or forward, the skills are the CLI's own, and every
     // profile mounts: the machine is in a state somebody verified.
-    console.log(`\n${movedList.moved.length} package(s) moved; every configured profile mounts. Run \`amy doctor\`, then \`amy start\`.`);
+    hostSpeaker.out(`\n${movedList.moved.length} package(s) moved; every configured profile mounts. Run \`amy doctor\`, then \`amy start\`.`);
     return 0;
 }
 
@@ -2802,7 +2043,7 @@ async function rewriteSkillsOrRollBack(
     const said = deps.skillsInto();
     rewriteSkillsSaid = said;
     if (said.length > 0) return undefined;
-    console.error("\nthe updated CLI could not rewrite its skills; rolling the CLI move back.");
+    hostSpeaker.err("\nthe updated CLI could not rewrite its skills; rolling the CLI move back.");
     if (!(await rollBackAll(runner, pluginsRoot, installRoot, moved))) return UPDATE_INCOMPLETE;
     return 1;
 }
@@ -2820,7 +2061,7 @@ function refuseWhileRunning(home: string): number | undefined {
     const live = Object.values(profiles(loadConfig(home), home)).map(runningProfileDaemon).map((daemon) => daemon?.record)
       .find((record) => record !== undefined);
     if (!live) return undefined;
-    console.error(`the loop is running as pid ${live.pid}, driving ${live.workflow}. Run \`amy stop\` first.`);
+    hostSpeaker.err(`the loop is running as pid ${live.pid}, driving ${live.workflow}. Run \`amy stop\` first.`);
     return 1;
 }
 
@@ -2828,7 +2069,7 @@ function refuseWhileRunning(home: string): number | undefined {
 function refuseRecordedDaemon(home: string): number | undefined {
     const live = running(paths(home).pid) ?? orphanedProfileDaemons(home)[0];
     if (!live) return undefined;
-    console.error(`the loop is running as pid ${live.pid}, driving ${live.workflow}. Run \`amy stop\` first.`);
+    hostSpeaker.err(`the loop is running as pid ${live.pid}, driving ${live.workflow}. Run \`amy stop\` first.`);
     return 1;
 }
 
@@ -2853,8 +2094,8 @@ function reportWhatIsHeld(everything: readonly Held[], installRoot: Root | undef
       : installRoot.kind === "global"
         ? `both roots (the CLI's is npm's global prefix, ${installRoot.dir})`
         : "both roots";
-    console.log(`${everything.length} package(s) in ${where}`);
-    for (const one of everything) console.log(`  ${line(one)}`);
+    hostSpeaker.out(`${everything.length} package(s) in ${where}`);
+    for (const one of everything) hostSpeaker.out(`  ${line(one)}`);
 }
 
 /**
@@ -2867,10 +2108,10 @@ function reportRelease(everything: readonly Held[], moving: readonly Held[], rel
     const first = moving.filter((one) => firstParty(one.name));
     if (first.length > 0) {
       const from = (everything.find((one) => one.name === "@amykit/cli") ?? first[0]!).have;
-      console.log(`\nrelease ${from} -> ${release.version}  (every @amykit/* package, @amykit/cli ${release.intent})`);
+      hostSpeaker.out(`\nrelease ${from} -> ${release.version}  (every @amykit/* package, @amykit/cli ${release.intent})`);
     }
     if (release.newest === undefined) return false;
-    console.log(
+    hostSpeaker.out(
       `\n@amykit/cli is held below the release by its registry intent ${release.intent}: ` +
         `${release.newest} is published, and ${release.intent} allows ${release.version}.`,
     );
@@ -2880,9 +2121,9 @@ function reportRelease(everything: readonly Held[], moving: readonly Held[], rel
 /** Names the first-party copies a third-party package's own range holds below the release. */
 function reportHeldBelow(below: readonly Copy[], release: string): void {
     if (below.length === 0) return;
-    console.log(`\n${below.length} first-party copy(ies) stay below ${release}, held there by the range of the package that carries them:`);
-    for (const copy of below) console.log(`  ${copy.name}@${copy.version}  inside ${copy.within}`);
-    console.log("They move when that package publishes a version for this release, or when it is removed.");
+    hostSpeaker.out(`\n${below.length} first-party copy(ies) stay below ${release}, held there by the range of the package that carries them:`);
+    for (const copy of below) hostSpeaker.out(`  ${copy.name}@${copy.version}  inside ${copy.within}`);
+    hostSpeaker.out("They move when that package publishes a version for this release, or when it is removed.");
 }
 
 /** Every first-party copy the two roots hold; of a global prefix, only the CLI's own tree. */
@@ -2901,8 +2142,8 @@ function reportUnresolved(everything: readonly Held[], selected: (one: Held) => 
       (one) => selected(one) && isRange(one.range) && one.want === undefined,
     );
     if (unresolved.length === 0) return undefined;
-    console.error(`\ncould not resolve ${unresolved.length} package(s) from the registry; nothing moved:`);
-    for (const one of unresolved) console.error(`  ${one.name} (${one.range})`);
+    hostSpeaker.err(`\ncould not resolve ${unresolved.length} package(s) from the registry; nothing moved:`);
+    for (const one of unresolved) hostSpeaker.err(`  ${one.name} (${one.range})`);
     return 1;
 }
 
@@ -2924,16 +2165,16 @@ async function withForksMerged(home: string, runner: CommandRunner, targets: rea
   const merges = await mergeForks(runner, targets);
   const stopped = writeMarkedMerges(merges);
   if (stopped.length > 0) {
-    console.error("amy update stopped, and nothing moved:");
-    for (const line of stopped) console.error(`  ${line}`);
-    console.error("Resolve the marked merge into the fork, or keep the fork as it is, then run `amy update` again.");
+    hostSpeaker.err("amy update stopped, and nothing moved:");
+    for (const line of stopped) hostSpeaker.err(`  ${line}`);
+    hostSpeaker.err("Resolve the marked merge into the fork, or keep the fork as it is, then run `amy update` again.");
     return 1;
   }
   const held = merges.map((merge) => ({ fork: merge.fork, tree: readTree(merge.fork), record: readRecord(merge.fork) }));
   const putBack = keepSkills(home, (name) => harnesses().find((harness) => harness.name === name)?.skills);
   markIncompleteMutation(home, moving);
   applyForkUpdates(merges);
-  for (const merge of merges) console.log(`fork   ${merge.name} ${merge.from} → ${merge.to}, merged into ${merge.fork}`);
+  for (const merge of merges) hostSpeaker.out(`fork   ${merge.name} ${merge.from} → ${merge.to}, merged into ${merge.fork}`);
   const moved = await move();
   if (moved !== 0) {
     for (const one of held) {
@@ -2947,12 +2188,12 @@ async function withForksMerged(home: string, runner: CommandRunner, targets: rea
 }
 
 function reportOnly(moving: readonly Held[], pinned: boolean, forks: readonly ForkTarget[] = []): number {
-    for (const fork of forks) console.log(`fork   ${fork.name} at ${fork.fork} would merge ${fork.version}`);
+    for (const fork of forks) hostSpeaker.out(`fork   ${fork.name} at ${fork.fork} would merge ${fork.version}`);
     if (moving.length === 0) {
-      if (!pinned) console.log("nothing to move");
+      if (!pinned) hostSpeaker.out("nothing to move");
       return 0;
     }
-    console.log(`\n${moving.length} package(s) would move. Run \`amy update\` to move them.`);
+    hostSpeaker.out(`\n${moving.length} package(s) would move. Run \`amy update\` to move them.`);
     return 0;
 }
 
@@ -2967,7 +2208,7 @@ async function nothingMoved(deps: MountProfiles & SkillsInto, pinned: boolean): 
     // written is what was there.
     const said = deps.skillsInto();
     if (said.length === 0) {
-      console.error("\namy could not rewrite its skills; an update writes them every time.");
+      hostSpeaker.err("\namy could not rewrite its skills; an update writes them every time.");
       return 1;
     }
     // The boot check runs even when nothing moved: an update on a machine
@@ -2976,11 +2217,11 @@ async function nothingMoved(deps: MountProfiles & SkillsInto, pinned: boolean): 
     const booted = await deps.mountProfiles();
     if (!booted.ok) {
       reportUnbootable(booted.problems);
-      console.error("\nNothing moved; the config is what needs attention.");
+      hostSpeaker.err("\nNothing moved; the config is what needs attention.");
       return 1;
     }
-    for (const line of said) console.log(line);
-    if (!pinned) console.log("nothing to move");
+    for (const line of said) hostSpeaker.out(line);
+    if (!pinned) hostSpeaker.out("nothing to move");
     return 0;
 }
 
@@ -3012,15 +2253,15 @@ async function moveEach(
     let failed = 0;
 
     for (const one of moving) {
-      console.log(`\nupdating ${one.name}: ${one.have} -> ${one.want}`);
+      hostSpeaker.out(`\nupdating ${one.name}: ${one.have} -> ${one.want}`);
       const root = one.root === "plugins" ? localRoot(pluginsRoot) : installRoot!;
       // A first-party entry names the release it moved to; a third-party
       // one keeps the range the operator wrote.
       const keep = firstParty(one.name) ? `^${one.want!}` : one.spec;
       const installed = await move(runner, root, one.name, keep, one.want!);
       if (!installed.ok) {
-        console.error(`${installed.command} failed:`);
-        console.error(installed.output || "it said nothing");
+        hostSpeaker.err(`${installed.command} failed:`);
+        hostSpeaker.err(installed.output || "it said nothing");
         if (installed.installed) {
           // npm replaced the copy even though the outcome failed — a
           // manifest range that could not be put back is the shape this
@@ -3043,15 +2284,15 @@ async function moveEach(
       // move is rolled back.
       const probe = await probeMovedPackage(root, one);
       if (!probe.ok) {
-        console.error(`${one.name} ${one.want} does not import:`);
-        for (const problem of probe.problems) console.error(`  ${problem}`);
+        hostSpeaker.err(`${one.name} ${one.want} does not import:`);
+        for (const problem of probe.problems) hostSpeaker.err(`  ${problem}`);
         const rolledBack = await restore(runner, root, one.name, one.have, one.spec);
-        console.log(rolledBack.ok ? `rolled back to ${one.have}` : `rollback failed — restore by hand with ${rolledBack.command}`);
+        hostSpeaker.out(rolledBack.ok ? `rolled back to ${one.have}` : `rollback failed — restore by hand with ${rolledBack.command}`);
         if (!rolledBack.ok) moved.push(one);
         failed += 1;
         continue;
       }
-      console.log(`updated ${one.name}`);
+      hostSpeaker.out(`updated ${one.name}`);
       moved.push(one);
     }
 
@@ -3159,9 +2400,9 @@ function binOf(modules: string, name: string): string | undefined {
 
 /** The boot refusal's own words, with the profile named on each line. */
 function reportUnbootable(problems: readonly string[]): void {
-    console.error("\nthe machine does not boot after the update:");
-    for (const problem of problems) console.error(`  ${problem}`);
-    console.error("\nRolling back every move to the versions that did boot.");
+    hostSpeaker.err("\nthe machine does not boot after the update:");
+    for (const problem of problems) hostSpeaker.err(`  ${problem}`);
+    hostSpeaker.err("\nRolling back every move to the versions that did boot.");
 }
 
 /** Rolls every moved package back to the version that was on disk. */
@@ -3177,11 +2418,11 @@ async function rollBackAll(
       const root = one.root === "plugins" ? localRoot(pluginsRoot) : installRoot!;
       const rolledBack = await restore(runner, root, one.name, one.have, one.spec);
       if (!rolledBack.ok) every = false;
-      console.log(rolledBack.ok ? `rolled back ${one.name} to ${one.have}` : `rollback failed for ${one.name} — restore by hand with ${rolledBack.command}`);
+      hostSpeaker.out(rolledBack.ok ? `rolled back ${one.name} to ${one.have}` : `rollback failed for ${one.name} — restore by hand with ${rolledBack.command}`);
     }
     // A rollback that failed leaves the machine in a state nobody verified,
     // so the caller must not report the update as merely failed.
-    if (!every) console.error("\nsome package(s) did not go back; the installation is not in a verified state.");
+    if (!every) hostSpeaker.err("\nsome package(s) did not go back; the installation is not in a verified state.");
     return every;
 }
 
@@ -3236,10 +2477,10 @@ async function refuseStrays(
 ): Promise<number | undefined> {
     const strays = aboveRelease(copiesOnDisk(pluginsRoot, installRoot), release.version, release.heldPast);
     if (strays.length === 0) return undefined;
-    console.error(`\nthe moves left first-party copies past the release ${release.version}:`);
-    for (const stray of strays) console.error(`  ${stray.name}@${stray.version}  ${stray.at}`);
+    hostSpeaker.err(`\nthe moves left first-party copies past the release ${release.version}:`);
+    for (const stray of strays) hostSpeaker.err(`  ${stray.name}@${stray.version}  ${stray.at}`);
     if (!(await rollBackAll(runner, pluginsRoot, installRoot, moved))) return UPDATE_INCOMPLETE;
-    console.error("every move is rolled back; publish the release's dependencies at one version, or set the intent to the newest.");
+    hostSpeaker.err("every move is rolled back; publish the release's dependencies at one version, or set the intent to the newest.");
     return 1;
 }
 
@@ -3262,7 +2503,7 @@ async function settleUnbootable(
     reportUnbootable(problems);
     if (!(await rollBackAll(runner, pluginsRoot, installRoot, moved))) return UPDATE_INCOMPLETE;
     putBack();
-    if (deps.skillsInto().length === 0) console.error("\nthe rolled-back CLI could not rewrite its skills; run `amy skills --recorded`.");
+    if (deps.skillsInto().length === 0) hostSpeaker.err("\nthe rolled-back CLI could not rewrite its skills; run `amy skills --recorded`.");
     return 1;
 }
 
@@ -3279,165 +2520,16 @@ function rewriteSkillsInto(): string[] {
   const lines = (result.stdout ?? "").split("\n").filter(Boolean);
   if (result.status !== 0) {
     const said = (result.stderr ?? "").split("\n").filter(Boolean);
-    console.error("the updated CLI could not rewrite its skills:");
-    for (const line of said.length > 0 ? said : ["it said nothing"]) console.error(`  ${line}`);
+    hostSpeaker.err("the updated CLI could not rewrite its skills:");
+    for (const line of said.length > 0 ? said : ["it said nothing"]) hostSpeaker.err(`  ${line}`);
     return [];
   }
   return lines;
 }
 
-pluginCommand
-  .command("list")
-  .description("The plugins this install mounts, and what they assembled into")
-  .action(async () => {
-    const config = configFor(selected());
-    const profile = selected(config);
-    const specs = pluginList(config, profile);
-    const source = profile.plugins.length > 0 ? ".amy/config.yaml" : "what this workflow needs";
 
-    console.log(`${specs.length} plugin(s) to mount, from ${source}:\n`);
 
-    const loaded = await loadMountable(specs, profile.name);
-    for (const spec of specs) {
-      const found = loaded.bySpec.get(spec);
-      const version = found ? pluginVersion(home, paths(home).plugins, spec) : undefined;
-      console.log(`  ${found ? "ok  " : "FAIL"} ${spec}${version ? `  ${version}` : ""}`);
-    }
-    for (const problem of loaded.problems) console.log(`  ${problem}`);
 
-    // Installed and mounted are different questions, and the answer to the
-    // second is useless without the first: a plugin on disk that no config
-    // names does nothing, and a config naming one that is not there is a
-    // boot refusal waiting to happen.
-    const present = installedPlugins(paths(home).plugins);
-    const idle = present.filter((name) => !specs.includes(name));
-    console.log(`\n${present.length} installed, ${specs.length} mounted`);
-    if (idle.length > 0) console.log(`installed but not mounted: ${idle.join(", ")}`);
-
-    const outcome = await assemble(profile);
-    if (!outcome.ok) {
-      console.log("\nassembled: no");
-      for (const problem of outcome.problems) console.log(`  ${problem}`);
-      process.exitCode = 1;
-      return;
-    }
-
-    const { mounted } = outcome;
-    console.log(
-      `\nassembled: ${mounted.ports.size} port(s), ${mounted.actions.size} action(s), ` +
-        `${[...mounted.contributions.values()].reduce((n, c) => n + c.size, 0)} contribution(s)`,
-    );
-    console.log(`workflow: ${mounted.workflow?.name ?? "none"}`);
-  });
-
-/** The settings one mounted thing would take, printed the way explain says them. */
-
-const configCommand = program.command("config").description("What this machine would read, if it mounted");
-
-configCommand
-  .command("explain [plugin]")
-  .description("Every setting the machine and its mounted plugins carry, with its type, default and why")
-  .action(async (plugin: string | undefined) => {
-    // The report is data in its own module, so the tests and the gate can
-    // read what this prints without a subprocess. What the command adds is
-    // only where the answer lands — stdout, or nothing worth an exit of 0.
-    const config = configFor(selected());
-    // Where the installed packages are: the report reads the plugins this
-    // machine mounted, not whichever copy a repo checkout sees first.
-    const report = await explainReport(config, selected(config), plugin, pluginResolver(home, selected(config).name), paths(home).plugins);
-    for (const line of report.lines) console.log(line);
-    if (report.refused !== undefined) {
-      console.error(report.refused);
-      process.exitCode = 1;
-      return;
-    }
-    for (const problem of report.problems) {
-      console.error(problem);
-      process.exitCode = 1;
-    }
-  });
-
-program
-  .command("skills")
-  .description("Install amy's skills into ~/.amy/skills and the harnesses on this machine")
-  .option("--all", "every harness found, without asking")
-  .option("--harness <name>", "one harness by name, without asking")
-  .option("--dir <path>", "a directory, for a harness this does not know")
-  .option("--recorded", "rewrite into amy's own root and the harnesses `amy skills` wrote to before, and nothing else")
-  .action((options: { all?: boolean; harness?: string; dir?: string; recorded?: boolean }) => {
-    const skills = shipped();
-    const own = ownSkillRoot(home);
-
-    // amy's own root is written first and always, unless this is the update's
-    // half: `writeSkills` writes it inside its own rollback, and writing it
-    // here would snapshot the rejected release into the rollback.
-    if (!options.recorded && !installOwn()) return;
-
-    // The update's half: every harness the record names, and nothing else.
-    // A harness that is installed but was never written to is not written to
-    // now — writing skills into a harness somebody did not choose is a
-    // decision nobody made.
-    if (options.recorded) {
-      const wrote = writeSkills(home, install, () => skills, (name) =>
-        harnesses().find((harness) => harness.name === name)?.skills,
-      );
-      console.log(`${wrote.length} file(s): amy's own root, and every harness recorded before`);
-      return;
-    }
-
-    const found = installedHarnesses();
-
-    if (options.dir) {
-      // Resolved once, before both the install and the record: a relative
-      // `--dir` recorded as typed would later be interpreted by `amy update`
-      // against whatever directory it runs from, rewriting a directory the
-      // operator never named.
-      const directory = path.resolve(options.dir);
-      wrote(install(directory, skills), directory);
-      recordWrite(home, { directory });
-      return;
-    }
-
-    if (found.length === 0) {
-      console.log(`no harness found: the skills are in ${own}. Pass --dir or --harness to write them into a harness too.`);
-      return;
-    }
-
-    const chosen = options.all
-      ? found
-      : options.harness
-        ? found.filter((harness) => harness.name === options.harness)
-        : ask(found);
-
-    if (chosen.length === 0) {
-      console.error(`no such harness here. Found: ${found.map((h) => h.name).join(", ")}`);
-      process.exitCode = 1;
-      return;
-    }
-
-    for (const harness of chosen) wrote(install(harness.skills, skills), harness.name);
-    for (const harness of chosen) recordWrite(home, { harness: harness.name });
-    console.log(`\n${skills.length} skill(s): ${skills.map(([name]) => `/${name}`).join(", ")}`);
-    console.log(`amy's own root: ${own}`);
-    console.log("Recorded, so the next `amy update` rewrites them into the same places.");
-
-    function installOwn(): boolean {
-      try {
-        wrote(install(own, skills), own);
-        return true;
-      } catch (error) {
-        // A root amy cannot write is a failed install, named by its directory.
-        console.error(`could not write ${own}: ${(error as Error).message}`);
-        process.exitCode = 1;
-        return false;
-      }
-    }
-
-    function wrote(files: string[], where: string): void {
-      console.log(`${where}: ${files.length} skill(s)`);
-      for (const file of files) console.log(`  ${file}`);
-    }
-  });
 
 /**
  * Which harnesses to write to.
@@ -3464,18 +2556,6 @@ function ask(found: readonly HarnessTarget[]): HarnessTarget[] {
     .split(/[\s,]+/)
     .map((token) => found[Number(token) - 1])
     .filter((harness): harness is HarnessTarget => Boolean(harness));
-}
-
-/** One line from the terminal, synchronously, because this is a prompt. */
-function readAnswer(prompt: string): string {
-  process.stdout.write(prompt);
-  const buffer = Buffer.alloc(1024);
-  try {
-    const read = fs.readSync(0, buffer, 0, buffer.length, null);
-    return buffer.toString("utf-8", 0, read).trim();
-  } catch {
-    return "";
-  }
 }
 
 /**
@@ -3513,65 +2593,8 @@ const workflowCommand = program
   .command("workflow")
   .description("What this install can drive, and what it keeps");
 
-workflowCommand
-  .command("new")
-  .description("Write an editable workflow under ~/.amy/workflows")
-  .argument("<name>", "one directory name, such as oncall")
-  .option("--from <file>", "a Mermaid stateDiagram-v2 to copy in as the workflow's shape, every decision a stub")
-  .action((name: string, options: { from?: string }) => {
-    try {
-      const directory = writeWorkflow(home, name, loadConfig(home), options.from);
-      console.log(`wrote ${directory}`);
-      console.log(`check it with: amy workflow check ${name}`);
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
-    }
-  });
 
-workflowCommand
-  .command("add")
-  .description("Copy a workflow into one of your own, to call it there as code you own")
-  .argument("<spec>", "a package amy installed, or a path to a workflow's directory or entry")
-  .requiredOption("--into <name>", "the workflow of your own it is copied into, under ~/.amy/workflows")
-  .action(async (spec: string, options: { into: string }) => {
-    try {
-      const added = await addWorkflowInto(home, spec, options.into, { runner: new NodeCommandRunner(), pluginsRoot: paths(home).plugins });
-      const from = path.relative(path.join(workflowsDirectory(home), options.into), added.entry).split(path.sep).join("/");
-      console.log(`copied into ${added.directory}`);
-      console.log(`import { plugin } from "./${from}" in ${options.into}, and bind a call state to it with \`call(plugin)\``);
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
-    }
-  });
 
-workflowCommand
-  .command("check")
-  .description("Drive a workflow's walkthrough, or check its composition with --json")
-  .argument("<name>", "the configured workflow to check")
-  .option("--json", "check the composition instead of walking the lifecycle: mounted bindings, contracts and outcome coverage, with stable codes; custom states are not walked")
-  .action(async (name: string, options: { json?: boolean }) => {
-    const resolve = pluginResolver(home, name);
-    if (options.json) {
-      const check = await checkComposition(home, name, loadConfig(home), { resolve });
-      console.log(JSON.stringify(check, null, 2));
-      if (check.status !== "passed") process.exitCode = 1;
-      return;
-    }
-    const { problems, stubs, drawnNotWalked } = await inspectWorkflow(home, name, loadConfig(home), pluginResolver(home, name));
-    // What is left to write is said whether or not the walk is green: for a
-    // workflow still being written, it is the to-do list.
-    for (const state of stubs) console.log(`not written yet: the decision for ${state}`);
-    for (const edge of drawnNotWalked) console.log(`drawn, not walked: ${edge.from} → ${edge.to}`);
-    if (problems.length === 0) {
-      console.log(stubs.length > 0 ? `${name} mounts: ${stubs.length} decision(s) are not written yet` : `${name} settles: its walkthrough is green`);
-      return;
-    }
-    console.error(`${name} does not pass its walkthrough:`);
-    for (const problem of problems) console.error(`  ${problem}`);
-    process.exitCode = 1;
-  });
 
 workflowCommand
   .command("export")
@@ -3588,116 +2611,8 @@ workflowCommand
         ? printed(await compositionOf(home, name, config, { resolve: pluginResolver(home, name), mounted: () => mountedOperations(config, name) }))
         : await drawnText(name, options));
     } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
+      hostError(error);
     }
-  });
-
-if (!falsifier("stale_skill_command_names")) {
-  workflowCommand
-    .command("patch")
-    .description("Preview a revision-bound edit to workflow.mmd and bindings.generated.ts, and publish it with --apply")
-    .argument("<name>", "the configured workflow to patch")
-    .requiredOption("--file <path>", "the request: the revision it was read at, the diagram, and the managed bindings")
-    .option("--apply", "write the two managed files, when the revision still matches")
-    .option("--revision <revision>", "the revision the composition was read at, as `amy workflow export --json` names it")
-    .action(async (name: string, options: { file: string; apply?: boolean; revision?: string }) => {
-      try {
-        const request: unknown = JSON.parse(fs.readFileSync(options.file, "utf-8"));
-        const config = loadConfig(home);
-        const report = await patchComposition(home, name, config, {
-          request,
-          apply: options.apply === true || falsifier("apply_patch_without_flag"),
-          ...(options.revision === undefined ? {} : { revision: options.revision }),
-          resolve: pluginResolver(home, name),
-          mounted: () => mountedOperations(config, name),
-        });
-        if (report.problems) {
-          for (const problem of report.problems) {
-            console.error(`patch refused: ${problem.code} ${problem.message}`);
-            if (problem.repair !== "") console.error(`  ${problem.repair}`);
-          }
-          process.exitCode = 1;
-          return;
-        }
-        if (report.writes) {
-          console.log(`applied ${report.revision}`);
-          return;
-        }
-        process.stdout.write(report.diff);
-      } catch (error) {
-        console.error(error instanceof Error ? error.message : String(error));
-        process.exitCode = 1;
-      }
-    });
-}
-
-workflowCommand
-  .command("list", { isDefault: true })
-  .description("Every workflow this install can drive")
-  .action(async () => {
-    const config = loadConfig(home);
-    const known = profiles(config, home);
-    const asked = resolveProfile(config, undefined, home);
-    const present = installedPlugins(paths(home).plugins);
-
-    for (const profile of Object.values(known)) {
-      const place = profilePaths(home, profile);
-      const live = runningProfileDaemon(profile)?.record;
-      const held = fs.existsSync(place.records) ? fs.readdirSync(place.records).length : 0;
-      const marks = [
-        asked.ok && asked.profile.name === profile.name ? "default" : "",
-        live?.workflow === profile.name ? "running" : "",
-        localWorkflow(home, profile.workflow) ? `local: ${workflowsDirectory(home)}` : "",
-        present.includes(profile.workflow) || localWorkflow(home, profile.workflow) || isFilesystemWorkflow(profile.workflow) ? "" : "not installed",
-      ].filter(Boolean);
-
-      console.log(
-        `${profile.name.padEnd(18)} ${profile.workflow.padEnd(32)} ` +
-          `${String(held).padStart(3)} record(s)  ${marks.join(", ")}`,
-      );
-    }
-  });
-
-const queueCommand = program.command("queue").description("Inspect and tidy the queue");
-
-queueCommand
-  .command("prune")
-  .description("Delete finished queue items past their retention")
-  .option("--days <n>", "override the configured retention")
-  .action(async (options: { days?: string }) => {
-    const profile = selected();
-    // The retention is the selected profile's setting: its own file may set a
-    // shorter one than the machine, and prune must keep what that loop keeps.
-    const config = configFor(profile);
-    const days = options.days ? Number(options.days) : config.retentionDays;
-    const now = new Date();
-    const removed = new FileQueue(profilePaths(home, profile).queue).prune(days, now);
-    const assembled = await assemble(profile);
-    const briefStore = assembled.ok ? (assembled.mounted.ports.get("brief") as BriefStore | undefined) : undefined;
-    const records = assembled.ok ? assembled.mounted.store : undefined;
-    const terminal = assembled.ok ? new Set(assembled.mounted.workflow?.terminalStates ?? []) : new Set<string>();
-    // A shared project brief may still explain live work in another phase.
-    // Until the project has one cross-phase retention view, auto-pruning it
-    // would be destructive; ordinary profile-local briefs retain their
-    // existing retention behaviour.
-    const retired = !profile.project && briefStore && records
-      ? await briefStore.retired((id) => terminal.has(records.load(id)?.state ?? ""), days * 86_400_000, now)
-      : [];
-    await Promise.all(retired.map((id) => briefStore!.remove(id)));
-    console.log(`removed ${removed} finished item(s) and ${retired.length} retired brief(s) older than ${days} day(s)`);
-  });
-
-queueCommand
-  .command("recover")
-  .description("Return items abandoned by a dead worker")
-  .action(() => {
-    const config = configFor(selected());
-    const recovered = new FileQueue(profilePaths(home, selected()).queue).recover(
-      config.staleClaimMs,
-      new Date(),
-    );
-    console.log(`returned ${recovered.length} abandoned item(s)`);
   });
 
 /**
@@ -3768,16 +2683,95 @@ async function gatherBuilt(config: AmyConfig, known: readonly Profile[]): Promis
   return gather(config, known, loadMountable);
 }
 
+/**
+ * The contributions that do not wait for a config: amy's own services, and
+ * the workflow bundled with the command line. They answer on an install that
+ * does not assemble, so `doctor`, `setup` and `amy --help` still work.
+ */
+function bundledContributions(): Contribution[] {
+  const operations = [...services.operations.values()];
+  const servicesPlugin = { name: "@amykit/services", operations, register: () => {} } as unknown as Contribution["plugin"];
+  const setupOperations = [...(setupWorkflowPlugin.operations ?? [])];
+  const setupPlugin = setupWorkflowPlugin as unknown as Contribution["plugin"];
+  const dropPatch = falsifier("stale_skill_command_names");
+  const ownedByServices = new Set(operations.map((operation) => operation.id));
+  return [
+    {
+      owner: "@amykit/services",
+      spec: "@amykit/services",
+      plugin: servicesPlugin,
+      profiles: [],
+      operations: operations.filter((operation) => !(dropPatch && operation.cli?.words.join(" ") === "workflow patch")),
+      checks: [],
+      files: [],
+      setup: [],
+      host: (json) => cliServicesRuntime(json),
+    },
+    {
+      owner: setupWorkflowPlugin.name,
+      spec: setupWorkflowPlugin.name,
+      plugin: setupPlugin,
+      profiles: [],
+      operations: setupOperations.filter((operation) => !ownedByServices.has((operation as { id?: string }).id ?? "")) as unknown as Contribution["operations"],
+      checks: (setupWorkflowPlugin.checks ?? []) as unknown as Contribution["checks"],
+      files: (setupWorkflowPlugin.files ?? []) as unknown as Contribution["files"],
+      setup: (setupWorkflowPlugin.setup ?? []) as unknown as Contribution["setup"],
+      host: (json) => {
+        hostSpeaker.mute(json);
+        return setupHost();
+      },
+    },
+  ];
+}
+
+/** The plugin packages that ship beside the command, offered before any config is read (S37). */
+const BUNDLED_PLUGINS = [
+  "@amykit/workflow-ticket-to-qa",
+  "@amykit/workflow-errand",
+  "@amykit/plugin-file-worktree",
+  "@amykit/plugin-agent-relay",
+] as const;
+
+/**
+ * The commands of the bundled workflows and the plugins they lean on, so an
+ * install with no config yet still answers `amy --help` with what it can add.
+ */
+async function bundledPluginContributions(): Promise<Contribution[]> {
+  const found: Contribution[] = [];
+  for (const name of BUNDLED_PLUGINS) {
+    const loaded = (await import(name).catch(() => undefined)) as { plugin?: Contribution["plugin"] } | undefined;
+    const plugin = loaded?.plugin;
+    if (!plugin) continue;
+    found.push({
+      owner: plugin.name,
+      spec: plugin.name,
+      plugin,
+      profiles: [],
+      operations: (plugin.operations ?? []) as unknown as Contribution["operations"],
+      checks: (plugin.checks ?? []) as unknown as Contribution["checks"],
+      files: (plugin.files ?? []) as unknown as Contribution["files"],
+      setup: (plugin.setup ?? []) as unknown as Contribution["setup"],
+    });
+  }
+  return found;
+}
+
 async function pluginContributions(): Promise<readonly Contribution[]> {
+  const own = bundledContributions();
   let gathered;
+  let extra: Contribution[] = [];
   try {
     const config = loadConfig(home);
-    gathered = await gatherBuilt(config, Object.values(profiles(config, home)));
+    const known = Object.values(profiles(config, home));
+    gathered = await gatherBuilt(config, known);
+    // The bundled workflows and their plugins answer on an install with no
+    // profile yet; a configured machine gets its commands from what it mounts.
+    if (known.length === 0) extra = await bundledPluginContributions();
   } catch {
     // A config this process cannot read is `doctor`'s to report, not a reason
     // `amy --help` stops working: the command line that would say what is
     // wrong has to come up on the machine that is wrong.
-    return [];
+    return [...own, ...await bundledPluginContributions()];
   }
 
   if (gathered.problems.length > 0) {
@@ -3785,7 +2779,8 @@ async function pluginContributions(): Promise<readonly Contribution[]> {
     process.exit(1);
   }
 
-  return gathered.contributions;
+  const owners = new Set(gathered.contributions.map((contribution) => contribution.owner));
+  return [...own, ...extra.filter((contribution) => !owners.has(contribution.owner)), ...gathered.contributions];
 }
 
 /** A plugin command runs under one profile, or says which ones may run it. */
@@ -3818,6 +2813,745 @@ const commandOut = {
   error: (text: string) => console.error(text),
 };
 
+/**
+ * Where the host's own helpers say what they did. `--json` owns stdout and
+ * answers one document, so a command invoked that way mutes them rather than
+ * letting a progress line corrupt what a reader parses.
+ */
+const hostSpeaker = {
+  out: (line = ""): void => console.log(line),
+  err: (line: string): void => console.error(line),
+  mute(muted: boolean): void {
+    hostSpeaker.out = muted ? () => {} : (line = "") => console.log(line);
+    hostSpeaker.err = muted ? () => {} : (line) => console.error(line);
+  },
+};
+
+
+// Host calls behind amy's own operations: each command's behaviour, kept where the host's modules are.
+/** Report a host call's failure and let the command finish with a non-zero code. */
+function hostError(error: unknown): void {
+  hostSpeaker.err(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+}
+
+/** Run a host call with the named input keys ahead of the whole input, and answer its lines. */
+const host_setup_start = async (input: Record<string, unknown>): Promise<{ lines: string[] }> => {
+  await setTheMachineUp(
+    input["plugin"] as string | undefined,
+    {
+      ...(input["harness"] !== undefined ? { harness: String(input["harness"]) } : {}),
+      ...(input["workflow"] !== undefined ? { workflow: String(input["workflow"]) } : {}),
+      ...(input["channels"] !== undefined ? { channels: Array.isArray(input["channels"]) ? (input["channels"] as string[]).join(",") : String(input["channels"]) } : {}),
+      ...(input["settings"] !== undefined ? { settings: input["settings"] as Record<string, Record<string, unknown>> } : {}),
+    },
+  );
+  return { lines: [] };
+};
+async function readStatusSnapshot(all = false) {
+  const profile = selected();
+  const place = profilePaths(home, profile);
+  const queue = new FileQueue(place.queue, "id", false);
+  const assembled = await assembleForInspection(profile);
+  const { usage, now } = await usageThenNow(() => subscriptionUsage(assembled));
+  const workflow = assembled.ok ? assembled.mounted.workflow : undefined;
+  const waiting = workflow?.waitingStates;
+  const terminal = workflow?.terminalStates;
+  const records = new FileStore<AnyRecord>(place.records, false)
+    .all()
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const live = runningProfileDaemon(profile)?.record;
+  const held = stopSwitch.isRequested() ? stopSwitch.reason() : null;
+  const notes = countIn(place.notes);
+  const asked = countIn(place.needsInput);
+
+  return {
+    all,
+    at: now.toISOString(),
+    home,
+    profile: profile.name,
+    workflow: profile.workflow,
+    mounted: assembled.ok,
+    problems: assembled.ok ? [] : assembled.problems,
+    states: workflow?.states ?? [],
+    waitingStates: waiting ?? [],
+    terminalStates: workflow?.terminalStates ?? [],
+    records: records.map((record) => ({
+      id: record.id,
+      state: record.state,
+      waiting: waiting ? waiting.includes(record.state) : null,
+      finished: terminal ? terminal.includes(record.state) : null,
+      repo: record.repo ?? null,
+      pullRequest: record.pullRequestNumber ?? null,
+      updatedAt: record.updatedAt,
+      attempts: record.attempts,
+      history: record.history,
+      ...standingThroughCalls(workflow as Workflow | undefined, record),
+    })),
+    queue: {
+      due: queue.ready(now).length,
+      pending: queue.pending().length,
+      running: queue.running().length,
+      finished: queue.completed().length,
+    },
+    phases: phasesOf(profile.project, workflow) as unknown as Record<string, unknown>[],
+    loop: live ?? null,
+    pauseReason: held,
+    notes,
+    needsInput: asked,
+    usage: usage as unknown as Record<string, unknown>[],
+  };
+}
+
+
+/** The engine's own move, kept whole so the domain result carries every detail. */
+function workMoveOf(result: TickResult): WorkMoveOutcome {
+  switch (result.kind) {
+    case "idle":
+      return { kind: "idle" };
+    case "stopped":
+      return { kind: "stopped", reason: result.reason };
+    case "worked":
+      return {
+        kind: "worked",
+        workId: result.workId,
+        from: result.from,
+        to: result.to,
+        plan: result.plan,
+        why: result.why,
+        ...(result.retryAfterMs === undefined ? {} : { retryAfterMs: result.retryAfterMs }),
+      };
+    case "failed":
+      return { kind: "failed", workId: result.workId, state: result.state, error: result.error };
+    case "parked":
+      return {
+        kind: "parked",
+        workId: result.workId,
+        state: result.state,
+        reason: result.reason,
+        retryAfterMs: result.retryAfterMs,
+      };
+  }
+}
+
+/**
+ * The typed infrastructure capabilities this CLI hands `@amykit/services`
+ * through `OperationContext.host`. No `HOST_BY_WORDS`, no generic `call(id)`,
+ * no `spoke()` suppression, and no fabricated results.
+ */
+/** What the doctor's checks read: the config, the mount and every schema loaded. */
+function doctorInspection(
+  home: string,
+  profile: Profile,
+  config: AmyConfig,
+  problem: string | undefined,
+  assembled: Awaited<ReturnType<typeof assemble>> | { readonly ok: false; readonly problems: string[] },
+  loaded: LoadResult,
+) {
+  const mounted = assembled.ok ? assembled.mounted : undefined;
+  return {
+    home,
+    config,
+    profile: profile.name,
+    ownSettings: ownSliceKeys(profile.name),
+    mounts: mountsOf(config),
+    envFiles: envFileList(profile.name),
+    runner,
+    env: process.env,
+    now: new Date(),
+    cwd: process.cwd(),
+    schemas: Object.fromEntries([
+      ...loaded.plugins.flatMap((plugin) => (plugin.configSchema ? [[plugin.name, plugin.configSchema]] : [])),
+      ...(assembled.ok && assembled.workflowPlugin?.configSchema
+        ? [[assembled.workflowPlugin.name, assembled.workflowPlugin.configSchema]]
+        : []),
+    ]),
+    workflow: mounted?.workflow,
+    notifyPort: mounted?.ports.get("notify"),
+    gatePort: mounted?.ports.get("gate"),
+    workspacePort: mounted?.ports.get(WORKSPACE_PORT),
+    environments: Object.fromEntries(
+      loaded.plugins.flatMap((plugin) => (plugin.environment ? [[plugin.name, plugin.environment]] : [])),
+    ),
+    conversationPort: mounted?.ports.get("conversation"),
+    briefs: briefsFor(profile, problem, assembled, loaded),
+  };
+}
+
+/** The profile the doctor inspects: the chosen one, or an empty one when the config names none. */
+function doctorProfile(
+  home: string,
+  machineConfig: AmyConfig,
+): { profile: Profile; problem?: string; config: AmyConfig } {
+  const resolution = resolveProfile(machineConfig, program.opts<{ workflow?: string }>().workflow, home);
+  if (resolution.ok) return { profile: resolution.profile, config: configFor(resolution.profile) };
+  return {
+    profile: { name: "", workflow: "", plugins: [], takesNotes: false, takesTasks: false, settings: {} },
+    problem: resolution.problem,
+    config: machineConfig,
+  };
+}
+
+/** What the doctor found: every check's line, how many failed and which supervisor it saw. */
+async function doctorReport(home: string) {
+  let machineConfig: AmyConfig;
+  try {
+    machineConfig = loadConfig(home);
+  } catch (error) {
+    return { ok: false, findings: [`FAIL ${error instanceof Error ? error.message : String(error)}`] };
+  }
+  const { profile, problem, config } = doctorProfile(home, machineConfig);
+  const assembled = problem ? { ok: false as const, problems: [problem] } : await assemble(profile);
+  const loaded = problem
+    ? { plugins: [], problems: [], bySpec: new Map() }
+    : await loadMountable(pluginList(config, profile), profile.name);
+  const checks = await diagnose(doctorInspection(home, profile, config, problem, assembled, loaded));
+  if (!problem) checks.push(...await pluginChecks(home, config, profile, contributions, commandOut));
+  const found = await findSupervisor(machine());
+  checks.push(supervisorCheck(found));
+  const findings = [
+    ...checks.map((c) => `${c.ok ? "ok  " : "FAIL"} ${c.label}${c.detail ? `  ${c.detail}` : ""}`),
+    ...(problem ? [`FAIL ${problem}`] : []),
+    ...(!assembled.ok ? assembled.problems.map((p) => `FAIL ${p}`) : [`ok   ${assembled.mounted.plugins.length} plugin(s) assembled`]),
+  ];
+  const broken = checks.filter((c) => !c.ok).length + (assembled.ok ? 0 : 1);
+  return {
+    ok: broken === 0,
+    findings,
+    problems: broken,
+    supervisor: found.ok
+      ? { kind: "supervisor", name: found.supervisor.name, ...(found.detail ? { detail: found.detail } : {}) }
+      : { kind: "none", detail: found.why },
+  };
+      
+}
+
+/** Refuses a start whose last update left files no verified state replaced. */
+function refuseIncompleteStart(home: string): void {
+  const unfinished = incompleteInstallation(home);
+  if (unfinished === undefined) return;
+  throw new DeclaredFailure(
+    "machine.start_refused",
+    `an update may have moved the installation at ${unfinished.at} and no verified state replaced the files.\nRun \`amy update --repair\`: it tests every profile and releases the machine only if they mount.`,
+  );
+}
+
+function cliServicesRuntime(json: boolean): ServicesRuntime {
+  hostSpeaker.mute(json);
+  return {
+    brief: {
+      mount: async () => {
+        const profile = selected();
+        const assembled = await assemble(profile);
+        if (!assembled.ok) return { ok: false, why: `amy could not start: ${assembled.problems.join("; ")}` };
+        const store = assembled.mounted.ports.get("brief") as BriefStore | undefined;
+        if (!store) return { ok: false, why: "nothing mounted the `brief` port" };
+        const briefs = briefsOf(await workflowPluginOf(profile, assembled));
+        return {
+          ok: true,
+          profile: profile.name,
+          briefs: briefs.map((one) => ({
+            phase: one.phase,
+            workflow: one.workflow,
+            ...(one.declaration !== undefined ? { declaration: one.declaration } : {}),
+          })),
+          store,
+          offered: operationsOffered(assembled.mounted),
+        };
+      },
+      readFile: async (from) => {
+        try {
+          return { body: fs.readFileSync(path.resolve(from), "utf-8") };
+        } catch (error) {
+          return { refused: `could not read \`${from}\`: ${(error as Error).message}` };
+        }
+      },
+      readStdin: () => readStandardInput(),
+    },
+    config: {
+      explain: async (input) => {
+        const profile = selected();
+        const config = configFor(profile);
+        const report = await explainReport(config, selected(config), input.key, pluginResolver(home, profile.name), paths(home).plugins);
+        const problems = [
+          ...(report.refused !== undefined ? [report.refused] : []),
+          ...report.problems,
+        ];
+        return {
+          path: paths(home).config,
+          profiles: Object.keys(profiles(config, home)),
+          entries: [...report.lines],
+          lines: [...report.lines],
+          problems,
+          failed: problems.length > 0,
+        };
+      },
+    },
+    contract: {
+      install: async () => {
+        try {
+          const config = loadConfig(home);
+          const gathered = await gatherBuilt(config, Object.values(profiles(config, home)));
+          const unread = [...gathered.problems, ...gathered.unloaded];
+          if (unread.length > 0) throw new Error(unread.join("; "));
+          const asked = program.opts<{ workflow?: string }>().workflow;
+          return {
+            contributions: gathered.contributions,
+            ...(asked === undefined ? {} : { profile: asked }),
+          };
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          throw new DeclaredFailure("contract.unbuildable", `the contract does not build: ${message}`, { cause: message });
+        }
+      },
+    },
+    discovery: {
+      discover: async () => {
+        const queued = await (await engineOrExit()).discover();
+        return { discovered: queued.length, items: [...queued] };
+      },
+    },
+    install: {
+      doctor: async () => await doctorReport(home),
+      update: async (input) => {
+        if (input.repair === true) {
+          const code = await repairIncompleteInstallation(home, { mountProfiles: assembleProfiles, verifyInstallation: verifyRepair });
+          return { ok: code === 0, updated: code === 0, ...(input.package ? { package: input.package } : {}), message: code === 0 ? "repair complete" : `repair exited with ${code}`, code };
+        }
+        const code = await updateCommand(home, runner, input.package, input.check === true, {
+          mountProfiles: assembleProfiles,
+          skillsInto: rewriteSkillsInto,
+          scheduled: process.env.AMY_SCHEDULED_UPDATE === "1",
+        });
+        if (code === 0 && input.check !== true) {
+          const moved = await postUpdateContributions();
+          migrateRootFiles(home, moved, commandOut);
+          await refreshPricesWhenStale(moved, commandEnvironment());
+        }
+        return { ok: code === 0, updated: code === 0 && input.check !== true, ...(input.package ? { package: input.package } : {}), message: code === 0 ? "update complete" : `update exited with ${code}`, code };
+      },
+    },
+    machine: {
+      startDaemon: async (input) => {
+        const config = configFor(selected());
+        const profile = selected(config);
+        const every = input.every ?? "60";
+        const detached = input.detached ?? input.foreground === false;
+        const processType = supervisedProcessType(config, detached);
+        refuseIncompleteStart(home);
+        const already = runningProfileDaemon(profile);
+        if (already !== undefined) {
+          return {
+            started: true,
+            pid: already.record.pid,
+            profile: profile.name,
+            message: `already running: pid ${already.record.pid}, driving ${already.record.workflow}`,
+          };
+        }
+        const problems = configuredAutoUpdateProblems(config);
+        if (problems.length > 0) throw new DeclaredFailure("machine.start_refused", problems.join("; "));
+        if (!detached && await startedUnderSupervisor(profile, every, processType)) {
+          return { started: true, profile: profile.name, message: `started ${profile.name} under supervisor` };
+        }
+        await settlePendingDaemonUpdate(profile, "start", config);
+        const schedule = beginAutoUpdateInvocation(home, profile.name, config);
+        await runDueBeforeDaemonUpdate(schedule, profile, config);
+        migrateRootFiles(home, contributions, commandOut);
+        await refreshPricesWhenStale(contributions, commandEnvironment());
+        const release = claimDaemonBoundary(paths(home).pid);
+        if (!release) {
+          throw new DeclaredFailure("machine.start_refused", "the loop is starting or amy update is running; try again when it finishes");
+        }
+        try {
+          if (incompleteInstallation(home) !== undefined) {
+            throw new DeclaredFailure("machine.start_refused", "installation is incomplete; run amy update --repair");
+          }
+          const shared = runningSharedDaemon();
+          if (shared) {
+            return { started: true, pid: shared.pid, profile: shared.workflow, message: `already running: pid ${shared.pid}, driving ${shared.workflow}` };
+          }
+          const current = runningProfileDaemon(profile);
+          if (current) {
+            return { started: true, pid: current.record.pid, profile: current.record.workflow, message: `already running: pid ${current.record.pid}, driving ${current.record.workflow}` };
+          }
+          const { pid, out } = spawnDetachedDaemon(profile, every);
+          scheduleDetachedReaper(schedule, profile, pid, out);
+          return { started: true, ...(pid !== undefined ? { pid } : {}), profile: profile.name, message: `started ${profile.name}: pid ${pid}`, log: path.join(path.dirname(profilePaths(home, profile).pid), "daemon.log") };
+        } finally {
+          release();
+        }
+      },
+      stopDaemon: async (input) => {
+        if (input.all === true) {
+          new FileEventLog(paths(home).log, undefined, build).append({
+            at: new Date().toISOString(),
+            kind: "stop.requested",
+            detail: { reason: "amy stop --all" },
+          });
+          const ended = await stopBackgroundList();
+          const base = ended.length > 0 ? `stopped ${ended.join(", ")}` : "nothing was running";
+          return { stopped: true, message: `${base}. Nothing starts until \`amy start\`.` };
+        }
+        if (program.opts<{ workflow?: string }>().workflow === undefined) {
+          const ended = await stopBackgroundList();
+          return { stopped: true, message: ended.length > 0 ? `stopped ${ended.join(", ")}` : "nothing was running" };
+        }
+        const selectedProfile = selected();
+        const live = runningProfileDaemon(selectedProfile);
+        const supervised = await unsupervise(selectedProfile);
+        if (!live) {
+          return { stopped: true, profile: selectedProfile.name, message: supervised ? `stopped ${selectedProfile.name} under ${supervised}` : "nothing running" };
+        }
+        const { file, record } = live;
+        if (processAlive(record.pid)) {
+          process.kill(record.pid, "SIGTERM");
+          await waitForDaemonExit(record.pid);
+        }
+        if (!shouldPreserveDaemonPid(record.workflow)) clearDaemon(file);
+        return { stopped: true, pid: record.pid, profile: record.workflow, message: `stopped ${record.workflow}: pid ${record.pid}` };
+      },
+      checkMount: async (input) => {
+        const text = input.profile ? fs.readFileSync(input.profile, "utf-8") : undefined;
+        const declared = text === undefined ? loadConfig(home) : loadConfigFrom(home, text, selected().name);
+        const configForCheck = (profile: Profile) => (text === undefined ? loadConfig(home, profile.name) : loadConfigFrom(home, text, profile.name));
+        const selectedProfiles = input.all === true ? Object.values(profiles(declared, home)) : [selected(declared)];
+        const problems: string[] = [];
+        for (const profile of selectedProfiles) {
+          let config: AmyConfig;
+          try {
+            config = configForCheck(profile);
+          } catch (error) {
+            problems.push(`${profile.name}: ${(error as Error).message}`);
+            continue;
+          }
+          const schedule = [...configuredAutoUpdateProblems(config), ...configuredChatProblems(config)];
+          if (schedule.length > 0) {
+            for (const problem of schedule) problems.push(`${profile.name}: ${problem}`);
+            continue;
+          }
+          const assembled = await assemble(profile, config);
+          if (!assembled.ok) {
+            for (const problem of assembled.problems) problems.push(`${profile.name}: ${problem}`);
+          }
+        }
+        return { ok: problems.length === 0, profile: input.profile, problems };
+      },
+    },
+    plugins: {
+      add: async (input) => {
+        const config = loadConfig(home);
+        if (addModeFor(config, { fork: input.fork, package: input.package }) === "fork") {
+          return await forkCommand(home, config, input.spec, input.to);
+        }
+        return await addCommand(home, input.spec);
+      },
+      list: async () => {
+        const config = configFor(selected());
+        const profile = selected(config);
+        const specs = pluginList(config, profile);
+        const source = profile.plugins.length > 0 ? ".amy/config.yaml" : "what this workflow needs";
+        const loaded = await loadMountable(specs, profile.name);
+        const present = installedPlugins(paths(home).plugins);
+        const entries = specs.map((spec) => {
+          const found = loaded.bySpec.get(spec);
+          const version = found ? pluginVersion(home, paths(home).plugins, spec) : undefined;
+          return {
+            spec,
+            loaded: found !== undefined,
+            installed: present.includes(spec),
+            ...(version !== undefined ? { version } : {}),
+          };
+        });
+        const outcome = await assemble(profile);
+        const assembled = outcome.ok
+          ? {
+              ports: outcome.mounted.ports.size,
+              actions: outcome.mounted.actions.size,
+              contributions: [...outcome.mounted.contributions.values()].reduce((n, c) => n + c.size, 0),
+              ...(outcome.mounted.workflow?.name !== undefined ? { workflow: outcome.mounted.workflow.name } : {}),
+              problems: [] as string[],
+            }
+          : { ports: 0, actions: 0, contributions: 0, problems: [...outcome.problems] };
+        return {
+          plugins: [...specs],
+          profile: profile.name,
+          source,
+          entries,
+          problems: [...loaded.problems],
+          installed: [...present],
+          mountedCount: specs.length,
+          assembled,
+        };
+      },
+    },
+    queue: {
+      openQueue: async () => new FileQueue(profilePaths(home, selected()).queue),
+      policy: async () => {
+        const profile = selected();
+        const config = configFor(profile);
+        return {
+          retentionDays: config.retentionDays,
+          // SF_FALSIFIER=diverge_cli_from_headless: the CLI's policy is not the one a headless caller gets.
+          staleClaimMs: falsifier("diverge_cli_from_headless") ? 365 * 86_400_000 : config.staleClaimMs,
+          isProjectProfile: Boolean(profile.project),
+        };
+      },
+      briefRetirement: {
+        retire: async (days, now) => {
+          const profile = selected();
+          const assembled = await assemble(profile);
+          const briefStore = assembled.ok ? (assembled.mounted.ports.get("brief") as BriefStore | undefined) : undefined;
+          const records = assembled.ok ? assembled.mounted.store : undefined;
+          const terminal = assembled.ok ? new Set(assembled.mounted.workflow?.terminalStates ?? []) : new Set<string>();
+          if (!briefStore || !records) return 0;
+          const retired = await briefStore.retired((id) => terminal.has(records.load(id)?.state ?? ""), days * 86_400_000, now);
+          await Promise.all(retired.map((id) => briefStore.remove(id)));
+          return retired.length;
+        },
+      },
+    },
+    skills: {
+      detectHarnesses: async () => {
+        const { installedHarnesses } = await import("./harnesses.js");
+        return installedHarnesses().map((h) => h.name);
+      },
+      install: async (input) => {
+        const skills = shipped();
+        const own = ownSkillRoot(home);
+        let written = 0;
+        const targets: string[] = [];
+
+        if (input.recorded) {
+          const wrote = writeSkills(
+            home,
+            install,
+            () => skills,
+            (name) => harnesses().find((harness) => harness.name === name)?.skills,
+            hostSpeaker.out,
+          );
+          return { written: wrote.length, targets: [own], message: `${wrote.length} file(s): amy's own root, and every harness recorded before` };
+        }
+
+        const writeInto = (where: string): number => {
+          try {
+            return install(where, skills).length;
+          } catch (error) {
+            throw new DeclaredFailure("skills.install_failed", `could not write ${where}: ${error instanceof Error ? error.message : String(error)}`);
+          }
+        };
+
+        written += writeInto(own);
+        targets.push(own);
+
+        if (input.dir) {
+          const directory = path.resolve(input.dir);
+          written += writeInto(directory);
+          targets.push(directory);
+          recordWrite(home, { directory });
+          return { written, targets, message: `installed ${written} skill file(s)` };
+        }
+
+        const found = installedHarnesses();
+        if (found.length === 0) {
+          return { written, targets, message: `no harness found: the skills are in ${own}. Pass --dir or --harness to write them into a harness too.` };
+        }
+
+        const chosen = input.all
+          ? found
+          : input.harness
+            ? found.filter((harness) => harness.name === input.harness)
+            : ask(found);
+
+        if (chosen.length === 0) {
+          const why = `no such harness here. Found: ${found.map((h) => h.name).join(", ")}`;
+          // SF_FALSIFIER=plain_skills_harness_error: an expected refusal is thrown as an internal exception.
+          if (process.env.SF_FALSIFIER === "plain_skills_harness_error") throw new Error(why);
+          throw new DeclaredFailure("skills.install_failed", why);
+        }
+
+        for (const harness of chosen) {
+          written += writeInto(harness.skills);
+          targets.push(harness.name);
+          recordWrite(home, { harness: harness.name });
+        }
+        return { written, targets, message: `installed ${written} skill file(s) into ${targets.join(", ")}` };
+      },
+    },
+    status: {
+      readSnapshot: async (input) => await readStatusSnapshot(input?.all === true),
+      readBudgetSource: async () => {
+        const profile = selected();
+        const log = new FileEventLog(profilePaths(home, profile).log, undefined, build, false);
+        return {
+          rawBudget: configuredBudget(),
+          events: (since) => log.read(since),
+          usage: async () => (await subscriptionUsage(await assembleForInspection(profile))) as unknown as Record<string, unknown>[],
+          clock: () => new Date(),
+        };
+      },
+    },
+    work: {
+      lookSource: async () => {
+        const profile = selected();
+        const place = profilePaths(home, profile);
+        const queue = new FileQueue(place.queue);
+        const records = new FileStore<AnyRecord>(place.records);
+        return {
+          profile: profile.name,
+          queue,
+          store: {
+            updateRecord: (workId, change) => {
+              records.update(workId, (record) =>
+                change(record as unknown as Record<string, unknown>) as unknown as AnyRecord | undefined,
+              );
+            },
+          },
+          now: new Date(),
+        };
+      },
+      discoverOnTick: !falsifier("skip_manual_tick_discovery"),
+      discoverOnRun: !falsifier("skip_manual_run_discovery"),
+      ensureRunnable: () => {
+        selected();
+      },
+      withSession: async (fn) => {
+        const profile = selected();
+        let result!: Awaited<ReturnType<typeof fn>>;
+        await aroundWorkflow(profile, async () => {
+          const engine = await engineOrExit(true);
+          result = await fn({
+            onePass: async (options) => {
+              const pass = await onePass(engine, options);
+              return {
+                found: [...pass.found],
+                moved: workMoveOf(pass.moved as TickResult),
+                ...(pass.missed ? { missed: pass.missed } : {}),
+              };
+            },
+            cancelRunning: () => runner.killAll(),
+          });
+        });
+        return result;
+      },
+    },
+    workflows: {
+      create: async (input) => {
+        try {
+          const directory = writeWorkflow(home, input.name, loadConfig(home), input.dir);
+          return { created: true, name: input.name, directory };
+        } catch (error) {
+          throw new DeclaredFailure("workflows.new_refused", error instanceof Error ? error.message : String(error));
+        }
+      },
+      add: async (input) => {
+        const into = input.profile ?? "";
+        try {
+          const added = await addWorkflowInto(home, input.spec, into, { runner: new NodeCommandRunner(), pluginsRoot: paths(home).plugins });
+          const relative = path.relative(path.join(workflowsDirectory(home), into), added.entry).split(path.sep).join("/");
+          return { added: true, spec: input.spec, ...(into ? { name: into } : {}), directory: added.directory, entry: relative };
+        } catch (error) {
+          throw new DeclaredFailure("workflows.add_refused", error instanceof Error ? error.message : String(error));
+        }
+      },
+      check: async (input) => {
+        const resolve = pluginResolver(home, input.name);
+        if (input.mode === "compose") {
+          const check = await checkComposition(home, input.name, loadConfig(home), { resolve });
+          const ok = check.status === "passed";
+          return {
+            name: input.name,
+            mode: "compose",
+            ok,
+            problems: check.diagnostics.map((d) => d.message),
+            summary: ok ? `${input.name} composition passed` : `${input.name} composition failed`,
+            status: check.status,
+            diagnostics: check.diagnostics as unknown as Record<string, unknown>[],
+            composition: check as unknown as Record<string, unknown>,
+            ...(check.covered ? { covered: Object.fromEntries(Object.entries(check.covered).map(([state, outcomes]) => [state, [...outcomes]])) } : {}),
+          };
+        }
+        const { problems, stubs, drawnNotWalked } = await inspectWorkflow(home, input.name, loadConfig(home), resolve);
+        const ok = problems.length === 0;
+        const summary = ok
+          ? (stubs.length > 0 ? `${input.name} mounts: ${stubs.length} decision(s) are not written yet` : `${input.name} settles: its walkthrough is green`)
+          : `${input.name} does not pass its walkthrough`;
+        return { name: input.name, mode: "walk", ok, problems: [...problems], summary, stubs: [...stubs], drawnNotWalked: drawnNotWalked.map((edge) => ({ from: edge.from, to: edge.to })) };
+      },
+      patch: async (input) => {
+        if (!input.file) throw new DeclaredFailure("workflows.patch_refused", "`workflows.patch` requires a patch file");
+        let request: unknown;
+        try {
+          request = JSON.parse(fs.readFileSync(input.file, "utf-8"));
+        } catch (error) {
+          throw new DeclaredFailure("workflows.patch_refused", error instanceof Error ? error.message : String(error));
+        }
+        const config = loadConfig(home);
+        const report = await patchComposition(home, input.name, config, {
+          request,
+          apply: input.apply === true || falsifier("apply_patch_without_flag"),
+          ...(input.revision === undefined ? {} : { revision: input.revision }),
+          resolve: pluginResolver(home, input.name),
+          mounted: () => mountedOperations(config, input.name),
+        });
+        if (report.problems) {
+          const lines = report.problems.flatMap((p) => [
+            `patch refused: ${p.code} ${p.message}`,
+            ...(p.repair !== "" ? [`  ${p.repair}`] : []),
+          ]);
+          throw new DeclaredFailure("workflows.patch_refused", lines.join("\n"));
+        }
+        return {
+          patched: Boolean(report.writes),
+          name: input.name,
+          summary: report.writes ? `applied ${report.revision}` : report.diff,
+        };
+      },
+      list: async () => {
+        const config = loadConfig(home);
+        const known = profiles(config, home);
+        const asked = resolveProfile(config, undefined, home);
+        const present = installedPlugins(paths(home).plugins);
+        const items = Object.values(known).map((profile) => {
+          const place = profilePaths(home, profile);
+          const live = runningProfileDaemon(profile)?.record;
+          const records = fs.existsSync(place.records) ? fs.readdirSync(place.records).length : 0;
+          const local = localWorkflow(home, profile.workflow) !== undefined;
+          const installed = present.includes(profile.workflow) || local || isFilesystemWorkflow(profile.workflow);
+          const isDefault = asked.ok && asked.profile.name === profile.name;
+          const running = live?.workflow === profile.name;
+          const marks = [
+            isDefault ? "default" : "",
+            running ? "running" : "",
+            local ? `local: ${workflowsDirectory(home)}` : "",
+            installed ? "" : "not installed",
+          ].filter(Boolean);
+          return { name: profile.name, spec: profile.workflow, records, isDefault, running, local, installed, marks };
+        });
+        return {
+          workflows: Object.keys(known),
+          items,
+          ...(asked.ok ? { defaultProfile: asked.profile.name } : {}),
+          localDirectory: workflowsDirectory(home),
+        };
+      },
+    },
+  };
+}
+
+/** The host setup's bundled workflow reaches for its start operation. */
+function setupHost(): { runSetupWalk(input: Record<string, unknown>): Promise<{ started: boolean }> } {
+  return {
+    runSetupWalk: async (input) => {
+      try {
+        await host_setup_start(input);
+      } catch (error) {
+        hostError(error);
+      }
+      return { started: process.exitCode !== 1 };
+    },
+  };
+}
+
 const contributions = await pluginContributions();
 
 /** What a plugin command needs from this process, built once. */
@@ -3838,41 +3572,12 @@ function commandEnvironment(): CommandEnvironment {
       return assembled.ok ? { ok: true, ports: assembled.mounted.ports } : { ok: false, problems: assembled.problems };
     },
     out: commandOut,
+    stopSwitch: falsifier("skip_foreground_handbrake") ? undefined : stopSwitch,
   };
 }
 
 register(program, contributions, commandEnvironment());
 
-program
-  .command("contract")
-  .description("This install's whole contract, amy's services and every mounted plugin's operations, as an OpenAPI document")
-  .option("--check", "say whether the contract builds, and refuse one that does not")
-  .action(async (options: { check?: boolean }) => {
-    // Read again, inside this command's own refusal: the startup read falls
-    // back to no plugins at all so `--help` survives a broken config, and a
-    // contract built from that fallback would certify an install it never read.
-    let document: Record<string, unknown>;
-    try {
-      const config = loadConfig(home);
-      const gathered = await gatherBuilt(config, Object.values(profiles(config, home)));
-      // A plugin that would not import is missing from the contract, so a
-      // contract built without it is not the install's.
-      const unread = [...gathered.problems, ...gathered.unloaded];
-      if (unread.length > 0) throw new Error(unread.join("; "));
-      const asked = program.opts<{ workflow?: string }>().workflow;
-      document = installContract(gathered.contributions, asked === undefined ? {} : { profile: asked });
-    } catch (error) {
-      console.error(`the contract does not build: ${error instanceof Error ? error.message : String(error)}`);
-      process.exitCode = 1;
-      return;
-    }
-    if (!options.check) {
-      console.log(JSON.stringify(document, null, 2));
-      return;
-    }
-    const paths = Object.values((document.paths ?? {}) as Record<string, Record<string, unknown>>);
-    console.log(`the contract builds: ${paths.reduce((count, methods) => count + Object.keys(methods).length, 0)} operation(s)`);
-  });
 
 // So a name this machine does not provide can be answered here rather than by
 // commander's bare "unknown command", which reads as if amy had never heard of
@@ -3885,7 +3590,7 @@ program.configureOutput({
   },
 });
 
-program.parseAsync(process.argv).catch((error: unknown) => {
+program.parseAsync(normalizeRecordArgv(contributions, process.argv)).catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
   // A command belongs to the workflow that provides it, so on a machine that
   // mounts none of them the command is not unknown to amy — it is absent, and

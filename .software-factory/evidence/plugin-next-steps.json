@@ -8,7 +8,7 @@
       "status": "passed",
       "actor": "Claude (agent), driving the installed executable on a next-steps table with its writes handed to an operator, against real git and a stand-in gh, on macOS, for Nicolas Melo",
       "report": ".software-factory/evidence/plugin-next-steps-run.json",
-      "report_sha256": "dad88ea791c53b1afff3ec09c3addb3003c71b27c6ba7b90bd402e33578ea4d7",
+      "report_sha256": "6c1ca0a982e174a2066cab7a86e4ba2ae00d38e6ddbcde116331b9481330f7f8",
       "required_assertions": []
     }
   ]

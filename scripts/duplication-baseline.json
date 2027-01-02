@@ -57,10 +57,6 @@
       "review_by": "2027-03-03",
       "note": "Reached only through a dynamic import of the built dist, or by a test: delete it or give it a production caller"
     },
-    "knip:packages/cli/src/budget.ts#export:budgetLines": {
-      "review_by": "2027-03-03",
-      "note": "Reached only through a dynamic import of the built dist, or by a test: delete it or give it a production caller"
-    },
     "knip:packages/cli/src/env.ts#export:parseEnv": {
       "review_by": "2027-03-03",
       "note": "Reached only through a dynamic import of the built dist, or by a test: delete it or give it a production caller"
@@ -274,10 +270,6 @@
       "note": "The same block in two places: fold it into one helper, or say here why the copy has to stay"
     },
     "jscpd:packages/core/src/action-ports.ts<->packages/core/src/chat/desk.ts#75:c28641aba3e4": {
-      "review_by": "2027-03-03",
-      "note": "The same block in two places: fold it into one helper, or say here why the copy has to stay"
-    },
-    "jscpd:packages/cli/src/setup.ts<->packages/workflow-setup/src/answers.ts#52:5ea0e4082c72": {
       "review_by": "2027-03-03",
       "note": "The same block in two places: fold it into one helper, or say here why the copy has to stay"
     },

@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { defineOperation } from "@amykit/core";
 import type { OperationSchema } from "@amykit/core";
 import { gather } from "../../src/plugin-commands.js";
-import { register } from "../../src/operations/commands.js";
+import { normalizeRecordArgv, register } from "../../src/operations/commands.js";
+import { assembleInput } from "../../src/operations/argv.js";
+import { z } from "zod";
 import { CONFIG, WORK, demo, environment, loading, program, spoken } from "./support.js";
 
 /** Runs `amy demo …` with --json, answering what it printed and its exit code. */
@@ -198,3 +200,137 @@ async function echoing(input: Record<string, unknown>, argv: readonly string[]):
   await made.parseAsync(["node", "amy", "echo", ...argv, "--json"]);
   return JSON.parse(heard.said.join("\n"));
 }
+
+describe("a record field spelled by dotted flags", () => {
+  const record = (): unknown =>
+    defineOperation({
+      id: "demo.record",
+      domain: "demo",
+      summary: "Keep the settings",
+      description: "Answers the record it was given. Changes nothing.",
+      input: z.object({ settings: z.record(z.string(), z.string()).describe("the settings, by plugin and field") }),
+      output: z.object({ settings: z.record(z.string(), z.string()).describe("the settings it read") }),
+      writes: [],
+      http: { method: "post", path: "/demo/record" },
+      cli: { words: ["record"] },
+      examples: [{ summary: "anything", input: { settings: {} }, output: { settings: {} } }],
+      async handler(given) {
+        return { settings: given.settings };
+      },
+    });
+
+  it("rewrites --<field>.<key> <value> into one flat JSON flag, several plugins and fields in one record", () => {
+    const operation = record();
+    const contributions = [{ owner: "demo", spec: "demo", profiles: [], operations: [operation], checks: [], files: [], setup: [] }] as never;
+    const argv = [
+      "node",
+      "amy",
+      "record",
+      "--settings.slack.token",
+      "x",
+      "--settings.slack.team",
+      "T-1",
+      "--settings.relay.policy",
+      "ask",
+    ];
+    expect(normalizeRecordArgv(contributions, argv)).toEqual([
+      "node",
+      "amy",
+      "record",
+      "--settings",
+      JSON.stringify({ "slack.token": "x", "slack.team": "T-1", "relay.policy": "ask" }),
+    ]);
+  });
+
+  it("assembles the record the generator declared, as the flag it was rewritten to", () => {
+    const operation = record() as never;
+    const input = assembleInput(
+      operation,
+      [],
+      { settings: { "slack.token": "x", "relay.policy": "ask" } },
+      ["node", "amy", "record", "--settings.slack.token", "x", "--settings.relay.policy", "ask"],
+    );
+    expect(input).toEqual({ ok: true, input: { settings: { "slack.token": "x", "relay.policy": "ask" } } });
+  });
+});
+
+describe("a record field's dotted flags in their other shapes", () => {
+  const record = (): unknown =>
+    defineOperation({
+      id: "demo.record",
+      domain: "demo",
+      summary: "Keep the settings",
+      description: "Answers the record it was given. Changes nothing.",
+      input: z.object({ settings: z.record(z.string(), z.string()).describe("the settings, by plugin and field") }),
+      output: z.object({ settings: z.record(z.string(), z.string()).describe("the settings it read") }),
+      writes: [],
+      http: { method: "post", path: "/demo/record" },
+      cli: { words: ["record"] },
+      examples: [{ summary: "anything", input: { settings: {} }, output: { settings: {} } }],
+      async handler(given) {
+        return { settings: given.settings };
+      },
+    });
+  const contributions = (): unknown =>
+    [{ owner: "demo", spec: "demo", profiles: [], operations: [record()], checks: [], files: [], setup: [] }] as never;
+
+  it("takes the equals form, keeps a flag with no value, keeps a key-less flag, and leaves the rest", () => {
+    const argv = [
+      "node",
+      "amy",
+      "record",
+      "--settings.slack.token=x",
+      "--settings.",
+      "--settings.relay",
+      "--settings.relay.policy",
+    ];
+    expect(normalizeRecordArgv(contributions() as never, argv)).toEqual([
+      "node",
+      "amy",
+      "record",
+      "--settings",
+      JSON.stringify({ "slack.token": "x" }),
+      "--settings.",
+      "--settings.relay",
+      "--settings.relay.policy",
+    ]);
+  });
+
+  it("leaves argv alone when no dotted flag names the record or nothing matched the command", () => {
+    expect(normalizeRecordArgv(contributions() as never, ["node", "amy", "record", "--other", "x"])).toEqual([
+      "node",
+      "amy",
+      "record",
+      "--other",
+      "x",
+    ]);
+    expect(normalizeRecordArgv(contributions() as never, ["node", "amy", "other", "--settings.a.b", "c"])).toEqual([
+      "node",
+      "amy",
+      "other",
+      "--settings.a.b",
+      "c",
+    ]);
+    const plain = defineOperation({
+      id: "demo.plain",
+      domain: "demo",
+      summary: "Nothing to record",
+      description: "Answers one string. Changes nothing.",
+      input: z.object({ plain: z.string().describe("the string") }),
+      output: z.object({ plain: z.string().describe("the string") }),
+      writes: [],
+      http: { method: "post", path: "/demo/plain" },
+      cli: { words: ["plain"] },
+      examples: [{ summary: "one", input: { plain: "x" }, output: { plain: "x" } }],
+      async handler(given) {
+        return given;
+      },
+    });
+    expect(
+      normalizeRecordArgv(
+        [{ owner: "demo", spec: "demo", profiles: [], operations: [plain], checks: [], files: [], setup: [] }] as never,
+        ["node", "amy", "plain", "--settings.a.b", "c"],
+      ),
+    ).toEqual(["node", "amy", "plain", "--settings.a.b", "c"]);
+  });
+});

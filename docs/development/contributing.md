@@ -33,7 +33,7 @@ turns this repository's rules into checks that fail, and `npm run gate` runs it.
 By hand:
 
 ```sh
-cargo install --git https://github.com/nicolasmelo1/software-factory --tag v0.4.4 --locked
+cargo install --git https://github.com/nicolasmelo1/software-factory --tag v0.4.5 --locked
 ```
 
 That version is not a suggestion: the catalog ships inside the binary, so a

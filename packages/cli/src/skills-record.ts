@@ -169,13 +169,14 @@ export function writeSkills(
   install: (into: string, skills: readonly [string, string][]) => string[],
   shipped: () => readonly [string, string][],
   harnessSkills: (name: string) => string | undefined,
+  say: (line: string) => void = (line) => console.log(line),
 ): string[] {
   const skills = shipped();
   // amy's own root is written on every install and every update, whether or
   // not a harness was chosen: it is the copy amy owns, and the one the chat
   // reads a skill from.
   fs.mkdirSync(ownSkillRoot(home), { recursive: true });
-  const targets = skillTargets(home, harnessSkills, (line) => console.log(line));
+  const targets = skillTargets(home, harnessSkills, say);
 
   // The CLI is rolled back when this rewrite fails. Keep every target as it
   // is first, so a failure on a later target cannot leave earlier harnesses
@@ -185,7 +186,7 @@ export function writeSkills(
   try {
     for (const target of targets) {
       wrote.push(...install(target.into, skills));
-      console.log(`${target.label}: ${skills.length} skill(s) rewritten`);
+      say(`${target.label}: ${skills.length} skill(s) rewritten`);
     }
     return wrote;
   } catch (error) {
