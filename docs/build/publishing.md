@@ -37,7 +37,7 @@ and one dependency, on the core this release of amy ships:
 <!-- amy:generated core-dependency -->
 
 ```json
-"dependencies": { "@amykit/core": "^0.12.0" }
+"dependencies": { "@amykit/core": "^0.13.0" }
 ```
 
 <!-- amy:end core-dependency -->

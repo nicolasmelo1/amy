@@ -22,21 +22,7 @@ npm run docs:changelog     # refresh the cache from GitHub
 
 <!-- amy:generated changelog-unreleased -->
 
-### `@amykit/services` exports `mountMachine`, which mounts a workflow from code with pre-instantiated ports and runs operations without `config.yaml`, and the CLI assembles profiles through it.
-
-`minor` · `@amykit/cli`, `@amykit/services`
-
-
-
-### Fix `spawn EINVAL` when running npm on Windows by invoking `npm-cli.js` via `process.execPath` without a shell across all CLI commands (`add`, `update`, `fork`, `workflow-add`, and plugin installs).
-
-`patch` · `@amykit/cli`
-
-
-
-### The command line's built-ins are operations in the services' domains, with their cli words, the surface gate green and the workflow start drawn from the workflow's own input. The command line keeps only its host commands and draws the rest from the contract, merging groups with the host's and the services', and a static rule refuses a command, a port import, an operation id or a PAUSED path where it does not belong. The contract document spells a cli binding's default, hidden flags and placeholders, the accepted set admits a workflow start's one record field, and setup's start operation reads the install before anything mounts.
-
-`minor` · `@amykit/cli`, `@amykit/core`, `@amykit/services`, `@amykit/workflow-setup`
+Nothing is pending. `.changeset/` is empty, which between releases is not a mistake.
 
 <!-- amy:end changelog-unreleased -->
 
