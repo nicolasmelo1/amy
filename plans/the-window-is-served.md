@@ -52,6 +52,8 @@ sources:
   - { id: S52, kind: decision, said: "a plugin operation whose id or path collides with a services operation, another plugin's, or an SDK member such as invoke is refused at mount, naming both. Decided 2026-11-08" }
   - { id: S49, kind: decision, said: "with no name configured an instance is <host>:<amy home path>, so two homes on one host differ; a client gathering two instances of one name refuses the second, naming both. Decided 2026-11-05" }
   - { id: S46, kind: decision, said: "the-doors-are-generated (layer 0, command) refuses, under packages/server and packages/sdk, a route registered or a method written outside the generator, and a literal equal to an operation id" }
+  - { id: S53, kind: reference, ref: "plans/the-runtime-lives-in-services.md", said: "packages/server and @amykit/sdk's local transport consume the shared production runtime factory from @amykit/services directly, with zero import of @amykit/cli or commander" }
+  - { id: S54, kind: decision, said: "adding an operation only in @amykit/services and running npm run build makes it run on CLI, HTTP API and typed SDK through the shared runtime without editing those three doors. Decided 2027-01-02" }
 touches:
   - packages/server/package.json
   - packages/server/tsconfig.json
@@ -133,19 +135,20 @@ criteria:
   - { id: A32, statement: "a route registered by hand in packages/server, or an SDK method written by hand, fails the build naming the file", proof: "deferred:test:.software-factory/rules/the-doors-are-generated.yaml", sources: [S6, S9, S46] }
   - { id: A36, statement: "a plugin with one operation whose input lies outside the shared accepted set is refused at mount, and the server, GET /v1/contract and the generated SDK carry none of that plugin's operations", proof: "deferred:test:packages/sdk/tests/generate.test.ts", sources: [S44, S50, S51] }
   - { id: A37, statement: "a plugin operation whose id or path collides with a services operation, another plugin's, or an SDK member such as invoke is refused at mount, naming both", proof: "deferred:test:packages/sdk/tests/generate.test.ts", sources: [S47, S52] }
+  - { id: A38, statement: "adding a test operation only in @amykit/services and running npm run build runs it on CLI, API and typed SDK with equivalent results and zero edits to those doors or @amykit/cli imports", proof: "deferred:test:packages/sdk/tests/generate.test.ts#one operation in services works across cli api and sdk after one build", sources: [S6, S9, S46, S53, S54] }
 crosses:
   - { mechanism: rendering, answer: works, proof: "deferred:assertion:server.a_client_needs_nothing_but_the_server" }
-  - { mechanism: profiles-and-state, answer: works, proof: "deferred:assertion:server.it_listens_on_its_socket_by_default; token and serve.sock live under amy's home" }
-  - { mechanism: config, answer: works, proof: "deferred:A23; ui.servers is a new config key read by amy ui, holding names and URLs, never a secret" }
+  - { mechanism: profiles-and-state, answer: works, proof: "deferred:assertion:server.it_listens_on_its_socket_by_default; token and serve.sock live under amy's home", obligations: { configuration-isolation: "A35", credentials-isolation: "A22", state-isolation: "A19" } }
+  - { mechanism: config, answer: works, proof: "deferred:A23; ui.servers is a new config key read by amy ui, holding names and URLs, never a secret", obligations: { precedence: "A35", rejection: "A35", absence-of-side-effects: "A22" } }
 guarantee:
   - { holds: "nothing answers without the token on the socket, or a pairing over TCP", not_against: "the two webhook receivers, which verify a signature instead" }
   - { holds: "local-only operations do not exist on TCP", not_against: "a person who forwards serve.sock on purpose, handing out their shell on purpose" }
   - { holds: "a client is never a second road to a write", not_against: "an intent, which runs through invoke on the operation its command runs" }
   - { holds: "a plugin reaches the server and the SDK whole or not at all: every route and type generated from a schema inside the shared set", not_against: "a schema inside the set whose values a query string carries poorly, such as a long array" }
 failures:
-  - { step: handshake, when: "the SDK's contract hash differs", goes_to: "refused by name, telling the client to update" }
-  - { step: handshake, when: "a mounted view uses a primitive the client lacks", goes_to: "refused naming the primitive" }
-  - { step: connect, when: "a server ui.servers names stops answering", goes_to: "shown away by name; the other servers stay live" }
+  - { step: handshake, when: "the SDK's contract hash differs", goes_to: "refused by name, telling the client to update", criteria: [A14] }
+  - { step: handshake, when: "a mounted view uses a primitive the client lacks", goes_to: "refused naming the primitive", criteria: [A8] }
+  - { step: connect, when: "a server ui.servers names stops answering", goes_to: "shown away by name; the other servers stay live", criteria: [A21] }
 cut:
   - "checking a connection's peer address for local-only: refused; a tunnel arrives from 127.0.0.1 (S17)"
   - "one private key shared by every install: refused; one leaked device would open them all, and no device could be revoked alone (S34, S38)"

@@ -91,3 +91,4 @@ The next foundation after An action acts is composable MAD: durable outcomes, op
 | 79 | [Two machines run in one process](two-machines-run-in-one-process.md) |
 | 80 | [A tick is driven from outside](a-tick-is-driven-from-outside.md) |
 | 81 | [Windows npm runs without shell](windows-npm-runs-without-shell.md) |
+| 82 | [The runtime lives in services](the-runtime-lives-in-services.md) |
