@@ -3,6 +3,174 @@
   "unmodifiedPassed": true,
   "executedTests": [
     {
+      "file": "packages/services/tests/brief-fidelity.test.ts",
+      "name": "the brief's decisions run in the service, over storage the host supplies writes an answer in grooming order, keeps explains the stored brief had and trims the end",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/brief-fidelity.test.ts",
+      "name": "the brief's decisions run in the service, over storage the host supplies does not write when nothing changed, and does when explains changed",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/brief-fidelity.test.ts",
+      "name": "the brief's decisions run in the service, over storage the host supplies refuses an undeclared section, a blank answer, and a body given beside --from",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/brief-fidelity.test.ts",
+      "name": "the brief's decisions run in the service, over storage the host supplies reads the answer from the file or standard input the host supplies",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/brief-fidelity.test.ts",
+      "name": "the brief's decisions run in the service, over storage the host supplies judges a brief through the phases' declared checks and reports the next section",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services' contract builds a valid OpenAPI 3.1 document with no domain at all",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services' contract gains exactly one example domain's operations when it is added",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services' contract says its major in the document's version",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services' contract matches the committed openapi.json, which npm run build writes",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services' contract matches the example tree's document, which the gates' fixtures are copied from",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services this row delivers lists every built-in this row moves as an operation with its words",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services this row delivers marks update, start and stop local-only",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services this row delivers keeps every moved input inside the accepted set",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services this row delivers keeps plugin settings out of setup's input",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/contract.test.ts",
+      "name": "the services this row delivers declares the skills question as an error",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/the-surface-delivers-this-row.test.ts",
+      "name": "the surface this row delivers delivers every operation this row moves",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "work execution keeps its domain result a pass keeps its tick_details: the transition, the work id, the miss and the parked reason",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "work execution keeps its domain result a parked pass keeps its reason and its retry, and a failed one its error",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "work execution keeps its domain result a run stops at idle_termination before spending its ceiling",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "status and composition keep their structured results status keeps its records and phases in the structured result",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "status and composition keep their structured results the budget_window keeps ceiling, spent and remaining in the same window",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "status and composition keep their structured results a green composition keeps its diagnostics",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "failures are never reported as successes a fabricated installation is reported as plugins.add_failed with added false",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "failures are never reported as successes a failed mount never answers zero: machine.mount_failed is a declared error",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "failures are never reported as successes update keeps its three failure exits: busy is 2 and incomplete is 3",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "a look decides in the domain and reaches only storage in the host queues work nothing knew about, releases its gave-up ceiling and leaves other entries alone",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "a look decides in the domain and reaches only storage in the host brings a held-back look forward without enqueueing a second",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/work-fidelity.test.ts",
+      "name": "a look decides in the domain and reaches only storage in the host does not touch the queue for work already running or already due",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
       "file": "packages/core/tests/operation.test.ts",
       "name": "an operation declared once runs a Zod operation and an ArkType operation alike through invoke",
       "status": "passed",
@@ -441,174 +609,6 @@
       "failureMessages": []
     },
     {
-      "file": "packages/services/tests/brief-fidelity.test.ts",
-      "name": "the brief's decisions run in the service, over storage the host supplies writes an answer in grooming order, keeps explains the stored brief had and trims the end",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/brief-fidelity.test.ts",
-      "name": "the brief's decisions run in the service, over storage the host supplies does not write when nothing changed, and does when explains changed",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/brief-fidelity.test.ts",
-      "name": "the brief's decisions run in the service, over storage the host supplies refuses an undeclared section, a blank answer, and a body given beside --from",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/brief-fidelity.test.ts",
-      "name": "the brief's decisions run in the service, over storage the host supplies reads the answer from the file or standard input the host supplies",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/brief-fidelity.test.ts",
-      "name": "the brief's decisions run in the service, over storage the host supplies judges a brief through the phases' declared checks and reports the next section",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/contract.test.ts",
-      "name": "the services' contract builds a valid OpenAPI 3.1 document with no domain at all",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/contract.test.ts",
-      "name": "the services' contract gains exactly one example domain's operations when it is added",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/contract.test.ts",
-      "name": "the services' contract says its major in the document's version",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/contract.test.ts",
-      "name": "the services' contract matches the committed openapi.json, which npm run build writes",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/contract.test.ts",
-      "name": "the services' contract matches the example tree's document, which the gates' fixtures are copied from",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/contract.test.ts",
-      "name": "the services this row delivers lists every built-in this row moves as an operation with its words",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/contract.test.ts",
-      "name": "the services this row delivers marks update, start and stop local-only",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/contract.test.ts",
-      "name": "the services this row delivers keeps every moved input inside the accepted set",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/contract.test.ts",
-      "name": "the services this row delivers keeps plugin settings out of setup's input",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/contract.test.ts",
-      "name": "the services this row delivers declares the skills question as an error",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/the-surface-delivers-this-row.test.ts",
-      "name": "the surface this row delivers delivers every operation this row moves",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/work-fidelity.test.ts",
-      "name": "work execution keeps its domain result a pass keeps its tick_details: the transition, the work id, the miss and the parked reason",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/work-fidelity.test.ts",
-      "name": "work execution keeps its domain result a parked pass keeps its reason and its retry, and a failed one its error",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/work-fidelity.test.ts",
-      "name": "work execution keeps its domain result a run stops at idle_termination before spending its ceiling",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/work-fidelity.test.ts",
-      "name": "status and composition keep their structured results status keeps its records and phases in the structured result",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/work-fidelity.test.ts",
-      "name": "status and composition keep their structured results the budget_window keeps ceiling, spent and remaining in the same window",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/work-fidelity.test.ts",
-      "name": "status and composition keep their structured results a green composition keeps its diagnostics",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/work-fidelity.test.ts",
-      "name": "failures are never reported as successes a fabricated installation is reported as plugins.add_failed with added false",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/work-fidelity.test.ts",
-      "name": "failures are never reported as successes a failed mount never answers zero: machine.mount_failed is a declared error",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/work-fidelity.test.ts",
-      "name": "failures are never reported as successes update keeps its three failure exits: busy is 2 and incomplete is 3",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/work-fidelity.test.ts",
-      "name": "a look decides in the domain and reaches only storage in the host queues work nothing knew about, releases its gave-up ceiling and leaves other entries alone",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/work-fidelity.test.ts",
-      "name": "a look decides in the domain and reaches only storage in the host brings a held-back look forward without enqueueing a second",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
-      "file": "packages/services/tests/work-fidelity.test.ts",
-      "name": "a look decides in the domain and reaches only storage in the host does not touch the queue for work already running or already due",
-      "status": "passed",
-      "failureMessages": []
-    },
-    {
       "file": "packages/workflow-setup/tests/settings.test.ts",
       "name": "the setup settings record normalizes flat_settings: plugin.field keys become plugin then field",
       "status": "passed",
@@ -843,7 +843,7 @@
     "packages/workflow-setup/tests/settings.test.ts": "sha256:0e029278e5a003c2bb52e06c0b0f9769fec02df0daf565a191579c9714520f20",
     "packages/cli/tests/domains-parity.test.ts": "sha256:7c605e66715a9613e851a838a53179b79874da94a3d7b912c11382029a5f1fbc",
     "packages/cli/tests/queue-parity.test.ts": "sha256:831b8d902647a53d558abcbfb3720c6e09b93c3be0e628f5313ae62d4f6c7174",
-    "packages/cli/tests/run-limits.test.ts": "sha256:0bec73b0ad4f007251812925a7bd3b9690e15552024d5315f270223acffa2629",
+    "packages/cli/tests/run-limits.test.ts": "sha256:9264866c63b54967056abff941b20828d6c57437d0f4ff9d14c76743f58dbfbc",
     "packages/cli/tests/scoped-contract.test.ts": "sha256:69bd0e35611f65176bc32db9d2ade6758a3a9fcc95fd1456ce75c1b35d6f49bd",
     "packages/services/tests/brief-fidelity.test.ts": "sha256:5f2d1e41e823048208c17b6ff12c49565909d5f74fb98c908b03cc3ae9034a88",
     "packages/cli/tests/setup-dotted.test.ts": "sha256:14394ffa0144247d778c17ed957699de4e5d1af6a5510e1efcc6543159e74733",
@@ -857,7 +857,7 @@
     "packages/cli/src/command-rule.ts": "sha256:8332470f1005e10e7d8f678b37ccfb4914993fb6a3bda88747021828d32ead92",
     "packages/cli/src/index.ts": "sha256:05ece0056cc2778508b9fd564f42bc7a3697a6588600556af1fa4ddfc08af17a",
     "packages/cli/src/operations/answer.ts": "sha256:70659ab73e904932211d59ed2a5f1ca92a82e2fdb619c1801fe8597277dc1fd8",
-    "packages/cli/src/operations/present.ts": "sha256:a0b122dad132a3eb3aaaf4295ff48c8a2a10bad6509bfa5b8ed39c649bd2cdda",
+    "packages/cli/src/operations/present.ts": "sha256:8eaa5f4851796fa6be02afd20f6f06ceb0e8d35cfb4f872594c5e9c41f519a23",
     "packages/services/src/domains/work/index.ts": "sha256:0e578de5ff22d5982839c386355561d429412c9a5be4ddbed271390edba778e6",
     "packages/services/src/domains/plugins/index.ts": "sha256:bc4f8965bd52b4a4e8c63213a3778d2debde7fb485689d1dc1246683912cf03c",
     "packages/services/src/domains/machine/index.ts": "sha256:af68aeabe9fa12d444c9c29a0c4fbede82e1c6289a552b3d03bc80bbf3763b92",

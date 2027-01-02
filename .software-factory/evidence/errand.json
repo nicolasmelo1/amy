@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "gate": "errand",
-  "implementation_sha256": "ab1492ed47fc45a75571803095be45e8a2eb96f5353f1a3cc31f5078699d96a5",
+  "implementation_sha256": "17c0db71168759317a8ba1f9ddcabe54a0fd57333838b7c1948481f7b06d5997",
   "runs": [
     {
       "scenario": "errand",
