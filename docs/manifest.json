@@ -320,6 +320,11 @@
           "description": ""
         },
         {
+          "title": "A machine mounts from code",
+          "path": "/design/a-machine-mounts-from-code",
+          "description": ""
+        },
+        {
           "title": "A macOS profile chooses its process type",
           "path": "/design/a-macos-profile-chooses-its-process-type",
           "description": ""
@@ -1166,6 +1171,11 @@
           "depth": 2,
           "title": "Coming next",
           "slug": "coming-next"
+        },
+        {
+          "depth": 3,
+          "title": "@amykit/services exports mountMachine, which mounts a workflow from code with pre-instantiated ports and runs operations without config.yaml, and the CLI assembles profiles through it.",
+          "slug": "amykitservices-exports-mountmachine-which-mounts-a-workflow-from-code-with-pre-instantiated-ports-and-runs-operations-without-configyaml-and-the-cli-assembles-profiles-through-it"
         },
         {
           "depth": 3,
@@ -2103,6 +2113,17 @@
       "file": "docs/design/a-lock-is-taken-one-way.md",
       "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-lock-is-taken-one-way.md",
       "title": "A lock is taken one way",
+      "description": "",
+      "group": "",
+      "order": 999,
+      "generated": false,
+      "headings": []
+    },
+    {
+      "path": "/design/a-machine-mounts-from-code",
+      "file": "docs/design/a-machine-mounts-from-code.md",
+      "edit": "https://github.com/nicolasmelo1/amy/blob/main/docs/design/a-machine-mounts-from-code.md",
+      "title": "A machine mounts from code",
       "description": "",
       "group": "",
       "order": 999,
@@ -12102,6 +12123,22 @@
   "changelog": {
     "releases": [],
     "unreleased": [
+      {
+        "id": "a-machine-mounts-from-code",
+        "title": "`@amykit/services` exports `mountMachine`, which mounts a workflow from code with pre-instantiated ports and runs operations without `config.yaml`, and the CLI assembles profiles through it.",
+        "body": "",
+        "bumps": [
+          {
+            "package": "@amykit/cli",
+            "level": "patch"
+          },
+          {
+            "package": "@amykit/services",
+            "level": "minor"
+          }
+        ],
+        "level": "minor"
+      },
       {
         "id": "fix-windows-npm-spawn-einval",
         "title": "Fix `spawn EINVAL` when running npm on Windows by invoking `npm-cli.js` via `process.execPath` without a shell across all CLI commands (`add`, `update`, `fork`, `workflow-add`, and plugin installs).",

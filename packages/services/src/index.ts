@@ -1,4 +1,6 @@
 export { API_MAJOR, services, servicesDocument } from "./contract.js";
+export { mountMachine } from "./mount.js";
+export type { MountedMachine, ProgrammaticMount, ProgrammaticMountOutcome } from "./mount.js";
 export { installContract } from "./domains/contract/model.js";
 export {
   asksForABrief,

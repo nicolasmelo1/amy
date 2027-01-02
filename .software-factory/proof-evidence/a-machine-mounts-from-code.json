@@ -1,0 +1,90 @@
+{
+  "plan": "docs/design/a-machine-mounts-from-code.md",
+  "unmodifiedPassed": true,
+  "executedTests": [
+    {
+      "file": "packages/services/tests/programmatic-mount.test.ts",
+      "name": "programmatic mount mounts and invokes operations with no config file",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/services/tests/programmatic-mount.test.ts",
+      "name": "programmatic mount refuses a mount with an unmet port",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/assemble.test.ts",
+      "name": "assembling the built-in set assembles without a single problem",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/assemble.test.ts",
+      "name": "assembling the built-in set mounts every port the workflow's actions need",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/assemble.test.ts",
+      "name": "assembling the built-in set leaves nothing the workflow named unmet",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/assemble.test.ts",
+      "name": "assembling the built-in set mounts one workflow, and it is the one that drives a ticket",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/assemble.test.ts",
+      "name": "assembling the built-in set collects a channel from each plugin that has one",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/assemble.test.ts",
+      "name": "assembling the built-in set mounts an engine, which is what advances anything at all",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/assemble.test.ts",
+      "name": "assembling the built-in set refuses to mount the tracker without its key, and says which plugin",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/assemble.test.ts",
+      "name": "assembling the built-in set announces down every channel that was contributed",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/assemble.test.ts",
+      "name": "assembling the built-in set delegates assembly to the programmatic mount entry",
+      "status": "passed",
+      "failureMessages": []
+    },
+    {
+      "file": "packages/cli/tests/assemble.test.ts",
+      "name": "assembling the built-in set keeps the plugin order the CLI loaded when it mounts",
+      "status": "passed",
+      "failureMessages": []
+    }
+  ],
+  "falsifierRuns": [],
+  "evidenceDigests": {
+    "packages/services/tests/programmatic-mount.test.ts": "sha256:c31c0c5e3ba1dc9f9d028aec93a1320c3ec09f44dbe044eb7bb1a8acf963a23e",
+    "packages/cli/tests/assemble.test.ts": "sha256:5095d83744b8effcf0d0e199709b9b7bdfab1e5fb71e6fe5bd2b12669575bef2",
+    "packages/services/src/mount.ts": "sha256:920829cc752c299480709ee501ab6b9be08f23537e9ef8f6048a44c93cb10b13",
+    "packages/services/src/index.ts": "sha256:35c790b6a0412fccaf89f99b29654efb0d7612effc3446fb00c3aa99d87479bd",
+    "packages/cli/src/assemble.ts": "sha256:447624cb138b0641f2e2bc6373c09465c4865095a97342f73a5f5c9bd6ddd2a6",
+    "docs/index.md": "sha256:c9b1be1937817d054e68b590c6d06c6a6edbc4b552a1c0af8442d31d6b2dce92"
+  },
+  "observedBoundaries": [
+    "built-cli"
+  ]
+}

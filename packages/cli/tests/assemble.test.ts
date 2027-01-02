@@ -1,13 +1,21 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { HostServices, mount, unmetNeeds } from "@amykit/core";
+import { HostServices, WORKFLOW_RUNTIME, mount, unmetNeeds, type Plugin, type Workflow } from "@amykit/core";
 import { load } from "../src/loader.js";
 import { DEFAULT_CONFIG } from "../src/config.js";
 import { Profile, recommendedFor } from "../src/profiles.js";
 import { pluginSlices } from "../src/slices.js";
 import { printingChild } from "@amykit/test-fixtures";
+
+// The programmatic mount entry is the one path a profile assembles through:
+// wrapped, not replaced, so the same call records that it was asked.
+vi.mock("@amykit/services", async (original) => {
+  const services = await original<typeof import("@amykit/services")>();
+  const entry = (services as unknown as { mountMachine?: (...args: unknown[]) => unknown }).mountMachine;
+  return { ...services, mountMachine: vi.fn(entry) };
+});
 
 /** The workflow these plugins are chosen for, named the way a config names it. */
 const TICKETS: Profile = {
@@ -181,5 +189,86 @@ describe("assembling the built-in set", () => {
     await expect(
       notifier.announce({ text: "hello", workId: "ACME-1", state: "CLARIFYING" }),
     ).resolves.toBeUndefined();
+  });
+
+  it("delegates assembly to the programmatic mount entry", async () => {
+    const { mountMachine } = (await import("@amykit/services")) as unknown as { mountMachine: ReturnType<typeof vi.fn> };
+    const { assembleProfile } = await import("../src/assemble.js");
+    mountMachine.mockClear();
+    mountMachine.mockResolvedValueOnce({ ok: false, problems: ["the programmatic mount entry refused"] });
+
+    const loaded = await load(recommendedFor(TICKETS));
+    expect(loaded.problems).toEqual([]);
+    const outcome = await assembleProfile(root, CONFIG, TICKETS, {
+      runner: host.runner,
+      load: async () => loaded,
+      log: () => ({ append: () => {}, read: () => [] }),
+      host: [],
+      readOnly: true,
+    });
+
+    expect(outcome).toEqual({ ok: false, problems: ["the programmatic mount entry refused"] });
+    expect(mountMachine).toHaveBeenCalledTimes(1);
+    const asked = mountMachine.mock.calls[0]![0] as {
+      workflow?: { name?: string };
+      host?: { paths?: { state?: string } };
+      slices?: unknown;
+    };
+    expect(asked.workflow?.name).toBe("@amykit/workflow-ticket-to-qa");
+    expect(asked.host?.paths?.state).toBe(root);
+    expect(asked.slices).toBeTypeOf("object");
+  });
+
+  it("keeps the plugin order the CLI loaded when it mounts", async () => {
+    const { assembleProfile } = await import("../src/assemble.js");
+    const probe = { ready: true };
+    const provider: Plugin = {
+      name: "@amykit/plugin-toy-provider",
+      register: (r) => r.port("probe", probe),
+    };
+    const toy: Workflow = {
+      name: "toy",
+      states: ["START", "DONE"],
+      waitingStates: [],
+      initialState: "START",
+      terminalStates: ["DONE"],
+      plan: () => ({ kind: "settled", why: "toy" }),
+    };
+    let consulted: unknown;
+    const workflowPlugin: Plugin & { readonly workflow: Workflow } = {
+      name: "@amykit/workflow-toy",
+      workflow: toy,
+      register(r, ctx) {
+        consulted = ctx.port("probe");
+        if (consulted === undefined) {
+          throw new Error("the workflow consults the probe port while it registers, and nothing mounted it yet");
+        }
+        r.workflow(toy);
+        r.contribute(WORKFLOW_RUNTIME, toy.name, { actions: {} });
+      },
+    };
+    const engine: Plugin = {
+      name: "@amykit/plugin-toy-engine",
+      register: (r) => r.engine({ discover: async () => [], tick: async () => ({ kind: "idle" }) }),
+    };
+    const plugins: Plugin[] = [provider, workflowPlugin, engine];
+    const profile: Profile = {
+      name: "toy",
+      workflow: workflowPlugin.name,
+      plugins: plugins.map((one) => one.name),
+      takesNotes: false,
+      takesTasks: false,
+      settings: {},
+    };
+    const outcome = await assembleProfile(root, CONFIG, profile, {
+      runner: host.runner,
+      load: async () => ({ plugins, problems: [], bySpec: new Map(plugins.map((one) => [one.name, one])) }),
+      log: () => ({ append: () => {}, read: () => [] }),
+      host: [],
+      readOnly: true,
+    });
+
+    expect(outcome.ok).toBe(true);
+    expect(consulted).toBe(probe);
   });
 });
