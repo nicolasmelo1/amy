@@ -853,7 +853,7 @@
     "packages/services/openapi.json": "sha256:f5b7b374d9696a2be61793086ccf2f8f98f300c7494a2c553278c7dea02957ff",
     "packages/services/surface.yaml": "sha256:4c93710a9f96b24b8f3b540b355750c80a0a00e396a7331045c50fe326262d51",
     "packages/workflow-setup/README.md": "sha256:915e2e9645093bfd025a050b98ee0be9864455a556f215052f660d9820a66ec1",
-    "docs/index.md": "sha256:2ca316f194b5d70b2bbab6de0844146506b9b05ba81ae1b25ab3c16fb6427a39",
+    "docs/index.md": "sha256:c9b1be1937817d054e68b590c6d06c6a6edbc4b552a1c0af8442d31d6b2dce92",
     "packages/cli/src/command-rule.ts": "sha256:8332470f1005e10e7d8f678b37ccfb4914993fb6a3bda88747021828d32ead92",
     "packages/cli/src/index.ts": "sha256:05ece0056cc2778508b9fd564f42bc7a3697a6588600556af1fa4ddfc08af17a",
     "packages/cli/src/operations/answer.ts": "sha256:70659ab73e904932211d59ed2a5f1ca92a82e2fdb619c1801fe8597277dc1fd8",
@@ -875,7 +875,7 @@
     "docs/reference/configuration.md": "sha256:c4c3815ba162a338fdeafbbdb29e8b088b8e45ef5a82e580de20c897023b85f7",
     "docs/start/installation.md": "sha256:dcfc874cbccafa2679c7ae18c9b1f75bd15716518d2f31affeaa7a1e8119dec7",
     "packages/cli/src/operations/argv.ts": "sha256:ba94eda8ccbe5cc39937c62fb766c203e6c416c074cb98dfac9216f6d55b9cc5",
-    "packages/services/src/index.ts": "sha256:f98bb484efc0a5692bd98cecc5426072fa6c59140666818ebc6f0b80277e13d5",
+    "packages/services/src/index.ts": "sha256:35c790b6a0412fccaf89f99b29654efb0d7612effc3446fb00c3aa99d87479bd",
     "packages/services/src/runtime.ts": "sha256:b4b47a899b6325c2c32e31b92cdea6fd74609dfb19b679b114c5d5fb6d1a812f",
     "packages/services/src/domains/brief/model.ts": "sha256:5fcb337cb9bee0908097ca9d6f64cabc3f615f768f552c2828770a12f079b729",
     "packages/services/src/domains/brief/services/brief.ts": "sha256:28226a78ef4c6fb2d83e2bba6c212e072fff091edbd3d7646d2c22e4f53fc102",
@@ -890,7 +890,6 @@
     "packages/core/src/operation.ts": "sha256:aee19cc3239fd226f5fe7d41a58566458ee56579362be2a8ddd01169c424d6ea"
   },
   "observedBoundaries": [
-    "built-cli",
-    "supervisor"
+    "built-cli"
   ]
 }

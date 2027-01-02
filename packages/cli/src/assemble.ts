@@ -1,6 +1,7 @@
 import path from "node:path";
 import { HARNESS_COLLECTION, NamedHarness, Rung } from "@amykit/agent-kit";
-import { Budget, CommandRunner, Conversation, Engine, EventLog, Harness, Mounted, Plugin, WorkflowPlugin, mount, unmetNeeds } from "@amykit/core";
+import { Budget, CommandRunner, Conversation, Engine, EventLog, Harness, Mounted, Plugin, WorkflowPlugin, mount } from "@amykit/core";
+import { mountMachine } from "@amykit/services";
 import { AmyConfig } from "./config.js";
 import { isFilesystemWorkflow, LoadResult } from "./loader.js";
 import { profilePaths } from "./paths.js";
@@ -72,28 +73,34 @@ async function assemble(
   services: AssemblyServices,
   requirements: { readonly workflowLabel: string; readonly workflowPlugin: Plugin } | undefined,
 ): Promise<Assembled> {
-  const outcome = await mount(plugins, slices, {
-    runner: services.runner,
-    now: () => new Date(),
-    log: services.log(place.log),
-    paths: hostPaths(place.base, profile),
-    readOnly: services.readOnly,
-  }, requirements);
+  const workflow = requirements?.workflowPlugin ?? plugins.find(carriesWorkflow);
+  const outcome = await mountMachine({
+    ...(workflow ? { workflow } : {}),
+    plugins: [...plugins],
+    slices,
+    host: {
+      runner: services.runner,
+      now: () => new Date(),
+      log: services.log(place.log),
+      paths: hostPaths(place.base, profile),
+      ...(services.readOnly !== undefined ? { readOnly: services.readOnly } : {}),
+    },
+    ...(requirements ? { workflowLabel: requirements.workflowLabel } : {}),
+  });
 
-  if (!outcome.ok) return { ok: false, problems: outcome.problems };
+  if (!outcome.ok) return { ok: false, problems: [...outcome.problems] };
 
-  const { mounted } = outcome;
-  if (!mounted.engine) {
-    return { ok: false, problems: ["no plugin mounted an engine, so nothing can advance work"] };
-  }
-  if (!mounted.workflow) {
-    return { ok: false, problems: ["no plugin mounted a workflow, so there is no order to follow"] };
-  }
+  return {
+    ok: true,
+    engine: outcome.engine,
+    mounted: outcome.mounted,
+    ...(requirements ? { workflowPlugin: requirements.workflowPlugin } : {}),
+  };
+}
 
-  const unmet = unmetNeeds(mounted, mounted.workflow);
-  if (unmet.length > 0) return { ok: false, problems: unmet };
-
-  return { ok: true, engine: mounted.engine, mounted, ...(requirements ? { workflowPlugin: requirements.workflowPlugin } : {}) };
+/** Whether a plugin is the workflow it exists to register. */
+function carriesWorkflow(plugin: Plugin): boolean {
+  return "workflow" in plugin;
 }
 
 /** What the chat needs of a mount: where it is held, and the harnesses that answer in it. */

@@ -22,6 +22,12 @@ npm run docs:changelog     # refresh the cache from GitHub
 
 <!-- amy:generated changelog-unreleased -->
 
+### `@amykit/services` exports `mountMachine`, which mounts a workflow from code with pre-instantiated ports and runs operations without `config.yaml`, and the CLI assembles profiles through it.
+
+`minor` · `@amykit/cli`, `@amykit/services`
+
+
+
 ### Fix `spawn EINVAL` when running npm on Windows by invoking `npm-cli.js` via `process.execPath` without a shell across all CLI commands (`add`, `update`, `fork`, `workflow-add`, and plugin installs).
 
 `patch` · `@amykit/cli`
