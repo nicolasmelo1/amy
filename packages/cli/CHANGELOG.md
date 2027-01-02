@@ -1,5 +1,32 @@
 # @amykit/cli
 
+## 0.13.0
+
+### Minor Changes
+
+- b8e4622: The command line's built-ins are operations in the services' domains, with their cli words, the surface gate green and the workflow start drawn from the workflow's own input. The command line keeps only its host commands and draws the rest from the contract, merging groups with the host's and the services', and a static rule refuses a command, a port import, an operation id or a PAUSED path where it does not belong. The contract document spells a cli binding's default, hidden flags and placeholders, the accepted set admits a workflow start's one record field, and setup's start operation reads the install before anything mounts.
+
+### Patch Changes
+
+- c9164ea: `@amykit/services` exports `mountMachine`, which mounts a workflow from code with pre-instantiated ports and runs operations without `config.yaml`, and the CLI assembles profiles through it.
+- 8addef9: Fix `spawn EINVAL` when running npm on Windows by invoking `npm-cli.js` via `process.execPath` without a shell across all CLI commands (`add`, `update`, `fork`, `workflow-add`, and plugin installs).
+- Updated dependencies [c9164ea]
+- Updated dependencies [b8e4622]
+  - @amykit/services@0.13.0
+  - @amykit/core@0.13.0
+  - @amykit/workflow-setup@0.13.0
+  - @amykit/agent-kit@0.13.0
+  - @amykit/model-specs@0.13.0
+  - @amykit/plugin-file-log@0.13.0
+  - @amykit/plugin-file-notes@0.13.0
+  - @amykit/plugin-file-queue@0.13.0
+  - @amykit/plugin-file-store@0.13.0
+  - @amykit/plugin-file-tasks@0.13.0
+  - @amykit/plugin-notify-fanout@0.13.0
+  - @amykit/plugin-serial-engine@0.13.0
+  - @amykit/plugin-terminal-conversation@0.13.0
+  - @amykit/ui@0.13.0
+
 ## 0.12.0
 
 ### Patch Changes

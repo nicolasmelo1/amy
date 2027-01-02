@@ -402,10 +402,9 @@
     "packages/cli/src/index.ts": "sha256:05ece0056cc2778508b9fd564f42bc7a3697a6588600556af1fa4ddfc08af17a",
     "packages/cli/src/plugin-commands.ts": "sha256:3d92ba6626794a0d38cc9d1eb420c0299b721b6c1e1c2165ee0eb258ffa0041c",
     "docs/guides/the-chat.md": "sha256:22d16013b405b50fd53b9162c550580f6103c814f93a9875570f41224194f2ee",
-    "package-lock.json": "sha256:754760a1ac215aeaf0438aafda1deb685a5220a5806f49c370d2d86ee2706f65"
+    "package-lock.json": "sha256:2afe70e65b14119f59ff8a8289599be25f6df50a6e6bac1efae70a679958870e"
   },
   "observedBoundaries": [
-    "built-cli",
-    "supervisor"
+    "built-cli"
   ]
 }
